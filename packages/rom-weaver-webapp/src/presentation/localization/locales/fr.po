@@ -30,6 +30,461 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveBringBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowCreateGet"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.masthead.slogan"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApplyBring"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowTestBring"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.recipe"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.weaveProofDescription"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.status.about"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.remoteLibrary.pick"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowCreateBring"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.nestedArchives"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.appearance"
+#~ msgstr "Apparence"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.appliesAfter"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApply"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.related.applyTool"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.title"
+#~ msgstr "Archive"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.type"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.auto"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.theme.auto"
+#~ msgstr "Auto"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.bring"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.step.cheats"
+#~ msgstr "Triches en patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.body"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.patch.basisHelp"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.containers"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.createRom"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.create"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.dialogLabel"
+#~ msgstr "Diagnostics"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.runtime.downloadOfflineHint"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.cliItem2"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.expectsFirst"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.summary"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.cancelled"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.fullTable"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.get"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.hideChecksums"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.step.identify"
+#~ msgstr "Identifier"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.installCli"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.installWith"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.language"
+#~ msgstr "Langue"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.matchesRom"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.matchesRomVariant"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.tools"
+#~ msgstr "Menu"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.mostUsed"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappItem1"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsEyebrow"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveGet"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.open"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.remoteLibrary.open"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.openFlow"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappItem4"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.title"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.base"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.headerNotSaved"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheatCodes"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.workflowsEyebrow"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsDescription"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.basis.previous"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.readUnavailable"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.extract.readingTracks"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.reads"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.readsAndWrites"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.cliFoot"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.removeRom"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.runtime.removeOfflineHint"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchAsYouType"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.search"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchAgain"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.weaveExport.shareTitle"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowWeaveBringAfter"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.tabStatus"
+#~ msgstr "Statut"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.create.tutorial.cheats.tryIt"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.log.tabTest"
+#~ msgstr "Test"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.contents"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.combinedPatch.unavailable"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowApplyGet"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.index"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.flowTestGet"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.frontendsTitle"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.weaveProof"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.apply.archive.info.apply"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.patch.basisLabel"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.output.notSaved"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.chain.verifiedDuringWeave"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webappFoot"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.webapp"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.status.offlineLegend"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.localFirstEyebrow"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.codecCompressionSettings"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.copierHeader"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.writes"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.localFirstTitle"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -650,16 +1105,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveBringBefore"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowCreateGet"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.body"
 msgstr ""
 
@@ -685,13 +1130,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.masthead.slogan"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowApplyBring"
-msgstr ""
+msgid "ui.wrongRom.crcOnly"
+msgstr "une ROM avec CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -700,22 +1140,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.recipe"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveIndex"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.crcOnly"
-msgstr "une ROM avec CRC32 {crc32}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowTestBring"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -746,11 +1171,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveBody1"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.weaveProofDescription"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -825,11 +1245,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.status.about"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.checksumTitle"
 msgstr ""
 
@@ -886,11 +1301,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.addCheckLabel"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.pick"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -1210,16 +1620,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowCreateBring"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.nestedArchives"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.closedGame.detail"
 msgstr ""
 
@@ -1242,16 +1642,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.app"
 msgstr "Application"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.appearance"
-msgstr "Apparence"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.chain.appliesAfter"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1385,11 +1775,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowApply"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.applyPatchCta"
 msgstr ""
 
@@ -1420,17 +1805,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.related.applyTool"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.archive"
-msgstr "Archive"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.title"
 msgstr "Archive"
 
 #. js-lingui-explicit-id
@@ -1441,11 +1816,6 @@ msgstr "Archive"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.archiveMember"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.type"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -1502,16 +1872,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.author"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.basis.auto"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.theme.auto"
-msgstr "Auto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1717,11 +2077,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.breadcrumb"
 msgstr "Fil d'Ariane"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.bring"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2155,11 +2510,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.step.cheats"
-msgstr "Triches en patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody3"
 msgstr ""
 
@@ -2505,11 +2855,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.body"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseRomTest"
 msgstr "Choisir une ROM et tester"
 
@@ -2577,11 +2922,6 @@ msgstr "Choisissez si Télécharger s'exécute automatiquement et si son bouton 
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.postApplyTest"
 msgstr "Choisissez si l'Émulateur s'ouvre automatiquement et si son bouton reste visible."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.basisHelp"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2960,11 +3300,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.containers"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.continue"
 msgstr ""
 
@@ -3300,16 +3635,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.createRom"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.create"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.saveFiles"
 msgstr "Créer et convertir des sauvegardes"
 
@@ -3437,11 +3762,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64CurrentOrder"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "settings.levelOverride"
-msgstr "Niveau de compression personnalisé"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3657,11 +3977,6 @@ msgstr "Développement"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.gme"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.log.dialogLabel"
-msgstr "Diagnostics"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4035,11 +4350,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.runtime.downloadOfflineHint"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.reorderTitle"
 msgstr ""
 
@@ -4350,11 +4660,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.guidesEmulating"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.emulatorSram"
 msgstr ""
 
@@ -4465,11 +4770,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliItem2"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr ""
 
@@ -4550,11 +4850,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.expectsFirst"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.shelf.explanation"
 msgstr "Explication"
 
@@ -4591,11 +4886,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.weaveTutorial.download.body"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.summary"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4686,11 +4976,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.stage.extractingWith"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.extract.cancelled"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4965,11 +5250,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.fullTable"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.fullscreen"
 msgstr ""
 
@@ -5080,11 +5360,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.get"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.cliWalkthrough"
 msgstr ""
 
@@ -5151,11 +5426,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.hideVariants"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.hideChecksums"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5241,11 +5511,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
-msgstr "Identifier"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.step.identify"
 msgstr "Identifier"
 
 #. js-lingui-explicit-id
@@ -5471,16 +5736,6 @@ msgstr "Entrées"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.installMethod"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.installCli"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.installWith"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5736,11 +5991,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.language"
-msgstr "Langue"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.language"
 msgstr "Langue"
 
 #. js-lingui-explicit-id
@@ -6140,16 +6390,6 @@ msgstr "Correspond à la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.matchesRom"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.chain.matchesRomVariant"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.bar.max"
 msgstr ""
 
@@ -6166,11 +6406,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.menu"
-msgstr "Menu"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.tools"
 msgstr "Menu"
 
 #. js-lingui-explicit-id
@@ -6282,11 +6517,6 @@ msgstr "Plusieurs ROM ont été déposées"
 #: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Autres actions avec ce fichier"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.mostUsed"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6556,11 +6786,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.noSaves"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webappItem1"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6895,16 +7120,6 @@ msgstr "Un caractère écrit à la place de chacun de ceux que Windows ou les ca
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsEyebrow"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveGet"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.codesPlaceholder"
 msgstr ""
 
@@ -6960,16 +7175,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.open"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.remoteLibrary.open"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
 msgstr ""
 
@@ -6985,17 +7190,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.openFlow"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.testBody2"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webappItem4"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7120,11 +7315,6 @@ msgstr "Bases de données ROM facultatives"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.title"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesDescription"
 msgstr ""
 
@@ -7171,11 +7361,6 @@ msgstr "Original"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.identicalInputs"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.basis.base"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7246,11 +7431,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.title"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.headerNotSaved"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7550,11 +7730,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheatCodes"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.step.patchesCheats"
 msgstr "Patchs et triches"
 
@@ -7660,22 +7835,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.workflowsEyebrow"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.pickCheats"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsDescription"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7750,21 +7915,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.guidePlayRoms"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playFolderServerGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playGcWiiGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Jouer"
 
@@ -7785,17 +7935,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.play3dsGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.playPause"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playPs2Guide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8011,11 +8151,6 @@ msgstr "Précédent"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.previous"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.basis.previous"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8255,11 +8390,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.readUnavailable"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.staging"
 msgstr ""
 
@@ -8295,27 +8425,12 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.extract.readingTracks"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.readingWeave"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.reading"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.reads"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.readsAndWrites"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8420,11 +8535,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.cliFoot"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.release"
 msgstr "Relâchez pour ajouter des fichiers"
 
@@ -8520,11 +8630,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.removeRom"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.removeSave"
 msgstr ""
 
@@ -8561,11 +8666,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.removed"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.removeOfflineHint"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8780,11 +8880,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchAsYouType"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.resume"
 msgstr ""
 
@@ -8920,6 +9015,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.specialOnly"
+msgstr "Format spécifique à la ROM uniquement"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
+msgstr "Format spécifique à la ROM, sinon .7z"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.zipSpecial"
+msgstr "Spécifique à la ROM, sinon brut ou .zip"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
 msgstr "ROM Weaver ne peut pas ouvrir ce type de fichier."
 
@@ -8990,21 +9100,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.specialOnly"
-msgstr "Format spécifique à la ROM uniquement"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
-msgstr "Format spécifique à la ROM, sinon .7z"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.zipSpecial"
-msgstr "Spécifique à la ROM, sinon brut ou .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.roms"
 msgstr ""
 
@@ -9071,11 +9166,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.bar.save"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSavesGuide"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9405,17 +9495,7 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.search"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.tryIt"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.searchAgain"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9670,11 +9750,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.weaveExport.shareTitle"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr ""
 
@@ -9845,11 +9920,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowWeaveBringAfter"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.status.cachedFilesSortBy"
 msgstr ""
 
@@ -9977,11 +10047,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.result.clearNote"
 msgstr "Recommence"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.log.tabStatus"
-msgstr "Statut"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10125,11 +10190,6 @@ msgstr "Soutenir le projet"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSupportGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsHeading"
 msgstr ""
 
@@ -10176,11 +10236,6 @@ msgstr "Passer au thème clair"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.modifiedNote"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.cheats.tryIt"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10320,16 +10375,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.log.tabTest"
-msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testPatchedGuide"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.file.test"
 msgstr ""
 
@@ -10371,11 +10416,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.failed.game"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.contents"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10446,11 +10486,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.classifyFailed"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.unavailable"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10725,11 +10760,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowApplyGet"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.deleteStopBody"
 msgstr ""
 
@@ -10760,11 +10790,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.index"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.emulator.missingChecksum"
 msgstr ""
 
@@ -10780,17 +10805,7 @@ msgstr "la ROM indiquée sur la page où vous avez téléchargé le patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.flowTestGet"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.urlSession.romKept"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.frontendsTitle"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10855,16 +10870,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.weaveProof"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.apply"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.extract.zipNotCreated"
 msgstr ""
 
@@ -10892,16 +10897,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "error.OUT_OF_MEMORY"
 msgstr "La mémoire est insuffisante pour terminer cette tâche."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.basisLabel"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.output.notSaved"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11630,11 +11625,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.chain.verifiedDuringWeave"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.label"
 msgstr "Vérifier le démarrage après Appliquer"
 
@@ -11730,18 +11720,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.webappFoot"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.validation.damagedPatchWarning"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.emulatorSaveStorage"
-msgstr "Attention : si vous le désactivez, les nouveaux états de sauvegarde et sauvegardes en jeu ne sont plus stockés. Les sauvegardes existantes restent jusqu'à leur suppression dans Stockage."
+msgstr "Attention : si vous le désactivez, les nouveaux états de sauvegarde et sauvegardes en jeu ne sont plus stockés. Les sauvegardes existantes restent jusqu'à leur suppression dans Saves & storage."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11811,11 +11796,6 @@ msgstr "Regrouper des patchs ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.kindHttp"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.webapp"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11901,11 +11881,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.legend"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.status.offlineLegend"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12010,11 +11985,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.localFirstEyebrow"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalQuestion"
 msgstr ""
 
@@ -12027,16 +11997,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.postApply.show"
 msgstr "Avec un bouton"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.codecCompressionSettings"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.copierHeader"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12086,11 +12046,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routeCheatsBody"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.writes"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -12240,11 +12195,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.localFirstTitle"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.routeRomBody"
 msgstr ""
 
@@ -12376,4 +12326,49 @@ msgstr "Les téléchargements ZIP ne sont pas disponibles dans ce navigateur."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesEmulating"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidePlayRoms"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playFolderServerGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playGcWiiGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.play3dsGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playPs2Guide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSavesGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSupportGuide"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testPatchedGuide"
 msgstr ""

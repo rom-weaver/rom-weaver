@@ -701,6 +701,15 @@ describe("the unified dialog", () => {
     expect(called("onOpenSettings")).not.toHaveBeenCalled();
   });
 
+  it.each(["compress", "convert", "extract", "playlist", "ppf-undo"] as const)(
+    "leaves the view toggle off %s, where both views are the same",
+    async (view) => {
+      const { container } = await renderRoot({ currentView: view });
+      expect(container.querySelector(`#panel-${view} .reset-btn`)).not.toBeNull();
+      expect(container.querySelector(`#panel-${view} .panel-view-toggle`)).toBeNull();
+    },
+  );
+
   it.each(["patcher", "creator", "trim"] as const)(
     "shows the thread setting beside the view toggle on %s",
     async (view) => {

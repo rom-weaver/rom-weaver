@@ -13,6 +13,7 @@ test("retired assets and design experiments stay out of the tracked tree", () =>
     "design/social-preview.*",
     "design/icon-masters/*.svg",
     "design/logo-concepts/**",
+    "prototypes/**",
     `${webapp}/prototypes/**`,
     `${webapp}/src/assets/powered_by_rom_patcher_js.png`,
   ]);

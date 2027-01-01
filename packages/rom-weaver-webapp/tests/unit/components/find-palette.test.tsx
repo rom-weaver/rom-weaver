@@ -109,7 +109,7 @@ describe("Find", () => {
     const options = getByRole("listbox", { name: "Find" }).querySelectorAll('[role="option"]');
     expect(options[0]?.textContent).toContain("Apply Patch");
     expect(Array.from(options).map((option) => option.textContent)).toEqual(
-      expect.arrayContaining([expect.stringContaining("Status"), expect.stringContaining("Settings")]),
+      expect.arrayContaining([expect.stringContaining("Offline app"), expect.stringContaining("Settings")]),
     );
   });
 

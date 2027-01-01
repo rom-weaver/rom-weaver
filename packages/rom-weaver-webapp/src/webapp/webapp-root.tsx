@@ -854,6 +854,16 @@ const translatedGuideLocale = (view: WebappView, docsSlug: string) =>
 const usesThreads = (view: WebappView) =>
   view === "weave" || view === "patcher" || view === "creator" || view === "trim";
 
+/** Checksum has its own switch in its form. The others show the same cards in both views. */
+const VIEWS_WITHOUT_TOGGLE: ReadonlySet<WebappView> = new Set([
+  "checksum",
+  "compress",
+  "convert",
+  "extract",
+  "playlist",
+  "ppf-undo",
+]);
+
 const appClassName = (pageDragging: boolean, dropRouting: DropRouting | null) =>
   `rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`;
 
@@ -1591,7 +1601,7 @@ function WebappRoot({
           onPreloadSettings={preloadSettingsPanel}
         />
       ) : null}
-      {view === "checksum" ? null : (
+      {VIEWS_WITHOUT_TOGGLE.has(view) ? null : (
         <PanelViewToggle
           detailed={state.settings.detailedViewEnabled === true}
           onChange={actions.onDetailedViewEnabledChange}
