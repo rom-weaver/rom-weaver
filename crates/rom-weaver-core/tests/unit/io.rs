@@ -1626,7 +1626,7 @@ fn make_named_pipe(pipe: &std::path::Path) {
     assert_eq!(made, 0, "{}", io::Error::last_os_error());
 }
 
-/// Opening a pipe to compare it would wait for its other end, which may never come.
+/// Opening a pipe to compare it waits for its other end, which may never come.
 #[cfg(unix)]
 #[test]
 fn a_named_pipe_is_compared_without_opening_it() {

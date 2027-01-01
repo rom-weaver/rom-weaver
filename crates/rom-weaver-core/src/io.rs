@@ -119,9 +119,9 @@ pub fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
         || native_file_identity_matches(left, right)
 }
 
-// Unix compares metadata, because `same_file` opens both paths, and opening a named pipe waits for
-// its other end. On Windows `same_file` compares volume serial and file index; the std equivalents
-// are unstable (`windows_by_handle`, rust-lang/rust#63010).
+// Unix compares metadata. `same_file` would open a named pipe and wait for its other end.
+// On Windows `same_file` compares volume serial and file index. The std equivalents are
+// unstable (`windows_by_handle`, rust-lang/rust#63010).
 // WASI has neither, so no two paths match there.
 pub fn native_file_identity_matches(left: &Path, right: &Path) -> bool {
     #[cfg(target_family = "wasm")]

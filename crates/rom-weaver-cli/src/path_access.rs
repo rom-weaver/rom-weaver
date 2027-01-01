@@ -260,8 +260,8 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RomWeaverErr
     })
 }
 
-/// Moves the finished directory `staged` to `target`. An old `target` goes to `backup` first,
-/// comes back if the move fails, and is removed once the new one is in place.
+/// Moves the finished directory `staged` to `target`. An old `target` goes to `backup` first.
+/// It comes back if the move fails, and is removed if the move succeeds.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn replace_directory(
     staged: &Path,

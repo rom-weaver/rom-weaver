@@ -967,8 +967,8 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
     Ok(())
 }
 
-/// Replaces a save the way every other command replaces its output, so a symlink stays a
-/// link and other hard links see the new save.
+/// Replaces a save like other commands replace their output. A symlink stays a link, and
+/// other hard links see the new save.
 #[cfg(not(target_arch = "wasm32"))]
 fn replace_save_output(path: &Path, bytes: &[u8]) -> Result<()> {
     process_cancellation_token().check()?;
