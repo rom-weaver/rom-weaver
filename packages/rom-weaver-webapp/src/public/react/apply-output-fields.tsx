@@ -144,9 +144,10 @@ const PostApplyActionField = ({
   id: string;
   label: string;
   onChange: (value: PostApplyActionBehavior) => void;
-  options: readonly { label: string; value: PostApplyActionBehavior }[];
+  options: typeof POST_APPLY_TEST_BEHAVIOR_OPTIONS;
   value: PostApplyActionBehavior;
 }) => {
+  const localizer = useUiLocalizer();
   return (
     <OutputField label={label}>
       <DropdownSelect
@@ -159,7 +160,7 @@ const PostApplyActionField = ({
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {localizer.message(option.labelId)}
           </option>
         ))}
       </DropdownSelect>

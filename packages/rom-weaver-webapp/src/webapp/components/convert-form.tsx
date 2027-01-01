@@ -1,10 +1,8 @@
-import { Download, Repeat } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { Download } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isPbpTrackSequence } from "../../lib/compression/pbp-input.ts";
 import { type Disc, getDiscOrigin } from "../../lib/disc/disc-model.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
-import { getLiteralFileNameExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { savesWithoutTap } from "../../platform/browser/browser-download.ts";
@@ -12,15 +10,8 @@ import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
 import type { PublicOutput } from "../../types/workflow-runtime-types.ts";
 import { buildOutputCompressionPanel } from "../../public/react/components/ds/compress-panel.tsx";
-import {
-  buildDiscOptions,
-  DiscCard,
-  type DiscOptions,
-  NoCueCard,
-  YoullGet,
-} from "../../public/react/components/ds/disc-card.tsx";
+import { buildDiscOptions, type DiscOptions, YoullGet } from "../../public/react/components/ds/disc-card.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
-import { FileCard } from "../../public/react/components/ds/file-card.tsx";
 import { GhostSteps } from "../../public/react/components/ds/ghost-steps.tsx";
 import { StartOverButton } from "../../public/react/components/ds/start-over.tsx";
 import { UnifiedDropZone } from "../../public/react/components/ds/unified-drop-zone.tsx";
@@ -34,8 +25,9 @@ import {
   useUiLocalizer,
 } from "../../public/react/settings-context.tsx";
 import { useBusyDropNotice } from "../../public/react/use-busy-drop-notice.tsx";
-import { CONVERT_FORMAT_GUIDES, localizeGuides, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
+import { localizeGuides } from "../../public/react/workflow-guides.ts";
 import { describeAgentSource, useAgentWorkflow } from "../agent/workflow-registry.ts";
+import { getCompressFormats, getDefaultCompressFormat } from "../compress-service.ts";
 import {
   type ConvertFormat,
   getConvertFormats,
@@ -47,20 +39,25 @@ import {
 import { type ExtractSelection, skippedNotice } from "../extract-service.ts";
 import { useCompressRun } from "../use-compress-run.ts";
 import { useDiscRun } from "../use-disc-run.ts";
-import { useExtractSession } from "../use-extract-session.ts";
-import { useValidatedInputs } from "../use-validated-inputs.ts";
 import {
-  getContainerOutputExtensions,
-  getFormActivityState,
-  resolveOutputFormat,
-  toRunProgress,
-} from "./compress-form-state.ts";
+  type ExtractSession,
+  getSingleExtractName,
+  useConvertActivity,
+  useConvertRuns,
+  useRawDownload,
+} from "../use-convert-runs.ts";
+import { useConvertStaging, useWantedFormat } from "../use-convert-staging.ts";
+import { useValidatedInputs } from "../use-validated-inputs.ts";
+import { getContainerOutputExtensions, resolveOutputFormat, toRunProgress } from "./compress-form-state.ts";
+import type { PendingArchive } from "./compress-archive-inputs.tsx";
+import { TrimToXisoNotice } from "./compress-trim-notice.tsx";
+import { ConvertFileCards, type StagedFile } from "./convert-file-cards.tsx";
+import { CONVERT_PAGES, type ConvertPage } from "./convert-page.ts";
 import { ConvertPatchNotice } from "./convert-patch-notice.tsx";
 import {
   addReplacedFiles,
   describeReplacedCues,
   readDiscRunFiles,
-  selectConvertDisc,
   useConvertDisc,
   useLooseConvertFiles,
 } from "./convert-disc.ts";
@@ -70,29 +67,28 @@ type ConvertFormProps = {
   hidden?: boolean;
   /** Offers the first files to the save converter. `true` means it took them. */
   onHandOver?: (files: File[]) => boolean;
+  page?: ConvertPage;
   pageDrop?: PageFileDrop | null;
   onSessionChange?: (active: boolean) => void;
   /** Hands staged patches to Create, which can change their format. */
   onUseFilesInCreate?: (files: File[]) => void;
+  /** Hands the staged files to Trim, which can write an XISO. */
+  onUseFilesInTrim?: (files: File[]) => void;
+  /** The container to select once the added files can make one; a manual choice cancels it. */
+  requestedFormat?: string;
 };
-type StagedFile = { file: File; id: number };
 
-const ACTIVITY_KEY = "convert-form";
-// Like Compress, Convert can archive files that fail validation.
+// Files that fail validation can still be archived.
 const UNVALIDATED_FORMATS: ConvertFormat[] = ["zip", "7z"];
 
-/** A custom name keeps the extracted file’s extension. */
-const singleOutputName = (typedName: string, outputFileName: string): string => {
-  if (!typedName) return outputFileName;
-  const extension = getLiteralFileNameExtension(outputFileName);
-  return extension ? `${typedName}.${extension}` : typedName;
-};
+/** The missing-sheet notice says the requested format is not selected yet, so the fallback archive stands. */
+const packedFormatRule = (sheetFor: string | null): typeof getDefaultCompressFormat =>
+  sheetFor ? (_, { fallback }) => fallback : getDefaultCompressFormat;
 
 /** Whether a disc has the complete MODE2/2352 CUE layout PBP accepts. */
 const isPbpDisc = (disc: Disc<File>): boolean =>
   disc.sheetKind === "cue" && !disc.dreamcast && disc.missing.length === 0 && isPbpTrackSequence(disc.tracks);
 
-/** The formats the staged files allow, with the chosen one or the default for them. */
 /** A disc can also be written as `.bin/.cue`, and repacked whatever container it came in. */
 const getDiscFormats = (formats: ConvertFormat[], source: string, discs: Disc<File>[]): ConvertFormat[] => {
   const offered = new Set<ConvertFormat>([RAW_OUTPUT, "zip", "7z", ...formats]);
@@ -104,10 +100,8 @@ const getDiscFormats = (formats: ConvertFormat[], source: string, discs: Disc<Fi
 const getRawOutputLabel = (files: File[], localizer: Localizer) =>
   isCiaPackage(files) ? "CCI" : localizer.message("ui.convert.raw");
 
-const resolveConvertNames = (files: File[], isRaw: boolean, outputName: string) => {
-  // A raw extract is named after its source file, not an earlier loose file.
-  const nameFile = (isRaw ? selectConvertExtractSource(files)?.file : undefined) ?? files[0];
-  const generatedName = getFileNameWithoutExtension(nameFile?.name || "converted");
+const resolveConvertNames = (sourceName: string | undefined, outputName: string) => {
+  const generatedName = getFileNameWithoutExtension(sourceName || "converted");
   const typedName = sanitizeTypedOutputName(outputName);
   return {
     fileName: outputName || generatedName,
@@ -116,7 +110,6 @@ const resolveConvertNames = (files: File[], isRaw: boolean, outputName: string) 
   };
 };
 
-/**
 /**
  * A raw output extracts the first loose disc's sheet and tracks, else the compressed source. Null for a disc
  * in a container, which was extracted when it was staged.
@@ -136,17 +129,22 @@ const runConvertCompression = async (
     disc: ReturnType<typeof useConvertDisc>;
     extracted: Parameters<typeof readDiscRunFiles>[0]["extracted"];
     files: File[];
+    packsAll: boolean;
     split: boolean;
     validated: Parameters<ReturnType<typeof useCompressRun>["run"]>[0]["validated"];
   },
   request: Parameters<ReturnType<typeof useDiscRun>["run"]>[0],
 ) => {
-  const { disc, extracted, files, split, validated } = inputs;
-  if (!disc.discs.length) {
+  const { disc, extracted, files, packsAll, split, validated } = inputs;
+  const { format } = request;
+  // CHD and PBP read a loose disc unchanged, so its staging probe still holds.
+  const rewritesNothing = packsAll && (format === "chd" || format === "pbp");
+  if (!disc.discs.length || rewritesNothing) {
+    // An earlier run's warnings do not apply.
+    runs.discRun.cancel();
     await runs.compressRun.run({ ...request, files, validated });
     return;
   }
-  const { format } = request;
   await runs.discRun.run(request, (signal) =>
     readDiscRunFiles({ extracted, files, format, isContainer: !!disc.container, signal, split }),
   );
@@ -163,16 +161,22 @@ const describeConvertOutput = (
     files: File[];
     mode: ReturnType<typeof getDefaultCompressionMode>;
     outputName: string;
+    packsAll: boolean;
+    /** The archive the first file came from. Its files are named after it, not after whichever came first. */
+    sourceName: string | undefined;
+    /** The requested format that waits for a cue sheet. */
+    sheetFor: string | null;
   },
 ) => {
-  const { activeFormat, activeSettings, current, disc, files, mode, outputName } = request;
+  const { activeFormat, activeSettings, current, disc, files, mode, outputName, packsAll, sheetFor, sourceName } =
+    request;
   // A BIN without its CUE is still a disc. `.bin/.cue` is offered and waits for the sheet.
-  const hasDisc = disc.discs.length > 0 || !!disc.binWithoutCue;
+  const hasDisc = !packsAll && (disc.discs.length > 0 || !!disc.binWithoutCue);
   const allowed = current?.formats ?? [];
   const { format, formats, source } = resolveOutputFormat({
     current,
     formats: hasDisc ? getDiscFormats(allowed, current?.source?.fileName ?? "", disc.discs) : allowed,
-    getDefaultFormat: getDefaultConvertFormat,
+    getDefaultFormat: packsAll ? packedFormatRule(sheetFor) : getDefaultConvertFormat,
     mode,
     selectedFormat: activeFormat,
   });
@@ -182,8 +186,11 @@ const describeConvertOutput = (
   });
   const panel = isRaw ? null : buildCompressPanel(format, activeSettings, source);
   // A loose disc is named after its sheet, not whichever track was added first.
-  const looseSheet = disc.container ? undefined : disc.discs[0]?.sheet;
-  const names = resolveConvertNames(looseSheet ? [looseSheet] : files, isRaw, outputName);
+  const looseSheet = disc.container || packsAll ? undefined : disc.discs[0]?.sheet;
+  // A raw extract is named after its source file, not an earlier loose file.
+  const rawFile = isRaw ? selectConvertExtractSource(files)?.file : undefined;
+  const nameFile = looseSheet ?? rawFile ?? files[0];
+  const names = resolveConvertNames(isRaw ? nameFile?.name : (sourceName ?? nameFile?.name), outputName);
   const needsCue = isRaw && !!disc.binWithoutCue;
   return { ...names, format, formatOptions, formats, isRaw, needsCue, panel };
 };
@@ -233,19 +240,12 @@ const buildConvertDiscOptions = (
     origin: container ? getDiscOrigin(container.file.name) : undefined,
   });
 };
-type ExtractSession = ReturnType<typeof useExtractSession>;
 
 // While a compression runs or its output stands, the format it ran with stays selected.
 const getActiveFormat = (compressRun: CompressRun, runFormat: string, selectedFormat: string) =>
   compressRun.busy || compressRun.output ? runFormat : selectedFormat;
 
 type DownloadMeta = { name: string; size: string };
-
-/** A lone extracted file downloads under its own name. Several have none here and download as one ZIP. */
-const getSingleExtractName = (outputs: ExtractSession["outputs"], typedName: string) => {
-  const [single] = outputs;
-  return single && outputs.length === 1 ? singleOutputName(typedName, single.fileName) : undefined;
-};
 
 const describeRawDownload = (
   outputs: ExtractSession["outputs"],
@@ -290,6 +290,7 @@ const ConvertOutputStep = ({
   onFormatChange,
   onRun,
   outputs,
+  page,
   panel,
   progress,
   runBlocked,
@@ -313,6 +314,7 @@ const ConvertOutputStep = ({
   onFormatChange: (value: string) => void;
   onRun: () => void;
   outputs: readonly PublicOutput[];
+  page: ConvertPage;
   panel: ReturnType<typeof buildCompressPanel> | null;
   progress: Parameters<typeof toRunProgress>[0];
   /** The chosen format cannot run yet, while the other settings stay editable. */
@@ -321,6 +323,8 @@ const ConvertOutputStep = ({
   staging: boolean;
 }) => {
   const localizer = useUiLocalizer();
+  const copy = CONVERT_PAGES[page];
+  const RunIcon = copy.runIcon;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   return (
     <WorkflowOutputStep
@@ -331,14 +335,12 @@ const ConvertOutputStep = ({
             disabled={disabled || staging || runBlocked}
             download={downloadMeta}
             finished={downloadMeta ? { fileName: downloadMeta.name, saveStarted } : undefined}
-            icon={hasOutput ? <Download aria-hidden="true" /> : <Repeat aria-hidden="true" />}
-            id="convert-run"
+            icon={hasOutput ? <Download aria-hidden="true" /> : <RunIcon aria-hidden="true" />}
+            id={copy.runId}
             onClick={hasOutput ? onDownload : onRun}
-            progress={
-              busy || progress ? toRunProgress(progress, localizer.message("ui.convert.running"), onCancel) : undefined
-            }
+            progress={busy || progress ? toRunProgress(progress, localizer.message(copy.running), onCancel) : undefined}
           >
-            {localizer.message(savesWithoutTap() ? "ui.convert.runDownload" : "ui.convert.run")}
+            {localizer.message(savesWithoutTap() ? copy.runDownload : copy.run)}
           </OutputRunAction>
         </>
       }
@@ -375,6 +377,7 @@ const ConvertNotices = ({
   onDismissSkipped,
   onRetry,
   selection,
+  sheetFor,
   warnings,
 }: {
   error: string;
@@ -383,11 +386,16 @@ const ConvertNotices = ({
   onRetry: () => void;
   /** The extraction whose skipped files are named; null once that notice is dismissed. */
   selection: ExtractSelection | null;
+  /** The requested format that waits for a cue sheet. */
+  sheetFor: string | null;
   warnings: string[];
 }) => {
   const localizer = useUiLocalizer();
   return (
     <>
+      {sheetFor ? (
+        <Notice level="info">{localizer.message("ui.compress.addCueSheet", { format: sheetFor.toUpperCase() })}</Notice>
+      ) : null}
       {selection?.skipped.length ? (
         <Notice level="warn" onDismiss={onDismissSkipped}>
           {skippedNotice(localizer, selection.file, selection.skipped)}
@@ -407,74 +415,92 @@ const ConvertNotices = ({
   );
 };
 
-/** A card per disc, then one per file no disc card shows. */
-const ConvertFileCards = ({
+/** Step 1: the drop zone and a card for each staged file. */
+const ConvertInputStep = ({
   disabled,
   disc,
+  files,
+  heading,
+  inputs,
+  onChooseInside,
+  onFiles,
   onRemove,
-  stagedFiles,
+  page,
 }: {
   disabled: boolean;
   disc: ReturnType<typeof useConvertDisc>;
+  files: File[];
+  heading: boolean;
+  inputs: ReturnType<typeof useConvertStaging>;
+  onChooseInside: (entry: StagedFile) => void;
+  onFiles: (files: File[]) => void;
   onRemove: (files: File[]) => void;
-  stagedFiles: StagedFile[];
+  page: ConvertPage;
 }) => {
   const localizer = useUiLocalizer();
-  const { binWithoutCue, container, discs } = disc;
-  const isShownOnDiscCard = (file: File) =>
-    container
-      ? file === container.file || container.companions.includes(file)
-      : discs.some((entry) => entry.sheet === file || entry.files.includes(file));
+  const { extraGuides, guide, hero } = CONVERT_PAGES[page];
+  const { cancelOpening, pendingArchives, stagedFiles } = inputs;
+  const isEmpty = !(stagedFiles.length || pendingArchives.length);
   return (
-    <div className="cards compress-files">
-      {discs.map((entry) => (
-        <DiscCard
-          disc={entry}
-          key={entry.sheet.name}
-          onRemove={disabled ? undefined : () => onRemove(container ? [container.file] : [entry.sheet, ...entry.files])}
-          origin={container ? getDiscOrigin(container.file.name) : undefined}
-        />
-      ))}
-      {binWithoutCue ? (
-        <NoCueCard file={binWithoutCue} />
-      ) : (
-        stagedFiles
-          .filter(({ file }) => !isShownOnDiscCard(file))
-          .map(({ file, id }) => (
-            <FileCard
-              key={id}
-              meta={<span className="fsize mono">{formatByteSize(file.size)}</span>}
-              name={<span className="nm mono">{file.name}</span>}
-              onRemove={disabled ? undefined : () => onRemove([file])}
-              removeLabel={localizer.message("ui.compress.removeFile", { name: file.name })}
-            />
-          ))
-      )}
-    </div>
+    <UnifiedDropZone
+      addLabel={localizer.message("ui.drop.addFiles")}
+      afterDropZone={
+        isEmpty ? null : (
+          <ConvertFileCards
+            disabled={disabled}
+            disc={disc}
+            onCancelOpening={cancelOpening}
+            onChooseInside={onChooseInside}
+            onRemove={onRemove}
+            pendingArchives={pendingArchives}
+            stagedFiles={stagedFiles.filter(({ file }) => files.includes(file))}
+          />
+        )
+      }
+      big={isEmpty}
+      disabled={disabled}
+      extraGuides={localizeGuides(extraGuides, localizer.locale)}
+      guide={guide}
+      heading={heading}
+      heroLabel={localizer.message(hero.drop)}
+      heroLabelCoarse={localizer.message(hero.tap)}
+      info={<p>{localizer.message(hero.info)}</p>}
+      inputId={`${page}-input-picker`}
+      lead={{ line1: hero.thesis, description: hero.description }}
+      multiple
+      onFiles={onFiles}
+    />
   );
 };
 
-/** Convert compresses raw files or extracts compressed files in one step. */
+const describePendingArchive = ({ id, name, percent, phase, size }: PendingArchive) => ({
+  id,
+  name,
+  percent,
+  phase,
+  size,
+});
+
+const describeAgentOutput = (compressed: PublicOutput | null, downloadMeta: DownloadMeta | undefined) => {
+  if (compressed) return { id: compressed.path, fileName: compressed.fileName, size: compressed.size };
+  return downloadMeta ? { fileName: downloadMeta.name } : null;
+};
+
+/** Compresses raw files or extracts compressed ones in one step, on Convert and Compress. */
 const ConvertForm = ({
   hidden = false,
   onHandOver,
   onSessionChange,
   onUseFilesInCreate,
+  onUseFilesInTrim,
+  page = "convert",
   pageDrop,
+  requestedFormat,
 }: ConvertFormProps) => {
   const localizer = useUiLocalizer();
   const settings = useRomWeaverSettings();
-  const [stagedFiles, setStagedFiles] = useState<StagedFile[]>([]);
-  const allFiles = useMemo(() => stagedFiles.map((entry) => entry.file), [stagedFiles]);
-  const { files, readyFiles, replaced } = useLooseConvertFiles(allFiles);
-  const nextFileId = useRef(0);
+  const copy = CONVERT_PAGES[page];
   const handledDropRef = useRef(0);
-  const [validationError, setValidationError] = useState("");
-  const inputInfo = useValidatedInputs(readyFiles, {
-    getFormats: getConvertFormats,
-    unvalidatedFormats: UNVALIDATED_FORMATS,
-    onError: setValidationError,
-  });
   const [runFormat, setRunFormat] = useState("");
   const [selectedFormat, setSelectedFormat] = useState("");
   const [outputName, setOutputName] = useState("");
@@ -483,22 +509,45 @@ const ConvertForm = ({
   const [skippedDismissed, setSkippedDismissed] = useState(false);
   // A staged disc is unpacked at once, so its files wait for the run button.
   const [rawRequested, setRawRequested] = useState(false);
-  const compressRun = useCompressRun(localizer);
-  const extractSession = useExtractSession(localizer, selectConvertDisc);
-  const discRun = useDiscRun(compressRun);
-
-  const busy = compressRun.busy || extractSession.busy || discRun.preparing;
-  const downloadBusy = compressRun.downloadBusy || extractSession.downloadBusy;
-  const disabled = busy || downloadBusy;
+  const runs = useConvertRuns(localizer);
+  const { busy, compressRun, clearErrors, disabled, discRun, downloadBusy, error, extractSession } = runs;
+  const { isStopping, setInputError } = runs;
   const { busyDropNotice, refuseDrop } = useBusyDropNotice(busy);
-  const staging = files.length > 0 && inputInfo?.files !== files;
+  const { clearOutput: clearCompressOutput } = compressRun;
+  const { reset: resetExtract } = extractSession;
+
+  const clearOutputs = useCallback(() => {
+    clearCompressOutput();
+    resetExtract();
+    setExtractSelection(null);
+    setRawRequested(false);
+  }, [clearCompressOutput, resetExtract]);
+
+  const inputs = useConvertStaging({ clearOutputs, onError: setInputError, page });
+  const { add: addFiles, opening, packsAll, pendingArchives, sourceName } = inputs;
+  const { files, readyFiles, replaced } = useLooseConvertFiles(inputs.allFiles, packsAll);
+  const inputInfo = useValidatedInputs(readyFiles, {
+    getFormats: packsAll ? getCompressFormats : getConvertFormats,
+    unvalidatedFormats: UNVALIDATED_FORMATS,
+    onError: setInputError,
+  });
+  const staging = opening || (files.length > 0 && inputInfo?.files !== files);
   const current = inputInfo?.files === files ? inputInfo : null;
+  const { setWantedFormat, sheetFor } = useWantedFormat({
+    files,
+    formats: current?.formats,
+    paused: opening,
+    onSelect: setSelectedFormat,
+    requestedFormat,
+  });
   const activeSettings = { ...settings, ...overrides };
   const activeFormat = getActiveFormat(compressRun, runFormat, selectedFormat);
   const { extract, split } = extractSession;
   const disc = useConvertDisc({
     extraction: extractSession,
     files,
+    opening,
+    packsAll,
     validated: current?.validated ?? null,
   });
   const output = describeConvertOutput(localizer, {
@@ -509,6 +558,9 @@ const ConvertForm = ({
     files,
     mode: getDefaultCompressionMode(settings),
     outputName,
+    packsAll,
+    sheetFor,
+    sourceName,
   });
   const { format, fileName, formatOptions, formats, isRaw, name, needsCue, panel, typedName } = output;
   const extractOutputs = extractSession.outputs;
@@ -521,23 +573,11 @@ const ConvertForm = ({
     isRaw,
     rawRequested,
   });
-  const error = validationError || compressRun.error || extractSession.error;
-
-  const { clearOutput: clearCompressOutput, isStopping: isCompressStopping, setError: setCompressError } = compressRun;
-  const { isStopping: isExtractStopping, reset: resetExtract, setError: setExtractError } = extractSession;
-  const { cancel: cancelDisc, isStopping: isDiscStopping } = discRun;
 
   const isRunBlocked = disabled || staging || disc.missingTracks || needsCue;
   const canRun = !isRunBlocked && files.length > 0;
 
-  const autoSavedRef = useRef<typeof extractOutputs | null>(null);
-
-  const clearOutputs = useCallback(() => {
-    clearCompressOutput();
-    resetExtract();
-    setExtractSelection(null);
-    setRawRequested(false);
-  }, [clearCompressOutput, resetExtract]);
+  const { autoSavedRef, downloadRaw } = useRawDownload({ extractSession, typedName, waitingForRun, zipFileName });
 
   /** Drop a run's output when an output setting changes. An unpacked disc stays. */
   const clearRunOutputs = () => {
@@ -547,66 +587,58 @@ const ConvertForm = ({
     autoSavedRef.current = null;
   };
 
-  const clearErrors = useCallback(() => {
-    setValidationError("");
-    setCompressError("");
-    setExtractError("");
-  }, [setCompressError, setExtractError]);
-
   const stageFiles = useCallback(
     (added: File[]) => {
       if (!added.length) return;
       if (downloadBusy) {
-        setValidationError(localizer.message("ui.extract.waitForDownload"));
+        setInputError(localizer.message("ui.extract.waitForDownload"));
         return;
       }
-      if (busy && !(isCompressStopping() || isExtractStopping() || isDiscStopping())) {
+      if (busy && !isStopping()) {
         refuseDrop();
         return;
       }
       if (!files.length && onHandOver?.(added)) return;
       clearOutputs();
       clearErrors();
-      setStagedFiles((previous) => [...previous, ...added.map((file) => ({ file, id: ++nextFileId.current }))]);
+      addFiles(added);
     },
     [
+      addFiles,
       busy,
       clearErrors,
       clearOutputs,
       downloadBusy,
       files.length,
-      isCompressStopping,
-      isDiscStopping,
-      isExtractStopping,
+      isStopping,
       localizer,
       onHandOver,
       refuseDrop,
+      setInputError,
     ],
   );
 
   useEffect(() => {
     if (!pageDrop || pageDrop.id === handledDropRef.current) return;
     handledDropRef.current = pageDrop.id;
+    if (pageDrop.requestedFormat && !disabled) setWantedFormat(pageDrop.requestedFormat);
     stageFiles(pageDrop.files);
     pageDrop.onConsumed?.();
-  }, [pageDrop, stageFiles]);
+  }, [disabled, pageDrop, setWantedFormat, stageFiles]);
 
   useEffect(() => {
-    onSessionChange?.(files.length > 0 || hasOutput);
-  }, [files.length, hasOutput, onSessionChange]);
+    onSessionChange?.(files.length > 0 || opening || hasOutput);
+  }, [files.length, hasOutput, onSessionChange, opening]);
 
-  useEffect(() => {
-    const state = getFormActivityState({
-      busy: disabled,
-      failed: !!error,
-      hasFiles: files.length > 0,
-      hasOutput,
-      staging,
-    });
-    setWorkbenchActivity(ACTIVITY_KEY, { saving: downloadBusy && !busy, state, tool: "convert" });
-  }, [busy, disabled, downloadBusy, error, files.length, hasOutput, staging]);
-
-  useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);
+  useConvertActivity(page, {
+    busy,
+    disabled,
+    downloadBusy,
+    failed: !!error,
+    hasFiles: files.length > 0,
+    hasOutput,
+    staging,
+  });
 
   const run = async () => {
     if (!canRun) return;
@@ -619,6 +651,7 @@ const ConvertForm = ({
           disc,
           extracted: { outputs: extractSession.outputs, source: extractSession.sourceOutputs },
           files,
+          packsAll,
           split,
           validated: current?.validated ?? undefined,
         },
@@ -648,47 +681,18 @@ const ConvertForm = ({
     split,
   });
 
-  const downloadRaw = async (interactive = true) => {
-    if (extractSession.writtenZip) {
-      await extractSession.downloadZip(zipFileName);
-      return;
-    }
-    await extractSession.download(
-      extractOutputs.map((output) => output.path),
-      { single: getSingleExtractName(extractOutputs, typedName), zip: zipFileName },
-      interactive,
-    );
-  };
-
-  // Like a compressed output, an extracted one downloads as soon as it is ready. The effect also
-  // covers a run that waited for the track-layout question.
-  const downloadRawRef = useRef(downloadRaw);
-  downloadRawRef.current = downloadRaw;
-  useEffect(() => {
-    if (extractSession.busy || !extractOutputs.length || autoSavedRef.current === extractOutputs) return;
-    if (waitingForRun) return;
-    autoSavedRef.current = extractOutputs;
-    void downloadRawRef.current(false);
-  }, [extractOutputs, extractSession.busy, waitingForRun]);
-
   const download = () => (isRaw ? downloadRaw() : compressRun.download());
-
-  const cancel = () => {
-    cancelDisc();
-    compressRun.cancel();
-    extractSession.cancel();
-  };
 
   const removeFiles = (removed: File[]) => {
     clearOutputs();
     clearErrors();
-    const gone = addReplacedFiles(removed, replaced);
-    setStagedFiles((previous) => previous.filter((entry) => !gone.includes(entry.file)));
+    inputs.remove(addReplacedFiles(removed, replaced));
   };
 
-  useAgentWorkflow("convert", {
+  useAgentWorkflow(page, {
     getState: () => ({
       sources: files.map(describeAgentSource),
+      pendingArchives: pendingArchives.map(describePendingArchive),
       busy,
       downloadBusy,
       staging,
@@ -696,57 +700,46 @@ const ConvertForm = ({
       error: error || null,
       splitBinByTrack: split,
       options: { format, formats, outputName: name, overrides },
-      output: downloadMeta ? { fileName: downloadMeta.name } : null,
+      output: describeAgentOutput(compressRun.output, downloadMeta),
     }),
     actions: {
       run: {
-        description: "Convert the staged files to the selected format in one step.",
+        description: copy.actions.run,
         enabled: canRun,
         execute: run,
       },
       download: {
-        description: "Download the converted output; several extracted files download as one ZIP.",
+        description: copy.actions.download,
         enabled: hasOutput && !disabled,
         execute: download,
       },
       cancel: {
-        description: "Cancel the active conversion or download.",
-        enabled: disabled,
-        execute: cancel,
+        description: copy.actions.cancel,
+        enabled: disabled || opening,
+        execute: () => {
+          runs.cancel();
+          inputs.cancelAllOpening();
+        },
       },
     },
   });
 
   return (
     <>
-      <div hidden={hidden} id="convert-container">
-        <UnifiedDropZone
-          addLabel={localizer.message("ui.drop.addFiles")}
-          afterDropZone={
-            stagedFiles.length ? (
-              <ConvertFileCards
-                disabled={disabled}
-                disc={disc}
-                onRemove={removeFiles}
-                stagedFiles={stagedFiles.filter(({ file }) => files.includes(file))}
-              />
-            ) : null
-          }
-          big={!files.length}
+      <div hidden={hidden} id={`${page}-container`}>
+        <ConvertInputStep
           disabled={disabled}
-          extraGuides={localizeGuides(
-            [WORKFLOW_GUIDES.compress, WORKFLOW_GUIDES.extract, ...CONVERT_FORMAT_GUIDES],
-            localizer.locale,
-          )}
-          guide={WORKFLOW_GUIDES.convert}
+          disc={disc}
+          files={files}
           heading={!hidden}
-          heroLabel={localizer.message("ui.convert.drop")}
-          heroLabelCoarse={localizer.message("ui.convert.tap")}
-          info={<p>{localizer.message("ui.convert.local")}</p>}
-          inputId="convert-input-picker"
-          lead={{ line1: "ui.hero.convertThesis", description: "ui.hero.convertDescription" }}
-          multiple
+          inputs={inputs}
+          onChooseInside={(entry) => {
+            clearErrors();
+            inputs.chooseInside(entry);
+          }}
           onFiles={stageFiles}
+          onRemove={removeFiles}
+          page={page}
         />
         {files.length ? (
           <ConvertOutputStep
@@ -759,7 +752,7 @@ const ConvertForm = ({
             format={format}
             formatOptions={formatOptions}
             hasOutput={hasOutput}
-            onCancel={cancel}
+            onCancel={runs.cancel}
             onDownload={() => void download()}
             onFieldChange={(changes) => {
               clearRunOutputs();
@@ -771,10 +764,12 @@ const ConvertForm = ({
             }}
             onFormatChange={(value) => {
               clearRunOutputs();
+              setWantedFormat(null);
               setSelectedFormat(value);
             }}
             onRun={() => void run()}
             outputs={getFinishedOutputs({ compressRun, extractOutputs, hasOutput })}
+            page={page}
             runBlocked={needsCue}
             panel={panel}
             progress={progress}
@@ -785,6 +780,13 @@ const ConvertForm = ({
           <GhostSteps steps={[{ num: "2", title: localizer.message("ui.apply.outputOptions.output") }]} />
         )}
         <ConvertPatchNotice files={files} onUseFilesInCreate={disabled ? undefined : onUseFilesInCreate} />
+        <TrimToXisoNotice
+          files={files}
+          onUseFilesInTrim={onUseFilesInTrim}
+          platform={current?.source?.metadata?.platform}
+          sourceName={sourceName}
+          staging={staging}
+        />
         {busyDropNotice}
         <ConvertNotices
           error={error}
@@ -792,11 +794,13 @@ const ConvertForm = ({
           onDismissSkipped={() => setSkippedDismissed(true)}
           onRetry={() => void run()}
           selection={skippedDismissed ? null : extractSelection}
+          sheetFor={staging ? null : sheetFor}
           warnings={[...describeReplacedCues(localizer, replaced), ...extractSession.warnings, ...discRun.warnings]}
         />
+        {inputs.selectionDialog}
       </div>
     </>
   );
 };
 
-export { ConvertForm };
+export { ConvertForm, type ConvertFormProps };

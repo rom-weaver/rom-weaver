@@ -6,7 +6,7 @@ Supported formats include CD and console disc images (ISO, BIN/CUE, CHD), GameCu
 
 The same page converts game saves: select **Saves** above the drop zone, then follow [Convert game saves](convert-game-saves-browser.md).
 
-Use [Compress](convert-roms-browser.md) to pick files inside an archive or bundle files into ZIP or 7z. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
+An archive stays whole here. To pick files inside it, select **Choose files inside** on the archive. [Compress](convert-roms-browser.md) asks for them as soon as you add one. Use [Extract](extract-files-browser.md) to choose which extracted files to download.
 
 <!-- START doctoc -->
 ## Table of contents

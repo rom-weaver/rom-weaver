@@ -260,6 +260,35 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RomWeaverErr
     })
 }
 
+/// Moves the finished directory `staged` to `target`. An old `target` goes to `backup` first.
+/// It comes back if the move fails, and is removed if the move succeeds.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn replace_directory(
+    staged: &Path,
+    target: &Path,
+    backup: &Path,
+) -> Result<(), RomWeaverError> {
+    if backup.exists() {
+        fs::remove_dir_all(backup)?;
+    }
+    if target.exists() {
+        fs::rename(target, backup)
+            .map_err(|error| RomWeaverError::io_path(IoOp::Write, target, error))?;
+    }
+    if let Err(error) = fs::rename(staged, target) {
+        if backup.exists() {
+            return Err(restore_backup(backup, target, error));
+        }
+        return Err(RomWeaverError::io_path(IoOp::Write, target, error));
+    }
+    if backup.exists()
+        && let Err(error) = fs::remove_dir_all(backup)
+    {
+        tracing::warn!(path = %backup.display(), %error, "failed to remove the replaced directory");
+    }
+    Ok(())
+}
+
 /// The error for a replacement that could not reach `target`, after moving `backup` back.
 /// When the move back fails too, the message says where the old file is.
 #[cfg(not(target_arch = "wasm32"))]

@@ -52,7 +52,7 @@ describe("HomePage", () => {
     );
     const convert = container.querySelector(".home-tile[href='/tools/convert-files']");
     const extract = container.querySelector(".home-tile[href='/tools/extract-files']");
-    expect(convert?.textContent).toContain("Convert a file");
+    expect(convert?.textContent).toContain("Convert files");
     expect(convert?.textContent).toContain("such as CHD, RVZ, ISO, or ZIP");
     expect(extract?.textContent).toContain("ISO or BIN/CUE");
     const guides = container.querySelector(".home-guides");
@@ -383,7 +383,7 @@ describe("HomePage", () => {
       </RomWeaverSettingsProvider>,
     );
     expect(container.querySelector("#home-title")?.textContent).toContain("Online-ROM-Patcher und Toolkit.");
-    expect(container.querySelector(".home-tile")?.textContent).toContain("Patch anwenden");
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Patches anwenden");
     expect(container.querySelector(".home-practice")?.textContent).toContain("Noch keine Dateien?");
     expect(container.textContent).toContain("Befehlszeile");
 
@@ -395,7 +395,7 @@ describe("HomePage", () => {
     expect(container.querySelector("#home-title")?.textContent).toContain(
       "Parcheador de ROMs en línea y kit de herramientas.",
     );
-    expect(container.querySelector(".home-tile")?.textContent).toContain("Aplicar un parche");
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Aplicar parches");
     expect(container.querySelector(".home-practice")?.textContent).toContain("¿Aún no tienes archivos?");
     expect(container.textContent).toContain("Línea de comandos");
   });

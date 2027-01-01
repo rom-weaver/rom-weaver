@@ -701,6 +701,27 @@ describe("the unified dialog", () => {
     expect(called("onOpenSettings")).not.toHaveBeenCalled();
   });
 
+  it.each(["en", "de", "es", "pt-br"])("names each home tile as the menu does in %s", async (language) => {
+    await preloadCatalog(language);
+    const { container } = await renderRoot({ currentView: "home", language });
+    const tiles = [...container.querySelectorAll<HTMLAnchorElement>(".home-tile")];
+    expect(tiles.length).toBeGreaterThan(10);
+    for (const tile of tiles) {
+      const row = container.querySelector(`.side-nav a[href="${tile.getAttribute("href")}"]`);
+      const full = row?.getAttribute("aria-label") ?? row?.querySelector(".nav-row-label")?.textContent;
+      expect(tile.querySelector(".home-tile-head")?.firstChild?.nextSibling?.textContent).toBe(full);
+    }
+  });
+
+  it.each(["compress", "convert", "extract", "playlist", "ppf-undo"] as const)(
+    "leaves the view toggle off %s, where both views are the same",
+    async (view) => {
+      const { container } = await renderRoot({ currentView: view });
+      expect(container.querySelector(`#panel-${view} .reset-btn`)).not.toBeNull();
+      expect(container.querySelector(`#panel-${view} .panel-view-toggle`)).toBeNull();
+    },
+  );
+
   it.each(["patcher", "creator", "trim"] as const)(
     "shows the thread setting beside the view toggle on %s",
     async (view) => {

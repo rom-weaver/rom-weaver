@@ -13679,7 +13679,7 @@ mod termination_signals {
             .arg(&patch)
             .arg("--output")
             .arg(&fifo)
-            .arg("--force")
+            .args(["--no-compress", "--force"])
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         // SAFETY: only async-signal-safe signal() runs between fork and exec.

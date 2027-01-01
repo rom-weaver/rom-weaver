@@ -316,16 +316,6 @@ const ADVANCED_SETTINGS_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<Settings
   "keepFileNames",
 ]);
 
-const POST_APPLY_LABEL_IDS: Readonly<Record<string, MessageId>> = {
-  Automatically: "ui.settings.option.postApply.autoShow",
-  "With a button": "ui.settings.option.postApply.show",
-  Never: "ui.settings.option.postApply.hide",
-};
-const withPostApplyLabelId = (option: { label: string; value: string }): SettingsChoiceOption => ({
-  ...option,
-  labelId: POST_APPLY_LABEL_IDS[option.label] as MessageId,
-});
-
 const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<K> } = {
   alphaToolsEnabled: {
     defaultValue: false,
@@ -395,7 +385,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyDownloadBehavior"),
     labelId: "settings.postApplyDownloadBehavior",
-    options: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS],
     validationLabel: "Download after patching",
     validValues: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
@@ -407,7 +397,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyTestBehavior"),
     labelId: "settings.postApplyTestBehavior",
-    options: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_TEST_BEHAVIOR_OPTIONS],
     validationLabel: "Open the Emulator after patching",
     validValues: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map((option) => option.value),
   },

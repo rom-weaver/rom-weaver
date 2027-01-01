@@ -3,6 +3,7 @@ import type { PostApplyActionBehavior } from "../../types/settings.ts";
 type PostApplyActionBehaviorOption = {
   automatic: boolean;
   label: string;
+  labelId: `ui.settings.option.postApply.${"autoShow" | "hide" | "show"}`;
   value: PostApplyActionBehavior;
   visible: boolean;
 };
@@ -15,6 +16,7 @@ type PostApplyBehaviorSettings = {
 const DEFAULT_POST_APPLY_DOWNLOAD_BEHAVIOR_OPTION: PostApplyActionBehaviorOption = {
   automatic: true,
   label: "Automatically",
+  labelId: "ui.settings.option.postApply.autoShow",
   value: "auto-show",
   visible: true,
 };
@@ -22,6 +24,7 @@ const DEFAULT_POST_APPLY_DOWNLOAD_BEHAVIOR_OPTION: PostApplyActionBehaviorOption
 const DEFAULT_POST_APPLY_TEST_BEHAVIOR_OPTION: PostApplyActionBehaviorOption = {
   automatic: false,
   label: "With a button",
+  labelId: "ui.settings.option.postApply.show",
   value: "show",
   visible: true,
 };
@@ -35,6 +38,7 @@ const POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS: readonly PostApplyActionBehaviorOpti
   {
     automatic: false,
     label: "With a button",
+    labelId: "ui.settings.option.postApply.show",
     value: "show",
     visible: true,
   },
@@ -45,12 +49,14 @@ const POST_APPLY_TEST_BEHAVIOR_OPTIONS: readonly PostApplyActionBehaviorOption[]
   {
     automatic: true,
     label: "Automatically",
+    labelId: "ui.settings.option.postApply.autoShow",
     value: "auto-show",
     visible: true,
   },
   {
     automatic: false,
     label: "Never",
+    labelId: "ui.settings.option.postApply.hide",
     value: "hide",
     visible: false,
   },
