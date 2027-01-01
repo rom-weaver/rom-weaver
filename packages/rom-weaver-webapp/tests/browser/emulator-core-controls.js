@@ -6,8 +6,9 @@ import { addEntry, disposeEntry, getEmulatorSessionState } from "../../src/publi
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave } from "../../src/storage/browser/emulator-saves.ts";
+import { expectPicture } from "./emulator-picture.js";
 
-// Each bundled core runs a made-up program, then takes the app's frame rate switch and its Stop button. The cores
+// Each bundled core runs a made-up program and shows its picture, then takes the app's frame rate switch and its Stop button. The cores
 // are spread over several test files, so no file holds up one CI shard.
 
 /** Without the app's CSS the player's dialog is hidden, which would leave the core a canvas with no size. */
@@ -45,13 +46,11 @@ const button = (name) => screen.getByRole("button", { hidden: true, name });
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// These cores run their made-up programs but give no state for them, so their saved place is not checked here.
-const NO_STATE_FOR_TEST_PROGRAM = ["psx", "psp"];
-
+/** Each case is a core, a file name, its builder and the least share of the picture in a second colour. */
 export const testCoreControls = (cases, bootTimeoutMs) =>
   test.each(cases)(
-    "the %s core shows its frame rate from the app's menu and stops",
-    async (core, fileName, build) => {
+    "the %s core shows a picture and its frame rate from the app's menu, and stops",
+    async (core, fileName, build, share) => {
       const rom = new File([await build()], fileName);
       const checksum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1", new TextEncoder().encode(core))))
         .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -67,6 +66,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       await pause(3000);
       const hasStates = emulator.gameManager.supportsStates();
       expect(emulator.frontend.canvas.width).toBeGreaterThan(0);
+      await expectPicture(emulator, { share });
 
       await expect.poll(() => button("Menu").disabled, { timeout: 10_000 }).toBe(false);
       fireEvent.click(button("Menu"));
@@ -88,8 +88,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
 
       // Stop, Save and Restart all read a state this way, so a core that has them MUST give one each time.
       // A dolphin state is too large to read three times over.
-      const checksSavedPlace = !NO_STATE_FOR_TEST_PROGRAM.includes(core);
-      if (checksSavedPlace && hasStates && core !== "dolphin") {
+      if (hasStates && core !== "dolphin") {
         const reads = [1, 2, 3].map(() => {
           try {
             return `${emulator.gameManager.getState().byteLength} bytes`;
@@ -111,8 +110,8 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       // The bar has a Resume button of its own, so look in the stopped view.
       const view = document.querySelector(".emulator-stopped");
       const offersResume = within(view).queryByRole("button", { hidden: true, name: "Resume" }) !== null;
-      if (checksSavedPlace) expect(offersResume, view.textContent).toBe(hasStates);
+      expect(offersResume, view.textContent).toBe(hasStates);
       expect(currentPlayer()).toBeFalsy();
     },
-    bootTimeoutMs + 45_000,
+    bootTimeoutMs + 75_000,
   );

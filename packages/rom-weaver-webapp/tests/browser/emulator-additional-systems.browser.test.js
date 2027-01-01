@@ -10,6 +10,7 @@ import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/em
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, listEmulatorSaves } from "../../src/storage/browser/emulator-saves.ts";
+import { expectPicture } from "./emulator-picture.js";
 import { selectFileInputs } from "./patcher-test-shared.js";
 import { sha1Hex } from "../wasm/test-helpers.mjs";
 
@@ -71,6 +72,7 @@ const startRunning = async () => {
   await expect
     .poll(() => currentPlayer()?.EJS_emulator?.gameManager?.getFrameNum?.() ?? 0, { timeout: 30_000 })
     .toBeGreaterThan(30);
+  await expectPicture(currentPlayer().EJS_emulator);
   return currentPlayer();
 };
 
@@ -158,7 +160,7 @@ afterEach(async () => {
 });
 
 test.each(SYSTEMS)(
-  "Test boots a $core homebrew ROM, shows its pad, and saves and loads state and saves",
+  "Test boots a $core homebrew ROM to a picture, shows its pad, and saves and loads state and saves",
   async ({ core, file, playName, labels, dpads, save }) => {
     expect(crossOriginIsolated).toBe(true);
     localStorage.setItem(PAD_PREFERENCES_KEY, JSON.stringify({ mode: "on" }));
