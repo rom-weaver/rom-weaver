@@ -174,8 +174,8 @@ const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
 };
 
 /**
- * True when the browser lets a new player sound without a tap of its own. Only WebKit on iPhone and iPad wants one for
- * each audio context. Elsewhere, a tap anywhere on the page since it loaded is enough.
+ * True when a new player can sound without a tap of its own. Only WebKit on iPhone and iPad needs one per audio context;
+ * elsewhere, a tap anywhere on the page since it loaded is enough.
  */
 const startsUntapped = (): boolean =>
   !isAppleMobileRuntime(window) && window.navigator.userActivation?.hasBeenActive === true;

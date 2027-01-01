@@ -23,7 +23,7 @@ const play = (bytes, fileName) => {
   selectFileInputs(document.getElementById("emulator-test-file-input"), [new File([bytes], fileName)]);
 };
 
-// The NES core refuses a file with no NES header, and EmulatorJS then leaves RetroArch's own menu on screen.
+// The NES core refuses a file with no NES header. EmulatorJS then leaves RetroArch's own menu on screen.
 test(
   "a ROM that the core refuses ends in the app's own message",
   async () => {

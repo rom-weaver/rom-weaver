@@ -8,9 +8,8 @@ const CRASH_TICKS = 4;
 const CRASH_TICK_MS = 500;
 
 /**
- * Systems whose core refuses a file without telling EmulatorJS. RetroArch then runs an empty core, which has a
- * 320x240 picture and no state. These cores give a state as soon as they run, so the two signs together are certain.
- * The other systems report a refused file, have no sign of it, or can start without a state.
+ * Systems whose core always gives a state once it runs. When such a core refuses a file, RetroArch runs an empty core
+ * with a 320x240 picture and no state.
  */
 const SYSTEMS_THAT_ALWAYS_GIVE_A_STATE: ReadonlySet<string> = new Set([
   "atari2600",
@@ -30,9 +29,8 @@ const SYSTEMS_THAT_ALWAYS_GIVE_A_STATE: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Tells the page how the player's start goes and when the game dies, so the page shows its own progress, start button
- * and errors in place of EmulatorJS's. It MUST be the last script that hooks the player, and run before `loader.js`.
- * The `gameIdLiteral` MUST already be a quoted script literal.
+ * Tells the page how the player starts and when the game dies. It MUST be the last script that hooks the player and run
+ * before `loader.js`, and `gameIdLiteral` MUST already be a quoted script literal.
  */
 const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameIdLiteral: string }) => `
       (() => {
@@ -113,7 +111,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
             manager.toggleMainLoop(0);
           }
         };
-        // Not every error ends the game, so it counts as crashed only once its frames have stopped too.
+        // An error may not end the game, so a crash counts only once the frames stop.
         let crashTimer;
         const checkCrash = () => {
           const emulator = window.EJS_emulator;

@@ -230,7 +230,7 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Fix a game that does not start
 
-- **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, select **Copy details** on the message and add it to a bug report. Do not clear the site data, which deletes your saves.
+- **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, select **Copy details** on the message. Add the details to a bug report. Do not clear the site data, which deletes your saves.
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support) to see if that console is supported.
 - **WebGL 2 is required:** enable hardware acceleration in your browser settings, or use a browser that supports 3D graphics (WebGL 2).
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).

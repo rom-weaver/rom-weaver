@@ -645,8 +645,8 @@ const useCurrentGame = () => {
 };
 
 /**
- * Puts what the page reports in the app log. A save that fails every second is logged once. `usePlayerStatus` logs why
- * a player ended.
+ * Puts what the page reports in the app log, and logs a save that fails every second once. `usePlayerStatus` logs why a
+ * player ended.
  */
 const useEmulatorProblemLog = (error: EmulatorError | null, isLoadSlow: boolean, core: string | null | undefined) => {
   const { code, detail, summary } = error ?? {};

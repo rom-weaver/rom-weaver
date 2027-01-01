@@ -79,8 +79,8 @@ const isPlayerOver = (status: PlayerStatus | undefined) => status?.phase === "fa
 const RETRYING: PlayerStatus = { phase: "loading", step: "start" };
 
 /**
- * What the current player says about its start and its end. A new game URL means a new player. A start that is tried
- * again still counts as loading.
+ * What the current player says about its start and its end. A new game URL means a new player, and a start that is
+ * tried again still counts as loading.
  */
 const usePlayerStatus = ({
   core,
