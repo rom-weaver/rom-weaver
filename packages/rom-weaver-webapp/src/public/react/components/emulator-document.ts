@@ -157,11 +157,15 @@ const CARTRIDGE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   sgx: "pce",
 };
 
-const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
+/** genesis_plus_gx reads the console from the file name. It runs a Game Gear game with any other name as a Mega Drive game. */
+const gameGearSuffix = (extension: string | undefined): string => (extension === "zip" ? ".zip" : ".gg");
+
+const gameFileSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
+  if (core === "segaGG") return gameGearSuffix(extension);
   if (!extension) return "";
   const direct = core ? CORE_DIRECT_EXTENSIONS[core] : undefined;
   if (direct) return direct.has(extension) ? `.${extension}` : "";
@@ -185,7 +189,7 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameId: hashString(normalizedChecksum),
     // Every PS2 game shares one memory card, as on the console.
     saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
-    gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
+    gameName: `${normalizedChecksum}${gameFileSuffix(fileName, core)}`,
   };
 };
 
@@ -1582,6 +1586,39 @@ const createPspMemoryStickScript = () => `
       })();`;
 
 /**
+ * The ppsspp core stops with "memory access out of bounds" when its canvas is smaller than the console's 480x272
+ * picture. A narrow window and the hidden boot check are smaller. RetroArch takes the canvas size from a
+ * ResizeObserver, so this reports a larger one in the same shape. The browser scales the picture down.
+ */
+const PSP_CANVAS_SIZE = `
+      (() => {
+        const enlarge = (entry) => {
+          if (entry.target.nodeName !== 'CANVAS') return entry;
+          const box = entry.devicePixelContentBoxSize?.[0];
+          const width = box ? box.inlineSize : entry.contentRect.width * window.devicePixelRatio;
+          const height = box ? box.blockSize : entry.contentRect.height * window.devicePixelRatio;
+          const scale = Math.max(480 / width, 272 / height);
+          if (!(scale > 1 && Number.isFinite(scale))) return entry;
+          const size = { inlineSize: Math.ceil(width * scale), blockSize: Math.ceil(height * scale) };
+          return { target: entry.target, contentRect: entry.contentRect, devicePixelContentBoxSize: [size] };
+        };
+        const Observer = window.ResizeObserver;
+        window.ResizeObserver = class extends Observer {
+          constructor(callback) {
+            super((entries, observer) => callback(entries.map(enlarge), observer));
+          }
+        };
+      })();`;
+
+const pspPlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PSP_CANVAS_SIZE}</script>${
+      headless
+        ? ""
+        : `
+    <script>${createPspMemoryStickScript()}</script>`
+    }`;
+
+/**
  * Limit EmulatorJS to shipped cores, because saving another core stops the game from starting. Its constructor can
  * already download a core, so the loader imports a wrapper that patches the class first.
  *
@@ -1667,12 +1704,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       core === "3ds" ? n3dsPlayerScripts(options) : ""
-    }${
-      core === "psp" && !options.headless
-        ? `
-    <script>${createPspMemoryStickScript()}</script>`
-        : ""
-    }${
+    }${core === "psp" ? pspPlayerScripts(options) : ""}${
       options.headless
         ? ""
         : `
