@@ -19,8 +19,8 @@ PS2 emulation runs locally on your device in Beta using a bundled open-source BI
 
 ## What do you need?
 
-- Your own PlayStation 2 disc dump as `.iso`, a `.cue` sheet with its `.bin` tracks, or `.chd`. A `.zip` or `.7z` archive containing the disc works too.
-- A current desktop or mobile browser with WebGL 2 enabled.
+- Your own PlayStation 2 disc dump as `.iso`, a `.cue` sheet with its `.bin` tracks, `.chd`, `.cso`, or `.zso`. A `.zip` or `.7z` archive containing the disc works too.
+- A current desktop or mobile browser with WebGL 2 and threaded WebAssembly (`SharedArrayBuffer`) enabled.
 - Enough free memory and browser storage for a multi-gigabyte disc image.
 
 You do not need a PlayStation 2 BIOS file. ROM Weaver bundles [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS) from its own origin.

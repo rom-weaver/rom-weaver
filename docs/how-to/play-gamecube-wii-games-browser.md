@@ -20,10 +20,10 @@ Discs stream locally on demand with bundled Dolphin system files, so you do not 
 ## What do you need?
 
 - Your own GameCube dump as `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, or `.ciso`, or a standalone `.dol` executable.
-- Or your own Wii dump as `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`, or a single `.wbfs` file. A `.zip` or `.7z` holding the disc works too.
+- Or your own Wii dump as `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, or `.ciso`. A `.zip` or `.7z` holding the disc works too.
 - A current browser with WebGL 2 and threaded WebAssembly (`SharedArrayBuffer`) enabled.
 
-If your Wii game is split into `.wbfs`, `.wbf1`, `.wbf2`, ... parts, join them into one `.iso` first with [Convert WBFS to ISO](convert-wbfs-to-iso-browser.md). You do not need extra Dolphin system files; ROM Weaver serves `dolphin-sys.zip` from its own origin.
+The Emulator does not load `.wbfs` files directly. Convert a single `.wbfs` or split `.wbfs`/`.wbf1` set to `.iso` first with [Convert WBFS to ISO](convert-wbfs-to-iso-browser.md), or compress to `.rvz` with [ISO to RVZ](convert-to-rvz-browser.md). You do not need extra Dolphin system files; ROM Weaver serves `dolphin-sys.zip` from its own origin.
 
 ## Start a GameCube or Wii game
 
@@ -58,7 +58,7 @@ Connect a gamepad or open **Menu** → **Controls** to customize button bindings
 GameCube and Wii handle saves differently in the browser:
 
 - **GameCube saves:** Stored in the player's own per-region memory card folder. ISO, GCM, RVZ, WIA, GCZ, and CISO copies of the same disc share one save ID, so compressing or extracting a disc keeps your progress.
-- **Load a GameCube save:** Drop a `.gci`, `.gcs`, MaxDrive `.sav`, or raw `.raw` or `.gcp` card onto the Emulator with or before your disc. If the player's card already holds a save with the same name, the dropped file plays as a preview without replacing your stored save.
+- **Load a GameCube save:** Drop a `.gci`, `.gcs`, MaxDrive `.sav`, `.gcp`, or a Dolphin raw card named `MemoryCardA*.raw` or `MemoryCardB*.raw` (such as `MemoryCardA.USA.raw`; other `.raw` names are treated as disc tracks) onto the Emulator with or before your disc. If the player's card already holds a save with the same name, the dropped file plays as a preview without replacing your stored save.
 - **Sync and states:** Local-folder sync writes a GameCube game's memory card as `<game>.srm`, and **Stop** compresses the large save state automatically so you can **Resume**.
 - **Wii saves:** Wii stores each save as a folder in console storage, so Wii saves cannot be loaded or imported.
 
@@ -70,7 +70,7 @@ See [Save, load, and back up emulator saves](emulator-saves-browser.md) for back
 | --- | --- |
 | A message mentioning **requires SharedArrayBuffer and cross-origin isolation** | Open ROM Weaver in a current browser that supports cross-origin isolation. If self-hosting, send the COOP and COEP headers listed in [Self-hosting](../hosting/self-hosting.md). |
 | **WebGL 2 is required** | Enable hardware acceleration in your browser settings, or switch to a browser with WebGL 2 support. |
-| Your Wii game is split into `.wbfs` and `.wbf1` parts | Join split parts into an `.iso` first with [Convert WBFS to ISO](convert-wbfs-to-iso-browser.md), or compress to `.rvz` with [ISO to RVZ](convert-to-rvz-browser.md). |
+| Your Wii game is in `.wbfs` format (single or split `.wbf1` parts) | The Emulator refuses `.wbfs` files directly. Convert to `.iso` first with [Convert WBFS to ISO](convert-wbfs-to-iso-browser.md), or compress to `.rvz` with [ISO to RVZ](convert-to-rvz-browser.md). |
 | A dropped GameCube save plays as a preview | The player's memory card already holds a save with the same name, so your stored save is protected from being overwritten. |
 | A Wii save will not load or import | Wii saves cannot be loaded or imported in the browser Emulator. |
 | A commercial game stays black or crashes | Not every commercial GameCube or Wii title runs in the WebAssembly Dolphin build yet. Select **Copy details** on the error screen if you report the issue. |
