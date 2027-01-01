@@ -2,6 +2,7 @@
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEmulatorDocument } from "../../src/public/react/components/emulator-document.ts";
+import { createStartupWatchScript } from "../../src/public/react/components/emulator-startup-watch.ts";
 import { createPlayerStatusScript } from "../../src/public/react/components/emulator-player-status-script.ts";
 
 type Listener = (event?: unknown) => void;
@@ -215,6 +216,13 @@ describe("a game that stops working", () => {
     expect(frame.kinds().at(-1)).toBe("player-crashed");
   });
 
+  it("is reported when the game stops after an error that the core can survive", () => {
+    const frame = startedGame("3ds");
+    (frame.window.__romWeaverCheckCrash as () => void)();
+    vi.advanceTimersByTime(10_000);
+    expect(frame.kinds().at(-1)).toBe("player-crashed");
+  });
+
   it("is not reported while the game goes on, or before it has started", () => {
     const early = createFrame();
     early.attach();
@@ -243,6 +251,21 @@ describe("a game that stops working", () => {
     vi.advanceTimersByTime(5000);
     expect(frame.kinds().at(-1)).toBe("player-crashed");
   });
+});
+
+it("stops the startup watch once the player has ended", () => {
+  const frame = createFrame();
+  frame.attach();
+  runInNewContext(createStartupWatchScript("game"), {
+    clearInterval,
+    document: { hidden: false, querySelector: () => ({ textContent: "Loading" }) },
+    setInterval,
+    window: frame.window,
+  });
+  vi.advanceTimersByTime(2000);
+  frame.emulator.startGameError("Failed to start game");
+  vi.advanceTimersByTime(200_000);
+  expect(frame.kinds().filter((kind) => kind !== "player-progress")).toEqual(["player-failed"]);
 });
 
 it("is left out of the boot check, which reads EmulatorJS's own state", () => {

@@ -17,6 +17,7 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
@@ -397,21 +398,6 @@ const createPrepareEmulatorJs = (colorInk: string) => `
         }
       })();`;
 
-/**
- * Run `body` each time the player is set on `window.EJS_emulator`, with the player in `value`. Hooks that earlier
- * scripts installed run first.
- */
-const createEmulatorHook = (body: string) => `let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-${body}          },
-        });`;
-
 /** Like [createEmulatorHook], but `body` runs only for a player with `downloadFile`, which it gets as `download`. */
 const createDownloadFileHook = (body: string) =>
   createEmulatorHook(`            const download = value && value.downloadFile;
@@ -566,7 +552,9 @@ const gameFileScript = (gameName: string, core: string) =>
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
-        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Azahar was unable to locate a 3DS system archive.*|Fatal Error encountered.*|Failed to set HW renderer.*)/;
+        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Failed to set HW renderer.*)/;
+        // The core goes on after these, unless the game's frames stop too.
+        const survivable = /Azahar was unable to locate a 3DS system archive|Fatal Error encountered/;
         const noise = /Could not get screen dimensions/;
         const log = console.log;
         console.log = function () {
@@ -577,6 +565,7 @@ const createReportCoreErrors = (gameId: string) => `
               window.parent.console.debug(line);
             } catch {}
           }
+          if (survivable.test(line) && window.__romWeaverCheckCrash) window.__romWeaverCheckCrash();
           const found = !window.__romWeaverCoreError && line.match(failure);
           if (found) {
             window.__romWeaverCoreError = found[1].trim();

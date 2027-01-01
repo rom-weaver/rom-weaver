@@ -510,7 +510,7 @@ const EmulatorPlayerBar = ({
   }, [localizer, recording, showToast]);
 
   useFullscreenIdle({
-    active: fullscreen && !(menuOpen || dead || stopped || player?.paused),
+    active: fullscreen && ![menuOpen, dead, stopped, player?.paused].some(Boolean),
     frameRef,
     saveId,
     shellRef,

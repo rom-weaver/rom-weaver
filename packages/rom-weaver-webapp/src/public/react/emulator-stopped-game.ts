@@ -23,6 +23,8 @@ type TakenState = {
 /** What the page calls inside the player's frame. */
 type PlayerWindow = Window & {
   __romWeaverGameStarted?: boolean;
+  /** The kind of message that the player ended with. */
+  __romWeaverPlayerEnd?: string;
   __romWeaverTakeStopState?: () => TakenState | null;
   /** For a state too large to keep as it is. Only Stop asks for one. */
   __romWeaverPackStopState?: () => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
@@ -52,6 +54,8 @@ type StoppedGame = StopOutcome & { entryId: string; revision: number };
 const playerWindow = (frame: HTMLIFrameElement | null) => (frame?.contentWindow ?? null) as PlayerWindow | null;
 
 const hasStartedGame = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverGameStarted === true;
+
+const hasCrashed = (frame: HTMLIFrameElement | null) => playerWindow(frame)?.__romWeaverPlayerEnd === "player-crashed";
 
 /** The running game's state. It is null when the player can't give one now, undefined when taking it failed. */
 const takePlayerState = (frame: HTMLIFrameElement | null) => {
@@ -318,11 +322,19 @@ const useStoppedGame = ({
     setStopped(left);
     return onStopped();
   };
+  /** Unloads a crashed game. It ran on from the stopped view that was left, and can have saved since. */
+  const closeCrashed = async (frame: HTMLIFrameElement | null) => {
+    leftRef.current = undefined;
+    if (storageEnabled && stopKey) await retireStoredPlace(stopKey, Date.now());
+    // Another game can have replaced this one meanwhile.
+    if (frameRef.current === frame) onUnload();
+  };
   /** Stores a running game's place and save, then removes its player. Any other game is unloaded. */
   const stop = async () => {
     const frame = frameRef.current;
     const game = entryId && saveId && stopKey ? { entryId, saveId, stopKey } : undefined;
     const isRunning = !(busy || shown) && hasStartedGame(frame);
+    if (hasCrashed(frame)) return closeCrashed(frame);
     if (!(isRunning && frame && game)) return stopIdle();
     if (stoppingRef.current === frame) return undefined;
     stoppingRef.current = frame;

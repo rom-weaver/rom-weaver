@@ -1512,7 +1512,7 @@ const EmulatorTestView = ({
     const frame = iframeRef.current?.contentWindow as (Window & { __romWeaverGameStarted?: boolean }) | null;
     return { started: frame?.__romWeaverGameStarted === true, startReady: Boolean(getAgentStartButton()) };
   };
-  const playerEnd = describeGameEnd(localizer, playerStatus, currentGame, currentCore);
+  const playerEnd = describeGameEnd(localizer, playerStatus, { core: currentCore, game: currentGame });
   useAgentWorkflow("test", {
     getState: () => ({
       source: describeAgentSource(currentGame?.blob),

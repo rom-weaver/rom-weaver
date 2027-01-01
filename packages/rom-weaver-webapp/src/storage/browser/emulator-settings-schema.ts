@@ -120,6 +120,10 @@ const EMULATOR_SYSTEMS: readonly EmulatorSystemInfo[] = [
   { controlScheme: "ws", core: "ws", label: "WonderSwan", system: "ws" },
 ];
 
+/** The label of `system`, or the core's name for a system that the settings do not list. */
+const emulatorSystemLabel = (system: PadSystem, core: string) =>
+  EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.label ?? core.toUpperCase();
+
 const EMULATOR_REAL_SYSTEMS: ReadonlySet<PadSystem> = new Set(EMULATOR_SYSTEMS.map((entry) => entry.system));
 
 /** The cores that `vendor/emulatorjs.lock.json` pins. */
@@ -1147,6 +1151,7 @@ export {
   EMULATOR_SLOT_SIZES,
   EMULATOR_SM_RATIOS,
   EMULATOR_SYSTEMS,
+  emulatorSystemLabel,
   EMULATOR_UI_OPTION_KEYS,
   EMULATOR_VIDEO_ROTATIONS,
   emulatorSettingsScopeFor,

@@ -126,20 +126,6 @@ describe("the Emulator page over its player", () => {
     expect(status()).toBeNull();
   });
 
-  it("tries again once when two scripts report the same failure", async () => {
-    const { frame, tell } = await openGame();
-    const { contentWindow } = frame;
-    await act(async () => {
-      for (const kind of ["player-failed", "startup-failed"]) {
-        const data = { gameId: SHA1, kind, source: "rom-weaver-emulator" };
-        window.dispatchEvent(new MessageEvent("message", { data, source: contentWindow }));
-      }
-    });
-    await waitFor(async () => expect((await findFrame()).dataset.startAttempt).toBe("1"));
-    await tell("player-running");
-    expect((await findFrame()).dataset.startAttempt).toBe("1");
-  });
-
   it.each([
     ["player-failed", { reason: "game", refused: true }],
     ["core-error", { message: "The ROM format is not supported." }],

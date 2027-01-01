@@ -1,3 +1,5 @@
+import { createEmulatorHook } from "./emulator-hook-script.ts";
+
 /** Checks of a game that may have been refused, `REFUSED_CHECK_MS` apart. */
 const REFUSED_CHECKS = 3;
 const REFUSED_CHECK_MS = 100;
@@ -43,6 +45,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
           ended = true;
           // Stop MUST NOT ask a dead player for its place.
           window.__romWeaverGameStarted = false;
+          window.__romWeaverPlayerEnd = kind;
           report(kind, details);
         };
         let lastProgress = "";
@@ -137,6 +140,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
             if (!advances) end("player-crashed");
           }, ${CRASH_TICK_MS});
         };
+        window.__romWeaverCheckCrash = checkCrash;
         window.addEventListener("error", checkCrash);
         window.addEventListener("unhandledrejection", checkCrash);
         // The event does not bubble. The core cannot bring back a lost picture.
@@ -149,14 +153,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
             if (typeof onAbort === "function") onAbort.apply(this, arguments);
           };
         };
-        let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
-        Object.defineProperty(window, "EJS_emulator", {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
+        ${createEmulatorHook(`
             if (!value || typeof value.on !== "function" || !value.frontend) return;
             watchLoadingText(value.frontend);
             watchStartErrors(value);
@@ -170,8 +167,7 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
               watchAbort(value.Module);
               setTimeout(() => settleStart(value.gameManager, ${REFUSED_CHECKS}), 0);
             });
-          },
-        });
+        `)}
         progress("start");
       })();`;
 

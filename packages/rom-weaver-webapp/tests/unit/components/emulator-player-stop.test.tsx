@@ -297,6 +297,20 @@ describe("Stop", () => {
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
   });
 
+  it("closes a crashed game that was resumed, and marks the place it left as older than its save", async () => {
+    await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    openView();
+    fireEvent.click(await findResume());
+    const { frame } = await play();
+    Object.assign(frame.contentWindow as Window, {
+      __romWeaverGameStarted: false,
+      __romWeaverPlayerEnd: "player-crashed",
+    });
+    pressStop();
+    await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+  });
+
   it("keeps the game running when its in-game save cannot be stored, until Stop is pressed again", async () => {
     openView();
     const { frame, player } = await play();

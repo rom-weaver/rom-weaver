@@ -1,7 +1,7 @@
 import { Play, RotateCcw, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { EMULATOR_SYSTEMS } from "../../storage/browser/emulator-settings-schema.ts";
+import { emulatorSystemLabel } from "../../storage/browser/emulator-settings-schema.ts";
 import { CopyDetailsButton } from "./components/ds/copy-details-button.tsx";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress } from "./components/ds/feedback.tsx";
@@ -17,9 +17,7 @@ const SHORT_SYSTEM_NAMES: Readonly<Record<string, string>> = { nes: "NES", snes:
 
 const systemName = (core: string, wii: boolean) => {
   const system = padSystem(core, wii);
-  return (
-    SHORT_SYSTEM_NAMES[system] ?? EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.label ?? core.toUpperCase()
-  );
+  return SHORT_SYSTEM_NAMES[system] ?? emulatorSystemLabel(system, core);
 };
 
 type StatusGame = { core: string; fileName: string; wii: boolean };
@@ -58,8 +56,7 @@ const describePlayerEnd = (localizer: Localizer, status: PlayerStatus | undefine
 const describeGameEnd = (
   localizer: Localizer,
   status: PlayerStatus | undefined,
-  game: EmulatorSessionEntry | null | undefined,
-  core: string | null | undefined,
+  { core, game }: { core: string | null | undefined; game: EmulatorSessionEntry | null | undefined },
 ) =>
   game && core
     ? describePlayerEnd(localizer, status, { core, fileName: game.fileName, wii: isWiiPlatform(game.platform) })
