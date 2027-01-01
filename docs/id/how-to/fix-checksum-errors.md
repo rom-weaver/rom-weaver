@@ -2,7 +2,7 @@
 
 Perbaiki galat ketidakcocokan checksum saat ROM Anda bukan versi persis yang diharapkan patch, misalnya salah revisi atau memiliki header tambahan.
 
-Contohnya adalah versi v1.0 alih-alih v1.1 (seperti Pokémon FireRed) atau berkas dengan header copier tambahan (512 bita yang ditambahkan oleh dumper kartrid lama), yang memicu `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta), atau **Patch ini membutuhkan ROM yang berbeda** di rom-weaver. Temukan penyebabnya, lalu pilih ROM yang tepat; **Tambal saja** hanya melewati pemeriksaan tanpa memperbaiki ROM.
+Contohnya adalah versi v1.0 alih-alih v1.1 (seperti Pokémon FireRed) atau berkas dengan header copier tambahan (512 bita yang ditambahkan oleh dumper kartrid lama), yang memicu `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta), atau **Patch ini membutuhkan ROM yang berbeda** di ROM Weaver. Temukan penyebabnya, lalu pilih ROM yang tepat; **Tambal saja** hanya melewati pemeriksaan tanpa memperbaiki ROM.
 
 <!-- START doctoc -->
 ## Table of contents

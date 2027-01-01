@@ -1,4 +1,4 @@
-# Contributing to rom-weaver
+# Contributing to ROM Weaver
 
 Bug reports, documentation fixes, and focused code contributions are welcome. Participation in this project is governed by the [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme).
 
@@ -13,7 +13,7 @@ Bug reports, documentation fixes, and focused code contributions are welcome. Pa
 
 ## Report a problem
 
-Search the [issue tracker](https://github.com/rom-weaver/rom-weaver/issues) before opening a report. Use the bug-report form and include the rom-weaver version, webapp or CLI environment, exact reproduction steps, and relevant diagnostics.
+Search the [issue tracker](https://github.com/rom-weaver/rom-weaver/issues) before opening a report. Use the bug-report form and include the ROM Weaver version, webapp or CLI environment, exact reproduction steps, and relevant diagnostics.
 
 Do not upload copyrighted ROMs or disc images, firmware, encryption keys, or personal files. Prefer a small redistributable test file; otherwise provide file sizes and checksums.
 
@@ -35,7 +35,7 @@ mise run ci
 
 ## Contributor License Agreement
 
-rom-weaver is dual-licensed: everyone receives it under the [GNU Affero General Public License](LICENSE), version 3 or later, and the maintainer also offers first-party code under separate commercial license terms. Keeping that model possible requires a license grant covering every contribution, so all contributions require agreeing to the [Individual Contributor License Agreement version 2.0](CLA.md).
+ROM Weaver is dual-licensed: everyone receives it under the [GNU Affero General Public License](LICENSE), version 3 or later, and the maintainer also offers first-party code under separate commercial license terms. Keeping that model possible requires a license grant covering every contribution, so all contributions require agreeing to the [Individual Contributor License Agreement version 2.0](CLA.md).
 
 On your first pull request the `CLA Signed` check comments with the signing phrase in a copyable block; reply with that phrase in a new comment to sign. Signing covers all of your past and future contributions to every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) that uses this agreement, under that immutable CLA version, and you will never be asked again. Edit a comment or post another to retry the check. You keep the copyright in your work, and it is always also released under the project's open-source license; see the CLA's open-source assurance section.
 

@@ -1,6 +1,6 @@
 # Jogar e testar ROMs no navegador
 
-Jogue ROMs locais e jogos com patch no navegador com o emulador integrado do rom-weaver, sem envios nem conta. Os saves ficam no seu navegador.
+Jogue ROMs locais e jogos com patch no navegador com o emulador integrado do ROM Weaver, sem envios nem conta. Os saves ficam no seu navegador.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -28,7 +28,7 @@ O emulador do navegador roda jogos destes sistemas:
 - Bandai: WonderSwan e WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 e PSP.
 
-Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Converter, aplicar patch ou identificar uma ROM no rom-weaver não significa que o player do navegador a suporte. A [compatibilidade do emulador do navegador](../../reference/formats.md#browser-emulator-support) (em inglês) lista os limites exatos das plataformas e dos núcleos.
+Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Converter, aplicar patch ou identificar uma ROM no ROM Weaver não significa que o player do navegador a suporte. A [compatibilidade do emulador do navegador](../../reference/formats.md#browser-emulator-support) (em inglês) lista os limites exatos das plataformas e dos núcleos.
 
 ## Carregar uma ROM
 
@@ -61,13 +61,13 @@ Um teste de emulador não prova que todas as partes de um patch funcionam. Mante
 
 ## Saves e gravação
 
-O rom-weaver guarda dois tipos de progresso: **save states** (capturas instantâneas do emulador no seu momento exato) e **saves do jogo** (saves feitos dentro do próprio jogo, muitas vezes chamados de SRAM).
+O ROM Weaver guarda dois tipos de progresso: **save states** (capturas instantâneas do emulador no seu momento exato) e **saves do jogo** (saves feitos dentro do próprio jogo, muitas vezes chamados de SRAM).
 
 **Salvar** na barra do player guarda um save state no próximo slot livre. Quando os nove slots estão ocupados, **Salvar** substitui o slot contornado. Selecione **Abrir** para ver os slots como imagens e escolha uma imagem para voltar a ela. **Desfazer** reverte uma gravação, abertura ou exclusão.
 
 Uma mensagem com **Desfazer** fica até você fechá-la, fazer outra coisa que possa ser desfeita ou salvar por cima do slot que ela restaura. **Desfazer** depois de abrir um save state ou reiniciar descarta o progresso feito desde então.
 
-Observação: o rom-weaver 0.30.0 atualizou seus motores de emulador (cores), então save states de uma versão anterior podem não carregar, mas os saves feitos dentro do jogo não são afetados.
+Observação: o ROM Weaver 0.30.0 atualizou seus motores de emulador (cores), então save states de uma versão anterior podem não carregar, mas os saves feitos dentro do jogo não são afetados.
 
 Em **Estados salvos**, você pode selecionar o nome de um slot para substituí-lo, baixá-lo ou excluí-lo. **Salvar aqui depois** define onde a próxima gravação escreve. **Onde você parou** guarda o ponto salvo pelo último **Parar**. **Carregar um arquivo de estado** carrega um estado baixado. Os atalhos do emulador usam os mesmos slots.
 
@@ -85,7 +85,7 @@ Exporte um save antes de limpar os dados do navegador ou mudar para outro navega
 4. Encontre a ROM em **Saves do emulador**.
 5. Selecione **Exportar** e guarde o arquivo ZIP baixado.
 
-Para restaurar o save em um navegador que tenha a mesma ROM, abra **Configurações** → **Saves e armazenamento**, selecione **Importar save**, escolha o ZIP exportado pelo rom-weaver e selecione **Importar**. Confirme que o nome da ROM e o SHA-1 aparecem em **Saves do emulador** e carregue a mesma ROM no emulador. O save do jogo carrega automaticamente; para um save state, selecione **Abrir** na barra do player e depois a imagem do slot.
+Para restaurar o save em um navegador que tenha a mesma ROM, abra **Configurações** → **Saves e armazenamento**, selecione **Importar save**, escolha o ZIP exportado pelo ROM Weaver e selecione **Importar**. Confirme que o nome da ROM e o SHA-1 aparecem em **Saves do emulador** e carregue a mesma ROM no emulador. O save do jogo carrega automaticamente; para um save state, selecione **Abrir** na barra do player e depois a imagem do slot.
 
 Um backup só substitui o save do jogo se contiver um. Se contiver apenas save states, o save do jogo é mantido. Os slots ausentes do backup também permanecem neste dispositivo. Isso vale para cópias em conflito: para cada slot já neste dispositivo, o estado mais recente vence (e se faltar o horário de salvamento em um dos dois, o dispositivo mantém o estado local).
 
@@ -95,7 +95,7 @@ Um backup só substitui o save do jogo se contiver um. Se contiver apenas save s
 
 Selecione **Ampliar** na barra do player para entrar em tela cheia, e **Sair** para sair. Com um mouse, a barra flutua sobre a imagem e se esconde após 3 segundos sem movimento. No iPhone e no iPad, o botão usa um player de toda a viewport; o Safari não oferece tela cheia para esse tipo de conteúdo. Um player estreito mostra menos botões; as outras ações ficam em **Menu**.
 
-Selecione **Escolher outra ROM** para substituir o jogo atual. Selecione **Parar** na barra do player para parar o jogo. O rom-weaver guarda sua posição e o save do jogo e mantém a ROM: selecione **Continuar** para voltar ao mesmo ponto ou **Começar do início** para reiniciar o jogo. Depois de recarregar ou fechar a página, adicione a mesma ROM para ter **Continuar** de novo.
+Selecione **Escolher outra ROM** para substituir o jogo atual. Selecione **Parar** na barra do player para parar o jogo. O ROM Weaver guarda sua posição e o save do jogo e mantém a ROM: selecione **Continuar** para voltar ao mesmo ponto ou **Começar do início** para reiniciar o jogo. Depois de recarregar ou fechar a página, adicione a mesma ROM para ter **Continuar** de novo.
 
 Um jogo pausado com mais de 128 MiB, como uma imagem de disco, fecha quando outra ação começa, por exemplo Aplicar ou Compactar. Ele também fecha se você adicionar mais de 1 GiB de arquivos de uma vez em outra página. Um aviso nas outras páginas alerta enquanto esse jogo está pausado. O save do jogo é mantido, mas o progresso desde o último salvamento se perde; carregue o jogo de novo para continuar.
 

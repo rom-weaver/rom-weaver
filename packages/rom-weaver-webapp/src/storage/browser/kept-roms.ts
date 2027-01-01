@@ -34,7 +34,7 @@ const openDatabase = (): Promise<IDBDatabase> =>
     request.onupgradeneeded = () => request.result.createObjectStore(STORE_NAME);
     request.onblocked = () => {
       blocked = true;
-      reject(new Error("Kept ROM storage is upgrading. Close other rom-weaver tabs and try again."));
+      reject(new Error("Kept ROM storage is upgrading. Close other ROM Weaver tabs and try again."));
     };
     request.onerror = () => reject(request.error || new Error("Kept ROM storage is unavailable."));
     request.onsuccess = () => {

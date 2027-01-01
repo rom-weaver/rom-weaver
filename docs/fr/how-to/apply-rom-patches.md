@@ -52,7 +52,7 @@ Avec IPS, Appliquer peut réussir sans erreur même si la ROM est mauvaise.
 
 Les patchs s'exécutent de haut en bas. Faites glisser la poignée numérotée pour changer l'ordre, et suivez l'ordre indiqué par les auteurs. Mettez les patchs facultatifs sur **On** ou **Off** uniquement dans les combinaisons testées.
 
-Après un changement d'ordre, d'entrée ou d'interrupteur, vérifiez à nouveau **Propriétés**. Les vérifications d'entrée montrent ce qu'un patch attend avant de s'exécuter. Les vérifications de sortie intégrées montrent ce qu'un patch produit seul, pas forcément le résultat final après plusieurs patchs combinés. Choisissez ce que chaque patch modifie dans **S'applique à** : laissez **Automatic** pour que rom-weaver détecte la bonne cible (qui affiche ensuite **Original ROM (detected)** une fois les vérifications terminées), ou choisissez **Original ROM** ou **Previous patch's result**.
+Après un changement d'ordre, d'entrée ou d'interrupteur, vérifiez à nouveau **Propriétés**. Les vérifications d'entrée montrent ce qu'un patch attend avant de s'exécuter. Les vérifications de sortie intégrées montrent ce qu'un patch produit seul, pas forcément le résultat final après plusieurs patchs combinés. Choisissez ce que chaque patch modifie dans **S'applique à** : laissez **Automatic** pour que ROM Weaver détecte la bonne cible (qui affiche ensuite **Original ROM (detected)** une fois les vérifications terminées), ou choisissez **Original ROM** ou **Previous patch's result**.
 
 ## Choisir la sortie
 
@@ -70,7 +70,7 @@ La carte affiche **Ce patch nécessite une autre ROM** et Appliquer est bloqué.
 - un en-tête de copieur en trop ou manquant sur une ROM Super Nintendo ;
 - des patchs dans le mauvais ordre.
 
-La carte indique **Il nécessite** et **Vous avez ajouté**. Choisissez **Choisir une autre ROM** pour la remplacer. **Appliquer quand même** contourne la vérification sans réparer la ROM : le jeu peut ne pas démarrer ou échouer plus tard. L'option **Appliquer uniquement les ROM dont la somme correspond** dans les **Paramètres** est activée par défaut ; si vous la désactivez, rom-weaver applique sans s'arrêter.
+La carte indique **Il nécessite** et **Vous avez ajouté**. Choisissez **Choisir une autre ROM** pour la remplacer. **Appliquer quand même** contourne la vérification sans réparer la ROM : le jeu peut ne pas démarrer ou échouer plus tard. L'option **Appliquer uniquement les ROM dont la somme correspond** dans les **Paramètres** est activée par défaut ; si vous la désactivez, ROM Weaver applique sans s'arrêter.
 
 Si la carte affiche **Patch file is damaged**, téléchargez à nouveau le patch.
 

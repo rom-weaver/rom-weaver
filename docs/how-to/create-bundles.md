@@ -69,7 +69,7 @@ To include a disc ROM inside the weave, add a `.zip` or `.7z` archive containing
 
 Each enabled ROM cheat becomes its own switchable patch at its chosen position, so players can turn cheats on or off individually. Normal patches keep their own names, details, and optional switches.
 
-When a weave includes cheats, rom-weaver runs the earlier enabled patches first so any "compare" cheat codes (codes that check an existing byte before editing it) record the exact byte writes. Checksums verify file contents, so a filename mismatch alone does not block Apply. Download the patched ROM separately if you want a playable ROM right away.
+When a weave includes cheats, ROM Weaver runs the earlier enabled patches first so any "compare" cheat codes (codes that check an existing byte before editing it) record the exact byte writes. Checksums verify file contents, so a filename mismatch alone does not block Apply. Download the patched ROM separately if you want a playable ROM right away.
 
 ## Include an MSU-1 audio pack
 

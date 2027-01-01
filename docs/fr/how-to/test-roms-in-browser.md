@@ -30,7 +30,7 @@ L'émulateur intégré du navigateur lit les jeux de ces systèmes :
 - Bandai : WonderSwan et WonderSwan Color.
 - Sony : PlayStation, PlayStation 2 et PSP.
 
-Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage intégrés (fichiers BIOS) : vous n'avez donc pas besoin d'ajouter les vôtres. Pour Dreamcast ou Sega CD, utilisez un émulateur de cette console. Le fait que rom-weaver convertisse, patche ou identifie une ROM ne signifie pas que le lecteur navigateur la prend en charge. La [prise en charge de l'émulateur navigateur](../../reference/formats.md#browser-emulator-support) liste les limites exactes des plateformes et des cœurs.
+Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage intégrés (fichiers BIOS) : vous n'avez donc pas besoin d'ajouter les vôtres. Pour Dreamcast ou Sega CD, utilisez un émulateur de cette console. Le fait que ROM Weaver convertisse, patche ou identifie une ROM ne signifie pas que le lecteur navigateur la prend en charge. La [prise en charge de l'émulateur navigateur](../../reference/formats.md#browser-emulator-support) liste les limites exactes des plateformes et des cœurs.
 
 ## Charger une ROM
 
@@ -61,13 +61,13 @@ Un test d'émulateur ne prouve pas que chaque partie d'un patch fonctionne. Gard
 
 ## Sauvegardes et enregistrement
 
-rom-weaver conserve deux types de progression : les **états de sauvegarde** (instantanés immédiats de l'émulateur à votre moment exact) et les **sauvegardes en jeu** (sauvegardes faites dans le jeu lui-même, souvent appelées SRAM).
+ROM Weaver conserve deux types de progression : les **états de sauvegarde** (instantanés immédiats de l'émulateur à votre moment exact) et les **sauvegardes en jeu** (sauvegardes faites dans le jeu lui-même, souvent appelées SRAM).
 
 **Save** dans la barre du lecteur stocke un état de sauvegarde dans le prochain emplacement libre. Quand les neuf emplacements sont utilisés, **Save** remplace l'emplacement encadré. Sélectionnez **Load** pour voir les emplacements en images et en choisir une pour y revenir. **Undo** annule une sauvegarde, un chargement ou une suppression.
 
 Un message avec **Undo** reste affiché jusqu'à ce que vous le fermiez, fassiez une autre action annulable ou enregistriez par-dessus l'emplacement qu'il restaure. **Undo** après un chargement ou un redémarrage supprime la progression faite depuis.
 
-Remarque : rom-weaver 0.30.0 a mis à jour ses moteurs d'émulation (cœurs) ; les états de sauvegarde d'une version antérieure peuvent donc ne pas se charger, mais les sauvegardes en jeu ne sont pas affectées.
+Remarque : ROM Weaver 0.30.0 a mis à jour ses moteurs d'émulation (cœurs) ; les états de sauvegarde d'une version antérieure peuvent donc ne pas se charger, mais les sauvegardes en jeu ne sont pas affectées.
 
 Dans **Save states**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Save here next** définit où écrira la prochaine sauvegarde. L'entrée **Where you stopped** conserve la position du dernier **Stop**. **Load a state file** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
 
@@ -97,7 +97,7 @@ La sauvegarde importée ne remplace la sauvegarde en jeu que si elle en contient
 
 Sélectionnez **Full** dans la barre du lecteur pour passer en plein écran, et **Exit** pour en sortir. Avec une souris, la barre flotte au-dessus de l'image et se masque après 3 secondes sans mouvement. Sur iPhone et iPad, le bouton utilise un lecteur sur tout l'écran visible ; Safari ne propose pas le plein écran pour ce type de contenu. Un lecteur étroit affiche moins de boutons ; les autres actions sont dans **Menu**.
 
-Sélectionnez **Choisir une autre ROM** pour remplacer le jeu actuel. Sélectionnez **Stop** dans la barre du lecteur pour arrêter le jeu. rom-weaver conserve votre position et la sauvegarde du jeu, et garde la ROM : **Resume** vous ramène au même endroit, **Start from the beginning** relance le jeu. Après avoir rechargé ou fermé la page, ajoutez à nouveau la même ROM pour retrouver **Resume**.
+Sélectionnez **Choisir une autre ROM** pour remplacer le jeu actuel. Sélectionnez **Stop** dans la barre du lecteur pour arrêter le jeu. ROM Weaver conserve votre position et la sauvegarde du jeu, et garde la ROM : **Resume** vous ramène au même endroit, **Start from the beginning** relance le jeu. Après avoir rechargé ou fermé la page, ajoutez à nouveau la même ROM pour retrouver **Resume**.
 
 Un jeu en pause de plus de 128 Mio, comme une image de disque, se ferme lorsqu'une autre action commence, par exemple Appliquer ou Compresser. Il se ferme aussi lorsque vous ajoutez plus de 1 Gio de fichiers d'un coup sur une autre page. Une bannière sur les autres pages prévient tant qu'un tel jeu est en pause. La sauvegarde du jeu est conservée, mais la progression depuis la dernière sauvegarde du jeu est perdue ; rechargez le jeu pour continuer.
 

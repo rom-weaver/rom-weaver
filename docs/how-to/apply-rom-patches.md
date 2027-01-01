@@ -73,7 +73,7 @@ Keep your clean copy. You need it for the next version of the patch.
 
 Patches run top to bottom. Set **Applies to** on each patch to choose what it changes. The first enabled patch always reads the original ROM, so **Simple** view shows the menu from the next patch on:
 
-- Keep **Automatic** so rom-weaver figures out which file each patch expects.
+- Keep **Automatic** so ROM Weaver figures out which file each patch expects.
 - Choose **Original ROM** for the clean source.
 - Choose **Previous patch's result** for the preceding result.
 
@@ -164,7 +164,7 @@ The chosen pack goes with the result to the Emulator; see [Play with an MSU-1 au
 3. Add the `.dcp` as the only patch, with no cheats turned on. Its card targets the whole disc and has no track, header, or checks controls.
 4. [Choose the output and apply](#choose-the-output-and-apply): CHD, ZIP, 7z, or the uncompressed disc.
 
-rom-weaver rebuilds the disc's GD-ROM data track and keeps every other track as it was. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the full disc instead of a single file. For the command-line version, see [Apply a Dreamcast DCP patch](cli-apply.md#apply-a-dreamcast-dcp-patch).
+ROM Weaver rebuilds the disc's GD-ROM data track and keeps every other track as it was. If the card says the DCP must be applied on its own, remove or turn off the other patches and cheats. If it asks for a GD-ROM disc, add the full disc instead of a single file. For the command-line version, see [Apply a Dreamcast DCP patch](cli-apply.md#apply-a-dreamcast-dcp-patch).
 
 <a id="apply-aps-apsgba-rup-and-other-patch-formats"></a>
 

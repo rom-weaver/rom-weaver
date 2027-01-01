@@ -1,6 +1,6 @@
 # BPS-Patch auf eine ROM anwenden
 
-Wende einen BPS-Patch mit der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von rom-weaver auf eine ROM an. Die App prüft, ob deine ROM die erwartete ist. Dateien bleiben auf deinem Gerät.
+Wende einen BPS-Patch mit der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von ROM Weaver auf eine ROM an. Die App prüft, ob deine ROM die erwartete ist. Dateien bleiben auf deinem Gerät.
 
 <!-- START doctoc -->
 ## Table of contents

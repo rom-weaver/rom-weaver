@@ -436,7 +436,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
-msgstr "{name} terenkripsi, dan rom-weaver tidak memiliki kunci konsol. Dekripsi dulu, lalu konversi."
+msgstr "{name} terenkripsi, dan ROM Weaver tidak memiliki kunci konsol. Dekripsi dulu, lalu konversi."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -695,16 +695,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.crcOnly"
-msgstr "ROM dengan CRC32 {crc32}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.flowTestBring"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.weave"
 msgstr ""
 
@@ -720,13 +710,23 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "ROM dengan CRC32 {crc32}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.flowTestBring"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.weaveSavesSkipped"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
-msgstr "Ada pengaturan dengan nilai yang tidak dapat digunakan rom-weaver. Periksa Pengaturan atau tekan Atur ulang."
+msgstr "Ada pengaturan dengan nilai yang tidak dapat digunakan ROM Weaver. Periksa Pengaturan atau tekan Atur ulang."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1136,7 +1136,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.onboardingHelp"
-msgstr "Menambahkan tautan seperti “Patch ROM latihan” di bawah area letak yang kosong. Tautan memulai panduan dengan berkas yang disediakan rom-weaver."
+msgstr "Menambahkan tautan seperti “Patch ROM latihan” di bawah area letak yang kosong. Tautan memulai panduan dengan berkas yang disediakan ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2252,21 +2252,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.checking"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.checks"
-msgstr "Properti"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.checks"
-msgstr "Properti"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checks.title"
-msgstr "Properti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6415,6 +6400,21 @@ msgstr "Lebih dari satu ROM dijatuhkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Ditemukan di {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Patch yang mana?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Berkas yang mana?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Lainnya untuk file ini"
 
@@ -7030,11 +7030,6 @@ msgstr "Satu karakter untuk menggantikan setiap karakter yang ditolak Windows at
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.view.simpleSummary"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsEyebrow"
 msgstr ""
 
@@ -7046,6 +7041,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.codesPlaceholder"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tutorial.view.simpleSummary"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -7145,16 +7145,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.original.tryIt"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.rom.tryIt"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqDiscAnswer"
 msgstr ""
 
@@ -7191,6 +7181,16 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.create.tutorial.original.tryIt"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.rom.tryIt"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8170,6 +8170,21 @@ msgstr "Proyek"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.patch.checks"
+msgstr "Properti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.checks"
+msgstr "Properti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checks.title"
+msgstr "Properti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.protect"
 msgstr ""
 
@@ -9015,23 +9030,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.specialOnly"
-msgstr "Hanya format ROM-specific"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
-msgstr "Format ROM-specific, jika tidak .7z"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.zipSpecial"
-msgstr "Khusus ROM, jika tidak mentah atau .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
-msgstr "rom-weaver tidak dapat membuka jenis berkas ini."
+msgstr "ROM Weaver tidak dapat membuka jenis berkas ini."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9041,7 +9041,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_INPUT"
-msgstr "rom-weaver tidak dapat menggunakan berkas yang Anda tambahkan."
+msgstr "ROM Weaver tidak dapat menggunakan berkas yang Anda tambahkan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9051,7 +9051,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.UNSUPPORTED_FORMAT"
-msgstr "rom-weaver tidak mendukung format berkas ini."
+msgstr "ROM Weaver tidak mendukung format berkas ini."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9071,7 +9071,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.home"
-msgstr "Beranda rom-weaver"
+msgstr "Beranda ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9097,6 +9097,21 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.loadFailed.copy"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.specialOnly"
+msgstr "Hanya format ROM-specific"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
+msgstr "Format ROM-specific, jika tidak .7z"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.zipSpecial"
+msgstr "Khusus ROM, jika tidak mentah atau .zip"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9647,16 +9662,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Pilih berkas yang ingin ditambahkan, lalu pilih Tambahkan berkas."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Pilih patch yang ingin ditambahkan, lalu pilih Tambahkan patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10460,6 +10465,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.failed.game"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.contents"
 msgstr ""
 
@@ -10925,11 +10935,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.failed.game"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.unidentifiedSystem"
 msgstr ""
 
@@ -11156,7 +11161,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
-msgstr "Berkas patch ini rusak atau berformat yang tidak didukung rom-weaver."
+msgstr "Berkas patch ini rusak atau berformat yang tidak didukung ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1,6 +1,6 @@
-# What rom-weaver supports
+# What ROM Weaver supports
 
-rom-weaver works with game files you already have. It can change them, make them smaller, identify them, and test supported games.
+ROM Weaver works with game files you already have. It can change them, make them smaller, identify them, and test supported games.
 
 The browser needs no account or installation. The CLI is the terminal version, useful for scripts and large jobs. Both process files on your device.
 

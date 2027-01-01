@@ -71,7 +71,7 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 
 **Offline active** in **Offline app** confirms caching is complete. It covers the app, built-in identify and cheat databases, every emulator core, and selected **Optional ROM databases**. Keep ROMs and patches on your device; installing the site from a browser menu does not verify these resources on its own.
 
-Before relying on offline use, disconnect, reopen rom-weaver, and run a small local job.
+Before relying on offline use, disconnect, reopen ROM Weaver, and run a small local job.
 
 Shared links that fetch files online still need internet access. Your browser may automatically clear cached files if your device runs low on disk space.
 
@@ -89,7 +89,7 @@ See [Privacy](../legal/privacy.md) for stored data and [Webapp status](../hostin
 
 ## Fix storage, memory, save, and archive errors
 
-Paste an error into **Find** to reach its steps here. Storage is the disk space the browser lets rom-weaver keep between jobs, while memory is what a job uses while it runs. Freeing storage does not fix a memory error.
+Paste an error into **Find** to reach its steps here. Storage is the disk space the browser lets ROM Weaver keep between jobs, while memory is what a job uses while it runs. Freeing storage does not fix a memory error.
 
 ### Browser storage is full
 
@@ -107,14 +107,14 @@ If you saved into a folder, choose one the browser can write to, or download the
 The browser ran out of memory during the job, so it stopped before writing a result.
 
 1. Close other tabs and apps that use a lot of memory.
-2. Reload rom-weaver, then run the job again.
+2. Reload ROM Weaver, then run the job again.
 3. On a phone or tablet, try a computer. Mobile browsers allow a page less memory.
 
 If the error keeps coming back for the same file, use the native [command-line interface (CLI)](../tutorials/cli-first-weave.md), which is not bound by a browser tab's memory limit.
 
 ### A save won't load or doesn't appear
 
-rom-weaver matches each save to the exact game file using its SHA-1 digital fingerprint, not its filename. Renaming a file keeps your save, while patching, trimming, or using a different copy creates a new file that will not see the old save. PlayStation, Saturn, and GameCube discs share a **Save ID** across formats instead.
+ROM Weaver matches each save to the exact game file using its SHA-1 digital fingerprint, not its filename. Renaming a file keeps your save, while patching, trimming, or using a different copy creates a new file that will not see the old save. PlayStation, Saturn, and GameCube discs share a **Save ID** across formats instead.
 
 1. Load the ROM in the Emulator. Open **Properties** on the card above the player. It shows the SHA-1, or the **Save ID** for a disc.
 2. Open **Settings**, then **Saves & storage** (on a phone, **Menu** → **Storage**). Compare that value with each save's ROM fingerprint.
@@ -124,11 +124,11 @@ New saves are not stored while **Store emulator saves on this device** is off. A
 
 ### This archive is damaged or unsupported
 
-The job's error reads "This archive is damaged or unsupported. Choose another archive or extract it on your device first." rom-weaver could not read the archive, so it could not find the ROM or patch inside.
+The job's error reads "This archive is damaged or unsupported. Choose another archive or extract it on your device first." ROM Weaver could not read the archive, so it could not find the ROM or patch inside.
 
 1. Open **Technical details** in the error to see what failed.
 2. Check that the [archive format is supported](../reference/formats.md#container-and-compression-formats).
 3. Download the archive again. An incomplete download can cause this error. If the source lists a checksum, [compare it](checksum-roms-browser.md).
 4. If it still fails, extract the archive on your device and add the file inside.
 
-rom-weaver opens archives inside other archives, up to 8 levels deep. If they are nested deeper, extract the outer archive on your device first, then add the file or inner archive inside.
+ROM Weaver opens archives inside other archives, up to 8 levels deep. If they are nested deeper, extract the outer archive on your device first, then add the file or inner archive inside.

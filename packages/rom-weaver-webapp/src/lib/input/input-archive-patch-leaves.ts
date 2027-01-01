@@ -144,6 +144,7 @@ const buildPatchArchiveLeaf = async (
   cache.set(displayPath, file);
   return {
     candidate: {
+      ...(descriptor.archiveDepth ? { archiveDepth: descriptor.archiveDepth } : {}),
       ...(breadcrumbs.length ? { breadcrumbs } : {}),
       fileName,
       id: makeInputId(sourceIndex, displayPath || fileName, normalizeArchiveEntryName),

@@ -457,7 +457,7 @@ const DOC_SOURCES = Object.freeze([
     audience: "cli",
     file: "how-to/install-cli.md",
     label: "Install the CLI",
-    metaTitle: "Install rom-weaver CLI: npm, Docker, script",
+    metaTitle: "Install ROM Weaver CLI: npm, Docker, script",
     slug: "docs/install",
   }),
   Object.freeze({
@@ -520,12 +520,12 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "reference/cli.md",
     label: "CLI reference",
-    metaTitle: "rom-weaver CLI reference: commands and flags",
+    metaTitle: "ROM Weaver CLI reference: commands and flags",
     slug: "docs/cli",
   }),
   Object.freeze({
     file: "reference/features.md",
-    label: "What rom-weaver supports",
+    label: "What ROM Weaver supports",
     slug: "docs/features",
   }),
   Object.freeze({
@@ -568,7 +568,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "explanation/browser-and-cli.md",
     label: "Browser and CLI",
-    metaTitle: "rom-weaver web app vs command-line tool",
+    metaTitle: "ROM Weaver web app vs command-line tool",
     slug: "docs/browser-and-cli",
   }),
   Object.freeze({
@@ -579,7 +579,7 @@ const DOC_SOURCES = Object.freeze([
   Object.freeze({
     file: "explanation/comparisons.md",
     label: "Comparison with similar tools",
-    metaTitle: "ROM patchers: rom-weaver vs RomPatcher.js",
+    metaTitle: "ROM patchers: ROM Weaver vs RomPatcher.js",
     slug: "docs/comparisons",
   }),
   Object.freeze({

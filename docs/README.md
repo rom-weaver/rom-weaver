@@ -1,4 +1,4 @@
-# rom-weaver documentation
+# ROM Weaver documentation
 
 Patch, convert, identify, cheat, edit saves for, and play the games you already have, in your browser or a terminal. Your files stay on your device.
 
@@ -115,7 +115,7 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
 - [Cheat systems](reference/cheat-database.md)
 - [FAQ](faq.md)
 
-If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it going.
+If ROM Weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it going.
 
 ## Every other page
 
@@ -152,7 +152,7 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 ### Background reading
 
 - [How ROM patching works](explanation/how-patching-works.md): why the exact starting file matters, what a checksum proves, why order matters, and what every term means.
-- [ROM cheats](explanation/rom-cheats.md): why rom-weaver bakes cheats into the ROM instead of running them at emulation time.
+- [ROM cheats](explanation/rom-cheats.md): why ROM Weaver bakes cheats into the ROM instead of running them at emulation time.
 - [Why your files stay on your device](explanation/local-first.md): the benefits and limits of local processing.
 - [BPS vs IPS, UPS, xdelta and PPF](explanation/patch-formats.md): checksum protection, size limits, and suitable uses for BPS, IPS, UPS, xdelta, and PPF.
 - [Choosing a compression format](explanation/compression-formats.md): which format each emulator or console reads, and when trimming beats compressing.
@@ -160,7 +160,7 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [Browser and CLI](explanation/browser-and-cli.md): one engine, two front ends, and how to pick.
 - [Where identify data comes from](explanation/identify-sources.md): Libretro metadata, OpenGood fallback records, and local lookup.
 - [Release provenance](explanation/release-provenance.md): what download verification proves and why the checks are shaped the way they are.
-- [Comparison with RomPatcher.js and similar tools](explanation/comparisons.md): where rom-weaver overlaps with RomPatcher.js, Flips, MultiPatch, xdelta3, chdman, and Dolphin tool. It also covers which one fits your job.
+- [Comparison with RomPatcher.js and similar tools](explanation/comparisons.md): where ROM Weaver overlaps with RomPatcher.js, Flips, MultiPatch, xdelta3, chdman, and Dolphin tool. It also covers which one fits your job.
 
 <a id="develop-and-contribute"></a>
 
@@ -186,7 +186,7 @@ If rom-weaver helps you, [a GitHub star or a coffee](legal/support.md) keeps it 
 - [CHD, RVZ, ZIP, and 7z speed benchmarks](development/performance.md), [browser concurrency](development/browser-concurrency.md), and [Mobile Safari verification](development/mobile-safari-verification.md).
 - [Vendored code](development/vendor-code.md), [trim footer format](development/trim-revert-footer.md), and [screenshots](development/screenshots.md).
 - [CLA](../CLA.md), [code of conduct](../.github/CODE_OF_CONDUCT.md), [security policy](../.github/SECURITY.md), and [commercial licensing](../COMMERCIAL.md).
-- [About](legal/about.md): who makes rom-weaver, its licence, and what it is built on.
+- [About](legal/about.md): who makes ROM Weaver, its licence, and what it is built on.
 - [Support the project](legal/support.md): a GitHub star, a one-time tip, or a monthly sponsorship.
 - [Privacy](legal/privacy.md): browser storage, logs, analytics, and network requests.
 - [Notices](https://rom-weaver.com/docs/notices): licensing and third-party components.

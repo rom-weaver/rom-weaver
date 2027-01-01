@@ -1,6 +1,6 @@
 # Main dan uji ROM: emulator browser
 
-Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator bawaan rom-weaver, tanpa unggahan atau akun. Save tetap di perangkat Anda.
+Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator bawaan ROM Weaver, tanpa unggahan atau akun. Save tetap di perangkat Anda.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -28,7 +28,7 @@ Emulator browser memainkan gim untuk sistem berikut:
 - Bandai: WonderSwan dan WonderSwan Color.
 - Sony: PlayStation, PlayStation 2, dan PSP.
 
-Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonversi, mematch, atau mengenali ROM di rom-weaver tidak berarti pemutar browser mendukungnya. [Dukungan emulator browser](../../reference/formats.md#browser-emulator-support) (bahasa Inggris) mencantumkan setiap konsol, format berkas, dan batasannya.
+Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonversi, mematch, atau mengenali ROM di ROM Weaver tidak berarti pemutar browser mendukungnya. [Dukungan emulator browser](../../reference/formats.md#browser-emulator-support) (bahasa Inggris) mencantumkan setiap konsol, format berkas, dan batasannya.
 
 ## Muat ROM
 
@@ -61,13 +61,13 @@ Uji emulator tidak membuktikan bahwa setiap bagian patch berfungsi. Simpan berka
 
 ## Save dan penyimpanan
 
-rom-weaver menyimpan dua jenis kemajuan: **save state** (potret instan emulator dari momen tepat Anda) dan **save dalam gim** (penyimpanan yang dibuat di dalam gim itu sendiri, sering disebut SRAM).
+ROM Weaver menyimpan dua jenis kemajuan: **save state** (potret instan emulator dari momen tepat Anda) dan **save dalam gim** (penyimpanan yang dibuat di dalam gim itu sendiri, sering disebut SRAM).
 
 **Save** di bilah pemutar menyimpan save state ke slot kosong berikutnya. Saat kesembilan slot terisi, **Save** menggantikan slot yang bergaris tepi. Pilih **Load** untuk melihat slot sebagai gambar dan pilih satu untuk melompat kembali ke sana. **Undo** membatalkan penyimpanan, pemuatan, atau penghapusan.
 
 Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain yang dapat dibatalkan, atau menimpa slot yang dipulihkannya. **Undo** setelah memuat atau memulai ulang membuang kemajuan sejak saat itu.
 
-Catatan: rom-weaver 0.30.0 memperbarui mesin emulator (core)-nya, sehingga save state dari versi sebelumnya mungkin tidak dapat dimuat, meskipun save dalam gim tidak terpengaruh.
+Catatan: ROM Weaver 0.30.0 memperbarui mesin emulator (core)-nya, sehingga save state dari versi sebelumnya mungkin tidak dapat dimuat, meskipun save dalam gim tidak terpengaruh.
 
 Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** membuat **Save** berikutnya menulis di slot kosong itu. **Where you stopped** menyimpan posisi yang disimpan oleh **Stop** terakhir. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.
 
@@ -85,7 +85,7 @@ Ekspor save sebelum menghapus data browser atau berpindah ke browser lain. Save 
 4. Temukan ROM di **Emulator saves**.
 5. Pilih **Export** dan simpan berkas ZIP yang diunduh.
 
-Untuk memulihkan save di browser yang memiliki ROM sama, buka **Pengaturan** → **Saves & storage**, pilih **Import save**, pilih ZIP hasil ekspor rom-weaver, lalu pilih **Import**. Pastikan nama ROM dan SHA-1 muncul di **Emulator saves**, lalu muat ROM yang sama di Emulator. Save dalam gim dimuat otomatis; untuk save state, pilih **Load** di bilah pemutar, lalu gambar slotnya.
+Untuk memulihkan save di browser yang memiliki ROM sama, buka **Pengaturan** → **Saves & storage**, pilih **Import save**, pilih ZIP hasil ekspor ROM Weaver, lalu pilih **Import**. Pastikan nama ROM dan SHA-1 muncul di **Emulator saves**, lalu muat ROM yang sama di Emulator. Save dalam gim dimuat otomatis; untuk save state, pilih **Load** di bilah pemutar, lalu gambar slotnya.
 
 Cadangan mengganti save dalam gim hanya jika berisi save tersebut; jika hanya berisi save state, save dalam gim Anda tetap terjaga, dan slot yang tidak ada di cadangan tetap di perangkat ini. Saat dua save bentrok, salinan yang berkonflik disimpan terpisah dan slot yang lebih baru menang bila waktu penyimpanan tersedia.
 
@@ -95,7 +95,7 @@ Cadangan mengganti save dalam gim hanya jika berisi save tersebut; jika hanya be
 
 Pilih **Full** di bilah pemutar untuk masuk layar penuh, dan **Exit** untuk keluar. Dengan mouse, bilahnya melayang di atas gambar dan tersembunyi setelah 3 detik tanpa gerakan. Di iPhone dan iPad, tombol itu memakai pemutar selayar jendela karena Safari tidak menawarkan layar penuh untuk konten jenis ini. Pemutar sempit menampilkan lebih sedikit tombol; aksi lain ada di **Menu**.
 
-Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. rom-weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi.
+Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi.
 
 Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, tetapi kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
 

@@ -66,7 +66,7 @@ export function installWebMcp(actions?: WorkflowActions) {
   const tools: Tool[] = [
     {
       name: "search_site",
-      description: "Search rom-weaver workflow and documentation titles. Returns matching page URLs and descriptions.",
+      description: "Search ROM Weaver workflow and documentation titles. Returns matching page URLs and descriptions.",
       inputSchema: {
         type: "object",
         properties: { query: { type: "string", maxLength: 500 } },
@@ -84,7 +84,7 @@ export function installWebMcp(actions?: WorkflowActions) {
     {
       name: "navigate_site",
       description:
-        "Open a rom-weaver workflow or documentation page by slug. Uses the site's normal navigation and preserves local files.",
+        "Open a ROM Weaver workflow or documentation page by slug. Uses the site's normal navigation and preserves local files.",
       inputSchema: {
         type: "object",
         properties: { slug: { type: "string", enum: routes.map((route) => route.slug) } },
@@ -109,7 +109,7 @@ export function installWebMcp(actions?: WorkflowActions) {
     },
     {
       name: "get_supported_formats",
-      description: "Retrieve rom-weaver's supported format metadata for patches, archives, and ROM containers.",
+      description: "Retrieve ROM Weaver's supported format metadata for patches, archives, and ROM containers.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       execute: () => ROM_WEAVER_FORMAT_METADATA,
     },

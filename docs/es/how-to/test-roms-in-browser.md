@@ -1,6 +1,6 @@
 # Jugar y probar ROMs en el navegador
 
-Juega ROMs locales y juegos parcheados en el navegador con el emulador integrado de rom-weaver, sin subidas ni cuenta. Las partidas se quedan en tu dispositivo.
+Juega ROMs locales y juegos parcheados en el navegador con el emulador integrado de ROM Weaver, sin subidas ni cuenta. Las partidas se quedan en tu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -28,7 +28,7 @@ El emulador del navegador reproduce juegos de estos sistemas:
 - Bandai: WonderSwan y WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 y PSP.
 
-Para GameCube puedes añadir una imagen de disco o un programa independiente de GameCube (archivo `.dol`). Para PlayStation 2 y Saturn no necesitas añadir tu propio firmware de arranque de consola (archivo BIOS): ya vienen incluidos. Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que rom-weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
+Para GameCube puedes añadir una imagen de disco o un programa independiente de GameCube (archivo `.dol`). Para PlayStation 2 y Saturn no necesitas añadir tu propio firmware de arranque de consola (archivo BIOS): ya vienen incluidos. Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que ROM Weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
 
 ## Cargar una ROM
 
@@ -61,13 +61,13 @@ Una prueba de emulador no demuestra que todas las partes de un parche funcionen.
 
 ## Partidas y guardado
 
-rom-weaver guarda dos tipos de progreso: **estados guardados** (instantáneas del emulador en el momento exacto) y **partidas guardadas dentro del juego** (las que haces dentro del propio juego, a menudo llamadas SRAM).
+ROM Weaver guarda dos tipos de progreso: **estados guardados** (instantáneas del emulador en el momento exacto) y **partidas guardadas dentro del juego** (las que haces dentro del propio juego, a menudo llamadas SRAM).
 
 **Guardar** en la barra del reproductor guarda un estado en la siguiente ranura libre. Cuando las nueve ranuras están ocupadas, **Guardar** sustituye la ranura resaltada. Selecciona **Cargar** para ver las ranuras como imágenes y elige una para volver a ella. **Deshacer** revierte un guardado, una carga o un borrado.
 
 Un mensaje con **Deshacer** permanece hasta que lo cierras, haces otra cosa que se puede deshacer o guardas encima de la ranura que restaura. **Deshacer** después de una carga o un reinicio descarta el progreso hecho desde entonces.
 
-Nota: rom-weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
+Nota: ROM Weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
 
 En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
 
@@ -87,7 +87,7 @@ Exporta una partida antes de borrar los datos del navegador o cambiar a otro nav
 4. Busca la ROM en **Partidas del emulador**.
 5. Selecciona **Exportar** y conserva el archivo ZIP descargado.
 
-Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de rom-weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura. Para importar un archivo de partida sin comprimir (`.srm`, `.sav` o `.state`), elige el archivo, selecciona **SRAM** o **Estado guardado** e introduce el SHA-1 de la ROM o el ID de guardado del disco copiado del panel superior del reproductor o de **Partidas y almacenamiento** / **Identificar**.
+Para restaurar la partida en un navegador que tenga la misma ROM, abre **Ajustes** → **Partidas y almacenamiento**, selecciona **Importar partida**, elige el ZIP exportado de ROM Weaver y selecciona **Importar**. Confirma que el nombre de la ROM y el SHA-1 aparecen en **Partidas del emulador** y carga la misma ROM en el emulador. La partida del juego se carga automáticamente; para un estado, selecciona **Cargar** en la barra del reproductor y luego la imagen de la ranura. Para importar un archivo de partida sin comprimir (`.srm`, `.sav` o `.state`), elige el archivo, selecciona **SRAM** o **Estado guardado** e introduce el SHA-1 de la ROM o el ID de guardado del disco copiado del panel superior del reproductor o de **Partidas y almacenamiento** / **Identificar**.
 
 La copia de seguridad solo sustituye la partida si contiene una. Las ranuras que no figuran en la copia se conservan en el dispositivo. Esto también se aplica a las copias en conflicto. Además, al importar una copia en conflicto, en cada ranura ocupada se conserva el estado más reciente. Si falta alguna de las dos fechas, se conserva el estado del dispositivo.
 
@@ -97,7 +97,7 @@ La copia de seguridad solo sustituye la partida si contiene una. Las ranuras que
 
 Selecciona **Ampliar** en la barra del reproductor para entrar en pantalla completa, y **Salir** para dejarla. Con un ratón, la barra flota sobre la imagen y se oculta tras 3 segundos sin movimiento. En iPhone e iPad, el botón usa un reproductor de todo el viewport; Safari no ofrece pantalla completa para este contenido. Un reproductor estrecho muestra menos botones; las demás acciones están en **Menú**.
 
-Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. rom-weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**.
+Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. ROM Weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**.
 
 Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando empieza otra acción, por ejemplo Aplicar o Comprimir. También se cierra si añades más de 1 GiB de archivos a la vez en otra página. Un aviso en las otras páginas advierte mientras ese juego está en pausa. La partida del juego se conserva, pero se pierde el progreso desde el último guardado; vuelve a cargar el juego para continuar.
 

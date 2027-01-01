@@ -145,7 +145,7 @@ const watchOtherTabSweep = async (): Promise<void> => {
   reportOtherTabStall(
     new RomWeaverError(
       "STORAGE_UNAVAILABLE",
-      "Another rom-weaver tab has not finished clearing its old files. Close that tab, then try again.",
+      "Another ROM Weaver tab has not finished clearing its old files. Close that tab, then try again.",
     ),
   );
 };

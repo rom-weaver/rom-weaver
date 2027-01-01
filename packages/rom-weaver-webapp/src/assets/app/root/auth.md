@@ -1,8 +1,8 @@
-# rom-weaver auth.md
+# ROM Weaver auth.md
 
 ## Audience and access
 
-This document describes access for agents that use rom-weaver. The webapp and its URL session routes are public. There is no login. Agents and people use the same public routes without an account. ROM processing runs locally in the browser or through the native CLI. There is no server-side ROM processing API.
+This document describes access for agents that use ROM Weaver. The webapp and its URL session routes are public. There is no login. Agents and people use the same public routes without an account. ROM processing runs locally in the browser or through the native CLI. There is no server-side ROM processing API.
 
 ## Registration and provisioning
 
@@ -10,7 +10,7 @@ Agent registration and account provisioning are not required or supported. There
 
 ## Credentials and OAuth
 
-No API key, bearer token, password, or authentication cookie is required. rom-weaver does not issue or accept credentials for its public routes. There is no OAuth authorization server or protected resource metadata. Public access does not issue an anonymous agent credential.
+No API key, bearer token, password, or authentication cookie is required. ROM Weaver does not issue or accept credentials for its public routes. There is no OAuth authorization server or protected resource metadata. Public access does not issue an anonymous agent credential.
 
 ## Integration discovery
 
