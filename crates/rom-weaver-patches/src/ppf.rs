@@ -13,8 +13,6 @@ use rom_weaver_core::{
 };
 
 use crate::checksum_validation_suffix;
-#[cfg(test)]
-use crate::shared::checked::read_u16_le;
 use crate::shared::checked::{bytes_available, read_u32_le};
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
@@ -29,10 +27,6 @@ const PPF_VALIDATION_BLOCK_SIZE: usize = 1024;
 const PPF2_BLOCKCHECK_OFFSET: u64 = 0x9320;
 const PPF3_BIN_BLOCKCHECK_OFFSET: u64 = 0x9320;
 const PPF3_GI_BLOCKCHECK_OFFSET: u64 = 0x80A0;
-#[cfg(test)]
-const FILE_ID_BEGIN_MARKER: &[u8] = b"@BEGIN_FILE_ID.DIZ";
-#[cfg(test)]
-const FILE_ID_END_MARKER: &[u8] = b"@END_FILE_ID.DIZ";
 const FILE_ID_TRAILER_MAGIC: &[u8; 4] = b".DIZ";
 const PPF2_FILE_ID_OVERHEAD: usize = 38;
 const PPF3_FILE_ID_OVERHEAD: usize = 36;
@@ -1282,92 +1276,6 @@ fn detect_file_id_len_from_footer_magic_path(
     Ok(total)
 }
 
-#[cfg(test)]
-fn detect_file_id_len_from_markers(
-    bytes: &[u8],
-    payload_start: usize,
-    kind: FileIdTrailerKind,
-) -> Result<Option<usize>> {
-    let Some(begin_offset) = rfind_subslice(bytes, FILE_ID_BEGIN_MARKER) else {
-        return Ok(None);
-    };
-    if begin_offset < payload_start {
-        return Ok(None);
-    }
-
-    let diz_start = begin_offset
-        .checked_add(FILE_ID_BEGIN_MARKER.len())
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id begin offset overflowed".into()))?;
-    let Some(relative_end_offset) = find_subslice(&bytes[diz_start..], FILE_ID_END_MARKER) else {
-        return Ok(None);
-    };
-    let end_offset = diz_start
-        .checked_add(relative_end_offset)
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id end offset overflowed".into()))?;
-    let trailer_start = end_offset
-        .checked_add(FILE_ID_END_MARKER.len())
-        .ok_or_else(|| {
-            RomWeaverError::Validation("PPF file_id trailer offset overflowed".into())
-        })?;
-    if trailer_start > bytes.len() {
-        return Ok(None);
-    }
-
-    let diz_len = end_offset
-        .checked_sub(diz_start)
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id payload underflowed".into()))?;
-    let trailer = &bytes[trailer_start..];
-
-    let trailer_matches = match trailer.len() {
-        2 => usize::from(read_u16_le(trailer, 0)?) == diz_len,
-        4 => {
-            let u32_len = usize::try_from(read_u32_le(trailer, 0)?).map_err(|_| {
-                RomWeaverError::Validation("PPF file_id length exceeded platform limits".into())
-            })?;
-            let u16_len = usize::from(read_u16_le(trailer, 0)?);
-            if kind == FileIdTrailerKind::V2 {
-                u32_len == diz_len
-            } else {
-                u32_len == diz_len || (u16_len == diz_len && trailer[2] == 0 && trailer[3] == 0)
-            }
-        }
-        _ => false,
-    };
-
-    if !trailer_matches {
-        return Ok(None);
-    }
-
-    Ok(Some(bytes.len() - begin_offset))
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg(test)]
-enum FileIdTrailerKind {
-    V2,
-    V3,
-}
-
-#[cfg(test)]
-fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
-}
-
-#[cfg(test)]
-fn rfind_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(haystack.len());
-    }
-    haystack
-        .windows(needle.len())
-        .rposition(|window| window == needle)
-}
-
 /// PPF2 stores the original's size. ApplyPPF3 offers to continue on a mismatch, so this is a source
 /// check the checksum-validation override skips rather than a structural error.
 fn validate_ppf2_input_len(parsed: &ParsedPpfPatch, input_len: u64) -> Result<()> {
@@ -1441,19 +1349,6 @@ fn apply_records(file: &mut File, records: &[PpfRecord], context: &OperationCont
         file.write_all(&record.data)?;
     }
     Ok(())
-}
-
-#[cfg(test)]
-fn read_u64_le(bytes: &[u8], offset: usize) -> Result<u64> {
-    let end = offset
-        .checked_add(8)
-        .ok_or_else(|| RomWeaverError::Validation("u64 read overflowed".into()))?;
-    let slice = bytes
-        .get(offset..end)
-        .ok_or_else(|| RomWeaverError::Validation("u64 read exceeded patch bounds".into()))?;
-    let mut buf = [0u8; 8];
-    buf.copy_from_slice(slice);
-    Ok(u64::from_le_bytes(buf))
 }
 
 #[cfg(test)]
