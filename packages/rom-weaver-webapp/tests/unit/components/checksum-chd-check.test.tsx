@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import { ChecksumChdCheck, isChdFile } from "../../../src/webapp/components/checksum-chd-check.tsx";
@@ -57,7 +57,8 @@ describe("ChecksumChdCheck", () => {
     const log = recordRunSteps();
     check();
     await screen.findByRole("alert");
-    expect(log.steps).toEqual(["chd check: running", "chd check: failed"]);
+    // The step is logged in an effect, which can run after the alert shows.
+    await waitFor(() => expect(log.steps).toEqual(["chd check: running", "chd check: failed"]));
     log.stop();
   });
 
