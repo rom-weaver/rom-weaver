@@ -58,7 +58,7 @@ To try a sample walkthrough first, follow the [guided Apply cheats tour](https:/
 
 Check the game and revision yourself when the database only matches a title. A title match does not guarantee an exact ROM match.
 
-Unsupported codes show a reason and cannot be selected. If two cheats try to change the same spot in the ROM, rom-weaver reports a conflict; turn one off before applying instead of assuming the last code wins.
+Unsupported codes show a reason and cannot be selected. If two cheats try to change the same spot in the ROM, ROM Weaver reports a conflict; turn one off before applying instead of assuming the last code wins.
 
 Use each card's checkbox to turn a cheat or patch off without removing it. Patch and cheat order both affect the result.
 

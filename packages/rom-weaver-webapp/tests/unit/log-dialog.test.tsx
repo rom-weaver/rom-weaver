@@ -777,7 +777,7 @@ describe("status offline row", () => {
     expect(Number(percent)).toBeGreaterThan(0);
     expect(current?.querySelector(".sw-legend-label")?.textContent).toBe("Saving an offline copy");
     expect(current?.querySelector(".sw-legend-description")?.textContent).toBe(
-      `${percent}% done. You can keep using rom-weaver.`,
+      `${percent}% done. You can keep using ROM Weaver.`,
     );
 
     const details = view.getByRole("button", { name: "Download details" });

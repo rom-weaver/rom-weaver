@@ -1,6 +1,6 @@
 # How to apply an IPS patch to a ROM online
 
-Apply an IPS patch to a ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first.
+Apply an IPS patch to a ROM online with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. An IPS patch cannot tell which ROM it expects, so check the ROM first.
 
 Files stay on your device.
 
@@ -70,7 +70,7 @@ When the author gives no checksum, match the region and revision by their notes.
 
 Some cartridge dumps start with a copier header (an extra 512 bytes added by old backup devices). It shifts every position an IPS patch writes to.
 
-rom-weaver reads the patch for hints about which form it expects. A hint is not proof. Keep the automatic choice in **ROM header** unless the author says otherwise; [Cartridge header differences](fix-checksum-errors.md#cartridge-header-differences) covers the controls.
+ROM Weaver reads the patch for hints about which form it expects. A hint is not proof. Keep the automatic choice in **ROM header** unless the author says otherwise; [Cartridge header differences](fix-checksum-errors.md#cartridge-header-differences) covers the controls.
 
 ## IPS32 and large ROMs
 

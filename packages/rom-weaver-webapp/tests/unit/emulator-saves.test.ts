@@ -727,7 +727,7 @@ describe("emulator saves", () => {
   });
 
   it("rejects malformed save files and deletes a whole game record", async () => {
-    expect(() => parseSerializedEmulatorSave("{}")).toThrow("The selected file is not a rom-weaver EmulatorJS save.");
+    expect(() => parseSerializedEmulatorSave("{}")).toThrow("The selected file is not a ROM Weaver EmulatorJS save.");
 
     await writeEmulatorSave(record);
     await deleteEmulatorSave(record.gameId);
@@ -773,7 +773,7 @@ describe("emulator saves", () => {
     expect(() => parseSerializedEmulatorSave("not json")).toThrow("selected file is not valid JSON");
     expect(() =>
       parseSerializedEmulatorSave(JSON.stringify({ format: "wrong", version: 3, gameId: "id", gameName: "name" })),
-    ).toThrow("not a rom-weaver EmulatorJS save");
+    ).toThrow("not a ROM Weaver EmulatorJS save");
     expect(() =>
       parseSerializedEmulatorSave(
         JSON.stringify({ format: "rom-weaver-emulator-save", version: 3, gameId: "id", gameName: "name" }),

@@ -145,10 +145,10 @@ describe("Masthead", () => {
 
     // The brand and Home row both reach the app's base route.
     // Exactly one labelled, focusable home link; the mark link is a hidden duplicate.
-    const logoHome = getByRole("link", { name: "rom-weaver home" });
+    const logoHome = getByRole("link", { name: "ROM Weaver home" });
     expect(logoHome.getAttribute("href")).toBe("/");
     expect(logoHome.classList.contains("brand-word-link")).toBe(true);
-    expect(getAllByRole("link", { name: "rom-weaver home" })).toHaveLength(1);
+    expect(getAllByRole("link", { name: "ROM Weaver home" })).toHaveLength(1);
     const markLink = container.querySelector(".brand-mark-link") as HTMLAnchorElement;
     expect(markLink.getAttribute("href")).toBe("/");
     expect(markLink.closest("[aria-hidden='true']")).not.toBeNull();

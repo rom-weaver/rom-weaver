@@ -1,6 +1,6 @@
 # Aplicar um patch IPS em uma ROM online
 
-Aplique um patch IPS a uma ROM com o [Aplicar](https://rom-weaver.com/apply-rom-patches) do rom-weaver. Confira a ROM antes. Os arquivos ficam no seu dispositivo.
+Aplique um patch IPS a uma ROM com o [Aplicar](https://rom-weaver.com/apply-rom-patches) do ROM Weaver. Confira a ROM antes. Os arquivos ficam no seu dispositivo.
 
 Como um patch IPS não consegue identificar qual ROM espera, confira se você está usando o arquivo certo primeiro.
 
@@ -54,7 +54,7 @@ Quando o autor não fornece checksum, confira região e revisão pelas notas del
 
 Alguns dumps de cartucho começam com um cabeçalho de copiador (512 bytes extras adicionados por aparelhos antigos de backup). Ele desloca todas as posições em que um patch IPS escreve.
 
-O rom-weaver lê o patch em busca de pistas sobre qual formato ele espera. Uma pista não é uma prova. Mantenha a escolha automática em **Cabeçalho da ROM**, a menos que o autor diga o contrário; [Diferenças de cabeçalho de cartucho](fix-checksum-errors.md#diferen%C3%A7as-de-cabe%C3%A7alho-de-cartucho) cobre os controles.
+O ROM Weaver lê o patch em busca de pistas sobre qual formato ele espera. Uma pista não é uma prova. Mantenha a escolha automática em **Cabeçalho da ROM**, a menos que o autor diga o contrário; [Diferenças de cabeçalho de cartucho](fix-checksum-errors.md#diferen%C3%A7as-de-cabe%C3%A7alho-de-cartucho) cobre os controles.
 
 ## IPS32 e ROMs grandes
 

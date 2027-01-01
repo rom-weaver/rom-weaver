@@ -65,7 +65,7 @@ To put a PlayStation 2 export (such as `.max`, `.cbs`, or `.psu`) onto a memory 
 2. Choose the **System**. For **Genesis, Mega Drive, and 32X**, also choose your ROM under **Genesis, Mega Drive, or 32X ROM (optional)** so the save layout is checked.
 3. Select **Convert**.
 
-You can skip this step for rom-weaver's [Emulator](emulator-saves-browser.md#load-a-save-from-another-emulator), which automatically converts compatible saves when you load them.
+You can skip this step for ROM Weaver's [Emulator](emulator-saves-browser.md#load-a-save-from-another-emulator), which automatically converts compatible saves when you load them.
 
 ## Change a save's size
 

@@ -891,7 +891,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
-msgstr "{name} terenkripsi, dan rom-weaver tidak memiliki kunci konsol. Dekripsi dulu, lalu konversi."
+msgstr "{name} terenkripsi, dan ROM Weaver tidak memiliki kunci konsol. Dekripsi dulu, lalu konversi."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1151,7 +1151,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
-msgstr "Ada pengaturan dengan nilai yang tidak dapat digunakan rom-weaver. Periksa Pengaturan atau tekan Atur ulang."
+msgstr "Ada pengaturan dengan nilai yang tidak dapat digunakan ROM Weaver. Periksa Pengaturan atau tekan Atur ulang."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1546,7 +1546,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.onboardingHelp"
-msgstr "Menambahkan tautan seperti “Patch ROM latihan” di bawah area letak yang kosong. Tautan memulai panduan dengan berkas yang disediakan rom-weaver."
+msgstr "Menambahkan tautan seperti “Patch ROM latihan” di bawah area letak yang kosong. Tautan memulai panduan dengan berkas yang disediakan ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9031,7 +9031,7 @@ msgstr "Khusus ROM, jika tidak mentah atau .zip"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
-msgstr "rom-weaver tidak dapat membuka jenis berkas ini."
+msgstr "ROM Weaver tidak dapat membuka jenis berkas ini."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9041,7 +9041,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_INPUT"
-msgstr "rom-weaver tidak dapat menggunakan berkas yang Anda tambahkan."
+msgstr "ROM Weaver tidak dapat menggunakan berkas yang Anda tambahkan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9051,7 +9051,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.UNSUPPORTED_FORMAT"
-msgstr "rom-weaver tidak mendukung format berkas ini."
+msgstr "ROM Weaver tidak mendukung format berkas ini."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9071,7 +9071,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.home"
-msgstr "Beranda rom-weaver"
+msgstr "Beranda ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11061,7 +11061,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
-msgstr "Berkas patch ini rusak atau berformat yang tidak didukung rom-weaver."
+msgstr "Berkas patch ini rusak atau berformat yang tidak didukung ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

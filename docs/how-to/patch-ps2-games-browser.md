@@ -1,6 +1,6 @@
 # How to patch a PS2 ISO online
 
-Patch a PlayStation 2 (PS2) disc online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a CHD for you and can save the patched disc as CHD again.
+Patch a PlayStation 2 (PS2) disc online with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a CHD for you and can save the patched disc as CHD again.
 
 Files stay on your device, and your original disc is never changed.
 

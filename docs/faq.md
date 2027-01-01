@@ -1,17 +1,17 @@
 # Frequently asked questions
 
-Find rom-weaver guides for ROM patching, checksum errors, supported files, privacy, and offline use.
+Find ROM Weaver guides for ROM patching, checksum errors, supported files, privacy, and offline use.
 
 <!-- START doctoc -->
 ## Table of contents
 
 - [Getting started](#getting-started)
-  - [What can rom-weaver do?](#what-can-rom-weaver-do)
+  - [What can ROM Weaver do?](#what-can-rom-weaver-do)
   - [Can I try it without a game file?](#can-i-try-it-without-a-game-file)
   - [Where is the Save Editor?](#where-is-the-save-editor)
 - [Files and privacy](#files-and-privacy)
   - [Are my ROMs or patches uploaded?](#are-my-roms-or-patches-uploaded)
-  - [Does rom-weaver include games?](#does-rom-weaver-include-games)
+  - [Does ROM Weaver include games?](#does-rom-weaver-include-games)
   - [Will it overwrite my original?](#will-it-overwrite-my-original)
   - [Can I share the result?](#can-i-share-the-result)
 - [Applying a patch](#applying-a-patch)
@@ -55,7 +55,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
   - [How do I fix a storage, memory, save, or archive error?](#how-do-i-fix-a-storage-memory-save-or-archive-error)
 - [CLI and support](#cli-and-support)
   - [Should I use the browser or the CLI?](#should-i-use-the-browser-or-the-cli)
-  - [How does rom-weaver compare with the patcher I already use?](#how-does-rom-weaver-compare-with-the-patcher-i-already-use)
+  - [How does ROM Weaver compare with the patcher I already use?](#how-does-rom-weaver-compare-with-the-patcher-i-already-use)
   - [How do I install the CLI?](#how-do-i-install-the-cli)
   - [Where can I report a bug?](#where-can-i-report-a-bug)
 
@@ -63,7 +63,7 @@ Find rom-weaver guides for ROM patching, checksum errors, supported files, priva
 
 ## Getting started
 
-### What can rom-weaver do?
+### What can ROM Weaver do?
 
 [Every feature in plain words](reference/features.md), or [choose a task](README.md#choose-a-task).
 
@@ -81,9 +81,9 @@ Open [Save Editor](https://rom-weaver.com/rom-save-editor) from the app navigati
 
 ### Are my ROMs or patches uploaded?
 
-No. Your browser does the work, and your files are not sent to a rom-weaver server. [What happens to your files](legal/privacy.md#what-happens-to-your-files) covers storage and downloads.
+No. Your browser does the work, and your files are not sent to a ROM Weaver server. [What happens to your files](legal/privacy.md#what-happens-to-your-files) covers storage and downloads.
 
-### Does rom-weaver include games?
+### Does ROM Weaver include games?
 
 No. You supply your own games. It includes only small homebrew (free, community-made) practice files. See [a patch is not a game](explanation/how-patching-works.md#a-patch-is-not-a-game).
 
@@ -267,7 +267,7 @@ Each error has its own steps:
 
 [Browser and CLI](explanation/browser-and-cli.md) compares them.
 
-### How does rom-weaver compare with the patcher I already use?
+### How does ROM Weaver compare with the patcher I already use?
 
 [Comparison with similar tools](explanation/comparisons.md).
 

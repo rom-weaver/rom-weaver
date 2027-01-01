@@ -1,10 +1,10 @@
 # Self-hosting the webapp
 
-rom-weaver is a static webapp. The browser-facing URL must use HTTPS (except for localhost). A subdomain or subpath works.
+ROM Weaver is a static webapp. The browser-facing URL must use HTTPS (except for localhost). A subdomain or subpath works.
 
 Host it on its own HTTPS subdomain or under a dedicated path such as `https://example.com/rom-weaver/`. A subdomain is the safest choice; a subpath is also supported because the build uses relative asset URLs and registers its service worker with a relative scope.
 
-Do not mount rom-weaver at the root of an origin that also serves other apps. At the root, its service worker can control every path on that origin. Under `/rom-weaver/`, it controls only that path.
+Do not mount ROM Weaver at the root of an origin that also serves other apps. At the root, its service worker can control every path on that origin. Under `/rom-weaver/`, it controls only that path.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -338,7 +338,7 @@ Do not apply the immutable policy to HTML, the manifest, `robots.txt`, `sitemap.
 
 The threaded WASM runtime requires `SharedArrayBuffer` and `crossOriginIsolated`. HTTPS is required outside localhost.
 
-Prefer adding these response headers to every rom-weaver response, scoped only to its subdomain or path:
+Prefer adding these response headers to every ROM Weaver response, scoped only to its subdomain or path:
 
 ```text
 Cross-Origin-Opener-Policy: same-origin
@@ -348,9 +348,9 @@ Cross-Origin-Resource-Policy: same-origin
 
 Do not apply them site-wide unless every application on the origin is expected to use those policies. Under `Cross-Origin-Embedder-Policy: require-corp`, any cross-origin resource loaded by the app must opt in through CORS or a compatible `Cross-Origin-Resource-Policy` header.
 
-These headers can be scoped to the rom-weaver subpath. They do not need to be applied to unrelated applications on the same origin. The Docker image sends them on every response from its container; a reverse proxy or static host must preserve them, or add the same headers to responses under `/rom-weaver/`.
+These headers can be scoped to the ROM Weaver subpath. They do not need to be applied to unrelated applications on the same origin. The Docker image sends them on every response from its container; a reverse proxy or static host must preserve them, or add the same headers to responses under `/rom-weaver/`.
 
-When a static host cannot set these headers, rom-weaver's service worker can add them for responses within its scope. See [Service worker and subpaths](#service-worker-and-subpaths) for the bounded reload and fallback behavior.
+When a static host cannot set these headers, ROM Weaver's service worker can add them for responses within its scope. See [Service worker and subpaths](#service-worker-and-subpaths) for the bounded reload and fallback behavior.
 
 After deployment, open the browser console and check:
 

@@ -16,7 +16,7 @@ Create a patch from a clean ROM and your edited version, or combine ordered patc
 
 <!-- END doctoc -->
 
-**Original** is the clean, untouched game. **Modified** is your finished translation, fix, restoration, or hack. rom-weaver records what changes from Original to Modified, so order matters. Swapping them creates a patch that undoes your work.
+**Original** is the clean, untouched game. **Modified** is your finished translation, fix, restoration, or hack. ROM Weaver records what changes from Original to Modified, so order matters. Swapping them creates a patch that undoes your work.
 
 Never done this before? The [guided Create tour](https://rom-weaver.com/create-rom-patch?guide=create) runs the same workflow on two tiny homebrew ROMs.
 
@@ -46,7 +46,7 @@ Each card shows the file name, size, detected system, and checksums. Open **Prop
   <figcaption>Original is the clean starting file. Modified is the result your patch must rebuild.</figcaption>
 </figure>
 
-If both files are identical, Create warns that the patch would change nothing. Check that you picked the right pair. If rom-weaver asks you to pick a file from an archive, select the game ROM, not a readme, save file, or different disc track.
+If both files are identical, Create warns that the patch would change nothing. Check that you picked the right pair. If ROM Weaver asks you to pick a file from an archive, select the game ROM, not a readme, save file, or different disc track.
 
 ## Create and download the patch
 

@@ -1,6 +1,6 @@
 # Aplicar parche xdelta a ROM o disco
 
-Aplica un parche xdelta a una ROM o un disco con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de rom-weaver. No necesitas instalar xdelta. Los archivos se quedan en tu dispositivo.
+Aplica un parche xdelta a una ROM o un disco con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de ROM Weaver. No necesitas instalar xdelta. Los archivos se quedan en tu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents

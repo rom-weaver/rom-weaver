@@ -1,6 +1,6 @@
 # Privacy
 
-Your files stay on your device. rom-weaver does the work in your browser instead of uploading anything to a server.
+Your files stay on your device. ROM Weaver does the work in your browser instead of uploading anything to a server.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -19,7 +19,7 @@ Your files stay on your device. rom-weaver does the work in your browser instead
 
 When you pick a file in any workflow, code inside your browser reads it. That includes Apply, Create, Weave, Identify, Trim, Compress, Extract, and the Emulator. The patching engine runs there too, as WebAssembly in background workers. Nothing about that requires a server.
 
-There is no account to make, and your ROMs, disc images, patches, archives, and results are not sent to a rom-weaver server. The command-line tool is the same story: it reads and writes the paths you give it on your own computer.
+There is no account to make, and your ROMs, disc images, patches, archives, and results are not sent to a ROM Weaver server. The command-line tool is the same story: it reads and writes the paths you give it on your own computer.
 
 Files stay in browser memory or browser storage while you work, and are gone once you download the result and the workflow releases them, or your browser clears its own storage, or you clear it yourself.
 
@@ -42,7 +42,7 @@ Enabling ROM keeping requests persistent browser storage for saves and ROMs. The
 
 Saves can be backed up individually or together using **Export all saves**. Browser storage is not a backup. Safari may remove script-writable data after seven days of Safari use without interaction with this site. Home-screen web apps are exempt from that inactivity limit; see [WebKit's storage policy](https://webkit.org/tracking-prevention/#intelligent-tracking-prevention-itp).
 
-All of it belongs to the rom-weaver site in your browser and is under your browser's control. The app sets no advertising or tracking cookies.
+All of it belongs to the ROM Weaver site in your browser and is under your browser's control. The app sets no advertising or tracking cookies.
 
 ## What the app downloads
 
@@ -84,7 +84,7 @@ Links to GitHub, Ko-fi, package registries, and anywhere else are just links. No
 
 ## How to clear everything
 
-Use your browser's site-data controls to look at or delete rom-weaver's local storage, cache, service worker, and private file storage. Clearing site data is the thorough option and removes everything listed above.
+Use your browser's site-data controls to look at or delete ROM Weaver's local storage, cache, service worker, and private file storage. Clearing site data is the thorough option and removes everything listed above.
 
 The app's own Reset button is not that. It clears the current workflow and its temporary working files. Saved preferences, emulator saves, kept ROMs, and offline caches stay intact.
 
@@ -92,7 +92,7 @@ If you would rather run the tool directly on your computer without a website or 
 
 ## Questions and changes
 
-This page describes the rom-weaver webapp as it is now. If how files are handled, what the browser stores, or what the app talks to ever changes in a way that matters, this page should change in the same release.
+This page describes the ROM Weaver webapp as it is now. If how files are handled, what the browser stores, or what the app talks to ever changes in a way that matters, this page should change in the same release.
 
 Questions and corrections go to the [public issue tracker](https://github.com/rom-weaver/rom-weaver/issues).
 

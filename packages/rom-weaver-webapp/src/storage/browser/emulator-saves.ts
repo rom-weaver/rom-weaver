@@ -246,7 +246,7 @@ const openDatabase = (): Promise<IDBDatabase> => {
     // that connection rather than leaking one per blocked attempt.
     request.onblocked = () => {
       settled = true;
-      reject(new Error("Emulator save storage is upgrading in another tab. Close the other rom-weaver tabs."));
+      reject(new Error("Emulator save storage is upgrading in another tab. Close the other ROM Weaver tabs."));
     };
     request.onerror = () => {
       settled = true;
@@ -1035,7 +1035,7 @@ type EmulatorSaveCopy = {
   previous?: EmulatorSaveRecord;
 };
 
-/** A place stored before a user replaced the in-game save holds older save memory, as after a sync. */
+/** A place stored before the in-game save changed holds older save memory. */
 const stopAfterSaveChange = (previous: EmulatorSaveRecord | undefined, sram: Uint8Array | undefined) => {
   const stop = previous?.stop;
   if (!(stop && sram) || isSameSram(sram, previous.sram)) return stop;
@@ -1665,7 +1665,7 @@ const isConflictExport = (value: Record<string, unknown>) =>
 
 const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   if (!isSaveHeader(value) || typeof value.gameId !== "string" || !value.gameId || typeof value.gameName !== "string") {
-    throw new Error("The selected file is not a rom-weaver EmulatorJS save.");
+    throw new Error("The selected file is not a ROM Weaver EmulatorJS save.");
   }
   const state = value.state === undefined ? undefined : base64ToBytes(value.state, "save-state");
   const sram = value.sram === undefined ? undefined : base64ToBytes(value.sram, "SRAM");
@@ -2488,7 +2488,8 @@ const storePlayerSram = async (message: EmulatorSaveMessage, data: Uint8Array, s
       outcome = target;
       isRefused = target === "refused";
       if (target === "save") {
-        const next = { ...previous, ...(conflictId ? copy : own), gameId: saveId };
+        const stop = stopAfterSaveChange(previous, data);
+        const next = { ...previous, ...(conflictId ? copy : own), gameId: saveId, stop };
         putRecordListing(stores, next, { additions: message.replaced ? replacedSave(previous, next) : [] });
         return;
       }

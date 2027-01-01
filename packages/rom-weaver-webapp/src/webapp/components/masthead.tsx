@@ -778,8 +778,7 @@ const Masthead = ({
                 <span className="brand-copy">
                   <a aria-label={localizer.message("ui.nav.home")} className="brand-word-link" href={homeHref}>
                     <span className="brand-word">
-                      rom<span className="brand-hy">-</span>
-                      <b>weaver</b>
+                      ROM <b>Weaver</b>
                     </span>
                   </a>
                   {previewVersionStatus ? null : buildFacts}

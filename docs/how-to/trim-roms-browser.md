@@ -17,7 +17,7 @@ Use Trim to download the smaller copy, and keep the original for future patches.
 
 ## Open Trim
 
-1. Open [Trim](https://rom-weaver.com/trim-rom), or if you are reading this guide on rom-weaver, select **Choose a ROM to trim** (or drop a ROM onto this page).
+1. Open [Trim](https://rom-weaver.com/trim-rom), or if you are reading this guide on ROM Weaver, select **Choose a ROM to trim** (or drop a ROM onto this page).
 2. Add a Nintendo DS/DSi, Game Boy Advance, Nintendo 3DS, or Xbox XISO ROM, or an archive holding one.
 3. If your archive has more than one game file, pick the one you want.
 4. Wait for reading, checksumming, and identification to finish.

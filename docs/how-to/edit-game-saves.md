@@ -53,7 +53,7 @@ Filtering does not clear changes in hidden fields. Use [Create game saves](creat
 
 ### Other ways to open a save
 
-If you played the game in rom-weaver's Emulator, you do not need to export its save. Under **Emulator saves**, below the drop zone, select the game.
+If you played the game in ROM Weaver's Emulator, you do not need to export its save. Under **Emulator saves**, below the drop zone, select the game.
 
 To pick the game before you add its save:
 

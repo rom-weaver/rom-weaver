@@ -17,7 +17,7 @@ This tool cannot undo other patch formats or restore original files if that undo
 1. Open [PPF Undo](https://rom-weaver.com/ppf-undo).
 2. Add the patched ROM and the original `.ppf` patch. You can add archives containing either or both.
 3. If an archive holds more than one ROM or patch, choose the ones to use. Check the **Patched ROM** and **PPF patch** cards and any warnings about skipped files.
-4. Keep or change the output filename (rom-weaver adds `-restored` so your original stays untouched). Choose its format in **Restore**, and open **Options** to adjust compression.
+4. Keep or change the output filename (ROM Weaver adds `-restored` so your original stays untouched). Choose its format in **Restore**, and open **Options** to adjust compression.
 5. Select **Restore original ROM** and wait for the result.
 6. The restored file downloads when it is ready. If it did not save, select **Download again** (or the download button showing the restored filename).
 

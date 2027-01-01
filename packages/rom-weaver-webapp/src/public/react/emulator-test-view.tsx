@@ -816,7 +816,8 @@ const EmulatorTestView = ({
     };
   }, [currentGame, romSha1, saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
-  const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
+  const stoppedGameRef =
+    useRef<Pick<ReturnType<typeof useStoppedGame>, "onPlayerRemoved" | "takeResumeState">>(undefined);
   // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
   const [isLoadSlow, setLoadSlow] = useState(false);
   const registerPlayerFrame = useCallback(
@@ -847,9 +848,10 @@ const EmulatorTestView = ({
             const isStopSolved = kind === "save-sram" && current?.failedSave === STOP_FAILURE;
             return isSolved || isStopSolved ? null : current;
           }),
-        takeResumeState: () => takeResumeStateRef.current?.(currentGameId ?? undefined),
+        takeResumeState: () => stoppedGameRef.current?.takeResumeState(currentGameId ?? undefined),
       });
       return () => {
+        stoppedGameRef.current?.onPlayerRemoved(frame);
         unregister();
         iframeRef.current = null;
         // A restart or reload of this game replaces the player. The new one takes the same audio.
@@ -1443,7 +1445,7 @@ const EmulatorTestView = ({
   // The player waits for both: the stopped view's lookup and the server's saves.
   const stoppedGame = remoteLaunch.gate(stoppedPlayer);
   const { stop: stopGame } = stoppedGame;
-  takeResumeStateRef.current = stoppedGame.takeResumeState;
+  stoppedGameRef.current = stoppedGame;
 
   const discardPendingSave = async () => {
     try {
@@ -1563,7 +1565,7 @@ const EmulatorTestView = ({
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}
-          loadingBody="rom-weaver is loading a tiny homebrew NES ROM for the practice run."
+          loadingBody="ROM Weaver is loading a tiny homebrew NES ROM for the practice run."
           onClose={closeTestSample}
           ready={sampleTutorialReady}
           steps={getTestSampleTutorialSteps(localizer)}
