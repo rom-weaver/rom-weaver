@@ -6,6 +6,15 @@ import type { ConversionDestination, DropEntry } from "../../src/public/react/dr
 import { DropRouteDialog } from "../../src/webapp/components/drop-route-dialog.tsx";
 import type { WebappView } from "../../src/webapp/webapp-state-types.ts";
 
+/** The menu names that the app passes in, for the tools these tests look up by name. */
+const TOOL_NAMES: Partial<Record<WebappView, string>> = {
+  creator: "Create Patch",
+  patcher: "Apply Patches",
+  test: "ROM Emulator",
+  trim: "Trim ROM",
+  weave: "Weave Patches",
+};
+
 const files = (...names: string[]) => names.map((name) => new File(["x"], name));
 
 const renderDialog = (
@@ -21,7 +30,7 @@ const renderDialog = (
   render(
     <RomWeaverSettingsProvider settings={{ language: "en" }}>
       <DropRouteDialog
-        labelFor={(view) => (view === "trim" ? "Trim ROM" : view)}
+        labelFor={(view) => TOOL_NAMES[view] ?? view}
         onCancel={() => undefined}
         onDeliver={(view, chosen) => delivered.push({ files: chosen.map((file) => file.name), view })}
         request={{ chooseDestination: wrongPage, conversion, entries, files: dropped, from, id: 1, wrongPage }}
@@ -37,7 +46,7 @@ const choices = () => [...document.querySelectorAll(".pick-name")].map((row) => 
 describe("DropRouteDialog", () => {
   it.each([
     ["Apply Patches", "patcher"],
-    ["Emulate", "test"],
+    ["ROM Emulator", "test"],
     ["Weave Patches", "weave"],
   ])("delivers a packaged weave to %s", (label, view) => {
     const delivered = renderDialog("home", files("release.zip"), {
@@ -109,8 +118,8 @@ describe("DropRouteDialog", () => {
   it("re-checks the files a page uses when the visitor switches page", () => {
     const delivered = renderDialog("test", files("game.sfc", "fix.ips", "game.sav"));
     expect(screen.getByRole("button", { name: "Open 2 files in Apply Patches" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: /Stay on Emulate/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Open 2 files in Emulate" }));
+    fireEvent.click(screen.getByRole("button", { name: /Stay on ROM Emulator/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Open 2 files in ROM Emulator" }));
     expect(delivered).toEqual([{ files: ["game.sfc", "game.sav"], view: "test" }]);
   });
 

@@ -1665,11 +1665,6 @@ msgstr "Cheats hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeCheats"
-msgstr "Cheats hinzufügen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.addTitleGame"
 msgstr "Cheats hinzufügen · {title}"
 
@@ -1955,11 +1950,6 @@ msgstr "BPS-Patch anwenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routePatch"
-msgstr "Patch anwenden"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyPpfGuide"
 msgstr "PPF-Patch anwenden"
 
@@ -2042,11 +2032,6 @@ msgstr "Anwenden und das Ergebnis spielen."
 #: src/presentation/localization/messages.ts
 msgid "ui.file.patchTarget"
 msgstr "Patch anwenden auf"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.applyPatchCta"
-msgstr "Patches anwenden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3390,11 +3375,6 @@ msgstr "Vergleiche eine saubere ROM mit deiner bearbeiteten Kopie und lade den U
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeChecksum"
-msgstr "Prüfsummen vergleichen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoVerifyAnswer"
 msgstr "Vergleiche sie mit einer bekannten Prüfsumme, bevor du sie erneut patchst. PPF rückgängig kann keine anderen Patch-Formate rückgängig machen und keine Bytes wiederherstellen, die der Patch nicht gespeichert hat."
 
@@ -3441,11 +3421,6 @@ msgstr "Komprimieren"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
-msgstr "Komprimieren"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goCompress"
 msgstr "Komprimieren"
 
 #. js-lingui-explicit-id
@@ -3612,11 +3587,6 @@ msgstr "Umwandeln"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.runDownload"
 msgstr "Umwandeln und herunterladen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeConvert"
-msgstr "Datei umwandeln"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3920,11 +3890,6 @@ msgstr "Patch erstellen und herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeEdited"
-msgstr "Patch erstellen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCreateCheats"
 msgstr "Einen Patch aus Cheat-Codes erstellen"
 
@@ -3971,11 +3936,6 @@ msgstr "Erstellen erzeugt eine Patch-Datei, die du teilen kannst. Anwenden schre
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.title"
-msgstr "Patch erstellen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeCreate"
 msgstr "Patch erstellen"
 
 #. js-lingui-explicit-id
@@ -4760,11 +4720,6 @@ msgstr "Bearbeite einen Spielstand im Browser und lade ihn mit neu berechneten P
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeSave"
-msgstr "Spielstand bearbeiten"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.editCheatTitle"
 msgstr "Cheat bearbeiten"
 
@@ -4892,11 +4847,6 @@ msgstr "Leer"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "Emulieren"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeTest"
-msgstr "ROM emulieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5177,11 +5127,6 @@ msgstr "Erneut extrahieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody2"
 msgstr "Extrahieren öffnet auch ZIP, 7z und andere Archive sowie Nintendo-3DS-Dateien im Format Z3DS, ZCCI, ZCXI, ZCIA und Z3DSX. Lade eine Datei herunter oder mehrere als ein ZIP."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeExtract"
-msgstr "Dateien extrahieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5782,11 +5727,6 @@ msgstr "Identifizieren"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
 msgstr "Identifizieren"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeUnknown"
-msgstr "ROM identifizieren"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6542,11 +6482,6 @@ msgstr "Patch aus Übungs-ROMs erstellen"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "Aus diesen ROMs einen Patch erstellen?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routePlaylist"
-msgstr "Playlist erstellen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8312,11 +8247,6 @@ msgstr "Läuft mit"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoBody3"
 msgstr "PPF-Patches sind bei PlayStation-Spielen verbreitet. Prüfe die wiederhergestellte Kopie mit einer bekannten Prüfsumme, bevor du sie erneut patchst."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goPpfUndo"
-msgstr "PPF rückgängig"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11535,11 +11465,6 @@ msgstr "Kürzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeTrim"
-msgstr "ROM kürzen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceTrim"
 msgstr "Kürzen"
 
@@ -12047,11 +11972,6 @@ msgstr "Weave-Datei"
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.outputFilename"
 msgstr "Weave-Ausgabename (ohne Erweiterung)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeWeave"
-msgstr "Patches als Weave bündeln"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

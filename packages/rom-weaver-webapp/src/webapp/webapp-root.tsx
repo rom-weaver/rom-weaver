@@ -720,7 +720,7 @@ const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) =>
       key="home"
     >
       <House aria-hidden="true" />
-      {localizer.message("ui.home.applyPatchCta")}
+      {localizer.message("ui.nav.tool.apply")}
     </a>
   );
   const docsLink = (
