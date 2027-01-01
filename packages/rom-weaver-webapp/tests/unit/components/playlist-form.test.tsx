@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { setFileNameSettings } from "../../../src/lib/file-name-rule.ts";
+import { getFileNameSettings, setFileNameSettings } from "../../../src/lib/file-name-rule.ts";
 import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playlist-api.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -141,6 +141,11 @@ const saveZip = async (create: HTMLElement) => {
   await screen.findByText("Downloaded Game.zip");
 };
 
+/** Plans every playlist under the name `gameName` gives at that moment. */
+const planAs = (gameName: () => string) => {
+  vi.mocked(planBrowserPlaylist).mockImplementation(async () => ({ ...PLAN, file_name: `${gameName()}.m3u` }) as never);
+};
+
 describe("PlaylistForm", () => {
   it("makes a ZIP by default, with the discs renamed and compressed, and downloads it with a second tap", async () => {
     const output = zipOutput();
@@ -231,14 +236,40 @@ describe("PlaylistForm", () => {
     await screen.findByText(/A game name cannot contain/);
   });
 
-  it("plans again when the file name choices change", async () => {
+  it("refuses a kept disc file name that a picked folder cannot hold", async () => {
     onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    setFileNameSettings({ keepNames: true, replaceChar: "" });
+    support.canWrite = true;
+    planAs(() => "What?");
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    await screen.findByRole("button", { name: "Create What?.zip" });
+    choose("Output format", "folder");
+    await screen.findByText(/A game name cannot contain/);
+  });
+
+  it("shows new names and drops the written ZIP when the file name choices change", async () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    planAs(() => `Game${getFileNameSettings().replaceChar}`);
+    support.writeZip.mockResolvedValue(zipOutput());
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    await createZip(await dropDiscs());
+    act(() => setFileNameSettings({ keepNames: false, replaceChar: "_" }));
+    await screen.findByRole("button", { name: "Create Game_.zip" });
+    expect(screen.queryByRole("button", { name: /^Download Game/ })).toBeNull();
+  });
+
+  it("cleans the identified name again without identifying the disc again", async () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    support.identify.mockResolvedValue({ name: "Zelda: A" });
     render(<PlaylistForm onSessionChange={vi.fn()} />);
     await dropDiscs();
-    await createButton();
-    const planned = vi.mocked(planBrowserPlaylist).mock.calls.length;
+    const plannedAs = (name: string) =>
+      waitFor(() => expect(planBrowserPlaylist).toHaveBeenCalledWith(expect.objectContaining({ name })));
+    await plannedAs("Zelda - A");
     act(() => setFileNameSettings({ keepNames: false, replaceChar: "_" }));
-    await waitFor(() => expect(vi.mocked(planBrowserPlaylist).mock.calls.length).toBeGreaterThan(planned));
+    await plannedAs("Zelda_ A");
+    expect(support.identify).toHaveBeenCalledTimes(1);
   });
 
   it("renames the discs where they are by default once in folder is chosen, and saves only the playlist when Rename is off", async () => {

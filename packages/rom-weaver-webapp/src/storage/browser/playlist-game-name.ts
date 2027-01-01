@@ -38,11 +38,14 @@ const checkGameName = (name: string, { inFolder = false } = {}): GameNameProblem
 // Database titles name one disc of a game: `Final Fantasy VII (USA) (Disc 1)`.
 const DISC_MARKER = /\s*\(Disc \d+(?: of \d+)?\)/gi;
 
+/** A database title without its disc marker, as the database spells it. */
+const gameTitle = (title: string) => title.replace(DISC_MARKER, "").trim();
+
 /** The game's name from a database title, without its disc marker, cleaned to name a file. Empty when nothing usable is left. */
 const gameNameFromTitle = (title: string) => {
-  const name = cleanFileName(title.replace(DISC_MARKER, "").trim());
+  const name = cleanFileName(gameTitle(title));
   return checkGameName(name) ? "" : name;
 };
 
-export { checkGameName, GAME_NAME_NEEDED, gameNameFromTitle };
+export { checkGameName, GAME_NAME_NEEDED, gameNameFromTitle, gameTitle };
 export type { GameNameProblem };

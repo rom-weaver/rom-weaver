@@ -332,9 +332,15 @@ const readTypedName = (name: string) => {
   return { typedName: typedNameProblem ? "" : name.trim(), typedNameProblem };
 };
 
-/** Why the name cannot be written into the picked folder; null for the other formats. */
-const checkFolderName = (format: PlaylistFormat, name: string) =>
-  format === "folder" ? checkGameName(name, { inFolder: true }) : null;
+/**
+ * Why the name cannot be written into the picked folder; null for the other formats.
+ * The plan shortens names to fit, so their length is no problem here.
+ */
+const checkFolderName = (format: PlaylistFormat, name: string) => {
+  if (format !== "folder") return null;
+  const problem = checkGameName(name, { inFolder: true });
+  return problem === "length" ? null : problem;
+};
 
 const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const localizer = useUiLocalizer();
@@ -423,7 +429,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   usePreloadFolderWriter(canRename);
 
   const format = resolveFormat({ canRename, format: chosenFormat }, plan);
-  const nameProblem = typedNameProblem ?? checkFolderName(format, typedName || identifiedName);
+  const nameProblem = typedNameProblem ?? checkFolderName(format, typedName || identifiedName || getGameName(plan));
   const locked = !!busy;
   const { actionsReady, outputReady } = getReadiness({
     format,

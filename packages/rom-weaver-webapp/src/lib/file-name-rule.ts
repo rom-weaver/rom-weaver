@@ -133,4 +133,3 @@ export {
   setFileNameSettings,
   subscribeFileNameSettings,
 };
-export type { FileNameSettings };

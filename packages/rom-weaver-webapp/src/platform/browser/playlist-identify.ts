@@ -1,6 +1,6 @@
 import { createLogger } from "../../lib/logging.ts";
 import { findTrackFiles } from "../../storage/browser/playlist-disc-tracks.ts";
-import { gameNameFromTitle } from "../../storage/browser/playlist-game-name.ts";
+import { gameTitle } from "../../storage/browser/playlist-game-name.ts";
 import type { ParsedIdentifyCandidate } from "../../types/identify.ts";
 import type { PlaylistSourceFile } from "./browser-playlist-api.ts";
 
@@ -16,7 +16,7 @@ type IdentifyPlaylistDiscRequest = {
 type PlaylistDiscIdentity = {
   /** What the Identify drawer shows; absent when the database could not be read. */
   identification?: ParsedIdentifyCandidate;
-  /** The game's name from the database; empty when it holds no single match. */
+  /** The game's name as the database spells it, not yet cleaned for a file. Empty when it holds no single match. */
   name: string;
 };
 
@@ -40,7 +40,7 @@ const identifyPlaylistDisc = async ({
     const matched = result.candidates.filter(
       (candidate) => candidate.status === "matched" || candidate.status === "ambiguous",
     );
-    const titles = matched.flatMap((candidate) => candidate.matches.map((match) => gameNameFromTitle(match.name)));
+    const titles = matched.flatMap((candidate) => candidate.matches.map((match) => gameTitle(match.name)));
     const names = new Set(titles);
     logger.debug("identified the playlist's game", { discPath, names: [...names], status: result.status });
     const [name] = names;

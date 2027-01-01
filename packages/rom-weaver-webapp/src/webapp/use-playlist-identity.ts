@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FileNameSettings } from "../lib/file-name-rule.ts";
 import { createLogger } from "../lib/logging.ts";
 import type { PlaylistSourceFile } from "../platform/browser/browser-playlist-api.ts";
 import type { PlaylistDiscIdentity } from "../platform/browser/playlist-identify.ts";
+import { gameNameFromTitle } from "../storage/browser/playlist-game-name.ts";
 import { useFileNameSettings } from "./use-file-name-settings.ts";
 import { findTrackFiles } from "../storage/browser/playlist-disc-tracks.ts";
 
 const logger = createLogger("playlist-identity");
 
-type DiscIdentity = PlaylistDiscIdentity & { discPath: string; fileNames: FileNameSettings };
+type DiscIdentity = PlaylistDiscIdentity & { discPath: string };
 
 const hasSameFiles = (left: readonly PlaylistSourceFile[], right: readonly PlaylistSourceFile[]) =>
   left.length === right.length && left.every((entry, index) => entry === right[index]);
@@ -45,8 +45,8 @@ const useFirstDiscFiles = (files: readonly PlaylistSourceFile[] | undefined, fir
 const usePlaylistIdentity = (files: readonly PlaylistSourceFile[] | undefined, firstDiscPath: string) => {
   const [identity, setIdentity] = useState<DiscIdentity | null>(null);
   const discFiles = useFirstDiscFiles(files, firstDiscPath);
-  // The identified name is cleaned by these choices, so a change identifies the disc again.
-  const fileNames = useFileNameSettings();
+  // Renders again when the choices that clean the identified name change.
+  useFileNameSettings();
 
   useEffect(() => {
     if (!discFiles) return;
@@ -56,17 +56,17 @@ const usePlaylistIdentity = (files: readonly PlaylistSourceFile[] | undefined, f
         identifyPlaylistDisc({ discPath: firstDiscPath, files: discFiles, signal: abort.signal }),
       )
       .then((identified) => {
-        if (!abort.signal.aborted) setIdentity({ ...identified, discPath: firstDiscPath, fileNames });
+        if (!abort.signal.aborted) setIdentity({ ...identified, discPath: firstDiscPath });
       });
     return () => abort.abort();
-  }, [discFiles, fileNames, firstDiscPath]);
+  }, [discFiles, firstDiscPath]);
 
   const forgetIdentity = useCallback(() => setIdentity(null), []);
   const current = identity?.discPath === firstDiscPath ? identity : null;
   return {
     forgetIdentity,
     identification: current?.identification ? { candidate: current.identification, path: current.discPath } : null,
-    identifiedName: current?.fileNames === fileNames ? current.name : "",
+    identifiedName: gameNameFromTitle(current?.name ?? ""),
   };
 };
 
