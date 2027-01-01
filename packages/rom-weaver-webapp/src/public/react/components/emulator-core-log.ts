@@ -33,11 +33,10 @@ const KEPT_FIRST_PROBLEMS = 10;
 const COUNTED_LINE = `(line, count) => (/^10*$/.test(count) ? line + (count > 1 ? " (" + count + " times)" : "") : "")`;
 
 /**
- * The core option for how much a core prints, and its values. Cores that rom-weaver builds itself have one, except
- * PlayStation 2, which takes its level from the page.
+ * The core option for how much a core prints, and its values.
+ * Cores that rom-weaver builds itself have one. PlayStation 2 gets its level from the page.
  */
 const CORE_LOG_OPTIONS: Record<string, { name: string; trace: string; debug: string; quiet: string }> = {
-  // The 3DS player reads why a game did not start from the core's info lines.
   "3ds": { debug: "Info", name: "citra_log_level", quiet: "Info", trace: "Trace" },
   dolphin: { debug: "4", name: "dolphin_log_level", quiet: "3", trace: "5" },
 };
@@ -210,7 +209,7 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
         document.addEventListener("webglcontextlost", () => console.warn("The browser took away the game's picture (WebGL context lost)."), true);
 ${
   core === PS2_CORE
-    ? `        // The disc script hands this to the core, which prints its warnings and errors as information.
+    ? `        // The disc script passes this to the core, which prints warnings and errors as information.
         window.__romWeaverPs2LogLevel = { trace: "debug", debug: "dev" }[logLevel] || "info";
         // This core prints straight to the console, all levels at once.
         const log = console.log;
