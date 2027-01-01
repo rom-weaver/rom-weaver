@@ -16,7 +16,7 @@ const installCoreLogHost = () => {
   host.__romWeaverCoreLog ??= { level: getLogLevel, write: writeCoreLine };
 };
 
-/** A player writes this many lines at once, then only as many as its refill allows. A core can print 7,000 a second. */
+/** A player writes this many lines at once, then only as many as its refill allows. */
 const LIVE_BURST_LINES = 800;
 const DEBUG_LINES_PER_SECOND = 5;
 const TRACE_LINES_PER_SECOND = 20;
@@ -64,7 +64,7 @@ const EXPECTED_LINES = [
   "sysdata/.*(File not found|can't be open)|(File not found|Non-existing file) .*/sysdata/",
   // melonDS
   "Using FreeBIOS",
-  // TabStationToo
+  // TabStationToo, the PlayStation 2 core
   "\\(MapController\\)",
   "VU[01] Int Reset",
   "Failed to inhibit screen saver",
@@ -75,10 +75,8 @@ const EXPECTED_LINES = [
 ].join("|");
 
 /**
- * Sends the core's own log to the app log. EmulatorJS drops it, except in its debug mode.
- *
- * At the debug and trace levels, lines go to the app log as the core prints them, up to a limit. Trace lines need the
- * trace level. Below these levels, only warnings and errors are kept, and they go to the app log once the game fails.
+ * Sends the core's own log to the app log: live at the debug and trace levels, and below them only the warnings and
+ * errors of a game that failed.
  *
  * It MUST run before `loader.js`.
  */
