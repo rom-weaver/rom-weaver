@@ -1,8 +1,8 @@
 //! Building blocks that the tables of the main Pokémon games share.
 use super::*;
 
-/// Builds fields that also report their place in the save. `place` turns a field offset into the
-/// number of a save section and the offset inside that section.
+/// Builds fields that also report their place in the save. `place` turns a field offset into a
+/// section number and the offset inside it.
 pub(super) struct FieldTable<'a> {
     pub place: &'a dyn Fn(usize) -> (u8, u16),
 }
@@ -283,7 +283,7 @@ pub(super) fn recovery(message: &str) -> runtime::Recovery {
     }
 }
 
-/// An outcome that keeps editing enabled. Callers override what differs.
+/// An outcome that keeps editing enabled.
 pub(super) fn recovery_outcome(
     state: SaveIntegrityState,
     issue: runtime::Failure,

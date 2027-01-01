@@ -35,7 +35,7 @@ const fn pocket(name: &'static str, offset: usize, slots: usize, max_quantity: i
 /// What one pair of games, or Emerald, stores differently from the others.
 struct Tables {
     family: &'static str,
-    /// Offset of the key that masks the money, the coins, and the quantities in the bag.
+    /// Offset of the key that masks the money, coins, and bag quantities.
     security_key: Option<usize>,
     /// The coins follow the money.
     money: usize,
@@ -539,7 +539,7 @@ fn dex_field(
         })
 }
 
-/// An edit needs both save slots, unless the other slot was never used.
+/// An edit MUST have both save slots, unless the other slot was never used.
 fn two_slot_recovery() -> runtime::Recovery {
     runtime::Recovery {
         incomplete: Some(recovery_outcome(

@@ -105,7 +105,7 @@ impl Tables {
         checks
     }
 
-    /// The copy of the save at `base`. Both of its blocks must come from the same save.
+    /// The copy of the save at `base`. Both of its blocks MUST come from the same save.
     fn candidate(&self, base: usize) -> layout::Candidate {
         let mut predicates = Vec::new();
         let mut sections = Vec::new();
@@ -195,7 +195,7 @@ impl Tables {
     }
 }
 
-/// Edits need both copies of the save.
+/// Edits MUST have both copies of the save.
 fn two_copy_recovery() -> runtime::Recovery {
     let blocking = |outcome| runtime::RecoveryOutcome {
         disable_editing: true,
