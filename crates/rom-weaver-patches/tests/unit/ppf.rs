@@ -1356,8 +1356,7 @@ fn append_ppf2_file_id_diz_trailer(bytes: &mut Vec<u8>, diz: &str) {
 }
 
 /// Writes `bytes` to a fresh patch file and returns the `parse_ppf_file` error string,
-/// failing the test if parsing unexpectedly succeeds. Exercises the production (path-based)
-/// parser rather than the in-memory `#[cfg(test)]` helper.
+/// failing the test if parsing unexpectedly succeeds.
 fn parse_file_err(bytes: &[u8]) -> String {
     let temp = TestDir::new();
     let patch_path = temp.child("malformed.ppf");
