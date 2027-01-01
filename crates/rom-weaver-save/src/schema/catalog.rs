@@ -922,6 +922,7 @@ pub(crate) mod pokemon_mystery_dungeon_rescue_team;
 mod pokemon_mystery_dungeon_team_name;
 pub(crate) mod pokemon_pinball;
 pub(crate) mod pokemon_snap;
+pub(crate) mod pokemon_tables;
 pub(crate) mod pokemon_trading_card_game;
 pub(crate) mod pokemon_xd;
 #[cfg(test)]

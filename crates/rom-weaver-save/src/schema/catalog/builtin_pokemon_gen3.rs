@@ -1,1535 +1,437 @@
 use super::*;
+use pokemon_tables::{
+    FieldTable, GENDER, KANTO_BADGES, MONEY_MESSAGE, at_most, check, failure, gender_check,
+    play_time_checks, recovery, save_layout,
+};
 
-fn gender() -> Vec<FieldChoice> {
-    choices(&[("male", 0), ("female", 1)])
+const DEX_ENTRIES: usize = 386;
+/// The first copies of the Pokédex flags. Each game keeps two more copies of the seen flags.
+const DEX_OWNED: usize = 40;
+const DEX_SEEN: usize = 92;
+/// Data bytes in a save section. The first section is read with its unused tail and footer.
+const SECTION_DATA: usize = 3968;
+const SECTION_SIZE: usize = 4096;
+const PLAY_TIME: usize = 14;
+
+/// Slots of four bytes each: an item, then its quantity.
+struct Pocket {
+    name: &'static str,
+    offset: usize,
+    slots: usize,
+    max_quantity: i64,
 }
 
-fn button_mode() -> Vec<FieldChoice> {
-    choices(&[("help", 0), ("lr", 1), ("l_equals_a", 2)])
+const fn pocket(name: &'static str, offset: usize, slots: usize, max_quantity: i64) -> Pocket {
+    Pocket {
+        name,
+        offset,
+        slots,
+        max_quantity,
+    }
 }
 
-fn sound() -> Vec<FieldChoice> {
-    choices(&[("mono", 0), ("stereo", 1)])
+/// What one pair of games, or Emerald, stores differently from the others.
+struct Tables {
+    family: &'static str,
+    /// Offset of the key that masks the money, the coins, and the quantities in the bag.
+    security_key: Option<usize>,
+    /// The coins follow the money.
+    money: usize,
+    highest_item: i64,
+    /// The PC comes first. Its quantities are not masked.
+    pockets: [Pocket; 6],
+    seen_copies: [usize; 2],
+    battle_points: Option<usize>,
+    /// Byte and bit of the first badge.
+    first_badge: (usize, usize),
+    badges: [&'static str; 8],
+    /// Checksummed bytes in sections 0 and 4. Sections 0 to 12 otherwise checksum all their data.
+    checksum_sizes: (usize, usize),
 }
 
-fn battle_style() -> Vec<FieldChoice> {
-    choices(&[("shift", 0), ("set", 1)])
+const HOENN_BADGES: [&str; 8] = [
+    "Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain",
+];
+
+static RUBY_SAPPHIRE: Tables = Tables {
+    family: "pokemon-gen3-rs",
+    security_key: None,
+    money: 5264,
+    highest_item: 348,
+    pockets: [
+        pocket("pc", 5272, 50, 999),
+        pocket("items", 5472, 20, 99),
+        pocket("key_items", 5552, 20, 1),
+        pocket("balls", 5632, 16, 99),
+        pocket("tm_hm", 5696, 64, 99),
+        pocket("berries", 5952, 46, 999),
+    ],
+    seen_copies: [6456, 19084],
+    battle_points: None,
+    first_badge: (8992, 7),
+    badges: HOENN_BADGES,
+    checksum_sizes: (2192, 3136),
+};
+
+static EMERALD: Tables = Tables {
+    family: "pokemon-gen3-emerald",
+    security_key: Some(172),
+    money: 5264,
+    highest_item: 376,
+    pockets: [
+        pocket("pc", 5272, 50, 999),
+        pocket("items", 5472, 30, 99),
+        pocket("key_items", 5592, 30, 1),
+        pocket("balls", 5712, 16, 99),
+        pocket("tm_hm", 5776, 64, 99),
+        pocket("berries", 6032, 46, 999),
+    ],
+    seen_copies: [6536, 19236],
+    battle_points: Some(3768),
+    first_badge: (9084, 7),
+    badges: HOENN_BADGES,
+    checksum_sizes: (3884, 3848),
+};
+
+static FIRERED_LEAFGREEN: Tables = Tables {
+    family: "pokemon-gen3-frlg",
+    security_key: Some(3872),
+    money: 4752,
+    highest_item: 374,
+    pockets: [
+        pocket("pc", 4760, 30, 999),
+        pocket("items", 4880, 42, 999),
+        pocket("key_items", 5048, 30, 1),
+        pocket("balls", 5168, 13, 999),
+        pocket("tm_hm", 5220, 58, 999),
+        pocket("berries", 5452, 43, 999),
+    ],
+    seen_copies: [5624, 18968],
+    battle_points: None,
+    first_badge: (8164, 0),
+    badges: KANTO_BADGES,
+    checksum_sizes: (3876, 3816),
+};
+
+/// The save section that holds `offset`, and the offset inside that section.
+fn section_place(offset: usize) -> (u8, u16) {
+    match offset.checked_sub(SECTION_SIZE) {
+        Some(rest) => (
+            (1 + rest / SECTION_DATA) as u8,
+            (rest % SECTION_DATA) as u16,
+        ),
+        None => (0, offset as u16),
+    }
 }
 
-fn battle_scene() -> Vec<FieldChoice> {
-    choices(&[("on", 0), ("off", 1)])
-}
-
-fn rs_dex_owned(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("owned_{index}", index = scope.index),
-                &format!("Pokédex owned #{index}", index = scope.index),
-                40,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(92, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(6456, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(19084, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (40 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn rs_dex_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("seen_{index}", index = scope.index),
-                &format!("Pokédex seen #{index}", index = scope.index),
-                92,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(92, Storage::U8, Some(1)).read(bytes)?)
-                                    == (0i64))
-                            })
-                        }),
-                        destination: scope.scalar(40, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(0i64)),
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(6456, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(19084, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (92 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn rs_pc(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("pc_{index}.item_id",
- index = scope.index), &format!("pc slot {index} item ID",
- index = scope.index), 5272, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1176 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("pc_{index}.quantity",
- index = scope.index), &format!("pc slot {index} quantity",
- index = scope.index), 5274, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1178 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("items_{index}.item_id",
- index = scope.index), &format!("items slot {index} item ID",
- index = scope.index), 5472, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1376 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("items_{index}.quantity",
- index = scope.index), &format!("items slot {index} quantity",
- index = scope.index), 5474, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1378 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_key_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("key_items_{index}.item_id",
- index = scope.index), &format!("key items slot {index} item ID",
- index = scope.index), 5552, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1456 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("key_items_{index}.quantity",
- index = scope.index), &format!("key items slot {index} quantity",
- index = scope.index), 5554, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(1).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1458 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_balls(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("balls_{index}.item_id",
- index = scope.index), &format!("balls slot {index} item ID",
- index = scope.index), 5632, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1536 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("balls_{index}.quantity",
- index = scope.index), &format!("balls slot {index} quantity",
- index = scope.index), 5634, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1538 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_tm_hm(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("tm_hm_{index}.item_id",
- index = scope.index), &format!("tm hm slot {index} item ID",
- index = scope.index), 5696, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1600 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("tm_hm_{index}.quantity",
- index = scope.index), &format!("tm hm slot {index} quantity",
- index = scope.index), 5698, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1602 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_berries(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("berries_{index}.item_id",
- index = scope.index), &format!("berries slot {index} item ID",
- index = scope.index), 5952, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(348).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1856 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("berries_{index}.quantity",
- index = scope.index), &format!("berries slot {index} quantity",
- index = scope.index), 5954, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1858 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn rs_tail(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field("progress.badge_1", "Stone Badge", 8992, 7)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 928).step(None)),
-        scope
-            .bit_field("progress.badge_2", "Knuckle Badge", 8993, 0)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_3", "Dynamo Badge", 8993, 1)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_4", "Heat Badge", 8993, 2)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_5", "Balance Badge", 8993, 3)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_6", "Feather Badge", 8993, 4)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_7", "Mind Badge", 8993, 5)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-        scope
-            .bit_field("progress.badge_8", "Rain Badge", 8993, 6)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 929).step(None)),
-    ];
-
-    fields
-}
-
-fn emerald_dex_owned(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("owned_{index}", index = scope.index),
-                &format!("Pokédex owned #{index}", index = scope.index),
-                40,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(92, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(6536, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(19236, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (40 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn emerald_dex_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("seen_{index}", index = scope.index),
-                &format!("Pokédex seen #{index}", index = scope.index),
-                92,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(92, Storage::U8, Some(1)).read(bytes)?)
-                                    == (0i64))
-                            })
-                        }),
-                        destination: scope.scalar(40, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(0i64)),
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(6536, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(19236, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (92 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn emerald_pc(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("pc_{index}.item_id",
- index = scope.index), &format!("pc slot {index} item ID",
- index = scope.index), 5272, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1176 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("pc_{index}.quantity",
- index = scope.index), &format!("pc slot {index} quantity",
- index = scope.index), 5274, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1178 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("items_{index}.item_id",
- index = scope.index), &format!("items slot {index} item ID",
- index = scope.index), 5472, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1376 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("items_{index}.quantity",
- index = scope.index), &format!("items slot {index} quantity",
- index = scope.index), 5474, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5472,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5474,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1378 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_key_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("key_items_{index}.item_id",
- index = scope.index), &format!("key items slot {index} item ID",
- index = scope.index), 5592, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1496 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("key_items_{index}.quantity",
- index = scope.index), &format!("key items slot {index} quantity",
- index = scope.index), 5594, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(1).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5592,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5594,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1498 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_balls(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("balls_{index}.item_id",
- index = scope.index), &format!("balls slot {index} item ID",
- index = scope.index), 5712, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1616 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("balls_{index}.quantity",
- index = scope.index), &format!("balls slot {index} quantity",
- index = scope.index), 5714, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5712,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5714,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1618 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_tm_hm(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("tm_hm_{index}.item_id",
- index = scope.index), &format!("tm hm slot {index} item ID",
- index = scope.index), 5776, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1680 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("tm_hm_{index}.quantity",
- index = scope.index), &format!("tm hm slot {index} quantity",
- index = scope.index), 5778, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(99).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5776,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5778,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1682 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_berries(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("berries_{index}.item_id",
- index = scope.index), &format!("berries slot {index} item ID",
- index = scope.index), 6032, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(376).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1936 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("berries_{index}.quantity",
- index = scope.index), &format!("berries slot {index} quantity",
- index = scope.index), 6034, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(6032,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(6034,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 172,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1938 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn emerald_tail(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .field(
+impl Tables {
+    fn fields(&self) -> Vec<FieldDefinition> {
+        let table = FieldTable {
+            place: &section_place,
+        };
+        let mut fields = self.trainer(&table);
+        fields.extend(options(&table));
+        for (index, pocket) in self.pockets.iter().enumerate() {
+            let security_key = self.security_key.filter(|_| index > 0);
+            for slot in 0..pocket.slots {
+                fields.extend(self.inventory_slot(&table, pocket, slot, security_key));
+            }
+        }
+        fields.extend((0..DEX_ENTRIES).map(|entry| self.dex_owned(&table, entry)));
+        fields.extend((0..DEX_ENTRIES).map(|entry| self.dex_seen(&table, entry)));
+        if let Some(offset) = self.battle_points {
+            fields.push(table.number(
                 "progress.battle_points",
                 "Battle Points",
-                3768,
-                Storage::U16Le,
-            )
-            .description("Battle Frontier points".into())
-            .min(0)
-            .max(9999)
-            .presentation(field::Presentation::new(0, 3768)),
-        scope
-            .field("trainer.security_key", "Security key", 172, Storage::U32Le)
-            .description("Key used to mask money".into())
-            .editable(false)
-            .presentation(
-                field::Presentation::new(0, 172)
-                    .constraints(SaveConstraint::default())
-                    .step(None)
-                    .warnings(vec!["Read-only".into()]),
-            ),
-        scope
-            .bit_field("progress.badge_1", "Stone Badge", 9084, 7)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1020).step(None)),
-        scope
-            .bit_field("progress.badge_2", "Knuckle Badge", 9085, 0)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_3", "Dynamo Badge", 9085, 1)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_4", "Heat Badge", 9085, 2)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_5", "Balance Badge", 9085, 3)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_6", "Feather Badge", 9085, 4)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_7", "Mind Badge", 9085, 5)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-        scope
-            .bit_field("progress.badge_8", "Rain Badge", 9085, 6)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 1021).step(None)),
-    ];
+                "Battle Frontier points",
+                (offset, Storage::U16Le),
+                9999,
+            ));
+        }
+        if let Some(offset) = self.security_key {
+            let security_key = table
+                .field(
+                    "trainer.security_key",
+                    "Security key",
+                    "Key used to mask money",
+                    (offset, Storage::U32Le),
+                )
+                .editable(false)
+                .presentation(
+                    table
+                        .presentation(offset)
+                        .constraints(SaveConstraint::default())
+                        .step(None)
+                        .warnings(vec!["Read-only".into()]),
+                );
+            fields.push(security_key);
+        }
+        fields.extend(table.badges(1, self.first_badge, &self.badges));
+        fields
+    }
 
-    fields
-}
-
-fn frlg_dex_owned(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("owned_{index}", index = scope.index),
-                &format!("Pokédex owned #{index}", index = scope.index),
-                40,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(92, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(5624, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(40, Storage::U8, Some(1)).read(bytes)?)
-                                    == (1i64))
-                            })
-                        }),
-                        destination: scope.scalar(18968, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(1i64)),
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (40 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn frlg_dex_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .bit_field(
-                &format!("seen_{index}", index = scope.index),
-                &format!("Pokédex seen #{index}", index = scope.index),
-                92,
-                0,
-            )
-            .description("Owned entries are also seen. Clearing seen also clears owned.".into())
-            .behavior(field::FieldBehavior {
-                group: scope.group.clone(),
-                on_edit: vec![
-                    rules::Store {
-                        when: Some({
-                            let address = scope.address();
-                            rules::Condition::new(move |bytes| {
-                                Ok((address.scalar(92, Storage::U8, Some(1)).read(bytes)?)
-                                    == (0i64))
-                            })
-                        }),
-                        destination: scope.scalar(40, Storage::U8, Some(1)),
-                        value: rules::ReadValue::new(move |_bytes| Ok(0i64)),
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(5624, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                    rules::Store {
-                        when: None,
-                        destination: scope.scalar(18968, Storage::U8, Some(1)),
-                        value: {
-                            let address = scope.address();
-                            rules::ReadValue::new(move |bytes| {
-                                address.scalar(92, Storage::U8, Some(1)).read(bytes)
-                            })
-                        },
-                    },
-                ],
-                presentation: Some(
-                    field::Presentation::new(0, (92 + scope.bits / 8) as u16).step(None),
-                ),
-                ..Default::default()
-            }),
-    ];
-
-    fields
-}
-
-fn frlg_pc(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("pc_{index}.item_id",
- index = scope.index), &format!("pc slot {index} item ID",
- index = scope.index), 4760, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (664 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("pc_{index}.quantity",
- index = scope.index), &format!("pc slot {index} quantity",
- index = scope.index), 4762, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (666 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("items_{index}.item_id",
- index = scope.index), &format!("items slot {index} item ID",
- index = scope.index), 4880, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (784 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("items_{index}.quantity",
- index = scope.index), &format!("items slot {index} quantity",
- index = scope.index), 4882, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(4880,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(4882,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (786 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_key_items(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("key_items_{index}.item_id",
- index = scope.index), &format!("key items slot {index} item ID",
- index = scope.index), 5048, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (952 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("key_items_{index}.quantity",
- index = scope.index), &format!("key items slot {index} quantity",
- index = scope.index), 5050, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(1).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5048,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5050,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (954 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_balls(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("balls_{index}.item_id",
- index = scope.index), &format!("balls slot {index} item ID",
- index = scope.index), 5168, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1072 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("balls_{index}.quantity",
- index = scope.index), &format!("balls slot {index} quantity",
- index = scope.index), 5170, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5168,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5170,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1074 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_tm_hm(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("tm_hm_{index}.item_id",
- index = scope.index), &format!("tm hm slot {index} item ID",
- index = scope.index), 5220, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1124 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("tm_hm_{index}.quantity",
- index = scope.index), &format!("tm hm slot {index} quantity",
- index = scope.index), 5222, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5220,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5222,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1126 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_berries(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![scope.field(&format!("berries_{index}.item_id",
- index = scope.index), &format!("berries slot {index} item ID",
- index = scope.index), 5452, Storage::U16Le).description("Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.".into()).min(0).max(374).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- presentation: Some(field::Presentation::new(1,
- (1356 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-),
- scope.field(&format!("berries_{index}.quantity",
- index = scope.index), &format!("berries slot {index} quantity",
- index = scope.index), 5454, Storage::U16Le).description("Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.".into()).min(0).max(999).behavior(field::FieldBehavior {
- group: scope.group.clone(),
- read: Some({
- let address = scope.address(); rules::ReadValue::new(move |bytes| Ok(if (address.scalar(5452,
- Storage::U16Le,
- None).read(bytes)?) == (0i64) {
- 0i64 }
- else {
- (address.scalar(5454,
- Storage::U16Le,
- None).read(bytes)?) ^ (rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes)?)  }
-)) }
-),
- xor: Some(rules::ReadValue::new(move |bytes| rules::Scalar {
- offset: 3872,
- storage: Storage::U16Le,
- mask: None }
-.read(bytes))),
- presentation: Some(field::Presentation::new(1,
- (1358 + scope.bits / 8) as u16)
-),
- ..Default::default() }
-)];
-
-    fields
-}
-
-fn frlg_tail(scope: &FieldScope) -> Vec<FieldDefinition> {
-    let fields = vec![
-        scope
-            .field("trainer.security_key", "Security key", 3872, Storage::U32Le)
-            .description("Key used to mask money".into())
-            .editable(false)
-            .presentation(
-                field::Presentation::new(0, 3872)
-                    .constraints(SaveConstraint::default())
-                    .step(None)
-                    .warnings(vec!["Read-only".into()]),
-            ),
-        scope
-            .bit_field("progress.badge_1", "Boulder Badge", 8164, 0)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_2", "Cascade Badge", 8164, 1)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_3", "Thunder Badge", 8164, 2)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_4", "Rainbow Badge", 8164, 3)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_5", "Soul Badge", 8164, 4)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_6", "Marsh Badge", 8164, 5)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_7", "Volcano Badge", 8164, 6)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-        scope
-            .bit_field("progress.badge_8", "Earth Badge", 8164, 7)
-            .description("Gym badge flag".into())
-            .presentation(field::Presentation::new(2, 100).step(None)),
-    ];
-
-    fields
-}
-
-fn default() -> GameDefinition {
-    {
+    fn trainer(&self, table: &FieldTable) -> Vec<FieldDefinition> {
         let mut fields = vec![
-            catalog_field("trainer.name", "Trainer name", 0, Storage::Ascii)
-                .description("English trainer text".into())
+            table
+                .field(
+                    "trainer.name",
+                    "Trainer name",
+                    "English trainer text",
+                    (0, Storage::Ascii),
+                )
                 .length(7)
                 .text_codec("pokemon_gen3_english")
                 .presentation(
-                    field::Presentation::new(0, 0)
+                    table
+                        .presentation(0)
                         .step(None)
                         .encoding(Some("pokemon_gen3_english")),
                 ),
-            catalog_field("trainer.gender", "Gender", 8, Storage::U8)
-                .description("Player gender".into())
-                .choices(choices(&[("male", 0), ("female", 1)]))
-                .presentation(
-                    field::Presentation::new(0, 8)
-                        .choices(vec!["male".into(), "female".into()])
-                        .step(None),
-                ),
-            catalog_field("trainer.id", "Trainer ID", 10, Storage::U16Le)
-                .description("Public trainer identifier".into())
-                .min(0)
-                .max(65535)
-                .presentation(field::Presentation::new(0, 10).step(None)),
-            catalog_field("trainer.secret_id", "Secret ID", 12, Storage::U16Le)
-                .description("Hidden trainer identifier".into())
-                .min(0)
-                .max(65535)
-                .presentation(field::Presentation::new(0, 12).step(None)),
-            catalog_field("trainer.money", "Money", 5264, Storage::U32Le)
-                .description("Money carried by the player".into())
-                .min(0)
-                .max(999999)
-                .presentation(field::Presentation::new(1, 1168)),
-            catalog_field("trainer.coins", "Coins", 5268, Storage::U16Le)
-                .description("Game Corner coins".into())
-                .min(0)
-                .max(9999)
-                .presentation(field::Presentation::new(1, 1172)),
-            catalog_field("trainer.play_time", "Play time", 14, Storage::Ascii)
-                .description("Time played".into())
-                .length(1)
-                .editable(false)
-                .behavior(field::FieldBehavior {
-                    format: Some(vec![
-                        field::FormatPart::Number {
-                            value: rules::ReadValue::new(move |bytes| {
-                                rules::Scalar {
-                                    offset: 14,
-                                    storage: Storage::U16Le,
-                                    mask: None,
-                                }
-                                .read(bytes)
-                            }),
-                            width: 0,
-                        },
-                        field::FormatPart::Text(":".into()),
-                        field::FormatPart::Number {
-                            value: rules::ReadValue::new(move |bytes| {
-                                rules::Scalar {
-                                    offset: 16,
-                                    storage: Storage::U8,
-                                    mask: None,
-                                }
-                                .read(bytes)
-                            }),
-                            width: 2,
-                        },
-                        field::FormatPart::Text(":".into()),
-                        field::FormatPart::Number {
-                            value: rules::ReadValue::new(move |bytes| {
-                                rules::Scalar {
-                                    offset: 17,
-                                    storage: Storage::U8,
-                                    mask: None,
-                                }
-                                .read(bytes)
-                            }),
-                            width: 2,
-                        },
-                        field::FormatPart::Text(":".into()),
-                        field::FormatPart::Number {
-                            value: rules::ReadValue::new(move |bytes| {
-                                rules::Scalar {
-                                    offset: 18,
-                                    storage: Storage::U8,
-                                    mask: None,
-                                }
-                                .read(bytes)
-                            }),
-                            width: 2,
-                        },
-                    ]),
-                    presentation: Some(
-                        field::Presentation::new(0, 14)
-                            .constraints(SaveConstraint::default())
-                            .step(None)
-                            .encoding(None),
-                    ),
-                    ..Default::default()
-                }),
-            catalog_field(
-                "trainer.play_time_hours",
-                "Play time hours",
-                14,
-                Storage::U16Le,
-            )
-            .description("Hours played".into())
-            .min(0)
-            .max(65535)
-            .presentation(field::Presentation::new(0, 14)),
-            catalog_field(
-                "trainer.play_time_minutes",
-                "Play time minutes",
-                16,
-                Storage::U8,
-            )
-            .description("Minutes in the current hour".into())
-            .min(0)
-            .max(59)
-            .presentation(field::Presentation::new(0, 16)),
-            catalog_field(
-                "trainer.play_time_seconds",
-                "Play time seconds",
-                17,
-                Storage::U8,
-            )
-            .description("Seconds in the current minute".into())
-            .min(0)
-            .max(59)
-            .presentation(field::Presentation::new(0, 17)),
-            catalog_field(
-                "trainer.play_time_frames",
-                "Play time frames",
-                18,
-                Storage::U8,
-            )
-            .description("Frames in the current second".into())
-            .min(0)
-            .max(59)
-            .presentation(field::Presentation::new(0, 18)),
-            catalog_field("options.button_mode", "Button mode", 19, Storage::U8)
-                .description("A-button and shoulder-button behavior".into())
-                .choices(choices(&[("help", 0), ("lr", 1), ("l_equals_a", 2)]))
-                .presentation(
-                    field::Presentation::new(0, 19)
-                        .choices(vec!["help".into(), "lr".into(), "l_equals_a".into()])
-                        .step(None),
-                ),
-            catalog_field("options.text_speed", "Text speed", 20, Storage::U16Le)
-                .description("Text speed: 0 slow, 1 medium, 2 fast".into())
-                .min(0)
-                .max(2)
-                .mask(7)
-                .presentation(field::Presentation::new(0, 20)),
-            catalog_field("options.window_frame", "Window frame", 20, Storage::U16Le)
-                .description("Text window frame type".into())
-                .min(0)
-                .max(19)
-                .mask(248)
-                .presentation(field::Presentation::new(0, 20)),
-            catalog_field("options.sound", "Sound", 20, Storage::U16Le)
-                .description("Sound output mode".into())
-                .choices(choices(&[("mono", 0), ("stereo", 1)]))
-                .mask(256)
-                .presentation(
-                    field::Presentation::new(0, 20)
-                        .choices(vec!["mono".into(), "stereo".into()])
-                        .step(None),
-                ),
-            catalog_field("options.battle_style", "Battle style", 20, Storage::U16Le)
-                .description("Whether the game offers a switch after a foe faints".into())
-                .choices(choices(&[("shift", 0), ("set", 1)]))
-                .mask(512)
-                .presentation(
-                    field::Presentation::new(0, 20)
-                        .choices(vec!["shift".into(), "set".into()])
-                        .step(None),
-                ),
-            catalog_field("options.battle_scene", "Battle scene", 20, Storage::U16Le)
-                .description("Battle animation mode".into())
-                .choices(choices(&[("on", 0), ("off", 1)]))
-                .mask(1024)
-                .presentation(
-                    field::Presentation::new(0, 20)
-                        .choices(vec!["on".into(), "off".into()])
-                        .step(None),
-                ),
-            catalog_field(
-                "options.region_map_zoom",
-                "Region map zoom",
-                21,
-                Storage::Bit,
-            )
-            .bit(3)
-            .description("Region map zoom state".into())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .kind(SaveFieldKind::Boolean)
-                    .step(None),
+            table.choice(
+                "trainer.gender",
+                "Gender",
+                "Player gender",
+                (8, Storage::U8),
+                GENDER,
             ),
+            table.identifier(
+                "trainer.id",
+                "Trainer ID",
+                "Public trainer identifier",
+                (10, Storage::U16Le),
+            ),
+            table.identifier(
+                "trainer.secret_id",
+                "Secret ID",
+                "Hidden trainer identifier",
+                (12, Storage::U16Le),
+            ),
+            self.masked(table.number(
+                "trainer.money",
+                "Money",
+                "Money carried by the player",
+                (self.money, Storage::U32Le),
+                999999,
+            )),
+            self.masked(table.number(
+                "trainer.coins",
+                "Coins",
+                "Game Corner coins",
+                (self.money + 4, Storage::U16Le),
+                9999,
+            )),
+            table.play_time_text(PLAY_TIME, 3),
         ];
-        let scope = FieldScope::default();
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(50, 1, 0, 0, 32, false, "inventory"),
-            rs_pc,
+        fields.extend(table.play_time(PLAY_TIME));
+        fields.push(table.number(
+            "trainer.play_time_frames",
+            "Play time frames",
+            "Frames in the current second",
+            (PLAY_TIME + 4, Storage::U8),
+            59,
+        ));
+        fields
+    }
+
+    /// Masks `field` with the security key, if the game has one.
+    fn masked(&self, field: FieldDefinition) -> FieldDefinition {
+        let Some(offset) = self.security_key else {
+            return field;
+        };
+        let key = scalar(offset, field.storage);
+        field.behavior(field::FieldBehavior {
+            xor: Some(rules::ReadValue::new(move |bytes| key.read(bytes))),
+            ..Default::default()
+        })
+    }
+
+    fn inventory_slot(
+        &self,
+        table: &FieldTable,
+        pocket: &Pocket,
+        slot: usize,
+        security_key: Option<usize>,
+    ) -> [FieldDefinition; 2] {
+        let number = slot + 1;
+        let id = format!("inventory.{}_{number}", pocket.name);
+        let label = format!("{} slot {number}", pocket.name.replace('_', " "));
+        let offset = pocket.offset + slot * 4;
+        let item = table.number(
+            &format!("{id}.item_id"),
+            &format!("{label} item ID"),
+            "Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.",
+            (offset, Storage::U16Le),
+            self.highest_item,
         );
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(20, 1, 0, 0, 32, false, "inventory"),
-            rs_items,
+        let quantity = table.number(
+            &format!("{id}.quantity"),
+            &format!("{label} quantity"),
+            "Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.",
+            (offset + 2, Storage::U16Le),
+            pocket.max_quantity,
         );
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(20, 1, 0, 0, 32, false, "inventory"),
-            rs_key_items,
-        );
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(16, 1, 0, 0, 32, false, "inventory"),
-            rs_balls,
-        );
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(64, 1, 0, 0, 32, false, "inventory"),
-            rs_tm_hm,
-        );
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(46, 1, 0, 0, 32, false, "inventory"),
-            rs_berries,
-        );
-        {
-            for item in 0..386 {
-                let number = item + 1;
-                let index = format!("{number:03}");
-                let mut child = FieldScope {
-                    base: scope.base + scope.bits / 8,
-                    bits: item,
-                    bit_stride: true,
-                    index,
-                    ordinal: item + 1,
-                    prefix: String::new(),
-                    group: scope.group.clone(),
-                    guards: scope.guards.clone(),
-                };
-                child.prefix = scope.id("pokedex");
-                fields.extend(rs_dex_owned(&child));
+        let quantity = match security_key {
+            Some(key_offset) => {
+                let key = scalar(key_offset, Storage::U16Le);
+                quantity.behavior(field::FieldBehavior {
+                    read: Some(quantity_reader(offset, security_key)),
+                    xor: Some(rules::ReadValue::new(move |bytes| key.read(bytes))),
+                    ..Default::default()
+                })
             }
-        }
-        {
-            for item in 0..386 {
-                let number = item + 1;
-                let index = format!("{number:03}");
-                let mut child = FieldScope {
-                    base: scope.base + scope.bits / 8,
-                    bits: item,
-                    bit_stride: true,
-                    index,
-                    ordinal: item + 1,
-                    prefix: String::new(),
-                    group: scope.group.clone(),
-                    guards: scope.guards.clone(),
-                };
-                child.prefix = scope.id("pokedex");
-                fields.extend(rs_dex_seen(&child));
+            None => quantity,
+        };
+        [item, quantity]
+    }
+
+    /// Marking an entry as owned also marks it as seen in every copy.
+    fn dex_owned(&self, table: &FieldTable, entry: usize) -> FieldDefinition {
+        let owned = dex_flag(DEX_OWNED, entry);
+        let [first, second] = self.seen_copies;
+        let stores = [DEX_SEEN, first, second].map(|copy| {
+            let owned = owned.clone();
+            rules::Store {
+                when: Some(rules::Condition::new(move |bytes| {
+                    Ok(owned.read(bytes)? == 1)
+                })),
+                ..rules::Store::new(dex_flag(copy, entry), |_| Ok(1))
             }
+        });
+        dex_field(table, "owned", DEX_OWNED, entry, stores.into())
+    }
+
+    /// Clearing a seen entry also clears it as owned.
+    fn dex_seen(&self, table: &FieldTable, entry: usize) -> FieldDefinition {
+        let seen = dex_flag(DEX_SEEN, entry);
+        let is_unseen = {
+            let seen = seen.clone();
+            rules::Condition::new(move |bytes| Ok(seen.read(bytes)? == 0))
+        };
+        let mut stores = vec![rules::Store {
+            when: Some(is_unseen),
+            ..rules::Store::new(dex_flag(DEX_OWNED, entry), |_| Ok(0))
+        }];
+        stores.extend(self.seen_copies.map(|copy| {
+            let seen = seen.clone();
+            rules::Store::new(dex_flag(copy, entry), move |bytes| seen.read(bytes))
+        }));
+        dex_field(table, "seen", DEX_SEEN, entry, stores)
+    }
+
+    fn checks(&self) -> Vec<rules::Check> {
+        let money = scalar(self.money, Storage::U32Le);
+        let key = self
+            .security_key
+            .map(|offset| scalar(offset, Storage::U32Le));
+        let mut checks = vec![
+            gender_check(8),
+            check("save_money", MONEY_MESSAGE, move |bytes| {
+                let mask = key.as_ref().map_or(Ok(0), |key| key.read(bytes))?;
+                Ok(money.read(bytes)? ^ mask <= 999999)
+            }),
+        ];
+        checks.extend(play_time_checks(PLAY_TIME + 2));
+        for (option, max) in [
+            (scalar(19, Storage::U8), 2),
+            (option_bits(7), 2),
+            (option_bits(248), 19),
+        ] {
+            checks.push(at_most(
+                option,
+                max,
+                "save_options",
+                "the save has an invalid Generation III option value",
+            ));
         }
-        extend_fields(
-            &mut fields,
-            &scope,
-            Repetition::new(1, 0, 0, 0, 0, false, ""),
-            rs_tail,
+        for (index, pocket) in self.pockets.iter().enumerate() {
+            let security_key = self.security_key.filter(|_| index > 0);
+            let max = pocket.max_quantity;
+            checks.extend((0..pocket.slots).map(|slot| {
+                let offset = pocket.offset + slot * 4;
+                let item = scalar(offset, Storage::U16Le);
+                let quantity = quantity_reader(offset, security_key);
+                check(
+                    "save_inventory_quantity",
+                    "an occupied inventory slot has an invalid quantity",
+                    move |bytes| {
+                        Ok(item.read(bytes)? == 0 || (1..=max).contains(&quantity.eval(bytes)?))
+                    },
+                )
+            }));
+        }
+        if let Some(offset) = self.battle_points {
+            checks.push(at_most(
+                scalar(offset, Storage::U16Le),
+                9999,
+                "save_battle_points",
+                "the save has battle points above the game limit",
+            ));
+        }
+        checks
+    }
+
+    fn checksum_sizes(&self) -> [usize; 14] {
+        let mut sizes = [SECTION_DATA; 14];
+        (sizes[0], sizes[4]) = self.checksum_sizes;
+        sizes[13] = 2000;
+        sizes
+    }
+
+    fn layout(&self) -> layout::Layout {
+        let sizes = self.checksum_sizes().into_iter().enumerate();
+        let sections = sizes.map(|(index, checksum_length)| layout::TaggedSection {
+            id: index as u8,
+            logical_offset: match index {
+                0 => 0,
+                _ => SECTION_SIZE + (index - 1) * SECTION_DATA,
+            },
+            length: if index == 0 {
+                SECTION_SIZE
+            } else {
+                SECTION_DATA
+            },
+            checksum_length,
+        });
+        let copies = layout::Copies::Tagged {
+            candidates: [0, 57344]
+                .map(|offset| layout::TaggedCandidate {
+                    offset,
+                    section_count: 14,
+                })
+                .into(),
+            sections: sections.collect(),
+            section_size: SECTION_SIZE,
+            id_offset: 4084,
+            checksum_offset: 4086,
+            checksum_algorithm: None,
+            checksum_unit: None,
+            signature_offset: 4088,
+            counter_offset: 4092,
+            signature: 134291493,
+        };
+        let mut layout = save_layout(
+            0,
+            55680,
+            copies,
+            layout::Selection::NewestCounterMaxToZeroErrorOnTie,
+            vec![255],
         );
+        layout.groups[0].empty_if_no_signature = true;
+        layout
+    }
+
+    fn game(&self, id: &str, name: &str) -> GameDefinition {
         GameDefinition {
-            fields,
+            fields: self.fields(),
             runtime: runtime::Runtime {
                 verifies_checksums: true,
-                family: Some("pokemon-gen3-rs".into()),
+                family: Some(self.family.into()),
                 handler_id: Some("pokemon-gen3".into()),
                 save_format: Some("gba_flash_128k".into()),
                 save_format_name: Some("Flash 128 KiB".into()),
-                checksum_sizes: vec![
-                    2192, 3968, 3968, 3968, 3136, 3968, 3968, 3968, 3968, 3968, 3968, 3968, 3968,
-                    2000,
-                ],
+                checksum_sizes: self.checksum_sizes().map(|size| size as u16).into(),
                 logical_size: Some(55680),
-                layout: Some(layout::Layout {
-                    groups: vec![layout::Group {
-                        id: "save".into(),
-                        logical_offset: 0,
-                        logical_length: 55680,
-                        copies: layout::Copies::Tagged {
-                            candidates: vec![
-                                layout::TaggedCandidate {
-                                    offset: 0,
-                                    section_count: 14,
-                                },
-                                layout::TaggedCandidate {
-                                    offset: 57344,
-                                    section_count: 14,
-                                },
-                            ],
-                            sections: vec![
-                                layout::TaggedSection {
-                                    id: 0,
-                                    logical_offset: 0,
-                                    length: 4096,
-                                    checksum_length: 2192,
-                                },
-                                layout::TaggedSection {
-                                    id: 1,
-                                    logical_offset: 4096,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 2,
-                                    logical_offset: 8064,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 3,
-                                    logical_offset: 12032,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 4,
-                                    logical_offset: 16000,
-                                    length: 3968,
-                                    checksum_length: 3136,
-                                },
-                                layout::TaggedSection {
-                                    id: 5,
-                                    logical_offset: 19968,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 6,
-                                    logical_offset: 23936,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 7,
-                                    logical_offset: 27904,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 8,
-                                    logical_offset: 31872,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 9,
-                                    logical_offset: 35840,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 10,
-                                    logical_offset: 39808,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 11,
-                                    logical_offset: 43776,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 12,
-                                    logical_offset: 47744,
-                                    length: 3968,
-                                    checksum_length: 3968,
-                                },
-                                layout::TaggedSection {
-                                    id: 13,
-                                    logical_offset: 51712,
-                                    length: 3968,
-                                    checksum_length: 2000,
-                                },
-                            ],
-                            section_size: 4096,
-                            id_offset: 4084,
-                            checksum_offset: 4086,
-                            checksum_algorithm: None,
-                            checksum_unit: None,
-                            signature_offset: 4088,
-                            counter_offset: 4092,
-                            signature: 134291493,
-                        },
-                        selection: layout::Selection::NewestCounterMaxToZeroErrorOnTie,
-                        write: layout::WritePolicy::Selected,
-                        empty: vec![255],
-                        empty_if_no_signature: true,
-                    }],
-                }),
+                layout: Some(self.layout()),
                 recognition: Some(runtime::Recognition {
                     checks: Vec::new(),
                     reasons: vec![
@@ -1542,310 +444,169 @@ fn default() -> GameDefinition {
                     selected_reason: false,
                     empty_top_level_reasons: true,
                 }),
-                checks: {
-                    let mut checks = vec![
-                        rules::Check {
-                            when: None,
-                            assert: rules::Condition::new(move |bytes| {
-                                Ok((rules::Scalar {
-                                    offset: 8,
-                                    storage: Storage::U8,
-                                    mask: None,
-                                }
-                                .read(bytes)?)
-                                    <= (1i64))
-                            }),
-                            code: "save_gender".into(),
-                            message: "the save has an invalid player gender value".into(),
-                            section_id: None,
-                            warning: None,
-                        },
-                        rules::Check {
-                            when: None,
-                            assert: rules::Condition::new(move |bytes| {
-                                Ok((rules::Scalar {
-                                    offset: 5264,
-                                    storage: Storage::U32Le,
-                                    mask: None,
-                                }
-                                .read(bytes)?)
-                                    <= (999999i64))
-                            }),
-                            code: "save_money".into(),
-                            message: "the save has a money value above the game limit".into(),
-                            section_id: None,
-                            warning: None,
-                        },
-                    ];
-                    for item in 0..2 {
-                        let scope = FieldScope {
-                            base: item,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok((address.scalar(16, Storage::U8, None).read(bytes)?)
-                                        <= (59i64))
-                                })
-                            },
-                            code: "save_play_time".into(),
-                            message: "the save has an invalid play-time minute or second value"
-                                .into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    checks.push(rules::Check {
-                        when: None,
-                        assert: rules::Condition::new(move |bytes| {
-                            Ok((rules::Scalar {
-                                offset: 19,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)?)
-                                <= (2i64))
-                        }),
-                        code: "save_options".into(),
-                        message: "the save has an invalid Generation III option value".into(),
-                        section_id: None,
-                        warning: None,
-                    });
-                    checks.push(rules::Check {
-                        when: None,
-                        assert: rules::Condition::new(move |bytes| {
-                            Ok((rules::Scalar {
-                                offset: 20,
-                                storage: Storage::U16Le,
-                                mask: Some(7),
-                            }
-                            .read(bytes)?)
-                                <= (2i64))
-                        }),
-                        code: "save_options".into(),
-                        message: "the save has an invalid Generation III option value".into(),
-                        section_id: None,
-                        warning: None,
-                    });
-                    checks.push(rules::Check {
-                        when: None,
-                        assert: rules::Condition::new(move |bytes| {
-                            Ok((rules::Scalar {
-                                offset: 20,
-                                storage: Storage::U16Le,
-                                mask: Some(248),
-                            }
-                            .read(bytes)?)
-                                <= (19i64))
-                        }),
-                        code: "save_options".into(),
-                        message: "the save has an invalid Generation III option value".into(),
-                        section_id: None,
-                        warning: None,
-                    });
-                    for item in 0..50 {
-                        let scope = FieldScope {
-                            base: item * 4,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok(((address
-                                        .scalar(5272, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64))
-                                        || (((1i64)
-                                            <= (address
-                                                .scalar(5274, Storage::U16Le, None)
-                                                .read(bytes)?))
-                                            && ((address
-                                                .scalar(5274, Storage::U16Le, None)
-                                                .read(bytes)?)
-                                                <= (999i64))))
-                                })
-                            },
-                            code: "save_inventory_quantity".into(),
-                            message: "an occupied inventory slot has an invalid quantity".into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    for item in 0..20 {
-                        let scope = FieldScope {
-                            base: item * 4,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok(((address
-                                        .scalar(5472, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64))
-                                        || (((1i64)
-                                            <= (address
-                                                .scalar(5474, Storage::U16Le, None)
-                                                .read(bytes)?))
-                                            && ((address
-                                                .scalar(5474, Storage::U16Le, None)
-                                                .read(bytes)?)
-                                                <= (99i64))))
-                                })
-                            },
-                            code: "save_inventory_quantity".into(),
-                            message: "an occupied inventory slot has an invalid quantity".into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    for item in 0..20 {
-                        let scope = FieldScope {
-                            base: item * 4,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok(((address
-                                        .scalar(5552, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64))
-                                        || (((1i64)
-                                            <= (address
-                                                .scalar(5554, Storage::U16Le, None)
-                                                .read(bytes)?))
-                                            && ((address
-                                                .scalar(5554, Storage::U16Le, None)
-                                                .read(bytes)?)
-                                                <= (1i64))))
-                                })
-                            },
-                            code: "save_inventory_quantity".into(),
-                            message: "an occupied inventory slot has an invalid quantity".into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    for item in 0..80 {
-                        let scope = FieldScope {
-                            base: item * 4,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok(((address
-                                        .scalar(5632, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64))
-                                        || (((1i64)
-                                            <= (address
-                                                .scalar(5634, Storage::U16Le, None)
-                                                .read(bytes)?))
-                                            && ((address
-                                                .scalar(5634, Storage::U16Le, None)
-                                                .read(bytes)?)
-                                                <= (99i64))))
-                                })
-                            },
-                            code: "save_inventory_quantity".into(),
-                            message: "an occupied inventory slot has an invalid quantity".into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    for item in 0..46 {
-                        let scope = FieldScope {
-                            base: item * 4,
-                            ..Default::default()
-                        };
-                        checks.push(rules::Check {
-                            when: None,
-                            assert: {
-                                let address = scope.address();
-                                rules::Condition::new(move |bytes| {
-                                    Ok(((address
-                                        .scalar(5952, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64))
-                                        || (((1i64)
-                                            <= (address
-                                                .scalar(5954, Storage::U16Le, None)
-                                                .read(bytes)?))
-                                            && ((address
-                                                .scalar(5954, Storage::U16Le, None)
-                                                .read(bytes)?)
-                                                <= (999i64))))
-                                })
-                            },
-                            code: "save_inventory_quantity".into(),
-                            message: "an occupied inventory slot has an invalid quantity".into(),
-                            section_id: None,
-                            warning: None,
-                        });
-                    }
-                    checks
-                },
-                recovery: Some(runtime::Recovery {
-                    no_valid: runtime::Failure {
-                        code: "save_checksum".into(),
-                        message: "the save has an invalid section checksum".into(),
-                    },
-                    incomplete: Some(runtime::RecoveryOutcome {
-                        state: SaveIntegrityState::ValidWithWarnings,
-                        disable_editing: false,
-                        issue: Some(runtime::Failure {
-                            code: "redundant_slot_empty".into(),
-                            message: "The redundant save slot is empty".into(),
-                        }),
-                        warning: Some(
-                            "The redundant save slot is empty; the editor preserves it".into(),
-                        ),
-                        field_warning: None,
-                        edit_error: None,
-                        parse_error: None,
-                        section_id: false,
-                    }),
-                    damaged: Some(runtime::RecoveryOutcome {
-                        state: SaveIntegrityState::PartiallyRecoverable,
-                        disable_editing: true,
-                        issue: Some(runtime::Failure {
-                            code: "redundant_slot_invalid".into(),
-                            message: "One redundant save slot failed integrity checks".into(),
-                        }),
-                        warning: Some(
-                            "One redundant save slot is invalid; normal editing is disabled".into(),
-                        ),
-                        field_warning: None,
-                        edit_error: Some(runtime::Failure {
-                            code: "save_integrity_partial".into(),
-                            message: "normal edits need two valid Pokémon save slots".into(),
-                        }),
-                        parse_error: None,
-                        section_id: false,
-                    }),
-                    unrecoverable: None,
-                    differing: None,
-                    active_group: false,
-                    zero_counter: false,
-                }),
+                checks: self.checks(),
+                recovery: Some(two_slot_recovery()),
                 include_implicit_changes: true,
                 ..Default::default()
             },
-            ..GameDefinition::new("".into(), "".into(), "gba".into(), 131072)
+            ..GameDefinition::new(id.into(), name.into(), "gba".into(), 131072)
         }
+    }
+}
+
+/// Some of the bits in the options word.
+fn option_bits(mask: u32) -> rules::Scalar {
+    rules::Scalar {
+        mask: Some(mask),
+        ..scalar(20, Storage::U16Le)
+    }
+}
+
+fn options(table: &FieldTable) -> Vec<FieldDefinition> {
+    let word = (20, Storage::U16Le);
+    vec![
+        table.choice(
+            "options.button_mode",
+            "Button mode",
+            "A-button and shoulder-button behavior",
+            (19, Storage::U8),
+            &[("help", 0), ("lr", 1), ("l_equals_a", 2)],
+        ),
+        table
+            .number(
+                "options.text_speed",
+                "Text speed",
+                "Text speed: 0 slow, 1 medium, 2 fast",
+                word,
+                2,
+            )
+            .mask(7),
+        table
+            .number(
+                "options.window_frame",
+                "Window frame",
+                "Text window frame type",
+                word,
+                19,
+            )
+            .mask(248),
+        table
+            .choice(
+                "options.sound",
+                "Sound",
+                "Sound output mode",
+                word,
+                &[("mono", 0), ("stereo", 1)],
+            )
+            .mask(256),
+        table
+            .choice(
+                "options.battle_style",
+                "Battle style",
+                "Whether the game offers a switch after a foe faints",
+                word,
+                &[("shift", 0), ("set", 1)],
+            )
+            .mask(512),
+        table
+            .choice(
+                "options.battle_scene",
+                "Battle scene",
+                "Battle animation mode",
+                word,
+                &[("on", 0), ("off", 1)],
+            )
+            .mask(1024),
+        table
+            .flag(
+                "options.region_map_zoom",
+                "Region map zoom",
+                "Region map zoom state",
+                (21, 3),
+            )
+            .presentation(
+                table
+                    .presentation(20)
+                    .kind(SaveFieldKind::Boolean)
+                    .step(None),
+            ),
+    ]
+}
+
+/// Reads the quantity of the slot at `offset`. An empty slot of a masked pocket holds no quantity.
+fn quantity_reader(offset: usize, security_key: Option<usize>) -> rules::ReadValue {
+    let item = scalar(offset, Storage::U16Le);
+    let quantity = scalar(offset + 2, Storage::U16Le);
+    let key = security_key.map(|offset| scalar(offset, Storage::U16Le));
+    rules::ReadValue::new(move |bytes| match &key {
+        Some(_) if item.read(bytes)? == 0 => Ok(0),
+        Some(key) => Ok(quantity.read(bytes)? ^ key.read(bytes)?),
+        None => quantity.read(bytes),
+    })
+}
+
+fn dex_flag(offset: usize, entry: usize) -> rules::Scalar {
+    rules::Scalar {
+        mask: Some(1 << (entry % 8)),
+        ..scalar(offset + entry / 8, Storage::U8)
+    }
+}
+
+fn dex_field(
+    table: &FieldTable,
+    kind: &str,
+    offset: usize,
+    entry: usize,
+    on_edit: Vec<rules::Store>,
+) -> FieldDefinition {
+    let number = format!("{:03}", entry + 1);
+    table
+        .flag(
+            &format!("pokedex.{kind}_{number}"),
+            &format!("Pokédex {kind} #{number}"),
+            "Owned entries are also seen. Clearing seen also clears owned.",
+            (offset + entry / 8, (entry % 8) as u8),
+        )
+        .behavior(field::FieldBehavior {
+            on_edit,
+            ..Default::default()
+        })
+}
+
+/// An edit needs both save slots, unless the other slot was never used.
+fn two_slot_recovery() -> runtime::Recovery {
+    let outcome = |state, issue, warning: &str| runtime::RecoveryOutcome {
+        state,
+        disable_editing: false,
+        issue: Some(issue),
+        warning: Some(warning.into()),
+        field_warning: None,
+        edit_error: None,
+        parse_error: None,
+        section_id: false,
+    };
+    runtime::Recovery {
+        incomplete: Some(outcome(
+            SaveIntegrityState::ValidWithWarnings,
+            failure("redundant_slot_empty", "The redundant save slot is empty"),
+            "The redundant save slot is empty; the editor preserves it",
+        )),
+        damaged: Some(runtime::RecoveryOutcome {
+            disable_editing: true,
+            edit_error: Some(failure(
+                "save_integrity_partial",
+                "normal edits need two valid Pokémon save slots",
+            )),
+            ..outcome(
+                SaveIntegrityState::PartiallyRecoverable,
+                failure(
+                    "redundant_slot_invalid",
+                    "One redundant save slot failed integrity checks",
+                ),
+                "One redundant save slot is invalid; normal editing is disabled",
+            )
+        }),
+        ..recovery("the save has an invalid section checksum")
     }
 }
 
@@ -1925,1539 +686,12 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
     let codecs = BTreeMap::from([("pokemon_gen3_english".into(), english_name_codec())]);
 
     let games = vec![
-        game_pokemon_ruby(),
-        game_pokemon_sapphire(),
-        game_pokemon_emerald(),
-        game_pokemon_firered_leafgreen("pokemon-firered", "Pokémon FireRed"),
-        game_pokemon_firered_leafgreen("pokemon-leafgreen", "Pokémon LeafGreen"),
+        RUBY_SAPPHIRE.game("pokemon-ruby", "Pokémon Ruby"),
+        RUBY_SAPPHIRE.game("pokemon-sapphire", "Pokémon Sapphire"),
+        EMERALD.game("pokemon-emerald", "Pokémon Emerald"),
+        FIRERED_LEAFGREEN.game("pokemon-firered", "Pokémon FireRed"),
+        FIRERED_LEAFGREEN.game("pokemon-leafgreen", "Pokémon LeafGreen"),
     ];
 
     build(games, codecs, false)
-}
-
-fn game_pokemon_ruby() -> GameDefinition {
-    let mut game = default();
-    game.id = "pokemon-ruby".into();
-    game.name = "Pokémon Ruby".into();
-    game
-}
-
-fn game_pokemon_sapphire() -> GameDefinition {
-    let mut game = default();
-    game.id = "pokemon-sapphire".into();
-    game.name = "Pokémon Sapphire".into();
-    game
-}
-
-fn game_pokemon_emerald() -> GameDefinition {
-    let mut game = default();
-    game.id = "pokemon-emerald".into();
-    game.name = "Pokémon Emerald".into();
-    let mut fields = vec![
-        catalog_field("trainer.name", "Trainer name", 0, Storage::Ascii)
-            .description("English trainer text".into())
-            .length(7)
-            .text_codec("pokemon_gen3_english")
-            .presentation(
-                field::Presentation::new(0, 0)
-                    .step(None)
-                    .encoding(Some("pokemon_gen3_english")),
-            ),
-        catalog_field("trainer.gender", "Gender", 8, Storage::U8)
-            .description("Player gender".into())
-            .choices(gender())
-            .presentation(
-                field::Presentation::new(0, 8)
-                    .choices(vec!["male".into(), "female".into()])
-                    .step(None),
-            ),
-        catalog_field("trainer.id", "Trainer ID", 10, Storage::U16Le)
-            .description("Public trainer identifier".into())
-            .min(0)
-            .max(65535)
-            .presentation(field::Presentation::new(0, 10).step(None)),
-        catalog_field("trainer.secret_id", "Secret ID", 12, Storage::U16Le)
-            .description("Hidden trainer identifier".into())
-            .min(0)
-            .max(65535)
-            .presentation(field::Presentation::new(0, 12).step(None)),
-        catalog_field("trainer.money", "Money", 5264, Storage::U32Le)
-            .description("Money carried by the player".into())
-            .min(0)
-            .max(999999)
-            .behavior(field::FieldBehavior {
-                xor: Some(rules::ReadValue::new(move |bytes| {
-                    rules::Scalar {
-                        offset: 172,
-                        storage: Storage::U32Le,
-                        mask: None,
-                    }
-                    .read(bytes)
-                })),
-                presentation: Some(field::Presentation::new(1, 1168)),
-                ..Default::default()
-            }),
-        catalog_field("trainer.coins", "Coins", 5268, Storage::U16Le)
-            .description("Game Corner coins".into())
-            .min(0)
-            .max(9999)
-            .behavior(field::FieldBehavior {
-                xor: Some(rules::ReadValue::new(move |bytes| {
-                    rules::Scalar {
-                        offset: 172,
-                        storage: Storage::U16Le,
-                        mask: None,
-                    }
-                    .read(bytes)
-                })),
-                presentation: Some(field::Presentation::new(1, 1172)),
-                ..Default::default()
-            }),
-        catalog_field("trainer.play_time", "Play time", 14, Storage::Ascii)
-            .description("Time played".into())
-            .length(1)
-            .editable(false)
-            .behavior(field::FieldBehavior {
-                format: Some(vec![
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 14,
-                                storage: Storage::U16Le,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 0,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 16,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 17,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 18,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                ]),
-                presentation: Some(
-                    field::Presentation::new(0, 14)
-                        .constraints(SaveConstraint::default())
-                        .step(None)
-                        .encoding(None),
-                ),
-                ..Default::default()
-            }),
-        catalog_field(
-            "trainer.play_time_hours",
-            "Play time hours",
-            14,
-            Storage::U16Le,
-        )
-        .description("Hours played".into())
-        .min(0)
-        .max(65535)
-        .presentation(field::Presentation::new(0, 14)),
-        catalog_field(
-            "trainer.play_time_minutes",
-            "Play time minutes",
-            16,
-            Storage::U8,
-        )
-        .description("Minutes in the current hour".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 16)),
-        catalog_field(
-            "trainer.play_time_seconds",
-            "Play time seconds",
-            17,
-            Storage::U8,
-        )
-        .description("Seconds in the current minute".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 17)),
-        catalog_field(
-            "trainer.play_time_frames",
-            "Play time frames",
-            18,
-            Storage::U8,
-        )
-        .description("Frames in the current second".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 18)),
-        catalog_field("options.button_mode", "Button mode", 19, Storage::U8)
-            .description("A-button and shoulder-button behavior".into())
-            .choices(button_mode())
-            .presentation(
-                field::Presentation::new(0, 19)
-                    .choices(vec!["help".into(), "lr".into(), "l_equals_a".into()])
-                    .step(None),
-            ),
-        catalog_field("options.text_speed", "Text speed", 20, Storage::U16Le)
-            .description("Text speed: 0 slow, 1 medium, 2 fast".into())
-            .min(0)
-            .max(2)
-            .mask(7)
-            .presentation(field::Presentation::new(0, 20)),
-        catalog_field("options.window_frame", "Window frame", 20, Storage::U16Le)
-            .description("Text window frame type".into())
-            .min(0)
-            .max(19)
-            .mask(248)
-            .presentation(field::Presentation::new(0, 20)),
-        catalog_field("options.sound", "Sound", 20, Storage::U16Le)
-            .description("Sound output mode".into())
-            .mask(256)
-            .choices(sound())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["mono".into(), "stereo".into()])
-                    .step(None),
-            ),
-        catalog_field("options.battle_style", "Battle style", 20, Storage::U16Le)
-            .description("Whether the game offers a switch after a foe faints".into())
-            .mask(512)
-            .choices(battle_style())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["shift".into(), "set".into()])
-                    .step(None),
-            ),
-        catalog_field("options.battle_scene", "Battle scene", 20, Storage::U16Le)
-            .description("Battle animation mode".into())
-            .mask(1024)
-            .choices(battle_scene())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["on".into(), "off".into()])
-                    .step(None),
-            ),
-        catalog_field(
-            "options.region_map_zoom",
-            "Region map zoom",
-            21,
-            Storage::Bit,
-        )
-        .bit(3)
-        .description("Region map zoom state".into())
-        .presentation(
-            field::Presentation::new(0, 20)
-                .kind(SaveFieldKind::Boolean)
-                .step(None),
-        ),
-    ];
-    let scope = FieldScope::default();
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(50, 1, 0, 0, 32, false, "inventory"),
-        emerald_pc,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(30, 1, 0, 0, 32, false, "inventory"),
-        emerald_items,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(30, 1, 0, 0, 32, false, "inventory"),
-        emerald_key_items,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(16, 1, 0, 0, 32, false, "inventory"),
-        emerald_balls,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(64, 1, 0, 0, 32, false, "inventory"),
-        emerald_tm_hm,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(46, 1, 0, 0, 32, false, "inventory"),
-        emerald_berries,
-    );
-    {
-        for item in 0..386 {
-            let number = item + 1;
-            let index = format!("{number:03}");
-            let mut child = FieldScope {
-                base: scope.base + scope.bits / 8,
-                bits: item,
-                bit_stride: true,
-                index,
-                ordinal: item + 1,
-                prefix: String::new(),
-                group: scope.group.clone(),
-                guards: scope.guards.clone(),
-            };
-            child.prefix = scope.id("pokedex");
-            fields.extend(emerald_dex_owned(&child));
-        }
-    }
-    {
-        for item in 0..386 {
-            let number = item + 1;
-            let index = format!("{number:03}");
-            let mut child = FieldScope {
-                base: scope.base + scope.bits / 8,
-                bits: item,
-                bit_stride: true,
-                index,
-                ordinal: item + 1,
-                prefix: String::new(),
-                group: scope.group.clone(),
-                guards: scope.guards.clone(),
-            };
-            child.prefix = scope.id("pokedex");
-            fields.extend(emerald_dex_seen(&child));
-        }
-    }
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(1, 0, 0, 0, 0, false, ""),
-        emerald_tail,
-    );
-    game.fields = fields;
-    game.runtime.family = Some("pokemon-gen3-emerald".into());
-    game.runtime.checksum_sizes = vec![
-        3884, 3968, 3968, 3968, 3848, 3968, 3968, 3968, 3968, 3968, 3968, 3968, 3968, 2000,
-    ];
-    game.runtime.layout = Some(layout::Layout {
-        groups: vec![layout::Group {
-            id: "save".into(),
-            logical_offset: 0,
-            logical_length: 55680,
-            copies: layout::Copies::Tagged {
-                candidates: vec![
-                    layout::TaggedCandidate {
-                        offset: 0,
-                        section_count: 14,
-                    },
-                    layout::TaggedCandidate {
-                        offset: 57344,
-                        section_count: 14,
-                    },
-                ],
-                sections: vec![
-                    layout::TaggedSection {
-                        id: 0,
-                        logical_offset: 0,
-                        length: 4096,
-                        checksum_length: 3884,
-                    },
-                    layout::TaggedSection {
-                        id: 1,
-                        logical_offset: 4096,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 2,
-                        logical_offset: 8064,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 3,
-                        logical_offset: 12032,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 4,
-                        logical_offset: 16000,
-                        length: 3968,
-                        checksum_length: 3848,
-                    },
-                    layout::TaggedSection {
-                        id: 5,
-                        logical_offset: 19968,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 6,
-                        logical_offset: 23936,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 7,
-                        logical_offset: 27904,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 8,
-                        logical_offset: 31872,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 9,
-                        logical_offset: 35840,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 10,
-                        logical_offset: 39808,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 11,
-                        logical_offset: 43776,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 12,
-                        logical_offset: 47744,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 13,
-                        logical_offset: 51712,
-                        length: 3968,
-                        checksum_length: 2000,
-                    },
-                ],
-                section_size: 4096,
-                id_offset: 4084,
-                checksum_offset: 4086,
-                checksum_algorithm: None,
-                checksum_unit: None,
-                signature_offset: 4088,
-                counter_offset: 4092,
-                signature: 134291493,
-            },
-            selection: layout::Selection::NewestCounterMaxToZeroErrorOnTie,
-            write: layout::WritePolicy::Selected,
-            empty: vec![255],
-            empty_if_no_signature: true,
-        }],
-    });
-    game.runtime.checks =
-        {
-            let mut checks = vec![
-                rules::Check {
-                    when: None,
-                    assert: rules::Condition::new(move |bytes| {
-                        Ok((rules::Scalar {
-                            offset: 8,
-                            storage: Storage::U8,
-                            mask: None,
-                        }
-                        .read(bytes)?)
-                            <= (1i64))
-                    }),
-                    code: "save_gender".into(),
-                    message: "the save has an invalid player gender value".into(),
-                    section_id: None,
-                    warning: None,
-                },
-                rules::Check {
-                    when: None,
-                    assert: rules::Condition::new(move |bytes| {
-                        Ok(((rules::Scalar {
-                            offset: 5264,
-                            storage: Storage::U32Le,
-                            mask: None,
-                        }
-                        .read(bytes)?)
-                            ^ (rules::Scalar {
-                                offset: 172,
-                                storage: Storage::U32Le,
-                                mask: None,
-                            }
-                            .read(bytes)?))
-                            <= (999999i64))
-                    }),
-                    code: "save_money".into(),
-                    message: "the save has a money value above the game limit".into(),
-                    section_id: None,
-                    warning: None,
-                },
-            ];
-            for item in 0..2 {
-                let scope = FieldScope {
-                    base: item,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok((address.scalar(16, Storage::U8, None).read(bytes)?) <= (59i64))
-                        })
-                    },
-                    code: "save_play_time".into(),
-                    message: "the save has an invalid play-time minute or second value".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 19,
-                        storage: Storage::U8,
-                        mask: None,
-                    }
-                    .read(bytes)?)
-                        <= (2i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 20,
-                        storage: Storage::U16Le,
-                        mask: Some(7),
-                    }
-                    .read(bytes)?)
-                        <= (2i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 20,
-                        storage: Storage::U16Le,
-                        mask: Some(248),
-                    }
-                    .read(bytes)?)
-                        <= (19i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            for item in 0..50 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5272, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (address
-                                        .scalar(5274, Storage::U16Le, None)
-                                        .read(bytes)?))
-                                    && ((address
-                                        .scalar(5274, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        <= (999i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..30 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5472, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(5472, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5474, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(5472, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5474, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (99i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..30 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5592, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(5592, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5594, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(5592, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5594, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (1i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..80 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5712, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(5712, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5714, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(5712, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5714, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (99i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..46 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(6032, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(6032, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(6034, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(6032, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(6034, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 172,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (999i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 3768,
-                        storage: Storage::U16Le,
-                        mask: None,
-                    }
-                    .read(bytes)?)
-                        <= (9999i64))
-                }),
-                code: "save_battle_points".into(),
-                message: "the save has battle points above the game limit".into(),
-                section_id: None,
-                warning: None,
-            });
-            checks
-        };
-    game
-}
-
-fn game_pokemon_firered_leafgreen(id: &str, name: &str) -> GameDefinition {
-    let mut game = default();
-    game.id = id.into();
-    game.name = name.into();
-    let mut fields = vec![
-        catalog_field("trainer.name", "Trainer name", 0, Storage::Ascii)
-            .description("English trainer text".into())
-            .length(7)
-            .text_codec("pokemon_gen3_english")
-            .presentation(
-                field::Presentation::new(0, 0)
-                    .step(None)
-                    .encoding(Some("pokemon_gen3_english")),
-            ),
-        catalog_field("trainer.gender", "Gender", 8, Storage::U8)
-            .description("Player gender".into())
-            .choices(gender())
-            .presentation(
-                field::Presentation::new(0, 8)
-                    .choices(vec!["male".into(), "female".into()])
-                    .step(None),
-            ),
-        catalog_field("trainer.id", "Trainer ID", 10, Storage::U16Le)
-            .description("Public trainer identifier".into())
-            .min(0)
-            .max(65535)
-            .presentation(field::Presentation::new(0, 10).step(None)),
-        catalog_field("trainer.secret_id", "Secret ID", 12, Storage::U16Le)
-            .description("Hidden trainer identifier".into())
-            .min(0)
-            .max(65535)
-            .presentation(field::Presentation::new(0, 12).step(None)),
-        catalog_field("trainer.money", "Money", 4752, Storage::U32Le)
-            .description("Money carried by the player".into())
-            .min(0)
-            .max(999999)
-            .behavior(field::FieldBehavior {
-                xor: Some(rules::ReadValue::new(move |bytes| {
-                    rules::Scalar {
-                        offset: 3872,
-                        storage: Storage::U32Le,
-                        mask: None,
-                    }
-                    .read(bytes)
-                })),
-                presentation: Some(field::Presentation::new(1, 656)),
-                ..Default::default()
-            }),
-        catalog_field("trainer.coins", "Coins", 4756, Storage::U16Le)
-            .description("Game Corner coins".into())
-            .min(0)
-            .max(9999)
-            .behavior(field::FieldBehavior {
-                xor: Some(rules::ReadValue::new(move |bytes| {
-                    rules::Scalar {
-                        offset: 3872,
-                        storage: Storage::U16Le,
-                        mask: None,
-                    }
-                    .read(bytes)
-                })),
-                presentation: Some(field::Presentation::new(1, 660)),
-                ..Default::default()
-            }),
-        catalog_field("trainer.play_time", "Play time", 14, Storage::Ascii)
-            .description("Time played".into())
-            .length(1)
-            .editable(false)
-            .behavior(field::FieldBehavior {
-                format: Some(vec![
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 14,
-                                storage: Storage::U16Le,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 0,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 16,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 17,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                    field::FormatPart::Text(":".into()),
-                    field::FormatPart::Number {
-                        value: rules::ReadValue::new(move |bytes| {
-                            rules::Scalar {
-                                offset: 18,
-                                storage: Storage::U8,
-                                mask: None,
-                            }
-                            .read(bytes)
-                        }),
-                        width: 2,
-                    },
-                ]),
-                presentation: Some(
-                    field::Presentation::new(0, 14)
-                        .constraints(SaveConstraint::default())
-                        .step(None)
-                        .encoding(None),
-                ),
-                ..Default::default()
-            }),
-        catalog_field(
-            "trainer.play_time_hours",
-            "Play time hours",
-            14,
-            Storage::U16Le,
-        )
-        .description("Hours played".into())
-        .min(0)
-        .max(65535)
-        .presentation(field::Presentation::new(0, 14)),
-        catalog_field(
-            "trainer.play_time_minutes",
-            "Play time minutes",
-            16,
-            Storage::U8,
-        )
-        .description("Minutes in the current hour".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 16)),
-        catalog_field(
-            "trainer.play_time_seconds",
-            "Play time seconds",
-            17,
-            Storage::U8,
-        )
-        .description("Seconds in the current minute".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 17)),
-        catalog_field(
-            "trainer.play_time_frames",
-            "Play time frames",
-            18,
-            Storage::U8,
-        )
-        .description("Frames in the current second".into())
-        .min(0)
-        .max(59)
-        .presentation(field::Presentation::new(0, 18)),
-        catalog_field("options.button_mode", "Button mode", 19, Storage::U8)
-            .description("A-button and shoulder-button behavior".into())
-            .choices(button_mode())
-            .presentation(
-                field::Presentation::new(0, 19)
-                    .choices(vec!["help".into(), "lr".into(), "l_equals_a".into()])
-                    .step(None),
-            ),
-        catalog_field("options.text_speed", "Text speed", 20, Storage::U16Le)
-            .description("Text speed: 0 slow, 1 medium, 2 fast".into())
-            .min(0)
-            .max(2)
-            .mask(7)
-            .presentation(field::Presentation::new(0, 20)),
-        catalog_field("options.window_frame", "Window frame", 20, Storage::U16Le)
-            .description("Text window frame type".into())
-            .min(0)
-            .max(19)
-            .mask(248)
-            .presentation(field::Presentation::new(0, 20)),
-        catalog_field("options.sound", "Sound", 20, Storage::U16Le)
-            .description("Sound output mode".into())
-            .mask(256)
-            .choices(sound())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["mono".into(), "stereo".into()])
-                    .step(None),
-            ),
-        catalog_field("options.battle_style", "Battle style", 20, Storage::U16Le)
-            .description("Whether the game offers a switch after a foe faints".into())
-            .mask(512)
-            .choices(battle_style())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["shift".into(), "set".into()])
-                    .step(None),
-            ),
-        catalog_field("options.battle_scene", "Battle scene", 20, Storage::U16Le)
-            .description("Battle animation mode".into())
-            .mask(1024)
-            .choices(battle_scene())
-            .presentation(
-                field::Presentation::new(0, 20)
-                    .choices(vec!["on".into(), "off".into()])
-                    .step(None),
-            ),
-        catalog_field(
-            "options.region_map_zoom",
-            "Region map zoom",
-            21,
-            Storage::Bit,
-        )
-        .bit(3)
-        .description("Region map zoom state".into())
-        .presentation(
-            field::Presentation::new(0, 20)
-                .kind(SaveFieldKind::Boolean)
-                .step(None),
-        ),
-    ];
-    let scope = FieldScope::default();
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(30, 1, 0, 0, 32, false, "inventory"),
-        frlg_pc,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(42, 1, 0, 0, 32, false, "inventory"),
-        frlg_items,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(30, 1, 0, 0, 32, false, "inventory"),
-        frlg_key_items,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(13, 1, 0, 0, 32, false, "inventory"),
-        frlg_balls,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(58, 1, 0, 0, 32, false, "inventory"),
-        frlg_tm_hm,
-    );
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(43, 1, 0, 0, 32, false, "inventory"),
-        frlg_berries,
-    );
-    {
-        for item in 0..386 {
-            let number = item + 1;
-            let index = format!("{number:03}");
-            let mut child = FieldScope {
-                base: scope.base + scope.bits / 8,
-                bits: item,
-                bit_stride: true,
-                index,
-                ordinal: item + 1,
-                prefix: String::new(),
-                group: scope.group.clone(),
-                guards: scope.guards.clone(),
-            };
-            child.prefix = scope.id("pokedex");
-            fields.extend(frlg_dex_owned(&child));
-        }
-    }
-    {
-        for item in 0..386 {
-            let number = item + 1;
-            let index = format!("{number:03}");
-            let mut child = FieldScope {
-                base: scope.base + scope.bits / 8,
-                bits: item,
-                bit_stride: true,
-                index,
-                ordinal: item + 1,
-                prefix: String::new(),
-                group: scope.group.clone(),
-                guards: scope.guards.clone(),
-            };
-            child.prefix = scope.id("pokedex");
-            fields.extend(frlg_dex_seen(&child));
-        }
-    }
-    extend_fields(
-        &mut fields,
-        &scope,
-        Repetition::new(1, 0, 0, 0, 0, false, ""),
-        frlg_tail,
-    );
-    game.fields = fields;
-    game.runtime.family = Some("pokemon-gen3-frlg".into());
-    game.runtime.checksum_sizes = vec![
-        3876, 3968, 3968, 3968, 3816, 3968, 3968, 3968, 3968, 3968, 3968, 3968, 3968, 2000,
-    ];
-    game.runtime.layout = Some(layout::Layout {
-        groups: vec![layout::Group {
-            id: "save".into(),
-            logical_offset: 0,
-            logical_length: 55680,
-            copies: layout::Copies::Tagged {
-                candidates: vec![
-                    layout::TaggedCandidate {
-                        offset: 0,
-                        section_count: 14,
-                    },
-                    layout::TaggedCandidate {
-                        offset: 57344,
-                        section_count: 14,
-                    },
-                ],
-                sections: vec![
-                    layout::TaggedSection {
-                        id: 0,
-                        logical_offset: 0,
-                        length: 4096,
-                        checksum_length: 3876,
-                    },
-                    layout::TaggedSection {
-                        id: 1,
-                        logical_offset: 4096,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 2,
-                        logical_offset: 8064,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 3,
-                        logical_offset: 12032,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 4,
-                        logical_offset: 16000,
-                        length: 3968,
-                        checksum_length: 3816,
-                    },
-                    layout::TaggedSection {
-                        id: 5,
-                        logical_offset: 19968,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 6,
-                        logical_offset: 23936,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 7,
-                        logical_offset: 27904,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 8,
-                        logical_offset: 31872,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 9,
-                        logical_offset: 35840,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 10,
-                        logical_offset: 39808,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 11,
-                        logical_offset: 43776,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 12,
-                        logical_offset: 47744,
-                        length: 3968,
-                        checksum_length: 3968,
-                    },
-                    layout::TaggedSection {
-                        id: 13,
-                        logical_offset: 51712,
-                        length: 3968,
-                        checksum_length: 2000,
-                    },
-                ],
-                section_size: 4096,
-                id_offset: 4084,
-                checksum_offset: 4086,
-                checksum_algorithm: None,
-                checksum_unit: None,
-                signature_offset: 4088,
-                counter_offset: 4092,
-                signature: 134291493,
-            },
-            selection: layout::Selection::NewestCounterMaxToZeroErrorOnTie,
-            write: layout::WritePolicy::Selected,
-            empty: vec![255],
-            empty_if_no_signature: true,
-        }],
-    });
-    game.runtime.checks =
-        {
-            let mut checks = vec![
-                rules::Check {
-                    when: None,
-                    assert: rules::Condition::new(move |bytes| {
-                        Ok((rules::Scalar {
-                            offset: 8,
-                            storage: Storage::U8,
-                            mask: None,
-                        }
-                        .read(bytes)?)
-                            <= (1i64))
-                    }),
-                    code: "save_gender".into(),
-                    message: "the save has an invalid player gender value".into(),
-                    section_id: None,
-                    warning: None,
-                },
-                rules::Check {
-                    when: None,
-                    assert: rules::Condition::new(move |bytes| {
-                        Ok(((rules::Scalar {
-                            offset: 4752,
-                            storage: Storage::U32Le,
-                            mask: None,
-                        }
-                        .read(bytes)?)
-                            ^ (rules::Scalar {
-                                offset: 3872,
-                                storage: Storage::U32Le,
-                                mask: None,
-                            }
-                            .read(bytes)?))
-                            <= (999999i64))
-                    }),
-                    code: "save_money".into(),
-                    message: "the save has a money value above the game limit".into(),
-                    section_id: None,
-                    warning: None,
-                },
-            ];
-            for item in 0..2 {
-                let scope = FieldScope {
-                    base: item,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok((address.scalar(16, Storage::U8, None).read(bytes)?) <= (59i64))
-                        })
-                    },
-                    code: "save_play_time".into(),
-                    message: "the save has an invalid play-time minute or second value".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 19,
-                        storage: Storage::U8,
-                        mask: None,
-                    }
-                    .read(bytes)?)
-                        <= (2i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 20,
-                        storage: Storage::U16Le,
-                        mask: Some(7),
-                    }
-                    .read(bytes)?)
-                        <= (2i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            checks.push(rules::Check {
-                when: None,
-                assert: rules::Condition::new(move |bytes| {
-                    Ok((rules::Scalar {
-                        offset: 20,
-                        storage: Storage::U16Le,
-                        mask: Some(248),
-                    }
-                    .read(bytes)?)
-                        <= (19i64))
-                }),
-                code: "save_options".into(),
-                message: "the save has an invalid Generation III option value".into(),
-                section_id: None,
-                warning: None,
-            });
-            for item in 0..30 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(4760, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (address
-                                        .scalar(4762, Storage::U16Le, None)
-                                        .read(bytes)?))
-                                    && ((address
-                                        .scalar(4762, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        <= (999i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..42 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(4880, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(4880, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(4882, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(4880, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(4882, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (999i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..30 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5048, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(5048, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5050, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(5048, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5050, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (1i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            for item in 0..114 {
-                let scope = FieldScope {
-                    base: item * 4,
-                    ..Default::default()
-                };
-                checks.push(rules::Check {
-                    when: None,
-                    assert: {
-                        let address = scope.address();
-                        rules::Condition::new(move |bytes| {
-                            Ok(((address.scalar(5168, Storage::U16Le, None).read(bytes)?)
-                                == (0i64))
-                                || (((1i64)
-                                    <= (if (address
-                                        .scalar(5168, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5170, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }))
-                                    && ((if (address
-                                        .scalar(5168, Storage::U16Le, None)
-                                        .read(bytes)?)
-                                        == (0i64)
-                                    {
-                                        0i64
-                                    } else {
-                                        (address.scalar(5170, Storage::U16Le, None).read(bytes)?)
-                                            ^ (rules::Scalar {
-                                                offset: 3872,
-                                                storage: Storage::U16Le,
-                                                mask: None,
-                                            }
-                                            .read(bytes)?)
-                                    }) <= (999i64))))
-                        })
-                    },
-                    code: "save_inventory_quantity".into(),
-                    message: "an occupied inventory slot has an invalid quantity".into(),
-                    section_id: None,
-                    warning: None,
-                });
-            }
-            checks
-        };
-    game
 }
