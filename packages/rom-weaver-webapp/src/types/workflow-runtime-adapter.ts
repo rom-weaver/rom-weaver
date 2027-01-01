@@ -221,26 +221,6 @@ type RuntimeRomSpecificCreateZ3dsInput = RuntimeRomSpecificHooks & {
   underlyingMagic?: RuntimeRomSpecificCreateZ3dsOptions["underlyingMagic"];
 };
 
-type RuntimeRomSpecificExtractChdInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  mode?: RuntimeRomSpecificCreateChdOptions["mode"];
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
-  splitBin?: boolean;
-};
-
-type RuntimeRomSpecificExtractRvzInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
-};
-
-type RuntimeRomSpecificExtractZ3dsInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
-};
-
 type RuntimePatchWorkerProgress = {
   label?: string;
   loaded?: string | number | boolean | null;
@@ -817,9 +797,6 @@ export type {
   RuntimeRomSpecificCreatePbpInput,
   RuntimeRomSpecificCreateRvzInput,
   RuntimeRomSpecificCreateZ3dsInput,
-  RuntimeRomSpecificExtractChdInput,
-  RuntimeRomSpecificExtractRvzInput,
-  RuntimeRomSpecificExtractZ3dsInput,
   RuntimeThreadBudgetInput,
   RuntimeTrimWorkerInput,
   RuntimeWorkerIo,

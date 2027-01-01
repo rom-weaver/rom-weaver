@@ -79,7 +79,9 @@ const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameI
             try {
               return startGameError.apply(this, arguments);
             } finally {
-              end("player-failed", { reason: failureReason(message, this) });
+              // Another try would refuse the game again.
+              if (window.__romWeaverGameRefused) end("player-failed", { reason: "game", refused: true });
+              else end("player-failed", { reason: failureReason(message, this) });
             }
           };
           // The player can fail while it is still being made.

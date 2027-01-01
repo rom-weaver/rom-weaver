@@ -406,7 +406,7 @@ fn dry_run_names_options_clock_and_dex_keep_both_copies_consistent() {
     assert_eq!(&bytes[0x23e2..0x23e4], &[0x27, 0x0f]);
     assert_eq!(&bytes[0x0c74..0x0c76], &[0x27, 0x0f]);
     assert_ne!(bytes[0x2000] & 0x80, 0);
-    assert_ne!(bytes[0x1200] & 0x80, 0);
+    assert_eq!(bytes[0x1200], source.bytes[0x1200]);
     for layout in GS {
         assert_eq!(
             u16::from_le_bytes([
@@ -490,5 +490,62 @@ fn names_cover_supported_symbols_and_reject_invalid_text() {
                 )
                 .is_err()
         );
+    }
+}
+
+/// Only Crystal mirrors the options at 0x1200. In Gold and Silver those bytes are party data of the
+/// backup copy.
+#[test]
+fn gold_silver_option_edits_leave_the_backup_copy_alone() {
+    let options = 0x2000..0x2008;
+    let handlers = catalog::builtin_pokemon_gen2::schemas()
+        .into_iter()
+        .chain(catalog::pokemon_generation_ii::schemas());
+    for handler in handlers {
+        let game = handler.definitions()[0].identity.clone();
+        let is_crystal = game.id.starts_with("pokemon-crystal");
+        let family = if is_crystal {
+            Family::Crystal
+        } else {
+            Family::GoldSilver
+        };
+        let source = input(fixture(family), &game.id);
+        let document = handler.parse(&source, &game).unwrap();
+        let fields: Vec<_> = document
+            .fields
+            .iter()
+            .filter(|field| field.id.starts_with("options."))
+            .collect();
+        assert_eq!(fields.len(), 8, "{}", game.id);
+        for field in fields {
+            let value = match &field.value {
+                SaveValue::Bool(value) => SaveValue::Bool(!value),
+                SaveValue::U32(value) => SaveValue::U32(value ^ 1),
+                SaveValue::Enum(value) => {
+                    let choices = &field.constraints.choices;
+                    let other = choices.iter().find(|choice| *choice != value);
+                    SaveValue::Enum(other.unwrap().clone())
+                }
+                value => panic!("{}: unexpected {value:?}", field.id),
+            };
+            let edit = SaveEdit {
+                field: field.id.clone(),
+                value,
+            };
+            let bytes = handler
+                .apply(&source, &game, &[edit], false)
+                .unwrap_or_else(|error| panic!("{} {}: {error}", game.id, field.id))
+                .bytes
+                .unwrap();
+            let mut expected = source.bytes.clone();
+            expected[options.clone()].copy_from_slice(&bytes[options.clone()]);
+            if is_crystal {
+                let changed = options.clone().find(|at| bytes[*at] != source.bytes[*at]);
+                let changed = changed.expect("the edit changes an option byte");
+                expected[changed - 0xe00] = bytes[changed];
+            }
+            assert_ne!(expected, source.bytes, "{} {}", game.id, field.id);
+            assert!(bytes == expected, "{} {}", game.id, field.id);
+        }
     }
 }

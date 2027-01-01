@@ -141,6 +141,8 @@ The collection-wide test is `crates/rom-weaver-save/src/schema/catalog/gtc_colle
 
 `crates/rom-weaver-save/tests/fixtures/save-collection-unopened.txt` lists every save that no profile of its game opens, under its reason. The test fails for an unlisted save that does not open and for a listed save that does. A reason that starts with `Gap:` marks a normal save of a supported game that the editor should open. When you close a gap, remove its lines and raise the minimums at the top of the test.
 
+The undo test in `gtc_restore.rs` edits up to six fields of each game profile. It writes the old values back and compares every byte. A harmless difference MUST be listed with its reason in `KNOWN_DIFFERENCES`.
+
 ## Related
 
 - [How to use the online game save editor](../how-to/edit-game-saves.md): browser steps, previews, downloads, and testing.

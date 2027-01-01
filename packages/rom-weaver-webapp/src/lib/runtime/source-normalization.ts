@@ -1,4 +1,4 @@
-import { getNamedSource, getNamedSourceFileName } from "../../storage/shared/binary/source-file-utils.ts";
+import { getNamedSource } from "../../storage/shared/binary/source-file-utils.ts";
 import {
   isFileSystemFileHandleLike,
   toArrayBufferViewUint8Array,
@@ -48,10 +48,4 @@ const toWorkerMetadata = (metadata: JsonObject): Record<string, JsonValue> => {
   return normalizedMetadata;
 };
 
-export {
-  assertBrowserBinarySource,
-  getArchiveEntryArrayBuffer,
-  getArchiveEntryUint8Array,
-  getNamedSourceFileName,
-  toWorkerMetadata,
-};
+export { assertBrowserBinarySource, getArchiveEntryArrayBuffer, getArchiveEntryUint8Array, toWorkerMetadata };

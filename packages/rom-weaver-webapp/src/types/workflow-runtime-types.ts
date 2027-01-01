@@ -201,7 +201,6 @@ type TrimResult = {
 type PublicOutput = VfsOutputRef & {
   checksums?: Record<string, string>;
   checksumVariants?: ChecksumVariant[];
-  chdCuePath?: string;
   cleanup?: () => Promise<void> | void;
   romType?: RomTypeTag;
   timing?: RuntimeTiming | null;
@@ -282,7 +281,6 @@ type CompressionExtractInput = {
   companionFiles?: File[];
   entries: string[];
   format?: string;
-  outputName?: string;
   options?: CompressionWorkflowOptions;
   /** Extract the whole container as a single recursive descent (the Rust core resolves one payload
    * per nested level via the interactive selection callback), ignoring `entries`. Returns the bottom

@@ -29,7 +29,6 @@ const {
   joinPath,
   normalizeEntryPath,
   normalizeRomSpecificEntryNameForSource,
-  replaceProgressSourceLabel,
   toLevelProfile,
   uniqueNonEmptyStrings,
   withCodecLevel,
@@ -140,15 +139,7 @@ describe("browser workflow runtime helpers", () => {
     expect(findExtractedFile(entries, "missing.bin")).toBeNull();
   });
 
-  it("rewrites progress labels and emits trace records only at trace level", () => {
-    const progress = replaceProgressSourceLabel(
-      { label: "/work/source.bin is reading", message: "source.bin done", value: 1 },
-      "/work/source.bin",
-      "display.bin",
-    );
-    expect(progress).toEqual({ label: "display.bin is reading", message: "display.bin done", value: 1 });
-    const unchanged = replaceProgressSourceLabel({ label: "waiting" }, "/work/source.bin", "");
-    expect(unchanged).toEqual({ label: "waiting" });
+  it("emits trace records only at trace level", () => {
     emitBrowserWorkflowTrace({ logLevel: "info" }, "ignored");
     emitBrowserWorkflowTrace({ logLevel: "trace" }, "reported", { count: 2 });
     expect(trace).toHaveBeenCalledWith(expect.objectContaining({ namespace: "runtime:browser-workflow" }), "reported", {

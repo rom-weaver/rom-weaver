@@ -16,7 +16,6 @@ fn extend_guarded_fields(
             bits: item * repetition.stride,
             bit_stride: repetition.bit_stride,
             index,
-            ordinal: item + 1,
             prefix: scope.id(repetition.prefix),
             group: scope.group.clone(),
             guards: scope.guards.clone(),
@@ -42,6 +41,8 @@ fn sound() -> Vec<FieldChoice> {
     choices(&[("mono", 0), ("stereo", 1)])
 }
 
+// These options write only 0x2000, not the Gold/Silver backup at 0x7E30 (`sBackupOptions`, https://github.com/pret/pokegold).
+// They MUST NOT copy to 0x1200: Crystal mirrors options there, but Gold/Silver back up party data.
 fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
     let fields = vec![
         scope
@@ -150,7 +151,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
         scope
             .field("options.text_speed", "Text speed", 8192, Storage::U8)
             .description("Frames between text characters".into())
-            .copies(vec![scope.offset(4608, 0)])
             .mask(7)
             .choices(text_speed())
             .presentation(
@@ -162,7 +162,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
             .bit_field("options.battle_scene", "Battle scene", 8192, 7)
             .description("Show battle animations".into())
             .inverted(true)
-            .copies(vec![scope.offset(4608, 7)])
             .presentation(
                 field::Presentation::new(0, 8192)
                     .kind(SaveFieldKind::Boolean)
@@ -172,7 +171,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
             .bit_field("options.battle_style", "Battle style", 8192, 6)
             .description("Prompt before switching Pokémon".into())
             .inverted(true)
-            .copies(vec![scope.offset(4608, 6)])
             .presentation(
                 field::Presentation::new(0, 8192)
                     .kind(SaveFieldKind::Boolean)
@@ -181,7 +179,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
         scope
             .field("options.sound", "Sound", 8192, Storage::U8)
             .description("Sound output mode".into())
-            .copies(vec![scope.offset(4608, 0)])
             .mask(32)
             .choices(sound())
             .presentation(
@@ -199,7 +196,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Text box border selection".into())
             .min(0)
             .max(7)
-            .copies(vec![scope.offset(4610, 0)])
             .mask(7)
             .presentation(field::Presentation::new(0, 8194)),
         scope
@@ -212,7 +208,6 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Text timing flags".into())
             .min(0)
             .max(255)
-            .copies(vec![scope.offset(4611, 0)])
             .presentation(field::Presentation::new(0, 8195)),
         scope
             .field(
@@ -224,12 +219,10 @@ fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Game Boy Printer brightness".into())
             .min(0)
             .max(127)
-            .copies(vec![scope.offset(4612, 0)])
             .presentation(field::Presentation::new(0, 8196)),
         scope
             .field("options.menu_account", "Menu account", 8197, Storage::Bool)
             .description("Menu account option".into())
-            .copies(vec![scope.offset(4613, 0)])
             .presentation(field::Presentation::new(0, 8197).step(None)),
         scope
             .field(
