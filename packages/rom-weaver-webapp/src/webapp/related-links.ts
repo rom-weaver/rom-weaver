@@ -99,6 +99,18 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/play-roms": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
   },
+  "docs/play-ps2-games": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-gamecube-wii-games": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-3ds-roms": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/emulator-support": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
   "docs/emulator-saves": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
   },

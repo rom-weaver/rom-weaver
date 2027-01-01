@@ -104,11 +104,24 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/convert-game-saves-browser']")?.textContent).toBe(
       "Convert game saves",
     );
+    expect(guides?.querySelector("a[href='/tools/docs/play-roms']")?.textContent).toBe("Play and test ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/emulator-support']")?.textContent).toBe(
+      "Supported emulated systems",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/play-ps2-games']")?.textContent).toBe("Play PS2 games");
+    expect(guides?.querySelector("a[href='/tools/docs/play-gamecube-wii-games']")?.textContent).toBe(
+      "Play GameCube and Wii games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/play-3ds-roms']")?.textContent).toBe("Play Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/emulator-saves']")?.textContent).toBe(
+      "Save and back up emulator progress",
+    );
     expect(Array.from(guides?.querySelectorAll("h3") ?? [], (heading) => heading.textContent)).toEqual([
       "Patching guides",
       "Converting guides",
       "Checksum guides",
       "Save editing guides",
+      "Emulator guides",
     ]);
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");

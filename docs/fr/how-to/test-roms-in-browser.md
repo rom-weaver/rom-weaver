@@ -29,7 +29,7 @@ L'émulateur intégré du navigateur lit les jeux de ces systèmes :
 - Bandai : WonderSwan et WonderSwan Color.
 - Sony : PlayStation, PlayStation 2 et PSP.
 
-Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage intégrés (fichiers BIOS) : vous n'avez donc pas besoin d'ajouter les vôtres. Pour Dreamcast ou Sega CD, utilisez un émulateur de cette console. Le fait que ROM Weaver convertisse, patche ou identifie une ROM ne signifie pas que le lecteur navigateur la prend en charge. La [prise en charge de l'émulateur navigateur](../../reference/formats.md#browser-emulator-support) liste les limites exactes des plateformes et des cœurs.
+Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage intégrés (fichiers BIOS) : vous n'avez donc pas besoin d'ajouter les vôtres. Pour Dreamcast ou Sega CD, utilisez un émulateur de cette console. Le fait que ROM Weaver convertisse, patche ou identifie une ROM ne signifie pas que le lecteur navigateur la prend en charge. La [prise en charge de l'émulateur](../../reference/emulator-support.md) (en anglais) liste les limites exactes des plateformes et des cœurs. Des guides dédiés couvrent [PlayStation 2](../../how-to/play-ps2-games-browser.md), [GameCube et Wii](../../how-to/play-gamecube-wii-games-browser.md) et [Nintendo 3DS](../../how-to/play-3ds-roms-browser.md) (en anglais).
 
 ## Charger une ROM
 
@@ -74,7 +74,7 @@ La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **In-g
 
 Les états de sauvegarde et la SRAM restent dans ce navigateur. Chaque sauvegarde utilise la somme SHA-1 de la ROM comme identifiant ; la même ROM retrouve donc sa sauvegarde même après renommage du fichier.
 
-Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/formats.md#browser-save-ids) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Propriétés** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
+Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/emulator-support.md#browser-save-ids) (en anglais) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Propriétés** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
 
 ## Exporter et restaurer une sauvegarde
 
