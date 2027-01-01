@@ -15,8 +15,8 @@ use crate::{
 };
 
 /// Lower limits, so that saves cannot drop out of the test unseen.
-const MIN_PROFILES: usize = 1_989;
-const MIN_RESTORES: usize = 9_343;
+const MIN_PROFILES: usize = 2_029;
+const MIN_RESTORES: usize = 9_491;
 
 /// Fields edited in each opened profile, spread from its first field to its last.
 const EDITS_PER_PROFILE: usize = 6;
