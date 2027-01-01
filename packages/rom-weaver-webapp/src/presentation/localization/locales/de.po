@@ -930,11 +930,6 @@ msgstr "{count, plural, one {# gespeicherter Cheat} other {# gespeicherte Cheats
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.writeCount"
-msgstr "{count, plural, one {# Schreibvorgang} other {# Schreibvorgänge}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.select.addFiles"
 msgstr "{count, plural, one {# Datei hinzufügen} other {# Dateien hinzufügen}}"
 
@@ -1662,11 +1657,6 @@ msgstr "Cheat hinzufügen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.goCheats"
 msgstr "Cheats hinzufügen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.addTitleGame"
-msgstr "Cheats hinzufügen · {title}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2855,11 +2845,6 @@ msgstr "Es wird geprüft, welche Cheats in die ROM geschrieben werden können…
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.checking"
-msgstr "Wird geprüft…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.deferred"
 msgstr "Prüft beim Anwenden: {input}"
 
@@ -3042,11 +3027,6 @@ msgstr "Andere ROM wählen"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.createBody2"
 msgstr "Wähle BPS, IPS, UPS, xdelta, PPF oder ein anderes unterstütztes Format. BPS speichert die Prüfsummen der Original- und der gepatchten ROM, sodass man erkennt, ob man die richtige Datei hat."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.pickHint"
-msgstr "Wähle Codes für dieses Spiel oder gib unten eigene ein."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3897,11 +3877,6 @@ msgstr "Einen Patch aus Cheat-Codes erstellen"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createThesis"
 msgstr "Einen ROM-Patch erstellen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.kindConflict"
-msgstr "Erstelle einen separaten Patch für Codes mit einem anderen Code-Typ."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6655,16 +6630,6 @@ msgstr "Fehlend"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedKinds"
-msgstr "Gemischte Code-Typen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedSystems"
-msgstr "Gemischte Systeme"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.trimMode"
 msgstr "Modus {mode}"
 
@@ -7322,11 +7287,6 @@ msgstr "Bildschirm-Pad"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.fileNameReplaceChar"
 msgstr "Ein Zeichen, das jedes von Windows oder SD-Karten abgelehnte Zeichen ersetzt, zum Beispiel _ für : oder ?. Leer lassen, um einen Bindestrich für : und ein Leerzeichen für die anderen zu schreiben."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.codesPlaceholder"
-msgstr "Einer pro Zeile oder mit + verbunden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8042,11 +8002,6 @@ msgstr "Wähle ein Tool oder oben Dateien aus, dann öffnet ROM Weaver das passe
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr "Wähle Codes aus der integrierten Liste oder gib eigene ein. ROM Weaver erkennt System und Codetyp, und du kannst beides überschreiben, zum Beispiel um die genaue GameShark- oder Action-Replay-Version eines Game-Boy-Advance-Codes zu wählen."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.pickCheats"
-msgstr "Aus der Cheat-Datenbank wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8802,11 +8757,6 @@ msgstr "{name} entfernen"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.removeFromStack"
 msgstr "{name} aus dem Cheat-Stapel entfernen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.removeCode"
-msgstr "Code {code} entfernen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9817,11 +9767,6 @@ msgstr "Alle auswählen"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.selectAll"
 msgstr "Alle auswählen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.needRom"
-msgstr "Wähle eine Original-ROM, deren System Cheat-Codes unterstützt."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11587,11 +11532,6 @@ msgstr "Zwei Dateien ergeben den Pfad {path}. Füge jedes Spiel nur einmal hinzu
 #: src/presentation/localization/messages.ts
 msgid "ui.output.type"
 msgstr "Typ"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.typeCodes"
-msgstr "Codes eingeben"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
