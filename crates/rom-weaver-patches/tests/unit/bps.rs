@@ -2192,7 +2192,7 @@ fn parse_rejects_an_undersized_file_and_a_bad_magic() {
 }
 
 #[test]
-fn byte_parser_rejects_undersized_input_bad_magic_and_a_short_stream() {
+fn parser_rejects_undersized_input_bad_magic_and_a_short_stream() {
     let tiny = parse_bps_bytes(&[0u8; 8]).expect_err("an undersized patch should fail");
     assert!(
         tiny.to_string()
@@ -2219,7 +2219,7 @@ fn byte_parser_rejects_undersized_input_bad_magic_and_a_short_stream() {
 }
 
 #[test]
-fn byte_parser_checks_the_patch_checksum_unless_it_is_told_not_to() {
+fn parser_checks_the_patch_checksum_unless_it_is_told_not_to() {
     let mut bytes = build_bps_patch(b"abc", b"abc", vec![TestAction::SourceRead(3)]);
     let last = bytes.len() - 1;
     bytes[last] ^= 0x01;

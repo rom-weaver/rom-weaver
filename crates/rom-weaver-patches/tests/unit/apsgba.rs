@@ -941,8 +941,9 @@ fn identical_inputs_round_trip_with_valid_block_checksums() {
                     &context,
                 )
                 .expect("create identity patch");
-            let expected = create_apsgba_patch_bytes(&bytes, &bytes).expect("create bytes");
-            assert_eq!(fs::read(&patch).expect("patch"), expected.bytes);
+            let size_field = u32::try_from(size).expect("size").to_le_bytes();
+            let header_only = [b"APS1".as_slice(), &size_field, &size_field].concat();
+            assert_eq!(fs::read(&patch).expect("patch"), header_only);
             for memory_limit in [0, u64::MAX] {
                 handler
                     .apply(

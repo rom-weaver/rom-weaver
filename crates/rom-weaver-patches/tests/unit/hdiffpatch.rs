@@ -135,13 +135,11 @@ fn apply_hdiffsf20(
     Ok(apply_hdiffsf20_with_step_parallelism(&old_data(old), patch, header, false)?.output)
 }
 
-fn read_hdiff_chunk(
+fn read_nocomp_chunk(
     patch: &[u8],
     start: usize,
     plain_size: u64,
     compressed_size: u64,
-    compression: HdiffCompression,
-    label: &'static str,
 ) -> rom_weaver_core::Result<Vec<u8>> {
     with_patch_reader(patch, |reader, patch_len| {
         super::read_hdiff_chunk_from_reader(
@@ -150,8 +148,8 @@ fn read_hdiff_chunk(
             start,
             plain_size,
             compressed_size,
-            compression,
-            label,
+            HdiffCompression::NoComp,
+            "cover",
         )
     })
 }
@@ -1064,7 +1062,7 @@ fn file_parser_reads_non_utf8_headers_as_raw_bytes() {
 }
 
 #[test]
-fn in_memory_old_data_reports_ranges_past_its_end() {
+fn old_data_from_a_reader_reports_ranges_past_its_end() {
     let old = self::old_data(b"abcd");
     assert_eq!(old.len(), 4);
     let mut output = [0u8; 2];
@@ -1666,18 +1664,15 @@ fn hdiff13_chunks_read_in_parallel_match_the_serial_read() {
 
 #[test]
 fn chunk_reads_report_ranges_past_the_patch_and_compressed_nocomp_chunks() {
-    assert_eq!(
-        read_hdiff_chunk(b"abcd", 1, 2, 0, HdiffCompression::NoComp, "cover").expect("chunk"),
-        b"bc"
-    );
+    assert_eq!(read_nocomp_chunk(b"abcd", 1, 2, 0).expect("chunk"), b"bc");
     assert!(
-        read_hdiff_chunk(b"abcd", 0, 8, 0, HdiffCompression::NoComp, "cover")
+        read_nocomp_chunk(b"abcd", 0, 8, 0)
             .expect_err("past patch end")
             .to_string()
             .contains("HDIFF_CHUNK_EXCEEDED_PATCH_LENGTH")
     );
     assert!(
-        read_hdiff_chunk(b"abcd", 0, 8, 4, HdiffCompression::NoComp, "cover")
+        read_nocomp_chunk(b"abcd", 0, 8, 4)
             .expect_err("compressed nocomp chunk")
             .to_string()
             .contains("HDIFF_CHUNK_COMPRESSED_BYTES_WITH_NOCOMP")
