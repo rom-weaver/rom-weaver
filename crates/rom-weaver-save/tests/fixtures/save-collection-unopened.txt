@@ -1,0 +1,250 @@
+# A part or state of the game that the profile does not cover
+rogue-legacy/steam: RogueLegacyPlayer.rcdat
+sonic-adventure-2-battle/gamecube: chao-europe.gci chao-japan.gci chao-usa.gci
+wario-land-3/game-boy-color: world-level.sav
+
+# Blank cards and files with no game on them
+common/dreamcast: empty.bin
+common: empty
+common/playstation-2: empty.ps2 unformated.ps2
+common/playstation: empty.mcr
+
+# Blank or deleted: no slot to edit
+007-agent-under-fire/playstation-2: deleted.ps2
+akumajou-dracula-x-chi-no-rondo/pc-engine-cd: empty.sav
+azure-dreams/game-boy-color: empty.sav
+banjo-kazooie/nintendo-64: deleted.eep empty.eep
+banjo-tooie/nintendo-64: deleted.eep empty.eep
+blast-corps/nintendo-64: deleted.mpk empty.mpk
+bomberman-64/nintendo-64: deleted.eep empty.eep
+bouncer-the/playstation-2: deleted.ps2
+castlevania-dawn-of-sorrow/nintendo-ds: deleted.dsv empty.dsv
+castlevania-harmony-of-dissonance/game-boy-advance: deleted.sav empty.sav
+castlevania-order-of-ecclesia/nintendo-ds: deleted.dsv empty.dsv
+castlevania-portrait-of-ruin/nintendo-ds: deleted.dsv empty.dsv
+castlevania-symphony-of-the-night/playstation: deleted.mcr
+castlevania/nintendo-64: deleted.mpk empty.mpk
+chrono-cross/playstation: deleted.mcr
+chrono-trigger/super-nintendo: deleted.sav empty.sav
+crash-bandicoot/playstation: deleted.mcr
+donkey-kong-64/nintendo-64: deleted.eep empty.eep
+donkey-kong-country/super-nintendo: deleted.sav empty.sav
+dragon-ball-z-budokai-tenkaichi-2/playstation-2: deleted.ps2
+dragon-quest-the-journey-of-the-cursed-king/playstation-2: deleted.ps2
+final-fantasy-ix/playstation: deleted.mcr
+final-fantasy-tactics/playstation: deleted.mcr
+final-fantasy-vii/playstation: deleted.mcr
+final-fantasy-viii/playstation: deleted.mcr
+final-fantasy-x/playstation-2: deleted.ps2
+final-fantasy/nintendo-entertainment-system: empty.sav
+final-fight-one/game-boy-advance: empty.sav
+fire-emblem-path-of-radiance/gamecube: empty.gci
+fire-emblem-the-blazing-blade/game-boy-advance: deleted.sav empty.sav
+gex-64-enter-the-gecko/nintendo-64: deleted.mpk empty.mpk
+golden-sun-the-lost-age/game-boy-advance: deleted.sav empty.sav
+golden-sun/game-boy-advance: deleted.sav empty.sav
+gran-turismo/playstation: deleted.mcr
+grandia-ii/playstation-2: deleted.ps2
+grandia/playstation: deleted.mcr
+holy-magic-century/nintendo-64: empty.mpk
+kagero-deception-ii/playstation: deleted.mcr
+kingdom-hearts-chain-of-memories/game-boy-advance: empty.sav
+kingdom-hearts-ii/playstation-2: deleted.ps2
+kingdom-hearts/playstation-2: deleted.ps2
+kirby-s-adventure/nintendo-entertainment-system: empty.sav
+konami-krazy-racers/game-boy-advance: empty.sav
+legend-of-zelda-the-a-link-to-the-past/super-nintendo: deleted.sav empty.sav
+legend-of-zelda-the-majora-s-mask/gamecube: empty.gci
+legend-of-zelda-the-majora-s-mask/nintendo-64: deleted.fla empty.fla
+legend-of-zelda-the-ocarina-of-time/gamecube/collector-s-edition: empty.gci
+legend-of-zelda-the-ocarina-of-time/gamecube/oot-mq: empty.gci
+legend-of-zelda-the-oracle-of-ages/game-boy-color: deleted.sav empty.sav
+legend-of-zelda-the-oracle-of-seasons/game-boy-color: deleted.sav empty.sav
+legend-of-zelda-the-the-minish-cap/game-boy-advance: deleted.sav empty.sav
+marvel-vs-capcom-2-new-age-of-heroes/dreamcast: deleted.bin
+micro-machines-64-turbo/nintendo-64: deleted.mpk empty.mpk
+mystic-quest-legend/super-nintendo: empty.sav
+paper-mario/nintendo-64: deleted-slot3.fla deleted.fla
+phantasy-star/master-system: empty.ssm
+pokemon-gold-silver-and-crystal/game-boy-color: empty.sav
+pokemon-red-blue-and-yellow/game-boy: empty.sav
+pokemon-trading-card-game/game-boy-color: deleted.sav empty.sav
+rayman-2-the-great-escape/nintendo-64: deleted.mpk empty.mpk
+rayman/playstation: deleted.mcr
+resident-evil/playstation: deleted.mcr
+shin-megami-tensei-lucifer-s-call/playstation-2: deleted.ps2
+shin-megami-tensei-persona-3/playstation-2: deleted.ps2
+shining-force-3/saturn: deleted-slot1.bkr deleted.bkr empty.bkr
+shining-the-holy-ark/saturn: deleted-slot2.bcr deleted.bcr empty.bcr
+silent-hill/playstation: deleted.mcr
+soleil/mega-drive: deleted.sav
+sonic-advance-2/game-boy-advance: empty.sav
+sonic-advance-3/game-boy-advance: empty.sav
+sonic-advance/game-boy-advance: deleted.sav empty.sav
+sonic-rush/nintendo-ds: deleted.dsv empty.dsv
+soulcalibur-ii/playstation-2: deleted.ps2
+stranded-kids/game-boy-color: empty.sav
+super-mario-rpg-legend-of-the-seven-stars/super-nintendo: empty.sav
+super-punch-out/super-nintendo: empty.sav
+tales-of-phantasia/playstation: deleted.mcr
+timesplitters-2/playstation-2: deleted.ps2
+wario-land-3/game-boy-color: deleted.sav empty.sav
+wario-land-4/game-boy-advance: deleted-slot1.sav deleted.sav empty.sav
+warioware-inc-minigame-mania/game-boy-advance: deleted.sav empty.sav
+
+# Damaged on purpose by the collection
+advance-wars/game-boy-advance: bad.sps
+blast-corps/nintendo-64: bad.n64
+castlevania-aria-of-sorrow/game-boy-advance: bad.sps
+castlevania-circle-of-the-moon/game-boy-advance: bad.sps
+castlevania-dawn-of-sorrow/nintendo-ds: bad.duc
+castlevania-harmony-of-dissonance/game-boy-advance: bad.sps
+castlevania-order-of-ecclesia/nintendo-ds: bad.duc
+castlevania-portrait-of-ruin/nintendo-ds: bad.duc
+castlevania-symphony-of-the-night/playstation: bad.gme
+castlevania/nintendo-64: bad.n64
+chrono-cross/playstation: bad.gme
+crash-bandicoot/playstation: bad.gme
+ctr-crash-team-racing/playstation: bad.gme
+f-zero-maximum-velocity/game-boy-advance: bad.sps
+final-fantasy-ix/playstation: bad.gme
+final-fantasy-tactics/playstation: bad.gme
+final-fantasy-vii/playstation: bad.gme
+final-fantasy-viii/playstation: bad.gme
+final-fight-one/game-boy-advance: bad.sps
+fire-emblem-the-blazing-blade/game-boy-advance: bad.sps
+gex-64-enter-the-gecko/nintendo-64: bad.n64
+golden-sun-the-lost-age/game-boy-advance: bad.sps
+golden-sun/game-boy-advance: bad.sps
+gran-turismo/playstation: bad.gme
+grandia/playstation: bad.gme
+holy-magic-century/nintendo-64: bad.n64
+kagero-deception-ii/playstation: bad.gme
+kingdom-hearts-chain-of-memories/game-boy-advance: bad.sps
+konami-krazy-racers/game-boy-advance: bad.sps
+kurukuru-kururin/game-boy-advance: bad.sps
+legend-of-zelda-the-the-minish-cap/game-boy-advance: bad.sps
+micro-machines-64-turbo/nintendo-64: bad.n64
+mystical-ninja-2-starring-goemon/nintendo-64: bad.n64
+mystical-ninja-starring-goemon/nintendo-64: bad.n64
+rayman-2-the-great-escape/nintendo-64: bad.n64
+rayman/playstation: bad.gme
+resident-evil/playstation: bad.gme
+silent-hill/playstation: bad.gme
+solatorobo-red-the-hunter/nintendo-ds: bad.duc
+sonic-advance-2/game-boy-advance: bad.sps
+sonic-advance-3/game-boy-advance: bad.sps
+sonic-advance/game-boy-advance: bad.sps
+sonic-rush/nintendo-ds: bad.duc
+super-street-fighter-ii-turbo-revival/game-boy-advance: bad.sps
+tales-of-phantasia/playstation: bad.gme
+tekken-2/playstation: bad.gme
+tekken-3/playstation: bad.gme
+tekken/playstation: bad.gme
+tomb-raider-ii-starring-lara-croft/playstation: bad.gme
+tony-hawk-s-skateboarding/playstation: bad.gme
+wario-land-4/game-boy-advance: bad.sps
+warioware-inc-minigame-mania/game-boy-advance: bad.sps
+
+# DexDrive export cut after the used pages of the Controller Pak
+mystical-ninja-2-starring-goemon/nintendo-64: europe.n64 usa.n64
+
+# GameShark SP export that ends before the data or checksum its header announces
+advance-wars/game-boy-advance: europe.sps usa-rev1.sps usa.sps
+castlevania-aria-of-sorrow/game-boy-advance: europe.sps japan.sps usa.sps
+castlevania-circle-of-the-moon/game-boy-advance: europe.sps japan.sps usa.sps
+castlevania-harmony-of-dissonance/game-boy-advance: europe.sps japan.sps usa.sps
+f-zero-maximum-velocity/game-boy-advance: europeusa.sps japan.sps
+final-fight-one/game-boy-advance: europe.sps japan.sps usa.sps
+fire-emblem-the-blazing-blade/game-boy-advance: europe-enesit.sps europe-enfrde.sps japan.sps usaaustralia.sps
+golden-sun-the-lost-age/game-boy-advance: europeusa.sps italy.sps japan.sps
+golden-sun/game-boy-advance: europeusa.sps france.sps germany.sps italy.sps japan.sps spain.sps
+kingdom-hearts-chain-of-memories/game-boy-advance: europe.sps japan.sps usa.sps
+konami-krazy-racers/game-boy-advance: europe.sps japan.sps usa.sps
+kurukuru-kururin/game-boy-advance: europe.sps japan.sps
+legend-of-zelda-the-the-minish-cap/game-boy-advance: europe.sps japan.sps usa.sps
+sonic-advance-2/game-boy-advance: europe.sps japan.sps usa.sps
+sonic-advance-3/game-boy-advance: europe.sps japan.sps usa.sps
+sonic-advance/game-boy-advance: europe.sps japan-rev1.sps japan.sps usa.sps
+super-street-fighter-ii-turbo-revival/game-boy-advance: europe.sps japan.sps usa.sps
+wario-land-4/game-boy-advance: europeusa.sps japan.sps
+warioware-inc-minigame-mania/game-boy-advance: europe.sps japan.sps usa.sps
+
+# No profile for the game on this system
+3d-dot-game-heroes/playstation-3/europe: DATA.SAV SYS.DAT
+3d-dot-game-heroes/playstation-3/japan: DATA.SAV SYS.DAT
+3d-dot-game-heroes/playstation-3/usa: DATA.SAV SYS.DAT
+bloodstained-ritual-of-the-night/steam: Story_Slot0.sav
+castlevania-aria-of-sorrow/castlevania-advance-collection: europe.bin filled.bin japan.bin usa.bin
+castlevania-belmont-s-curse/steam: BuildSave_1.sav
+castlevania-circle-of-the-moon/castlevania-advance-collection: europe.bin filled.bin japan.bin usa.bin
+castlevania-dawn-of-sorrow/castlevania-dominus-collection: europe.bin filled.bin japan.bin usa.bin
+castlevania-harmony-of-dissonance/castlevania-advance-collection: europe.bin filled.bin japan.bin usa.bin
+castlevania-order-of-ecclesia/castlevania-dominus-collection: europe.bin filled.bin japan.bin korea.bin usa.bin
+castlevania-portrait-of-ruin/castlevania-dominus-collection: europe.bin filled.bin japan.bin usa.bin
+crisis-core-final-fantasy-vii-reunion/steam: SAVEDATA_PROGRESS.sav
+devil-may-cry/devil-may-cry-hd-collection: dmc1.sav
+diablo-ii-lord-of-destruction/windows: badversion.d2s uninitialized.d2s world.d2s
+final-fantasy-iv-pixel-remaster/steam: dp3fS2vqP7GDj8eF72YKqbT7FIAF=e7Shy2CsTITm2E= ookrbATYovG3tEOXIH4HqWnsv8TrUlRWzM8AlCmW2mk=
+final-fantasy-vi/game-boy-advance: bad.sps empty.sav europe.sav europe.sps japan.sav japan.sps usa.sav usa.sps
+final-fantasy-vii-rebirth/steam: ff7rebirth001.sav
+final-fantasy-vii-remake/steam: ff7remake001.sav ff7remakeplus001.sav
+final-fantasy-vii/steam: save03.ff7
+final-fantasy-viii/final-fantasy-viii-remastered: slot1_save02.ff8
+final-fantasy-x/final-fantasy-x-hd-remaster: ffx_000
+grandia-ii/grandia-ii-hd-remaster: GRANDIA2_002.vms
+grandia/grandia-hd-remaster: BISLPSP02124GRA-S00
+kingdom-hearts-ii/kingdom-hearts-hd-2-5-remix: KHIIFM_WW.png
+kingdom-hearts/kingdom-hearts-hd-1-5-remix: KHFM_WW.png
+legend-of-zelda-the-the-wind-waker/wiiu/deleted-slot1: cking.sav
+legend-of-zelda-the-the-wind-waker/wiiu/deleted: cking.sav
+legend-of-zelda-the-the-wind-waker/wiiu/empty: cking.sav
+legend-of-zelda-the-the-wind-waker/wiiu/europeaustralia: cking.sav
+legend-of-zelda-the-the-wind-waker/wiiu/japan: cking.sav
+legend-of-zelda-the-the-wind-waker/wiiu/usa: cking.sav
+legend-of-zelda-the-twilight-princess/wiiu/europe: ZTP00.dat
+legend-of-zelda-the-twilight-princess/wiiu/japan: ZTP02.dat
+legend-of-zelda-the-twilight-princess/wiiu/usa: ZTP01.dat
+octopath-traveler-ii/steam: SaveData0.sav
+octopath-traveler/steam: SaveData0.sav
+resident-evil/windows: savedat1.dat
+wario-land-ii/game-boy: deleted.sav empty.sav europeusa.sav
+
+# No profile for this region or edition
+castlevania/nintendo-64: japan.eep japan.srm
+final-fantasy-x/playstation-2: japan.ps2 japan.psu japan.psv
+kingdom-hearts-ii/playstation-2: finalmix.ps2 finalmix.psu finalmix.psv japan.ps2 japan.psu japan.psv
+kingdom-hearts/playstation-2: finalmix.ps2 finalmix.psu finalmix.psv japan.ps2 japan.psu japan.psv
+konami-krazy-racers/game-boy-advance: japan.sav
+legend-of-zelda-the-majora-s-mask/nintendo-64: japan-rev1.fla japan-rev1.srm japan.fla japan.srm
+pokemon-gold-silver-and-crystal/game-boy-color: crystal-japan.sav gold-japan-rev1.sav gold-japan.sav silver-japan-rev1.sav silver-japan.sav
+pokemon-red-blue-and-yellow/game-boy: blue-japan.sav green-japan-rev1.sav green-japan.sav red-japan-rev1.sav red-japan.sav yellow-japan-rev1.sav yellow-japan-rev2.sav yellow-japan-rev3.sav yellow-japan.sav
+shin-megami-tensei-lucifer-s-call/playstation-2: japan-chronicle.ps2 japan-chronicle.psu japan-chronicle.psv japan-maniax.ps2 japan-maniax.psu japan-maniax.psv japan.ps2 japan.psu japan.psv korea-maniax.ps2 korea-maniax.psu korea-maniax.psv korea.ps2 korea.psu korea.psv
+wario-land-4/game-boy-advance: japan.sav
+
+# Saturn cartridge RAM and single-file exports, which have no reader
+shining-force-3/saturn: filled-bcr-4mb.bin filled-bcr.bin filled.bcr scenario2-hook.bin scenario2-patched.bcr scenario3-patched.bcr
+shining-the-holy-ark/saturn: europe.bcr filled.bcr hook.bin japan-1m.bcr japan-3m.bcr usa.bcr
+
+# Two saves of one game on the card, which the reader does not choose between
+marvel-vs-capcom-2-new-age-of-heroes/dreamcast: filled.bin
+
+# Gap: 128 KiB flash file of a game whose profile takes 64 KiB
+advance-wars/game-boy-advance: japan.sav
+golden-sun-the-lost-age/game-boy-advance: france.sav germany.sav spain.sav
+
+# Gap: 2 KiB EEPROM file of a game with a 512-byte EEPROM
+banjo-kazooie/nintendo-64: europe.eep japan.eep usa.eep
+bomberman-64/nintendo-64: europe.eep japan.eep usa.eep
+
+# Gap: 32 KiB SRAM file, which the profile takes only when cut to 8 KiB
+konami-krazy-racers/game-boy-advance: europe.sav usa.sav
+wario-land-4/game-boy-advance: europeusa.sav
+warioware-inc-minigame-mania/game-boy-advance: europe.sav japan.sav usa.sav
+
+# Gap: FlashRAM file with the bytes of each word reversed
+paper-mario/nintendo-64: europe.fla japan.fla usa.fla
+pokemon-snap/nintendo-64: australia.fla europe.fla france.fla germany.fla italy.fla japan.fla spain.fla usa.fla
+
+# Gap: the profile expects the file's signature in every record, and only the first has it
+sonic-rush/nintendo-ds: europe.dsv europe.duc japan.dsv japan.duc usa.dsv usa.duc

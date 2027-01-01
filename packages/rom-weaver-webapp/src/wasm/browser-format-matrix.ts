@@ -475,23 +475,60 @@ const createMatrixPatchInputs = async ({ dir, opfsHandle }: { dir: string; opfsH
   return { modified, modifiedPath, original, originalPath };
 };
 
-type PatchFailureExpectations = Record<
-  "applyFailure" | "createFailure" | "createUnsupported",
-  ReadonlyMap<string, RegExp>
->;
-type PatchFormatCaseContext = {
+// The DLDI section layout that `crates/rom-weaver-patches/src/dldi.rs` reads.
+const DLDI_SECTION_OFFSET = 0x200;
+const DLDI_SECTION_SIZE_LOG2 = 8;
+const DLDI_MAGIC = [0xed, 0xa5, 0x8d, 0xbf, ...toBytes(" Chishm\0")];
+const DLDI_ADDRESS = 0x02000000;
+
+const createDldiSection = (driverName: string, codeStep: number) => {
+  const section = new Uint8Array(1 << DLDI_SECTION_SIZE_LOG2);
+  section.set(DLDI_MAGIC);
+  // Version, driver size, no pointers to relocate, allocated size.
+  section.set([1, DLDI_SECTION_SIZE_LOG2, 0, DLDI_SECTION_SIZE_LOG2], 0x0c);
+  section.set(toBytes(driverName), 0x10);
+  const addresses = new DataView(section.buffer);
+  addresses.setUint32(0x40, DLDI_ADDRESS, true);
+  addresses.setUint32(0x44, DLDI_ADDRESS + section.byteLength, true);
+  for (let index = 0x80; index < section.byteLength; index += 1) section[index] = (index * codeStep) % 256;
+  return section;
+};
+
+/** A DLDI patch replaces a driver section, so both files need one and differ only inside it. */
+const createDldiPatchInputs = async ({
+  dir,
+  inputs,
+  opfsHandle,
+}: {
   dir: string;
-  expectations: PatchFailureExpectations;
+  inputs: MatrixPatchInputs;
+  opfsHandle: FileSystemDirectoryHandle;
+}): Promise<MatrixPatchInputs> => {
+  const originalPath = joinGuestPath(dir, "dldi-original.bin");
+  const modifiedPath = joinGuestPath(dir, "dldi-modified.bin");
+  const original = new Uint8Array(inputs.original);
+  const modified = new Uint8Array(inputs.original);
+  original.set(createDldiSection("Default driver", 3), DLDI_SECTION_OFFSET);
+  modified.set(createDldiSection("Matrix driver", 7), DLDI_SECTION_OFFSET);
+  await writeGuestFile(opfsHandle, originalPath, original);
+  await writeGuestFile(opfsHandle, modifiedPath, modified);
+  return { modified, modifiedPath, original, originalPath };
+};
+
+type MatrixPatchInputs = Awaited<ReturnType<typeof createMatrixPatchInputs>>;
+type PatchFormatCaseContext = {
+  createUnsupported: ReadonlyMap<string, RegExp>;
+  dir: string;
   format: string;
-  inputs: Awaited<ReturnType<typeof createMatrixPatchInputs>>;
+  inputs: MatrixPatchInputs;
   opfsHandle: FileSystemDirectoryHandle;
   runCommand: BrowserFormatMatrixRunCommand;
   threads: 1 | 2 | "auto";
 };
 
-/** Create and apply a patch in one format, or check that it fails as expected. */
+/** Create and apply a patch in one format and compare the result, or check that creation is unsupported. */
 const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
-  const { dir, expectations, format, inputs, runCommand, threads } = context;
+  const { createUnsupported, dir, format, inputs, runCommand, threads } = context;
   const { modified, modifiedPath, original, originalPath } = inputs;
   const extension = patchExtension(format);
   assert(typeof extension === "string", `missing patch extension for ${format}`);
@@ -513,39 +550,30 @@ const runPatchFormatCase = async (context: PatchFormatCaseContext) => {
     },
   );
 
-  if (createResult.ok) {
-    await runCreatedPatchCase(context, patchPath, createResult);
-    return;
-  }
-
-  if (expectations.createUnsupported.has(format)) {
-    assertFailedByPattern(createResult, expectations.createUnsupported.get(format), `patch-create ${format}`);
+  if (createUnsupported.has(format)) {
+    assertFailedByPattern(createResult, createUnsupported.get(format), `patch-create ${format}`);
     assert(getTerminalEvent(createResult).status === "unsupported", `patch-create ${format} should be unsupported`);
     return;
   }
 
-  const createFailurePattern = expectations.createFailure.get(format) ?? expectations.applyFailure.get(format);
-  if (createFailurePattern) {
-    assertFailedByPattern(createResult, createFailurePattern, `patch-create ${format}`);
-    return;
-  }
-
-  throw new Error(
+  assert(
+    createResult.ok,
     `patch-create ${format} unexpectedly failed: ${String(
       getTerminalEvent(createResult).label || createResult.stderr || "",
     )}`,
   );
+  await runCreatedPatchCase(context, patchPath, createResult);
 };
 
 const runCreatedPatchCase = async (
-  { expectations, format, inputs, opfsHandle, runCommand, threads }: PatchFormatCaseContext,
+  { format, inputs, opfsHandle, runCommand, threads }: PatchFormatCaseContext,
   patchPath: string,
   createResult: BrowserFormatMatrixRunJsonResult,
 ) => {
-  const { original, originalPath } = inputs;
+  const { modified, original, originalPath } = inputs;
   await waitForGuestFile(opfsHandle, patchPath, createResult);
   const patchBytes = await readGuestFile(opfsHandle, patchPath);
-  const { applyResult } = await runCreatedPatchApply(runCommand, {
+  const { applyPath, applyResult } = await runCreatedPatchApply(runCommand, {
     createResult,
     format,
     originalBytes: original,
@@ -554,20 +582,12 @@ const runCreatedPatchCase = async (
     patchPath,
     threads,
   });
-  if (applyResult.ok) {
-    assertRunJsonSucceeded(applyResult, { command: "patch-apply" });
-    return;
-  }
-
-  if (expectations.applyFailure.has(format)) {
-    assertFailedByPattern(applyResult, expectations.applyFailure.get(format), `patch-apply ${format}`);
-    return;
-  }
-
-  throw new Error(
-    `patch-apply ${format} unexpectedly failed: ${String(
-      getTerminalEvent(applyResult).label || applyResult.stderr || "",
-    )}`,
+  assertRunJsonSucceeded(applyResult, { command: "patch-apply" });
+  await waitForGuestFile(opfsHandle, applyPath, applyResult);
+  assertBytesEqual(
+    await readGuestFile(opfsHandle, applyPath),
+    modified,
+    `${format} threads=${threads} apply output should match the modified file`,
   );
 };
 
@@ -609,28 +629,16 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
   await runContainerFailureCases({ archiveSourcePath, dir, opfsHandle, runCommand });
 
   const inputs = await createMatrixPatchInputs({ dir, opfsHandle });
+  const dldiInputs = await createDldiPatchInputs({ dir, inputs, opfsHandle });
 
   const patchFormats = BROWSER_FORMAT_MATRIX_PATCH_FORMATS;
 
-  const applyFailure = new Map([
-    ["apsgba", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
-    ["ppf", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
-    ["pat", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
-    ["pmsr", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
-    ["dps", /i\/o error: unsupported|source rom checksum mismatch|validation failed/i],
-  ]);
   const createUnsupportedExpectationPatterns = new Map([
     ["hdiffpatch", /creation is disabled/i],
     ["ninja1", /not currently supported/i],
     ["bsp", /creation is not implemented/i],
   ]);
   const createUnsupported = createPatchCreateUnsupportedExpectations(createUnsupportedExpectationPatterns);
-  const createFailure = new Map([
-    ["aps", /i\/o error: unsupported|validation failed/i],
-    ["bdf", /i\/o error: unsupported|validation failed/i],
-    ["dldi", /i\/o error: unsupported|validation failed/i],
-  ]);
-  const expectations: PatchFailureExpectations = { applyFailure, createFailure, createUnsupported };
 
   for (const format of patchFormats) {
     // Most patch codecs are intrinsically sequential. Exercise the thread interaction on xdelta,
@@ -638,7 +646,15 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
     // across every sequential format.
     const threadModes = profile === "exhaustive" && format === "xdelta" ? ([1, 2, "auto"] as const) : ([1] as const);
     for (const threads of threadModes) {
-      await runPatchFormatCase({ dir, expectations, format, inputs, opfsHandle, runCommand, threads });
+      await runPatchFormatCase({
+        createUnsupported,
+        dir,
+        format,
+        inputs: format === "dldi" ? dldiInputs : inputs,
+        opfsHandle,
+        runCommand,
+        threads,
+      });
     }
   }
 
@@ -662,26 +678,40 @@ export async function runBrowserFullFormatMatrixCore(input: BrowserFormatMatrixC
   );
   assertRunJsonSucceeded(xdeltaApplyResult, { command: "patch-apply" });
   assertXdeltaApplyProgress(xdeltaApplyEvents);
-
-  const vcdiffPatchPath = joinGuestPath(dir, "fixture-secondary.vcdiff");
-  await runCommand(
-    `patch-create gdiff fixture`,
-    createRomWeaverCommand("patch-create", {
-      format: "gdiff",
-      modified: fixtures.vcdiffTargetPath,
-      original: fixtures.vcdiffSourcePath,
-      output: vcdiffPatchPath,
-      threads: 1,
-    }),
+  const vcdiffTarget = await readGuestFile(opfsHandle, fixtures.vcdiffTargetPath);
+  assertBytesEqual(
+    await readGuestFile(opfsHandle, xdeltaApplyPath),
+    vcdiffTarget,
+    "xdelta fixture apply output should match fixture target",
   );
-  const vcdiffApplyPath = joinGuestPath(dir, "fixture-applied-vcdiff.bin");
+
+  const gdiffPatchPath = joinGuestPath(dir, "fixture-secondary.gdiff");
+  assertRunJsonSucceeded(
+    await runCommand(
+      `patch-create gdiff fixture`,
+      createRomWeaverCommand("patch-create", {
+        format: "gdiff",
+        modified: fixtures.vcdiffTargetPath,
+        original: fixtures.vcdiffSourcePath,
+        output: gdiffPatchPath,
+        threads: 1,
+      }),
+    ),
+    { command: "patch-create" },
+  );
+  const gdiffApplyPath = joinGuestPath(dir, "fixture-applied-gdiff.bin");
   assertRunJsonSucceeded(
     await runPatchApplyNoCompress(runCommand, {
       inputPath: fixtures.vcdiffSourcePath,
-      outputPath: vcdiffApplyPath,
-      patchPath: fixtures.vcdiffPatchPath,
+      outputPath: gdiffApplyPath,
+      patchPath: gdiffPatchPath,
     }),
     { command: "patch-apply" },
+  );
+  assertBytesEqual(
+    await readGuestFile(opfsHandle, gdiffApplyPath),
+    vcdiffTarget,
+    "gdiff fixture apply output should match fixture target",
   );
 
   return state.summary();
@@ -793,6 +823,8 @@ async function runCreatedPatchApply(
     `patch-apply ${pathBasename(patchPath)} threads=${threads}`,
     createRomWeaverCommand("patch-apply", {
       input: originalPath,
+      // A MOD patch names the one Paper Mario ROM it is for, which the matrix cannot hold.
+      ...(format === "pmsr" ? { ignore_checksum_validation: true } : {}),
       no_compress: true,
       output: applyPath,
       patches: [patchPath],

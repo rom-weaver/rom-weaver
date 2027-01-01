@@ -354,119 +354,153 @@ describe("runBrowserFullFormatMatrix", () => {
     expect(mocks.removeFixtureDirectory).toHaveBeenCalledTimes(1);
   });
 
-  it("completes the fast matrix with format-specific failures and patch fixtures", async () => {
-    const steps: BrowserFormatMatrixStep[] = [];
-    const coverage = getBrowserFormatMatrixMetadataCoverage();
-    const containerFailures = new Set(coverage.containerCompressFailureFormats);
-    let expectedFailures = 0;
-    const readBytes = (path: string) => {
-      if (
-        path.endsWith("fixture-applied-hdiffpatch.bin") ||
-        path.endsWith("hdiff-target.bin") ||
-        path.endsWith("hdiff.target")
-      ) {
-        return new Uint8Array([7, 8]);
-      }
-      if (path.endsWith("fixture-applied-bsp.bin")) return new Uint8Array([0xff, 2, 3]);
-      return new Uint8Array([1, 2, 3]);
-    };
-    mocks.readGuestFile.mockImplementation((_, path: string) => Promise.resolve(readBytes(path)));
+  describe("fast matrix core", () => {
+    type PatchStub = { applyFailure?: string; appliedBytes?: Uint8Array; createFailure?: string };
 
-    const runJson = vi.fn(async (command: RomWeaverCommand, options?: { onEvent?: (event: unknown) => void }) => {
-      const commandName = getRomWeaverCommandLabel(command);
-      const args = command.type === "patch" ? command.args.args : command.args;
-      const format = String((args as { format?: unknown }).format || "");
-      const inputPath = String((args as { input?: unknown }).input || "");
-      let failureLabel: string | undefined;
-      if (commandName === "compress" && containerFailures.has(format)) {
-        const specialFailures: Record<string, string> = {
-          pbp: "PlayStation 1 Mode 2/2352 CD images",
-          rvz: "not a GameCube or Wii disc image",
-          wbfs: "not a Wii disc image",
-          xiso: "not an Xbox XDVDFS image",
-        };
-        failureLabel = specialFailures[format] ?? "extract-only format";
-      } else if (commandName === "ingest" && inputPath.includes("extract-")) {
-        const specialExtractFormat = ["gcz", "wbfs", "wia", "tgc", "nfs", "rvz"].find((name) =>
-          inputPath.includes(`extract-${name}.`),
-        );
-        if (specialExtractFormat) {
-          failureLabel = `failed to open ${specialExtractFormat} source`;
-        } else if (inputPath.includes("extract-pbp.")) {
-          failureLabel = "too small to be a pbp container";
-        } else if (inputPath.includes("extract-xiso.")) {
-          failureLabel = "not an Xbox XDVDFS image";
-        } else {
-          failureLabel = "archive is invalid";
+    /** Runs the matrix against canned results. Applied patches read back as the modified file unless a stub differs. */
+    const runCore = async (stubs: Record<string, PatchStub> = {}) => {
+      const steps: BrowserFormatMatrixStep[] = [];
+      const coverage = getBrowserFormatMatrixMetadataCoverage();
+      const containerFailures = new Set(coverage.containerCompressFailureFormats);
+      let expectedFailures = 0;
+      const written = (name: string) => {
+        const writes = mocks.writeGuestFile.mock.calls as unknown as Array<[unknown, string, Uint8Array]>;
+        return writes.find(([, path]) => path === `/work/matrix/${name}`)?.[2] ?? new Uint8Array(0);
+      };
+      const readBytes = (path: string) => {
+        const appliedFormat = /patch-applied-(.+)-1\.bin$/.exec(path)?.[1];
+        if (appliedFormat) {
+          const modified = appliedFormat === "dldi" ? "dldi-modified.bin" : "all-format-modified.bin";
+          return stubs[appliedFormat]?.appliedBytes ?? written(modified);
         }
-      } else if (commandName === "patch-create") {
-        if (format === "hdiffpatch") failureLabel = "creation is disabled";
-        if (format === "ninja1") failureLabel = "not currently supported";
-        if (format === "bsp") failureLabel = "creation is not implemented";
-        if (["aps", "bdf", "dldi"].includes(format)) failureLabel = "i/o error: unsupported";
+        if (path.endsWith("fixture-applied-hdiffpatch.bin") || path.endsWith("hdiff.target"))
+          return new Uint8Array([7, 8]);
+        if (path.endsWith("fixture-applied-bsp.bin")) return new Uint8Array([0xff, 2, 3]);
+        return new Uint8Array([1, 2, 3]);
+      };
+      mocks.readGuestFile.mockImplementation((_, path: string) => Promise.resolve(readBytes(path)));
+
+      const runJson = vi.fn(async (command: RomWeaverCommand, options?: { onEvent?: (event: unknown) => void }) => {
+        const commandName = getRomWeaverCommandLabel(command);
+        const args = command.type === "patch" ? command.args.args : command.args;
+        const format = String((args as { format?: unknown }).format || "");
+        const inputPath = String((args as { input?: unknown }).input || "");
+        let failureLabel: string | undefined;
+        if (commandName === "compress" && containerFailures.has(format)) {
+          const specialFailures: Record<string, string> = {
+            pbp: "PlayStation 1 Mode 2/2352 CD images",
+            rvz: "not a GameCube or Wii disc image",
+            wbfs: "not a Wii disc image",
+            xiso: "not an Xbox XDVDFS image",
+          };
+          failureLabel = specialFailures[format] ?? "extract-only format";
+        } else if (commandName === "ingest" && inputPath.includes("extract-")) {
+          const specialExtractFormat = ["gcz", "wbfs", "wia", "tgc", "nfs", "rvz"].find((name) =>
+            inputPath.includes(`extract-${name}.`),
+          );
+          if (specialExtractFormat) {
+            failureLabel = `failed to open ${specialExtractFormat} source`;
+          } else if (inputPath.includes("extract-pbp.")) {
+            failureLabel = "too small to be a pbp container";
+          } else if (inputPath.includes("extract-xiso.")) {
+            failureLabel = "not an Xbox XDVDFS image";
+          } else {
+            failureLabel = "archive is invalid";
+          }
+        } else if (commandName === "patch-create") {
+          if (format === "hdiffpatch") failureLabel = "creation is disabled";
+          if (format === "ninja1") failureLabel = "not currently supported";
+          if (format === "bsp") failureLabel = "creation is not implemented";
+          failureLabel ??= stubs[format]?.createFailure;
+        } else if (commandName === "patch-apply") {
+          const patchPath = String((args as { patches?: unknown[] }).patches?.[0] || "");
+          failureLabel = stubs[/patch-(.+)-1\.[a-z0-9]+$/.exec(patchPath)?.[1] ?? ""]?.applyFailure;
+        }
+        if (failureLabel) expectedFailures += 1;
+        const status = failureLabel ? "failed" : "succeeded";
+        const event = {
+          command: commandName,
+          label: failureLabel || `running ${commandName}`,
+          percent: commandName === "patch-apply" ? 50 : undefined,
+          stage: commandName === "patch-apply" ? "apply" : undefined,
+          format: commandName === "patch-apply" ? "xdelta" : undefined,
+          status: "running",
+        };
+        options?.onEvent?.(event);
+        const terminal = {
+          command: commandName,
+          label: failureLabel || "done",
+          status: ["hdiffpatch", "ninja1", "bsp"].includes(format) ? "unsupported" : status,
+        };
+        return {
+          events: failureLabel ? [terminal] : [event, terminal],
+          exitCode: failureLabel ? 1 : 0,
+          ok: !failureLabel,
+          stderr: failureLabel || "",
+        };
+      });
+
+      const run = runBrowserFullFormatMatrixCore({
+        dir: "/work/matrix",
+        fixtures: {
+          hdiffPatchPath: "/work/matrix/fixtures/hdiff.patch",
+          hdiffSourcePath: "/work/matrix/fixtures/hdiff.source",
+          hdiffTargetPath: "/work/matrix/fixtures/hdiff.target",
+          vcdiffPatchPath: "/work/matrix/fixtures/vcdiff.patch",
+          vcdiffSourcePath: "/work/matrix/fixtures/vcdiff.source",
+          vcdiffTargetPath: "/work/matrix/fixtures/vcdiff.target",
+        },
+        onEvent: (event) => steps.push({ ...(event as never) }),
+        onStep: (step) => steps.push(step),
+        opfsHandle: {} as FileSystemDirectoryHandle,
+        runJson,
+        sourcePath: "/work/matrix/input.bin",
+      });
+      return { expectedFailures: () => expectedFailures, run, runJson, steps };
+    };
+
+    it("completes with format-specific failures and patch fixtures", async () => {
+      const { expectedFailures, run, runJson, steps } = await runCore();
+      const result = await run;
+
+      expect(result.failedSteps).toBe(0);
+      expect(result.passedSteps).toBeGreaterThan(0);
+      expect(expectedFailures()).toBeGreaterThan(0);
+      expect(runJson).toHaveBeenCalled();
+      expect(steps.some((step) => step.command === "patch-apply" && step.status === "running")).toBe(true);
+      expect(mocks.waitForGuestFile).toHaveBeenCalled();
+      expect(mocks.writeGuestFile).toHaveBeenCalled();
+
+      const compressInputs = runJson.mock.calls
+        .map(([command]) => command)
+        .filter((command) => getRomWeaverCommandLabel(command) === "compress")
+        .map((command) => command.args as { format: string; input: string[] });
+      for (const { format, input } of compressInputs) {
+        expect(input).toEqual([
+          format === "z3ds" ? "/work/matrix/all-format-source-3ds.bin" : "/work/matrix/all-format-source.bin",
+        ]);
       }
-      if (failureLabel) expectedFailures += 1;
-      const status = failureLabel ? "failed" : "succeeded";
-      const event = {
-        command: commandName,
-        label: failureLabel || `running ${commandName}`,
-        percent: commandName === "patch-apply" ? 50 : undefined,
-        stage: commandName === "patch-apply" ? "apply" : undefined,
-        format: commandName === "patch-apply" ? "xdelta" : undefined,
-        status: "running",
-      };
-      options?.onEvent?.(event);
-      const terminal = {
-        command: commandName,
-        label: failureLabel || "done",
-        status: ["hdiffpatch", "ninja1", "bsp"].includes(format) ? "unsupported" : status,
-      };
-      return {
-        events: failureLabel ? [terminal] : [event, terminal],
-        exitCode: failureLabel ? 1 : 0,
-        ok: !failureLabel,
-        stderr: failureLabel || "",
-      };
+      expect(compressInputs.some(({ format }) => format === "z3ds")).toBe(true);
+      const writes = mocks.writeGuestFile.mock.calls as unknown as Array<[unknown, string, Uint8Array]>;
+      const z3dsSource = writes.find(([, path]) => path === "/work/matrix/all-format-source-3ds.bin")?.[2];
+      expect(Array.from(z3dsSource?.slice(0x100, 0x104) ?? [])).toEqual([0x4e, 0x43, 0x53, 0x44]);
     });
 
-    const result = await runBrowserFullFormatMatrixCore({
-      dir: "/work/matrix",
-      fixtures: {
-        hdiffPatchPath: "/work/matrix/fixtures/hdiff.patch",
-        hdiffSourcePath: "/work/matrix/fixtures/hdiff.source",
-        hdiffTargetPath: "/work/matrix/fixtures/hdiff.target",
-        vcdiffPatchPath: "/work/matrix/fixtures/vcdiff.patch",
-        vcdiffSourcePath: "/work/matrix/fixtures/vcdiff.source",
-        vcdiffTargetPath: "/work/matrix/fixtures/vcdiff.target",
+    it.each(["ips", "aps", "apsgba", "bdf", "dldi", "dps", "pat", "pmsr", "ppf"])(
+      "fails when an applied %s patch differs from the modified file",
+      async (format) => {
+        const { run } = await runCore({ [format]: { appliedBytes: new Uint8Array(4096) } });
+        await expect(run).rejects.toThrow(`${format} threads=1 apply output should match the modified file`);
       },
-      onEvent: (event) => steps.push({ ...(event as never) }),
-      onStep: (step) => steps.push(step),
-      opfsHandle: {} as FileSystemDirectoryHandle,
-      runJson,
-      sourcePath: "/work/matrix/input.bin",
+    );
+
+    it.each([
+      ["create", { createFailure: "i/o error: unsupported" }, "patch-create ppf unexpectedly failed"],
+      ["apply", { applyFailure: "validation failed" }, "expected patch-apply to succeed"],
+    ])("fails when a supported format does not %s", async (_, stub, message) => {
+      const { run } = await runCore({ ppf: stub });
+      await expect(run).rejects.toThrow(message);
     });
-
-    expect(result.failedSteps).toBe(0);
-    expect(result.passedSteps).toBeGreaterThan(0);
-    expect(expectedFailures).toBeGreaterThan(0);
-    expect(runJson).toHaveBeenCalled();
-    expect(steps.some((step) => step.command === "patch-apply" && step.status === "running")).toBe(true);
-    expect(mocks.waitForGuestFile).toHaveBeenCalled();
-    expect(mocks.writeGuestFile).toHaveBeenCalled();
-
-    const compressInputs = runJson.mock.calls
-      .map(([command]) => command)
-      .filter((command) => getRomWeaverCommandLabel(command) === "compress")
-      .map((command) => command.args as { format: string; input: string[] });
-    for (const { format, input } of compressInputs) {
-      expect(input).toEqual([
-        format === "z3ds" ? "/work/matrix/all-format-source-3ds.bin" : "/work/matrix/all-format-source.bin",
-      ]);
-    }
-    expect(compressInputs.some(({ format }) => format === "z3ds")).toBe(true);
-    const writes = mocks.writeGuestFile.mock.calls as unknown as Array<[unknown, string, Uint8Array]>;
-    const z3dsSource = writes.find(([, path]) => path === "/work/matrix/all-format-source-3ds.bin")?.[2];
-    expect(Array.from(z3dsSource?.slice(0x100, 0x104) ?? [])).toEqual([0x4e, 0x43, 0x53, 0x44]);
   });
 
   describe("fixture loading", () => {
