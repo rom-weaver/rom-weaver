@@ -78,6 +78,7 @@ shin-megami-tensei-persona-3/playstation-2: deleted.ps2
 shining-force-3/saturn: deleted-slot1.bkr deleted.bkr empty.bkr
 shining-the-holy-ark/saturn: deleted-slot2.bcr deleted.bcr empty.bcr
 silent-hill/playstation: deleted.mcr
+solatorobo-red-the-hunter/nintendo-ds: deleted.dsv empty.dsv
 soleil/mega-drive: deleted.sav
 sonic-advance-2/game-boy-advance: empty.sav
 sonic-advance-3/game-boy-advance: empty.sav

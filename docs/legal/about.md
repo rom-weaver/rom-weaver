@@ -27,7 +27,7 @@ ROM Weaver is licensed under the [GNU Affero General Public License v3.0 or late
 
 The heavy lifting comes from open-source projects. They include EmulatorJS, TabStationToo (PCSX2), Azahar, Dolphin, nod, libarchive, chd-rs, the 7-Zip LZMA SDK, and xdvdfs. Each project uses its own licence. The [notices and attribution](https://rom-weaver.com/docs/notices) page lists the components that ship in a build. The self-hosted emulator has a separate [EmulatorJS licence](https://rom-weaver.com/emulatorjs/LICENSE) and [core notice](https://rom-weaver.com/emulatorjs/NOTICE).
 
-The core notice also links the Dolphin source, GPL-2.0-or-later, for GameCube games. That source is the [ROM Weaver Dolphin fork at tag emulatorjs-v0.1.12](https://github.com/rom-weaver/dolphin/tree/emulatorjs-v0.1.12). The Nintendo 3DS core is Azahar, GPL-3.0-or-later. The core notice links its source in the [ROM Weaver Azahar fork](https://github.com/rom-weaver/azahar).
+The core notice also links the Dolphin source, GPL-2.0-or-later, for GameCube games. That source is the [ROM Weaver Dolphin fork at tag emulatorjs-v0.1.13](https://github.com/rom-weaver/dolphin/tree/emulatorjs-v0.1.13). The Nintendo 3DS core is Azahar, GPL-3.0-or-later. The core notice links its source in the [ROM Weaver Azahar fork](https://github.com/rom-weaver/azahar).
 
 ## Where your files go
 

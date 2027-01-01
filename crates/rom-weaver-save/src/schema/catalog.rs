@@ -616,7 +616,6 @@ struct FieldScope {
     bit_stride: bool,
     prefix: String,
     index: String,
-    ordinal: usize,
     group: Option<String>,
     guards: Vec<field::ArrayGuard>,
 }
@@ -669,10 +668,6 @@ impl FieldScope {
             bit_stride: self.bit_stride,
         }
     }
-
-    fn scalar(&self, offset: usize, storage: Storage, mask: Option<u32>) -> rules::Scalar {
-        self.address().scalar(offset, storage, mask)
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -719,7 +714,6 @@ fn extend_fields(
             bits: item * repetition.stride,
             bit_stride: repetition.bit_stride,
             index,
-            ordinal: item + 1,
             prefix: String::new(),
             group: scope.group.clone(),
             guards: scope.guards.clone(),
@@ -858,6 +852,8 @@ pub(crate) mod gran_turismo;
 mod gtc_collection;
 #[cfg(test)]
 mod gtc_real_saves;
+#[cfg(test)]
+mod gtc_restore;
 pub(crate) mod half_minute_hero;
 pub(crate) mod holy_magic_century;
 pub(crate) mod kid_icarus_uprising;
@@ -922,6 +918,7 @@ pub(crate) mod pokemon_mystery_dungeon_rescue_team;
 mod pokemon_mystery_dungeon_team_name;
 pub(crate) mod pokemon_pinball;
 pub(crate) mod pokemon_snap;
+pub(crate) mod pokemon_tables;
 pub(crate) mod pokemon_trading_card_game;
 pub(crate) mod pokemon_xd;
 #[cfg(test)]

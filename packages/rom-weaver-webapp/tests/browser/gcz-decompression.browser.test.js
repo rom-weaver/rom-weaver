@@ -56,7 +56,6 @@ test("WASM extracts zlib-compressed GCZ blocks byte for byte", async () => {
     entries: ["game.iso"],
     format: "gcz",
     options: { threads: 1 },
-    outputName: "game.iso",
     source: await compressedGcz(iso),
   });
   try {
