@@ -923,6 +923,11 @@ fn resolve_save_output(
     })
 }
 
+/// Whether nothing has this name. A link whose target is missing still takes its name.
+pub(super) fn is_name_free(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err()
+}
+
 /// `{stem}-{marker}{suffix}`, numbered when that name is taken. `None` when every number is.
 pub(super) fn free_marked_path(
     parent: &Path,
@@ -935,7 +940,7 @@ pub(super) fn free_marked_path(
             0 => parent.join(format!("{stem}-{marker}{suffix}")),
             _ => parent.join(format!("{stem}-{marker}-{attempt}{suffix}")),
         })
-        .find(|candidate| !candidate.exists())
+        .find(|candidate| is_name_free(candidate))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -970,7 +975,9 @@ fn replace_save_output(path: &Path, bytes: &[u8]) -> Result<()> {
     process_cancellation_token().check()?;
     fs::write(output.path(), bytes)
         .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))?;
-    StagedOutput::commit_all(vec![output])
+    output.sync()?;
+    process_cancellation_token().check()?;
+    output.commit()
 }
 
 #[cfg(not(target_arch = "wasm32"))]

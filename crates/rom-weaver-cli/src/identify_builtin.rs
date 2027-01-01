@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[cfg(not(target_arch = "wasm32"))]
-use rom_weaver_core::{Result, RomWeaverError};
+use rom_weaver_core::{Result, RomWeaverError, TempPathAllocator};
 
 #[cfg(not(target_arch = "wasm32"))]
 const USER_FULL_DATA_DIR: &str = "full-v1";
@@ -889,50 +889,14 @@ fn without_replaced_platforms(
     Ok((bytes, replaced))
 }
 
-/// A directory for staged files. It is removed on drop, unless a rename moved it into place.
-#[cfg(not(target_arch = "wasm32"))]
-struct StageDir(PathBuf);
-
-#[cfg(not(target_arch = "wasm32"))]
-impl StageDir {
-    fn create(path: PathBuf) -> Result<Self> {
-        if path.exists() {
-            fs::remove_dir_all(&path)?;
-        }
-        fs::create_dir_all(&path)?;
-        Ok(Self(path))
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl std::ops::Deref for StageDir {
-    type Target = Path;
-
-    fn deref(&self) -> &Path {
-        &self.0
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-impl Drop for StageDir {
-    fn drop(&mut self) {
-        if let Err(error) = fs::remove_dir_all(&self.0)
-            && error.kind() != std::io::ErrorKind::NotFound
-        {
-            tracing::warn!(path = %self.0.display(), %error, "failed to remove a staging directory");
-        }
-    }
-}
-
 #[cfg(not(target_arch = "wasm32"))]
 fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Result<usize> {
     validate_group_id(group)?;
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage = StageDir::create(parent.join(format!(
-        ".identify-group-{group}-{}.part",
-        std::process::id()
-    )))?;
+    let temporary = TempPathAllocator::new_private(parent, ".identify-group");
+    let stage = temporary.next_path("archive", None);
+    fs::create_dir_all(&stage)?;
     extract_archive(archive, &stage)?;
     let entries = group_archive_entries(&stage, group)?;
     let index_bytes = merged_metadata(
@@ -964,10 +928,8 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
             fs::read(stage.join(&entry.brotli_file)).map(|bytes| (entry.slug.as_str(), bytes))
         })
         .collect::<std::io::Result<Vec<_>>>()?;
-    let install = StageDir::create(parent.join(format!(
-        ".identify-group-{group}-{}.install",
-        std::process::id()
-    )))?;
+    let install = temporary.next_path("install", None);
+    fs::create_dir_all(&install)?;
     let backup = parent.join(format!(
         ".identify-group-{group}-{}.backup",
         std::process::id()
@@ -1142,8 +1104,9 @@ pub(super) fn install_all(database_dir: &Path, from: Option<&Path>) -> Result<us
     };
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage =
-        StageDir::create(parent.join(format!(".identify-full-v1-{}.part", std::process::id())))?;
+    let temporary = TempPathAllocator::new_private(parent, ".identify-full-v1");
+    let stage = temporary.next_path("archive", None);
+    fs::create_dir_all(&stage)?;
     let backup = parent.join(format!(".identify-full-v1-{}.backup", std::process::id()));
     extract_archive(bytes.as_slice(), &stage)?;
     fs::write(stage.join(RELEASE_MARKER), env!("CARGO_PKG_VERSION"))?;
