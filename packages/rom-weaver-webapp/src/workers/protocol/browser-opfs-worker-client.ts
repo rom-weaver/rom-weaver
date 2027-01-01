@@ -43,16 +43,16 @@ type BrowserOpfsStorageResponse = {
 let opfsWorker: Worker | null = null;
 
 const createOpfsWorker = () => {
-  const root = globalThis as WorkerAssetRoot;
-  const baseUrl = typeof root.__romWeaverWorkerBaseUrl === "string" ? root.__romWeaverWorkerBaseUrl.trim() : "";
-  if (baseUrl) {
+  const configuredBaseUrl = (globalThis as WorkerAssetRoot).__romWeaverWorkerBaseUrl;
+  if (typeof configuredBaseUrl === "string") {
+    const baseUrl = configuredBaseUrl.trim();
     try {
       return new Worker(new URL("browser-opfs-staging.worker.js", baseUrl), {
         name: "rpjs-opfs-storage-worker",
         type: "module",
       });
     } catch {
-      // Fall through to the bundled worker.
+      // An empty or invalid base URL, or a blocked worker: fall through to the bundled worker.
     }
   }
   return new Worker(WEAVED_STAGING_WORKER_URL, {
@@ -109,10 +109,14 @@ const requestBrowserOpfsStorage = (request: BrowserOpfsStorageRequest): Promise<
   });
 };
 
+/** Older browsers abort a signal without setting its reason. */
+const getAbortReason = (signal: AbortSignal): unknown =>
+  signal.reason ?? new DOMException("OPFS prefix read aborted", "AbortError");
+
 const readBrowserOpfsPrefix = (filePath: string, length: number, signal?: AbortSignal): Promise<Uint8Array> =>
   new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(signal.reason ?? new DOMException("OPFS prefix read aborted", "AbortError"));
+      reject(getAbortReason(signal));
       return;
     }
     if (!Number.isInteger(length) || length < 0 || length > 32 * 2048) {
@@ -142,7 +146,8 @@ const readBrowserOpfsPrefix = (filePath: string, length: number, signal?: AbortS
       cleanup();
       reject(error);
     };
-    const handleAbort = () => fail(signal?.reason ?? new DOMException("OPFS prefix read aborted", "AbortError"));
+    // Only `signal` itself dispatches this event, so it is present here.
+    const handleAbort = () => fail(getAbortReason(signal as AbortSignal));
     const handleError = (event: ErrorEvent) => fail(new Error(event.message || "OPFS prefix worker failed"));
     const handleMessageError = () => fail(new Error("OPFS prefix worker returned an unreadable message"));
     const handleMessage = (
@@ -162,7 +167,7 @@ const readBrowserOpfsPrefix = (filePath: string, length: number, signal?: AbortS
       resolve(event.data.bytes);
     };
     const timer = setTimeout(() => fail(new Error("OPFS prefix read timed out")), 30_000);
-    signal?.addEventListener("abort", handleAbort, { once: true });
+    signal?.addEventListener("abort", handleAbort);
     worker.addEventListener("message", handleMessage);
     worker.addEventListener("error", handleError);
     worker.addEventListener("messageerror", handleMessageError);

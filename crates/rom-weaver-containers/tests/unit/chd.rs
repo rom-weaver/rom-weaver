@@ -1770,3 +1770,73 @@ fn chd_raw_extract_sizes_output_before_streaming() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_compressed_hunk_is_empty_only_when_it_duplicates_a_stored_one() {
+    use crate::chd_rs::header::CodecType;
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const HUNK_BYTES: u32 = 4096;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(HUNK_BYTES, 512).compression(&[CodecType::ZLibV5]),
+    )
+    .expect("writer");
+    let mut compressor = writer.compressor().expect("compressor");
+    let hunk = vec![7; HUNK_BYTES as usize];
+
+    let first = compressor.compress(&hunk).expect("first hunk");
+    assert!(!first.is_empty());
+    writer.write_compressed_hunk(first).expect("store hunk");
+
+    let duplicate = compressor.compress(&hunk).expect("same hunk again");
+    assert_eq!(duplicate.len(), 0);
+    assert!(duplicate.is_empty());
+}
+
+#[test]
+fn chd_metadata_can_be_one_byte_short_of_sixteen_mebibytes() {
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const LIMIT: usize = 16 * 1024 * 1024;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(4096, 512),
+    )
+    .expect("writer");
+    let data = vec![1_u8; LIMIT];
+    writer
+        .add_metadata(1_u32, &data[..LIMIT - 1], true)
+        .expect("largest entry");
+    assert!(matches!(
+        writer.add_metadata(1_u32, data.as_slice(), true),
+        Err(crate::chd_rs::Error::InvalidParameter)
+    ));
+}
+
+#[test]
+fn chd_metadata_entries_are_stored_back_to_back() {
+    use crate::chd_rs::Chd;
+    use crate::chd_rs::metadata::METADATA_HEADER_SIZE;
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const V5_HEADER_BYTES: u64 = 124;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(4096, 512),
+    )
+    .expect("writer");
+    for value in [&[1_u8; 5][..], &[2; 3], &[3; 9]] {
+        writer.add_metadata(1_u32, value, true).expect("metadata");
+    }
+    writer.write_hunk(&[1; 4096]).expect("hunk");
+
+    let mut chd = Chd::open(writer.finish().expect("finish"), None).expect("open");
+    let offsets: Vec<u64> = chd
+        .metadata_refs()
+        .map(|entry| entry.expect("metadata entry").offset)
+        .collect();
+    let header = METADATA_HEADER_SIZE as u64;
+    let second = V5_HEADER_BYTES + header + 5;
+    assert_eq!(offsets, [V5_HEADER_BYTES, second, second + header + 3]);
+}

@@ -263,7 +263,7 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
   /** Makes a directory fd opened under this mount remove files through the mount, not only the in-memory tree. */
   withMountDirectory(opened: OpenedFd, relativePath: string): OpenedFd {
     const { fd_obj: fdObj } = opened;
-    if (opened.ret !== wasiShim.wasi.ERRNO_SUCCESS || !(fdObj instanceof wasiShim.OpenDirectory)) return opened;
+    if (!(fdObj instanceof wasiShim.OpenDirectory)) return opened;
     return { ...opened, fd_obj: new MountOpenDirectory(fdObj.dir, this, relativePath) };
   }
 
@@ -359,10 +359,7 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
       return errno;
     }
     sourceParent.entries.delete(sourceParent.name);
-    destinationParent.entries.set(
-      destinationParent.name,
-      createProxyFileInode(this.mount, newGuestPath, { create: false }),
-    );
+    destinationParent.entries.set(destinationParent.name, createProxyFileInode(this.mount, newGuestPath, false));
     return wasiShim.wasi.ERRNO_SUCCESS;
   }
 
@@ -383,12 +380,9 @@ class PreparedWasiPreopenDirectory extends wasiShim.PreopenDirectory {
       source instanceof WasiRandomAccessFileInode && source.closeOnLastFdClose && source.openRefCount === 0;
     if (!isIdleOutput) return wasiShim.wasi.ERRNO_BUSY;
     if (findEntryInDirectory(this.mount.contents, newPath)) return wasiShim.wasi.ERRNO_EXIST;
-    const oldParts = normalizeWasiRelativePathParts(oldPath);
-    const newParts = normalizeWasiRelativePathParts(newPath);
-    if (oldParts === null || newParts === null || newParts.length === 0) return wasiShim.wasi.ERRNO_INVAL;
-    const sourceParent = resolveParentDirectory(this.mount.contents, oldParts);
-    const destinationParent = resolveParentDirectory(this.mount.contents, newParts);
-    if (sourceParent.entries === null) return sourceParent.ret;
+    // The source was found above, so its parent resolves too.
+    const sourceParent = resolveValidatedParent(this.mount.contents, oldPath) as RenameParent;
+    const destinationParent = resolveValidatedParent(this.mount.contents, newPath);
     if (destinationParent.entries === null) return destinationParent.ret;
     return { destinationParent, newGuestPath, oldGuestPath, source, sourceParent };
   }
@@ -448,7 +442,7 @@ class MountOpenDirectory extends wasiShim.OpenDirectory {
 function prepareFileForUnlink(file: WasiRandomAccessFileInode) {
   if (file.openRefCount > 0) {
     try {
-      file.file.openNow?.();
+      file.openFileNow();
     } catch {
       // best-effort: fall through to a plain unlink
     }
@@ -462,16 +456,22 @@ function prepareFileForUnlink(file: WasiRandomAccessFileInode) {
   }
 }
 
+/**
+ * Resolves the directory that holds `pathStr`. The path MUST have passed validateWasiRelativePath, which
+ * rejects every path that has no parts array, and MUST name something below the mount root.
+ */
+function resolveValidatedParent(contents: WasiDirectoryContents, pathStr: string) {
+  return resolveParentDirectory(contents, normalizeWasiRelativePathParts(pathStr) as string[]);
+}
+
+/** Adds a file or directory at a validated path that has no entry, or a non-directory entry, in `contents`. */
 function createInMemoryEntry(
   contents: WasiDirectoryContents,
   pathStr: string,
   { directory, mount }: { directory: boolean; mount: BrowserOpfsMount },
 ) {
-  const parts = normalizeWasiRelativePathParts(pathStr);
-  if (parts === null) return wasiShim.wasi.ERRNO_NOTCAPABLE;
-  if (parts.length === 0) return wasiShim.wasi.ERRNO_EXIST;
-  const parent = resolveParentDirectory(contents, parts);
-  if (parent.ret !== wasiShim.wasi.ERRNO_SUCCESS || parent.entries === null) return parent.ret;
+  const parent = resolveValidatedParent(contents, pathStr);
+  if (parent.entries === null) return parent.ret;
   if (parent.entries.has(parent.name)) return wasiShim.wasi.ERRNO_EXIST;
   if (directory) {
     parent.entries.set(parent.name, new wasiShim.Directory(new Map()));
@@ -479,14 +479,11 @@ function createInMemoryEntry(
   }
 
   // Create the real OPFS output file on demand through the proxy; the bytes persist as they are written.
-  parent.entries.set(
-    parent.name,
-    createProxyFileInode(mount, joinGuestPath(mount.mountPath, pathStr), { create: true }),
-  );
+  parent.entries.set(parent.name, createProxyFileInode(mount, joinGuestPath(mount.mountPath, pathStr), true));
   return wasiShim.wasi.ERRNO_SUCCESS;
 }
 
-function createProxyFileInode(mount: BrowserOpfsMount, guestPath: string, { create }: { create: boolean }) {
+function createProxyFileInode(mount: BrowserOpfsMount, guestPath: string, create: boolean) {
   const proxyFile = new BrowserProxyRandomAccessFile(mount.proxyClient, guestPath, { create, writable: true });
   mount.trackOwnedFile(proxyFile);
   // Closing the last fd parks its adapter in the bounded idle pool; eviction releases its handle and buffers.
@@ -495,11 +492,10 @@ function createProxyFileInode(mount: BrowserOpfsMount, guestPath: string, { crea
 }
 
 function setEntryInDirectory(contents: WasiDirectoryContents, pathStr: string, inode: wasiShim.Inode) {
-  const parts = normalizeWasiRelativePathParts(pathStr);
-  if (parts === null) return wasiShim.wasi.ERRNO_NOTCAPABLE;
+  const parts = normalizeWasiRelativePathParts(pathStr) as string[]; // path_link validated the path.
   if (parts.length === 0) return wasiShim.wasi.ERRNO_INVAL;
   const parent = resolveParentDirectory(contents, parts);
-  if (parent.ret !== wasiShim.wasi.ERRNO_SUCCESS || parent.entries === null) return parent.ret;
+  if (parent.entries === null) return parent.ret;
   const existing = parent.entries.get(parent.name) ?? null;
   if (existing && copyInodeContents(existing, inode)) {
     return wasiShim.wasi.ERRNO_SUCCESS;
@@ -514,19 +510,11 @@ function copyInodeContents(target: wasiShim.Inode, source: wasiShim.Inode) {
     copyRandomAccessFileSync(source.file, target.file);
     return true;
   }
-  const bytes = readInodeBytes(source);
-  if (!bytes) return false;
+  if (!(source instanceof wasiShim.File)) return false;
   target.file.truncate(0);
-  if (bytes.byteLength > 0) target.file.writeAt(0, bytes);
+  target.file.writeAt(0, source.data);
   target.file.flush();
   return true;
-}
-
-function readInodeBytes(inode: wasiShim.Inode) {
-  if (inode instanceof wasiShim.File) {
-    return inode.data instanceof Uint8Array ? inode.data : new Uint8Array(inode.data ?? []);
-  }
-  return null;
 }
 
 function copyRandomAccessFileSync(source: RandomAccessFileLike, target: RandomAccessFileLike) {
@@ -534,14 +522,13 @@ function copyRandomAccessFileSync(source: RandomAccessFileLike, target: RandomAc
   const size = Number(source.size());
   const buffer = new Uint8Array(OPFS_COPY_CHUNK_SIZE);
   target.truncate(size);
-  let offset = 0;
-  while (offset < size) {
+  // `read` is the last step's byte count. A read of nothing ends the loop.
+  for (let offset = 0, read = 1; offset < size; offset += read) {
     const length = Math.min(buffer.byteLength, size - offset);
     const view = buffer.subarray(0, length);
-    const read = source.readAt(offset, view);
+    read = source.readAt(offset, view);
     if (read <= 0) break;
     target.writeAt(offset, view.subarray(0, read));
-    offset += read;
   }
   target.flush();
 }

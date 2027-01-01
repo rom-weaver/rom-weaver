@@ -155,6 +155,13 @@ describe("WasiRandomAccessFileInode path_open", () => {
 });
 
 describe("WasiRandomAccessFileInode handle lifecycle", () => {
+  it("opens a lazy adapter on request and leaves other adapters alone", () => {
+    const openNow = vi.fn();
+    new WasiRandomAccessFileInode(Object.assign(new MemoryFile(), { openNow })).openFileNow();
+    expect(openNow).toHaveBeenCalledOnce();
+    expect(() => new WasiRandomAccessFileInode(new MemoryFile()).openFileNow()).not.toThrow();
+  });
+
   it("closes the backing file when the last fd of a closeOnLastFdClose inode closes", () => {
     const file = new MemoryFile();
     const inode = new WasiRandomAccessFileInode(file, { closeOnLastFdClose: true });

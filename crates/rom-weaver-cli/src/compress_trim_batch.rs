@@ -2294,3 +2294,7 @@ mod trim_report_format_tests {
         assert_eq!(CliApp::trim_report_format(&[]), "trim");
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/trim_select.rs"]
+mod trim_select_tests;
