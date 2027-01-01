@@ -15,16 +15,9 @@ import { ChecksumList, ChecksumRow } from "./checksum-list.tsx";
 import { ExtractName } from "./extraction-tree.tsx";
 import { FileCard } from "./file-card.tsx";
 import { RomIdentificationReadouts } from "./rom-identification-readouts.tsx";
-import { EXPECTED_ROM_CHECK_ORDER, releaseComponentName } from "./rom-search-result-summary.tsx";
+import { CHECKSUM_LABELS, EXPECTED_ROM_CHECK_ORDER, releaseComponentName } from "./rom-search-result-summary.tsx";
 
-const EXPECTED_ROM_CHECK_LABELS: Record<string, string> = {
-  crc32: "CRC32",
-  md5: "MD5",
-  sha1: "SHA-1",
-  sha256: "SHA-256",
-};
-
-const expectedCheckLabel = (algorithm: string) => EXPECTED_ROM_CHECK_LABELS[algorithm] || algorithm.toUpperCase();
+const expectedCheckLabel = (algorithm: string) => CHECKSUM_LABELS[algorithm] || algorithm.toUpperCase();
 
 const orderExpectedAlgorithms = (checksums: Record<string, string>) =>
   [...EXPECTED_ROM_CHECK_ORDER, ...Object.keys(checksums).sort()].filter(
