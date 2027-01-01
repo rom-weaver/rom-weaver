@@ -434,7 +434,7 @@ assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "ser
 for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
-// A routed asset invokes a Pages Function on every request, so only the wasm modules may be listed.
+// A routed asset invokes a Pages Function on every request. Only the wasm modules may be listed.
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
 if (!(assetRoutes.length === WASM_MODULES.length && assetRoutes.every(isWasmModule)))
   throw new Error(

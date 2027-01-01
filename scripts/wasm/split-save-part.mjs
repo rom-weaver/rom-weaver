@@ -1,12 +1,11 @@
 // Cuts the code that only save commands use out of the optimized module, into a second file.
-// Code that both sides use stays in the app module, so the two files together are no bigger than one.
+// Code that both sides use stays in the app module.
 
 import { execFileSync } from "node:child_process";
 import { closeSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 
-// The save part imports the app module's exports from `app`. The app module imports its placeholders,
-// one for each function that it can call in the save part, from `placeholder.deferred`.
-// browser-wasm-save-part.ts provides both.
+// The save part imports the app module's exports from `app`. The app module imports a placeholder for each
+// save part function it calls from `placeholder.deferred` (browser-wasm-save-part.ts provides both).
 const SPLIT_NAMESPACES = ["--import-namespace=app", "--placeholder-namespace-prefix=placeholder"];
 
 // A mangled generic ends with the crate that instantiated it, which says nothing about who calls it.
@@ -15,8 +14,8 @@ const SAVE_ENGINE = "15rom_weaver_save";
 // The command code that calls the save engine. The app module enters the save part here.
 const SAVE_COMMANDS = /14rom_weaver_app.*(?:12save_command|12save_convert|plan_save_convert_dry_run)/u;
 
-// The save part is about 3.2 MB before compression. A much smaller part means that code outside the
-// save commands started to call the engine, which moves it back into every visitor's download.
+// A smaller part means that code outside the save commands calls the engine.
+// The engine is then back in every visitor's download.
 const MIN_SAVE_PART_BYTES = 2_000_000;
 
 /** Reads the DOT text of `wasm-opt --print-call-graph`. */

@@ -152,7 +152,7 @@ function main() {
   }
   if (!ok) return;
 
-  // A development build stays in one piece, so its save part is empty and has no memory to check.
+  // The save part of a development build is empty and has no memory to check.
   for (const name of dev ? [WASM_APP_MODULE] : WASM_MODULES) verifyModule(path.join(dir, name));
 }
 

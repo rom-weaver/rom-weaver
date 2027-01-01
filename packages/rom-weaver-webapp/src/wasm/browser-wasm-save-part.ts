@@ -1,6 +1,5 @@
-// The production build cuts the code that only save commands use out of rom-weaver-app.wasm, into
-// rom-weaver-save.wasm (scripts/wasm/split-save-part.mjs). Both parts run as one program: the save part
-// uses the memory, tables, and functions of the app module's instance.
+// The production build moves save-only code into rom-weaver-save.wasm (scripts/wasm/split-save-part.mjs).
+// The save part runs on the memory, tables, and functions of the app module's instance.
 
 import { DEFAULT_BROWSER_SAVE_WASM_URL } from "./browser-opfs-runtime-env.ts";
 
@@ -13,8 +12,8 @@ export type SavePartSource = {
 const PLACEHOLDER_NAMESPACE = /^placeholder\./;
 
 /**
- * Loads the save part in the middle of a call. WASM code cannot wait for a promise, so this blocks the worker.
- * Save commands bring their part, so this is for other code that shares a function with a save type.
+ * Loads the save part in the middle of a call, and blocks the worker because WASM code cannot wait for a promise.
+ * Only code that shares a function with a save type needs this. Save commands bring their part.
  */
 const loadSavePartNow = (url: string): WebAssembly.Module => {
   const request = new XMLHttpRequest();
@@ -26,8 +25,8 @@ const loadSavePartNow = (url: string): WebAssembly.Module => {
 };
 
 /**
- * Connects the save part to an instance of the app module. The app module calls the part through a table
- * that starts with one imported placeholder in each slot. The part's own functions replace them all.
+ * Connects the save part to an instance of the app module. The part's functions replace the imported
+ * placeholders in the table that the app module calls them through.
  */
 export const createSavePartLink = (
   moduleImports: WebAssembly.ModuleImportDescriptor[],

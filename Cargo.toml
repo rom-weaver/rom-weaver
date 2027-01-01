@@ -279,6 +279,6 @@ panic = "abort"
 # The build splits the module by function name (scripts/wasm/split-save-part.mjs), then strips the names.
 strip = "debuginfo"
 
-# Two files compress a little worse than one. Smaller save code makes up for it, and costs about 10 ms per save.
+# Two files compress worse than one. Smaller save code makes up for it.
 [profile.wasm-release.package.rom-weaver-save]
 opt-level = "s"

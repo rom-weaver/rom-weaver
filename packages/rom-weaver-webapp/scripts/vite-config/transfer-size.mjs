@@ -4,8 +4,8 @@ import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.m
 import { WASM_MODULES } from "../../../../scripts/wasm/wasm-modules.mjs";
 
 // The install weighs each file by its download size, not its stored size.
-// Cloudflare serves each wasm module's `.br` sidecar as-is, compresses other compressible
-// content types on the fly, and sends the rest raw.
+// Cloudflare serves each wasm module's `.br` sidecar as-is. It compresses other compressible
+// content types on the fly and sends the rest raw.
 //
 // Every extension the offline install fetches that is not already compressed MUST be listed here.
 // Extensionless files (NOTICE, LICENSE) count as text; `_headers` types them (headers.mjs).

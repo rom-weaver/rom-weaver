@@ -85,7 +85,7 @@ export const writeBrotliSidecars = () => {
         if (sidecar.byteLength > sourceSize * (1 - SIDECAR_MIN_SAVINGS)) continue;
         fs.writeFileSync(`${assetPath}.br`, sidecar);
       }
-      // A listed route invokes a Pages Function per request, so the wasm modules MUST stay the only
+      // A listed route invokes a Pages Function per request. The wasm modules MUST stay the only
       // assets here: Cloudflare's own compression costs them about 1 MB more per cold load.
       // Pages stay out so that page views never use the metered Function allowance. `_redirects`
       // handles their trailing slashes, and a zone rule serves their Markdown (docs/development/ci.md).
