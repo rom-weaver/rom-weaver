@@ -2286,7 +2286,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumTiming"
-msgstr ""
+msgstr "Somme de contrôle {timing}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

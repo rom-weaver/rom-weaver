@@ -10,6 +10,8 @@ import { isPatchFileChecksumFailure } from "./patch-validation-failure.ts";
 
 export const TIMING_LABEL = (ms?: number) =>
   typeof ms === "number" && Number.isFinite(ms) ? formatTiming(createTiming(ms)) : "";
+export const checksumTimingLabel = (timing: string | undefined, localizer: ReturnType<typeof useUiLocalizer>) =>
+  timing ? localizer.message("ui.apply.checksumTiming", { timing }) : undefined;
 
 const PATCH_INPUT_VERIFICATION_LABELS: Record<string, string> = {
   "in crc32": "CRC32",

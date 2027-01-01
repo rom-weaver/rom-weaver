@@ -508,9 +508,9 @@
   }
 }
 
-/* A patch File info header carries a long validation summary plus timing. Let the
-   summary shrink while the timing stays readable. */
-.rw-app .patch-checks > .cks-head .readouts > .rb.muted {
+/* A patch File info header carries a long validation summary plus timing. Both
+   shrink on a narrow screen so neither leaves the card. */
+.rw-app .patch-checks > .cks-head .readouts > .rb:is(.muted, .time) {
   flex: 0 1 auto;
 }
 /* The extract header chips may use the space beside the label. On a narrow
@@ -521,7 +521,7 @@
 .rw-app .extract-d > .cks-head .readouts > .rb:first-child {
   flex: 0 1 auto;
 }
-.rw-app :is(.patch-checks, .extract-d) > .cks-head .readouts > .rb.time {
+.rw-app .extract-d > .cks-head .readouts > .rb.time {
   flex: none;
 }
 /* Secondary chips (a format-implied note, a hidden weave) recede beside the

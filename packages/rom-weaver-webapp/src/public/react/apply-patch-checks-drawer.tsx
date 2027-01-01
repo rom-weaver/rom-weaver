@@ -24,6 +24,7 @@ import {
   preflightBasisFor,
   getEmbeddedChecks,
   weaveCheckRows,
+  checksumTimingLabel,
 } from "./apply-patch-list-helpers.tsx";
 import { checkInputBasisLabel, IdentifiedCheckTitle } from "./apply-patch-chain-labels.tsx";
 import { type RomCheckActuals, matchInputCheck, checkErrorMessage } from "./apply-patch-input-checks.ts";
@@ -279,11 +280,7 @@ const PatchChecksDrawer = ({
       match={bad ? { label: null, ok: false } : undefined}
       summary={patchType ? <DrawerReadout>{patchType}</DrawerReadout> : undefined}
       sublabel={disabled || verifying ? undefined : resolveHeaderNote({ chainChip, index, item, localizer, ok })}
-      timing={
-        disabled || !item.checksumTiming
-          ? undefined
-          : localizer.message("ui.apply.checksumTiming", { timing: item.checksumTiming })
-      }
+      timing={disabled ? undefined : checksumTimingLabel(item.checksumTiming, localizer)}
       verifying={verifying}
     >
       {sides.map(({ addableFields, builtInRows, editableFields, markFor, metaField, side, userValue, warningFor }) => {
