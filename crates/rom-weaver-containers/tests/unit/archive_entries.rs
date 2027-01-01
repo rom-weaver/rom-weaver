@@ -41,14 +41,45 @@ impl Drop for TempDir {
 #[test]
 fn sanitize_archive_paths_normalizes_dots_and_rejects_unsafe_names() {
     assert_eq!(
-        sanitize_archive_relative_path_from_str("dir/./file.bin").expect("normalized path"),
+        sanitize_archive_relative_path_from_str("dir/./file.bin", None).expect("normalized path"),
         PathBuf::from("dir/file.bin")
     );
 
     for unsafe_name in ["../escape.bin", "/absolute.bin", r"..\escape.bin", ".", ""] {
-        let error = sanitize_archive_relative_path_from_str(unsafe_name)
+        let error = sanitize_archive_relative_path_from_str(unsafe_name, None)
             .expect_err("unsafe archive path must be rejected");
         assert!(matches!(error, RomWeaverError::Validation(_)));
+    }
+}
+
+#[test]
+fn clean_archive_paths_stay_in_the_output_folder() {
+    let clean = |name| sanitize_archive_relative_path_from_str(name, Some(FileNameRule::default()));
+    // On Windows, `A:` reads as a drive, and `dir/C:x` would leave `dir`.
+    for (name, expected) in [
+        ("A: B.bin", "A - B.bin"),
+        (r"C:\evil.bin", "C/evil.bin"),
+        ("dir/C:x.bin", "dir/C - x.bin"),
+    ] {
+        assert_eq!(clean(name).expect(name), PathBuf::from(expected));
+    }
+    for unsafe_name in [
+        "../a?.bin",
+        "/a?.bin",
+        r"\\host\share\a?.bin",
+        "a?/../../b",
+        ".",
+        "",
+    ] {
+        clean(unsafe_name).expect_err(unsafe_name);
+    }
+}
+
+#[cfg(windows)]
+#[test]
+fn an_archive_path_with_a_drive_is_refused() {
+    for name in [r"C:\x.bin", "C:x.bin", "dir/C:x.bin"] {
+        sanitize_archive_relative_path_from_str(name, None).expect_err(name);
     }
 }
 

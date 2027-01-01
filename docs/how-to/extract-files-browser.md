@@ -35,6 +35,8 @@ To stop a long extraction, cancel it from the progress bar. Select **Extract aga
 4. For a ZIP, wait while it is written. The browser then saves it.
 5. If the ZIP did not save, select **Download `<name>.zip`**. This can happen in an installed iOS web app.
 
+A file whose name Windows or an SD card would refuse gets a [clean name](../reference/cli.md#file-names). For example, `Zelda: Majora's Mask` becomes `Zelda - Majora's Mask`. The file names inside a `.cue`, `.gdi`, or `.m3u` change to match.
+
 The extracted files stay in this browser until you add another file or leave the page.
 
 The [container table](../reference/formats.md#container-and-compression-formats) lists the formats that can be read.

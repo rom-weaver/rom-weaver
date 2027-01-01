@@ -215,6 +215,10 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub file_names: FileNameArgs,
     /// Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
     /// Only a dry run accepts it.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]

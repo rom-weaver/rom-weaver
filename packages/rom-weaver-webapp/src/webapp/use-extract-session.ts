@@ -46,7 +46,7 @@ const extractFile = async (
     ...(companions.length ? { companionFiles: companions } : {}),
     entries: [],
     extractAll: true,
-    options: { chdSplitBin: isDiscSheetName(file.name) && splitBin, signal, onProgress },
+    options: { cleanNames: true, chdSplitBin: isDiscSheetName(file.name) && splitBin, signal, onProgress },
   });
   if (!result) throw new Error(localizer.message("ui.extract.unavailable"));
   return result;

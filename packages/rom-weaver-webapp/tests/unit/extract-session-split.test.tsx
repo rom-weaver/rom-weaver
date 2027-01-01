@@ -12,12 +12,14 @@ const rewrite = vi.hoisted(() => ({
   readOutputDiscs: vi.fn(async () => [{ name: "g" }]),
 }));
 vi.mock("../../src/lib/disc/disc-rewrite.ts", () => rewrite);
+const extractRequests = vi.hoisted(() => [] as unknown[]);
 vi.mock("../../src/platform/browser/workflow-runtime.ts", () => ({
   browserRuntime: {
     compression: {
-      extract: async () => ({
-        outputs: [{ dispose: async () => undefined, fileName: "g.bin", path: "/work/g.bin" }],
-      }),
+      extract: async (request: unknown) => {
+        extractRequests.push(request);
+        return { outputs: [{ dispose: async () => undefined, fileName: "g.bin", path: "/work/g.bin" }] };
+      },
     },
   },
 }));
@@ -45,4 +47,12 @@ it("stops reading as stopping once a reset drops a cancelled run", async () => {
   await act(() => run);
 
   expect(result.current.isStopping()).toBe(false);
+});
+
+it("asks for names the user's download can hold", async () => {
+  const { result } = renderHook(() => useExtractSession(createLocalizer("en")));
+
+  await act(() => result.current.extract(new File(["x"], "g.zip")));
+
+  expect(extractRequests.at(-1)).toMatchObject({ options: { cleanNames: true } });
 });

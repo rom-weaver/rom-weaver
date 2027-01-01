@@ -134,6 +134,8 @@ const invokeRomWeaverCompressionCreateWorker = async (
 };
 
 type RomWeaverExtractWorkerInput = {
+  /** Clean the output names. Leave unset where the caller finds files by their stored names. */
+  cleanNames?: boolean;
   inputPath: string;
   interactiveSelectionEnabled?: boolean;
   knownInputPaths?: string[];
@@ -148,6 +150,24 @@ type RomWeaverExtractWorkerInput = {
 };
 type RomWeaverExtractWorkerOutput = Parameters<RuntimeWorkerIo["createWorkerOutput"]>[0] & { filePath: string };
 
+const createExtractCommand = (
+  options: RomWeaverExtractWorkerInput,
+  {
+    select,
+    threads,
+    ...paths
+  }: { input: string; output: string; select: string[]; threads: ReturnType<typeof toThreadBudget> },
+) =>
+  createRomWeaverCommand("extract", {
+    ...paths,
+    ...(select.length ? { select } : {}),
+    ...(options.cleanNames ? { clean_names: true } : {}),
+    ...(options.noIgnore ? { no_ignore: true } : {}),
+    ...(options.noNestedExtract ? { no_nested_extract: true } : {}),
+    ...(typeof options.splitBin === "boolean" ? { split_bin: options.splitBin } : {}),
+    ...(threads ? { threads } : {}),
+  });
+
 const runRomWeaverExtractWorker = async (
   input: RomWeaverExtractWorkerInput,
   onProgress?: (progress: { label?: string; message?: string; percent?: number | null }) => void,
@@ -161,15 +181,7 @@ const runRomWeaverExtractWorker = async (
     ? input.select.map((entryName) => String(entryName || "").trim()).filter((entryName) => !!entryName)
     : [];
   const threadArg = toThreadBudget(input.threads);
-  const command = createRomWeaverCommand("extract", {
-    input: inputPath,
-    output: outDirPath,
-    ...(select.length ? { select } : {}),
-    ...(input.noIgnore ? { no_ignore: true } : {}),
-    ...(input.noNestedExtract ? { no_nested_extract: true } : {}),
-    ...(typeof input.splitBin === "boolean" ? { split_bin: input.splitBin } : {}),
-    ...(threadArg ? { threads: threadArg } : {}),
-  });
+  const command = createExtractCommand(input, { input: inputPath, output: outDirPath, select, threads: threadArg });
   emitRuntimeTrace({ logLevel: input.logLevel, onLog }, "runJson extract dispatch", {
     command,
     inputPath,

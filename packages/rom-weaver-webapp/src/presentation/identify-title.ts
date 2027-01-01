@@ -1,4 +1,5 @@
 import type { ParsedIdentifyResolution, ParsedIdentifyTitleMatch } from "../types/identify.ts";
+import { cleanFileName } from "../lib/file-name-rule.ts";
 import { displayTitle } from "../lib/identify/title-index.mjs";
 
 const ATOMIC_REGION_LABELS: Readonly<Record<string, string>> = {
@@ -80,16 +81,10 @@ const formatIdentifyTitle = (name: string): string => {
 };
 
 /**
- * Filename stem with control characters and reserved cross-platform filename characters removed.
+ * Filename stem that every file system accepts.
  * Dump tags remain part of the title; the format selector adds the extension.
  */
-const identifyOutputBaseName = (name: string): string =>
-  Array.from(formatIdentifyTitle(name))
-    .filter((character) => character.charCodeAt(0) >= 32)
-    .join("")
-    .replace(/[<>:"/\\|?*]+/gu, " ")
-    .replace(/\s{2,}/gu, " ")
-    .trim();
+const identifyOutputBaseName = (name: string): string => cleanFileName(formatIdentifyTitle(name));
 
 /** Explain GoodTools's parenthesized program revision markers without changing source names. */
 const identifyGoodToolsRevisionLabels = (names: readonly string[]): string[] => {

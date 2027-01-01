@@ -9,8 +9,8 @@ import { getGeneratedOutputName } from "../../src/public/react/output-view-model
 import { resolveCreateExecutionOutputName } from "../../src/public/react/create-patch-output-model.ts";
 
 describe("sanitizeTypedOutputName", () => {
-  it("replaces reserved characters with a space and collapses whitespace", () => {
-    expect(sanitizeTypedOutputName("Zelda: Hack")).toBe("Zelda Hack");
+  it("replaces reserved characters and collapses whitespace", () => {
+    expect(sanitizeTypedOutputName("Zelda: Hack")).toBe("Zelda - Hack");
     expect(sanitizeTypedOutputName("Red/Blue Hack")).toBe("Red Blue Hack");
     expect(sanitizeTypedOutputName('a<b>c"d|e?f*g\\h')).toBe("a b c d e f g h");
   });
@@ -32,7 +32,7 @@ describe("sanitizeTypedOutputName", () => {
 
 describe("typed names across workflows", () => {
   it("apply: generated output name sanitizes a typed name and falls back when empty", () => {
-    expect(getGeneratedOutputName("rom.sfc", ["p.bps"], { outputName: "Zelda: Hack" })).toBe("Zelda Hack");
+    expect(getGeneratedOutputName("rom.sfc", ["p.bps"], { outputName: "Zelda: Hack" })).toBe("Zelda - Hack");
     expect(getGeneratedOutputName("rom.sfc", ["p.bps"], { outputName: "Red/Blue Hack" })).toBe("Red Blue Hack");
     expect(getGeneratedOutputName("rom.sfc", ["p.bps"], { outputName: ":/" })).toBe(
       getGeneratedOutputName("rom.sfc", ["p.bps"], {}),
@@ -41,18 +41,18 @@ describe("typed names across workflows", () => {
 
   it("apply: execution output name of a manual name is sanitized", () => {
     const state = createApplyOutputState({ output: { outputName: "Zelda: Hack" } });
-    expect(getApplyExecutionOutputName(state, {}, "rom.sfc")).toBe("Zelda Hack");
+    expect(getApplyExecutionOutputName(state, {}, "rom.sfc")).toBe("Zelda - Hack");
   });
 
   it("create: execution output name is sanitized and keeps extension handling", () => {
-    expect(resolveCreateExecutionOutputName("Zelda: Hack", "bps")).toBe("Zelda Hack.bps");
+    expect(resolveCreateExecutionOutputName("Zelda: Hack", "bps")).toBe("Zelda - Hack.bps");
     expect(resolveCreateExecutionOutputName("Red/Blue Hack.bps", "bps")).toBe("Red Blue Hack.bps");
     expect(resolveCreateExecutionOutputName("Game 2.2", "xdelta")).toBe("Game 2.2.xdelta");
     expect(resolveCreateExecutionOutputName(":/", "bps")).toBe("");
   });
 
   it("create/trim: requireOutputName returns the sanitized name and rejects empty results", () => {
-    expect(requireOutputName("Zelda: Hack.bps")).toBe("Zelda Hack.bps");
+    expect(requireOutputName("Zelda: Hack.bps")).toBe("Zelda - Hack.bps");
     expect(() => requireOutputName(" / ")).toThrow("output.outputName is required");
   });
 });

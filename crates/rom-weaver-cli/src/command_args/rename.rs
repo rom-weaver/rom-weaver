@@ -96,4 +96,7 @@ pub struct RenameCommand {
     )]
     #[serde(default)]
     pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    pub file_names: FileNameArgs,
 }

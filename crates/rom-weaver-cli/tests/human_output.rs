@@ -395,7 +395,7 @@ fn filenames_cannot_inject_extra_summary_lines() {
     let temp = TempDir::new().expect("temp dir");
     let source = temp.child("hello\nFORGED SUCCESS.bin");
     let archive = temp.child("source\nFORGED SUCCESS.zip");
-    let destination = temp.child("extracted");
+    let destination = temp.child("extracted\nFORGED SUCCESS");
     fs::write(source.path(), b"hello world").expect("fixture");
     command()
         .args(["compress", "--input"])
@@ -416,9 +416,12 @@ fn filenames_cannot_inject_extra_summary_lines() {
         .clone();
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(!stdout.contains("\nFORGED SUCCESS"), "{stdout}");
-    assert!(stdout.contains("hello\\nFORGED SUCCESS.bin"), "{stdout}");
+    assert!(stdout.contains("extracted\\nFORGED SUCCESS"), "{stdout}");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!stderr.contains("\nFORGED SUCCESS"), "{stderr}");
+    assert!(stderr.contains("`hello\\nFORGED SUCCESS.bin`"), "{stderr}");
     assert_eq!(
-        fs::read(destination.path().join("hello\nFORGED SUCCESS.bin")).expect("extracted ROM"),
+        fs::read(destination.path().join("helloFORGED SUCCESS.bin")).expect("extracted ROM"),
         b"hello world"
     );
 

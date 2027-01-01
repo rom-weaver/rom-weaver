@@ -223,6 +223,20 @@ fn character_class_matches(class: &[char], value: char) -> bool {
     if negated { !matched } else { matched }
 }
 
+/// The selection that matches the name `name` and reads none of it as a glob.
+pub fn literal_selection(name: &str) -> String {
+    let mut selection = String::with_capacity(name.len());
+    for character in name.chars() {
+        match character {
+            '*' => selection.push_str("[*]"),
+            '?' => selection.push_str("[?]"),
+            '[' => selection.push_str("[[]"),
+            _ => selection.push(character),
+        }
+    }
+    selection
+}
+
 #[derive(Debug, Default)]
 pub struct SelectionMatcher {
     requested: Vec<SelectionPattern>,

@@ -269,7 +269,8 @@ impl CliApp {
         expanded
     }
 
-    /// `selections` plus the parts and key of every selected NFS disc.
+    /// The typed `selections`, matched to the names `handler` writes, for `extract` to hand it.
+    /// Adds the parts and key of every selected NFS disc.
     pub(super) fn expanded_extract_selections(
         handler: &dyn ContainerHandler,
         source: &Path,
@@ -277,27 +278,82 @@ impl CliApp {
         split_bin: bool,
         context: &OperationContext,
     ) -> Result<Vec<String>> {
+        let probe = ContainerProbeRequest {
+            source: source.to_path_buf(),
+            split_bin,
+            parent: None,
+        };
+        let selections = Self::written_name_selections(handler, &probe, selections, context)?;
         if !selections.iter().any(|name| name.ends_with(".nfs")) {
-            return Ok(selections.to_vec());
+            return Ok(selections);
         }
         trace!(
             source = %source.display(),
             selections = selections.len(),
             "listing archive entries to expand NFS selections"
         );
-        let entries = handler
-            .list_entries(
-                &ContainerProbeRequest {
-                    source: source.to_path_buf(),
-                    split_bin,
-                    parent: None,
-                },
-                context,
-            )?
+        let entries = Self::listed_names(handler, &probe, context)?;
+        Ok(Self::expand_nfs_selections(&entries, &selections))
+    }
+
+    fn listed_names(
+        handler: &dyn ContainerHandler,
+        probe: &ContainerProbeRequest,
+        context: &OperationContext,
+    ) -> Result<Vec<String>> {
+        Ok(handler
+            .list_entries(probe, context)?
             .iter()
             .map(|name| normalize_archive_name(name))
-            .collect::<Vec<_>>();
-        Ok(Self::expand_nfs_selections(&entries, selections))
+            .collect())
+    }
+
+    /// `probe` lists source spellings, but a handler naming output after the source writes it cleaned.
+    /// A selection of the first also selects the second.
+    fn written_name_selections(
+        handler: &dyn ContainerHandler,
+        probe: &ContainerProbeRequest,
+        selections: &[String],
+        context: &OperationContext,
+    ) -> Result<Vec<String>> {
+        let Some(rule) = context.file_name_rule() else {
+            return Ok(selections.to_vec());
+        };
+        let stem = probe
+            .source
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy();
+        // Listing can cost a decompression pass, so skip it when no name can differ.
+        if selections.is_empty()
+            || (rule.clean_path(&stem) == stem
+                && selections.iter().all(|name| rule.clean_path(name) == *name))
+        {
+            return Ok(selections.to_vec());
+        }
+        let written = Self::listed_names(handler, probe, context)?;
+        let source_context = context.clone().without_file_name_rule();
+        let listed = Self::listed_names(handler, probe, &source_context)?;
+        let renamed: Vec<_> = listed
+            .iter()
+            .zip(&written)
+            .filter(|(listed, written)| listed != written)
+            .collect();
+        let mut expanded = Vec::with_capacity(selections.len());
+        for selection in selections {
+            let mut matcher = SelectionMatcher::new(std::slice::from_ref(selection));
+            let added: Vec<_> = renamed
+                .iter()
+                .filter(|(listed, _)| matcher.matches(listed))
+                .map(|(_, written)| literal_selection(written))
+                .collect();
+            // A selection that matches no written name would be reported as not found.
+            if added.is_empty() || written.iter().any(|name| matcher.matches(name)) {
+                expanded.push(selection.clone());
+            }
+            expanded.extend(added);
+        }
+        Ok(expanded)
     }
 
     pub(super) fn extract_with_selection_fallback(
