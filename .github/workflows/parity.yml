@@ -254,8 +254,6 @@ jobs:
   # latest release. It waits for the parity job because that job waits for the night.
   browser-perf:
     name: Browser performance vs latest release
-    needs: parity
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
