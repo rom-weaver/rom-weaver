@@ -66,7 +66,7 @@ Converting, patching, or identifying a ROM does not imply browser emulator suppo
 
 ## Browser requirements and bundled files
 
-Every shipped browser core requires WebGL 2. The ROM Weaver browser runtime and all 21 threaded cores (every core except single-threaded Sega Saturn `yabause`, with no non-threaded fallback builds vendored) require `SharedArrayBuffer` and a cross-origin isolated page (COOP/COEP headers). Without cross-origin isolation, loading a ROM fails with `"requires SharedArrayBuffer and cross-origin isolation"`.
+Every shipped browser core requires WebGL 2. The ROM Weaver browser runtime and all 21 threaded cores (every core except single-threaded Sega Saturn `yabause`, with no non-threaded fallback builds vendored) require `SharedArrayBuffer` and a cross-origin isolated page (COOP/COEP headers). Without cross-origin isolation, ROMs that use the browser runtime fail with `"requires SharedArrayBuffer and cross-origin isolation"`, and the 21 threaded cores fail to start.
 
 ROM Weaver serves all cores and required system files from its own origin, so you do not supply console BIOS files in the browser:
 
