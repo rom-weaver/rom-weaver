@@ -13,6 +13,7 @@ Es sind keine Uploads und kein Konto nötig; deine Spielstände bleiben in deine
 - [Spielstände und Speichern](#spielst%C3%A4nde-und-speichern)
 - [Spielstände exportieren und wiederherstellen](#spielst%C3%A4nde-exportieren-und-wiederherstellen)
 - [Vollbild und weitere Funktionen](#vollbild-und-weitere-funktionen)
+- [Mit einem Freund spielen](#mit-einem-freund-spielen)
 - [MSU-1-Audio, Server und Speicher](#msu-1-audio-server-und-speicher)
 
 <!-- END doctoc -->
@@ -99,6 +100,20 @@ Wähle **Vollbild** in der Player-Leiste, um in den Vollbildmodus zu wechseln, u
 Wähle **Andere ROM wählen**, um das aktuelle Spiel zu ersetzen. Wähle **Stopp** in der Player-Leiste, um das Spiel zu beenden. rom-weaver speichert deine Stelle und den Spielstand im Spiel und behält die ROM: Mit **Weiter** kehrst du an dieselbe Stelle zurück, mit **Von vorn beginnen** startest du das Spiel neu. Nach dem Neuladen oder Schließen der Seite fügst du dieselbe ROM erneut hinzu, um wieder **Weiter** zu erhalten.
 
 Ein pausiertes Spiel mit mehr als 128 MiB, etwa ein Disc-Image, wird geschlossen, wenn eine andere Aktion beginnt, zum Beispiel Anwenden oder Komprimieren. Es wird auch geschlossen, wenn du auf einer anderen Seite mehr als 1 GiB Dateien auf einmal hinzufügst. Ein Hinweis auf den anderen Seiten warnt, solange ein solches Spiel pausiert ist. rom-weaver speichert den Spielstand beim Pausieren, aber Fortschritt seit dem letzten Spielstand im Spiel geht verloren; lade das Spiel erneut, um weiterzuspielen.
+
+## Mit einem Freund spielen
+
+Zwei Personen können ein Spiel über das Internet spielen. Das Spiel läuft auf deinem Gerät. Die andere Person sieht es als Video und spielt als Spieler 2, sie braucht also keine ROM. Das ist eine Alpha-Funktion und funktioniert möglicherweise nicht auf jedem Gerät oder in jedem Netzwerk.
+
+1. Öffne **Einstellungen** und schalte **Alpha-Tools aktivieren** ein.
+2. Starte ein Spiel für zwei Spieler.
+3. Wähle **Menü**. Suche unter **Spielen** nach **Mit einem Freund spielen (Alpha)** und wähle **Einladen**.
+4. Sende den Link unter dem Player. Lass die Seite geöffnet und sichtbar: Im Hintergrund pausiert das Spiel.
+5. Die andere Person öffnet den Link und wählt **Mitspielen**. Alpha-Tools braucht sie dafür nicht.
+
+Wähle **Teilen beenden**, um die Verbindung zu trennen. Auch ein Neustart oder Stopp des Spiels beendet sie.
+
+Klappt die Verbindung nicht, versucht ein anderes Netzwerk, zum Beispiel WLAN zu Hause. Manche Mobilfunk-, Firmen- und Hotelnetze lassen keine direkte Verbindung zu. Die Seite [Playing with a friend](../../legal/privacy.md#playing-with-a-friend) (Englisch) beschreibt, welche Daten dabei sichtbar sind.
 
 ## MSU-1-Audio, Server und Speicher
 

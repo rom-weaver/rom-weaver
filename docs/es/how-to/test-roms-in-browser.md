@@ -11,6 +11,7 @@ Juega ROMs locales y juegos parcheados en el navegador con el emulador integrado
 - [Partidas y guardado](#partidas-y-guardado)
 - [Exportar y restaurar partidas](#exportar-y-restaurar-partidas)
 - [Pantalla completa y otras funciones](#pantalla-completa-y-otras-funciones)
+- [Jugar con un amigo](#jugar-con-un-amigo)
 - [MSU-1, servidores y almacenamiento](#msu-1-servidores-y-almacenamiento)
 
 <!-- END doctoc -->
@@ -99,6 +100,20 @@ Selecciona **Ampliar** en la barra del reproductor para entrar en pantalla compl
 Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. rom-weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**.
 
 Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando empieza otra acción, por ejemplo Aplicar o Comprimir. También se cierra si añades más de 1 GiB de archivos a la vez en otra página. Un aviso en las otras páginas advierte mientras ese juego está en pausa. La partida del juego se conserva, pero se pierde el progreso desde el último guardado; vuelve a cargar el juego para continuar.
+
+## Jugar con un amigo
+
+Dos personas pueden jugar al mismo juego por internet. El juego se ejecuta en tu dispositivo. La otra persona lo ve como vídeo y juega como jugador 2, así que no necesita ninguna ROM. Es una función alfa y puede que no funcione en todos los dispositivos o redes.
+
+1. Abre **Ajustes** y activa **Activar herramientas alfa**.
+2. Inicia un juego para dos jugadores.
+3. Selecciona **Menú**. En **Juego**, busca **Jugar con un amigo (alfa)** y selecciona **Invitar**.
+4. Envía el enlace que aparece debajo del reproductor. Mantén la página abierta y visible: en segundo plano, el juego se pausa.
+5. La otra persona abre el enlace y selecciona **Unirse**. No necesita activar las herramientas alfa.
+
+Selecciona **Dejar de compartir** para terminar. Reiniciar o detener el juego también corta la conexión.
+
+Si no podéis conectaros, probad otra red, como el wifi de casa. Algunas redes móviles, de oficina y de hotel no permiten una conexión directa. [Playing with a friend](../../legal/privacy.md#playing-with-a-friend) (en inglés) explica qué datos quedan a la vista.
 
 ## MSU-1, servidores y almacenamiento
 
