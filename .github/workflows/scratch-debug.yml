@@ -1,0 +1,33 @@
+name: Scratch emulator debug
+on:
+  push:
+    branches: [scratch/emulator-picture-debug]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  debug:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: node
+          cargo-cache: "false"
+          webapp-deps: "true"
+          emulatorjs-cache: "true"
+      - uses: actions/download-artifact@v8
+        with:
+          name: wasm-prod
+          path: packages/rom-weaver-webapp/src/wasm
+          run-id: 53104835641
+          github-token: ${{ github.token }}
+      - env:
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        working-directory: packages/rom-weaver-webapp
+        run: |
+          npm run accents:generate
+          npm run icons:channels
+          node scripts/ensure-emulatorjs.mjs
+          npx vitest run --config ./vitest.browser.config.mjs tests/browser/zz-debug.browser.test.js 2>&1 | grep -v identify | tail -300
