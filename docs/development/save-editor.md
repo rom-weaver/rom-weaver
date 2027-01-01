@@ -15,6 +15,7 @@ Read [Save Editor support](../reference/save-editor.md) for the current games, f
 - [Save integrity boundary](#save-integrity-boundary)
 - [Eight-step contributor flow](#eight-step-contributor-flow)
 - [Checks before handoff](#checks-before-handoff)
+- [Real save collection](#real-save-collection)
 - [Related](#related)
 
 <!-- END doctoc -->
@@ -119,7 +120,26 @@ npm --prefix packages/rom-weaver-webapp run lint
 npm --prefix packages/rom-weaver-webapp run test:browser:wasm
 ```
 
+Run every real save of the public collection when a profile, a container, or the schema engine changed:
+
+```bash
+mise run test-save-collection
+```
+
 Run the documentation checks for Markdown and route coverage. Regenerate the tables of contents for every changed Markdown file.
+
+## Real save collection
+
+`mise run test-save-collection` runs the save tests that need real saves. It fetches `tests/saves` of the [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection) at a pinned commit into `~/.cache/rom-weaver`. The saves stay out of this repository. The nightly CI run and the release pull request run it too.
+
+The collection-wide test is `crates/rom-weaver-save/src/schema/catalog/gtc_collection.rs`. For each save it checks that:
+
+- detection names no other game; `filled*` files and shared memory cards are not checked, and the saves in `MISTAKEN_FOR_ANOTHER_GAME` MUST be detected as the game listed there
+- at least one profile of its game opens the save, unless the save is listed as unopened
+- each profile that opens it accepts a save without edits
+- up to six fields of each such profile take a new value, and the edited save keeps its size and holds the value when it is read again
+
+`crates/rom-weaver-save/tests/fixtures/save-collection-unopened.txt` lists every save that no profile of its game opens, under its reason. The test fails for an unlisted save that does not open and for a listed save that does. A reason that starts with `Gap:` marks a normal save of a supported game that the editor should open. When you close a gap, remove its lines and raise the minimums at the top of the test.
 
 ## Related
 
