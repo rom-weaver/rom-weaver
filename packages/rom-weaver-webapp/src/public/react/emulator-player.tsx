@@ -167,7 +167,7 @@ const emulatorLanguage = (settings: unknown): string => {
 };
 
 const stoppedPlace = (stopped: ReturnType<typeof useStoppedGame>["stopped"]) => {
-  if (!(stopped?.resume && stopped.kind !== "saved")) return undefined;
+  if (!(stopped?.resume && stopped.kind !== "saved" && stopped.kind !== "skipped")) return undefined;
   return { data: stopped.resume, thumbnail: stopped.thumbnail };
 };
 

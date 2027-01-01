@@ -35,6 +35,7 @@ const saved = vi.hoisted(() => ({
   stopState: vi.fn(async () => undefined as unknown),
   earlierPlace: vi.fn(async () => undefined as unknown),
   keepApart: vi.fn(async () => false),
+  release: vi.fn(),
 }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -49,6 +50,7 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   readEmulatorEarlierPlace: saved.earlierPlace,
   readEmulatorStopState: saved.stopState,
   keepEmulatorPlaceApart: saved.keepApart,
+  releaseEmulatorPlace: saved.release,
   replaceEmulatorSaveSram: saved.replace,
   saveEmulatorStateSlot: saved.saveSlot,
 }));
@@ -688,7 +690,7 @@ describe("player menu save states", () => {
     saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
     const bar = startBar({ storageEnabled: true });
     press("button", "Load a save state");
-    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
     press("button", "Load");
     await waitFor(() =>
       expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
@@ -697,27 +699,45 @@ describe("player menu save states", () => {
     );
   });
 
-  it("names a place that was kept without a Stop, and the one from before a fresh start", async () => {
+  it("names the last auto save, and the one from before a fresh start", async () => {
     saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), isAuto: true, savedAt: stored.savedAt });
     saved.earlierPlace.mockResolvedValueOnce({ data: new Uint8Array([2]), savedAt: stored.savedAt });
     const bar = startBar({ stopped: true, storageEnabled: true });
     press("button", "Load a save state");
-    await waitFor(() => expect(screen.getByText("Before you started over")).toBeTruthy());
-    expect(screen.getByText("Where you left off")).toBeTruthy();
-    expect(screen.getByText(/^Kept automatically, /)).toBeTruthy();
+    await waitFor(() => expect(screen.getByText("Earlier auto save")).toBeTruthy());
+    expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy();
+    expect(screen.getAllByText(/^Saved /)).toHaveLength(2);
     fireEvent.click(document.querySelectorAll(".emulator-stop-row button")[1] as HTMLElement);
     await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([2])));
   });
 
-  it("turns the kept place off and on", () => {
+  it("turns auto saves off and on, and sets their interval and what Stop does", () => {
     startBar({ storageEnabled: true });
     press("button", "Load a save state");
-    const keep = screen.getByRole<HTMLInputElement>("switch", { name: /Keep my place automatically/ });
-    expect(keep.checked).toBe(true);
+    const choices = () => readEmulatorSettings().global.player;
+    const keep = screen.getByRole<HTMLInputElement>("switch", { name: /Auto save as you play/ });
+    const interval = () => screen.queryByRole<HTMLSelectElement>("combobox", { name: /Auto save every/ });
+    const onStop = screen.getByRole<HTMLSelectElement>("combobox", { name: /Auto save on Stop/ });
+    expect([keep.checked, interval()?.value, onStop.value]).toEqual([true, "1", "yes"]);
     fireEvent.click(keep);
-    expect(readEmulatorSettings().global.player.keepsPlace).toBe(false);
+    expect(choices().autoSave).toBe(false);
+    expect(interval()).toBeNull();
     fireEvent.click(keep);
-    expect(readEmulatorSettings().global.player.keepsPlace).toBeUndefined();
+    expect(choices().autoSave).toBeUndefined();
+    fireEvent.change(interval() as HTMLSelectElement, { target: { value: "10" } });
+    fireEvent.change(onStop, { target: { value: "ask" } });
+    expect(choices()).toMatchObject({ autoSaveMinutes: 10, stopSave: "ask" });
+  });
+
+  it.each([
+    ["was seen to work", true, 0],
+    ["could not be checked", false, 1],
+  ])("keeps the place of a Resume that %s only when its next auto save could lose it", (_case, isSure, releases) => {
+    const bar = startBar({ storageEnabled: true });
+    saved.release.mockClear();
+    bar.receive({ isSure, kind: "resumed" });
+    expect(saved.release).toHaveBeenCalledTimes(releases);
+    expect(screen.getByText("Back where you stopped")).toBeTruthy();
   });
 
   it("offers no Undo after it loads a place older than the stored save", async () => {
@@ -728,7 +748,7 @@ describe("player menu save states", () => {
       data: new Uint8Array([4]),
     });
     press("button", "Load a save state");
-    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
     press("button", "Load");
     await waitFor(() =>
       expect(bar.sent.some((message) => (message as { kind?: string }).kind === "load-state")).toBe(true),
@@ -742,7 +762,7 @@ describe("player menu save states", () => {
     const bar = startBar({ stopped: true, storageEnabled: true }, {}, { heldPlace: { data: new Uint8Array([4]) } });
     press("button", "Load a save state");
     await waitFor(() => expect(saved.stopState).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
     fireEvent.click(document.querySelector(".emulator-stop-row button") as HTMLElement);
     await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([4])));
   });

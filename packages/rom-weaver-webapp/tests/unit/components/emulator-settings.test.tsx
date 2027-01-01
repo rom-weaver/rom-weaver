@@ -36,7 +36,13 @@ type StoredSettings = {
       leftHanded: boolean;
       doubleTapClick: boolean;
     };
-    player: { savesKept: number; slotSize: string };
+    player: {
+      savesKept: number;
+      slotSize: string;
+      autoSave?: boolean;
+      autoSaveMinutes?: number;
+      stopSave?: string;
+    };
     volume: number;
   };
   systems: Record<string, { options?: Record<string, string>; aspectRatio?: string; padDirection?: string }>;
@@ -82,6 +88,18 @@ afterEach(() => {
 });
 
 describe("EmulatorSettingsSection", () => {
+  it("sets when a game auto saves, for all games only", () => {
+    renderSection();
+    changeSelect("Auto save every", "10");
+    changeSelect("Auto save on Stop", "no");
+    expect(stored().global.player).toMatchObject({ autoSaveMinutes: 10, stopSave: "no" });
+    fireEvent.click(screen.getByLabelText("Auto save as you play"));
+    expect(stored().global.player.autoSave).toBe(false);
+    expect(screen.queryByLabelText("Auto save every")).toBeNull();
+    chooseScope("System");
+    expect(screen.queryByLabelText("Auto save on Stop")).toBeNull();
+  });
+
   it("persists system overrides immediately and clears them back to inherited", () => {
     setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
     renderSection();

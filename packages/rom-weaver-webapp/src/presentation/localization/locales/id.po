@@ -485,6 +485,51 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlace"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptEarlier"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptByItself"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlaceNote"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.savedByStop"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereLeft"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereStopped"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.stopped.kept"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.beforeStartOver"
+#~ msgstr "Sebelum Anda mulai ulang"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -622,6 +667,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.lineCount"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.minutes"
+msgstr "{count, plural, other {# menit}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1605,6 +1655,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveNote"
+msgstr "Juga saat Anda keluar. Lanjutkan lalu membawa Anda kembali"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.always"
 msgstr "Selalu tambal saja, untuk setiap patch. Anda dapat mengubahnya di Pengaturan."
 
@@ -1830,6 +1885,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.ask"
+msgstr "Tanyakan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.supportPromptEnabled"
 msgstr "Minta dukungan setelah tugas"
 
@@ -1887,6 +1947,41 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64ByteOrderHelp"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.autoSave"
+msgstr "Simpan otomatis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.confirm"
+msgstr "Simpan dan berhenti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSave"
+msgstr "Simpan otomatis saat bermain"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.title"
+msgstr "Simpan otomatis sebelum berhenti?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutes"
+msgstr "Simpan otomatis setiap"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadedStopped"
+msgstr "Simpanan otomatis dimuat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave"
+msgstr "Simpan otomatis saat berhenti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1981,11 +2076,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.body"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.beforeStartOver"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4430,6 +4520,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.earlierAutoSave"
+msgstr "Simpanan otomatis sebelumnya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.editCheck"
 msgstr ""
 
@@ -5280,6 +5375,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutesNote"
+msgstr "GameCube, Wii, PSP, dan 3DS hanya menyimpan saat Anda keluar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.gamepad"
 msgstr ""
 
@@ -5825,11 +5925,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.setting.keepsPlace"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "settings.keepFileNames"
 msgstr "Pertahankan nama berkas asli"
 
@@ -5905,16 +6000,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.keptEarlier"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.keptByItself"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.title"
 msgstr ""
 
@@ -5962,6 +6047,11 @@ msgstr "Bahasa"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.size.large"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.lastAutoSave"
+msgstr "Simpanan otomatis terakhir: {age}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6111,11 +6201,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.loadedSlot"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.loadedStopped"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6650,6 +6735,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.no"
+msgstr "Tidak"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.factNoTelemetry"
 msgstr ""
 
@@ -6971,11 +7061,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.readoutOff"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.setting.keepsPlaceNote"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8861,7 +8946,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resume"
-msgstr ""
+msgstr "Lanjutkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.body"
+msgstr "Lanjutkan akan membawa Anda kembali ke momen ini. Save dalam game tetap disimpan apa pun pilihannya."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9345,6 +9435,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savedAgo"
+msgstr "Disimpan {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneSaved"
 msgstr ""
 
@@ -9356,11 +9451,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.savedByStop"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -10080,6 +10170,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.skip"
+msgstr "Berhenti tanpa menyimpan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.title"
 msgstr ""
 
@@ -10415,6 +10510,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteStopBody"
+msgstr "Simpanan otomatis {label} dihapus dari perangkat ini. Tindakan ini tidak dapat dibatalkan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr ""
 
@@ -10546,7 +10646,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.otherBuild"
-msgstr ""
+msgstr "Emulator sudah diperbarui sejak itu, jadi posisi ini mungkin tidak bisa dibuka."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10660,6 +10760,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSaveNote"
+msgstr "Save dalam game selalu disimpan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr ""
 
@@ -10756,11 +10861,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightCompared"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.emulator.deleteStopBody"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11112,6 +11212,16 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skippedNoSave"
+msgstr "Penghentian ini tidak disimpan otomatis."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skipped"
+msgstr "Penghentian ini tidak disimpan otomatis. Save dalam game tetap disimpan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11915,16 +12025,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.whereLeft"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.whereStopped"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.checksumAlgorithmsQuestion"
 msgstr ""
 
@@ -12075,6 +12175,11 @@ msgstr "XISO bukan format keluaran di sini, tetapi Pangkas dapat membangun ulang
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.yes"
+msgstr "Ya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyLookupAnswer"
 msgstr ""
 
@@ -12216,7 +12321,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.newerSave"
-msgstr ""
+msgstr "Save dalam game lebih baru daripada posisi ini. Untuk memakainya, mulai dari awal."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12251,11 +12356,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.close.stored"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.stopped.kept"
 msgstr ""
 
 #. js-lingui-explicit-id

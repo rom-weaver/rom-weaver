@@ -13,10 +13,12 @@ import {
   type EmulatorControlRow,
 } from "../../public/react/emulator-controls-binding-list.tsx";
 import { EMULATOR_ASPECT_RATIO_MESSAGES } from "../../public/react/emulator-menu-features.ts";
+import { autoSaveChoices } from "../../public/react/emulator-player-preferences.ts";
 import { defaultDirection, type PadSystem } from "../../public/react/emulator-pad-layouts.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import {
   EMULATOR_ASPECT_RATIOS,
+  EMULATOR_AUTO_SAVE_MINUTES,
   EMULATOR_FF_RATIOS,
   EMULATOR_KEY_MAP,
   EMULATOR_PAD_MODES,
@@ -27,6 +29,7 @@ import {
   EMULATOR_SHADERS,
   EMULATOR_SLOT_SIZES,
   EMULATOR_SM_RATIOS,
+  EMULATOR_STOP_SAVES,
   EMULATOR_SYSTEMS,
   EMULATOR_VIDEO_ROTATIONS,
   emulatorSettingsScopeFor,
@@ -577,6 +580,52 @@ const PlayerPreferenceRows = ({ localizer, store }: { localizer: Localizer; stor
   </>
 );
 
+const AutoSaveSection = ({ localizer, store }: { localizer: Localizer; store: EmulatorSettingsStore }) => {
+  const { autoSave, autoSaveMinutes, stopSave } = autoSaveChoices(store.global.player);
+  return (
+    <>
+      <h3 className="emulator-settings-subhead" id="settings-emulator-auto-save" tabIndex={-1}>
+        {localizer.message("ui.player.autoSave")}
+      </h3>
+      <div className="setchecks">
+        <label className="popt opt">
+          <input
+            checked={autoSave}
+            onChange={(event) => setEmulatorPlayerPreferences({ autoSave: event.currentTarget.checked })}
+            type="checkbox"
+          />
+          {localizer.message("ui.player.setting.autoSave")}
+        </label>
+      </div>
+      {autoSave ? (
+        <OptionSelectRow
+          choices={EMULATOR_AUTO_SAVE_MINUTES.map((count) => ({
+            label: localizer.message("ui.player.setting.minutes", { count }),
+            value: String(count),
+          }))}
+          id="settings-emulator-auto-save-minutes"
+          label={localizer.message("ui.player.setting.autoSaveMinutes")}
+          onChange={(value) => setEmulatorPlayerPreferences({ autoSaveMinutes: Number(value) })}
+          value={String(autoSaveMinutes)}
+        />
+      ) : null}
+      <OptionSelectRow
+        choices={EMULATOR_STOP_SAVES.map((value) => ({
+          label: localizer.message(`ui.player.setting.stopSave.${value}`),
+          value,
+        }))}
+        id="settings-emulator-stop-save"
+        label={localizer.message("ui.player.setting.stopSave")}
+        onChange={(value) => {
+          const choice = EMULATOR_STOP_SAVES.find((candidate) => candidate === value);
+          if (choice) setEmulatorPlayerPreferences({ stopSave: choice });
+        }}
+        value={stopSave}
+      />
+    </>
+  );
+};
+
 const ControlsSection = ({
   context,
   localizer,
@@ -958,6 +1007,7 @@ const EmulatorSettingsSection = () => {
       />
       {context ? <VideoSection context={context} localizer={localizer} /> : null}
       <AudioSection localizer={localizer} showGlobalNote={scopeKind !== "global"} store={store} />
+      {scopeKind === "global" ? <AutoSaveSection localizer={localizer} store={store} /> : null}
       {context ? <ControlsSection context={context} localizer={localizer} store={store} /> : null}
       {context ? <CoreOptionsSection catalog={catalog} context={context} localizer={localizer} /> : null}
       <ConfirmDialog

@@ -12,6 +12,7 @@ import {
   type EmulatorStopState,
 } from "../../storage/browser/emulator-saves.ts";
 import { PS2_CORE } from "./components/emulatorjs.ts";
+import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 
 const logger = createLogger("emulator-stopped-game");
@@ -42,12 +43,13 @@ type PlayerWindow = Window & {
 };
 
 /**
- * `saved`: the place is stored. `page`: storage is off, so only this page holds it. `failed`: the place could not be
- * taken or stored. `unstored`: the in-game save could not be stored. A place that was taken but not stored still comes
- * with `resume`. Only this page holds it. The other kinds offer no Resume.
+ * `saved`: the place is stored. `skipped`: the visitor wanted no auto save on this Stop, so `resume` is the last one.
+ * `page`: storage is off, so only this page holds the place. `failed`: the place could not be taken or stored.
+ * `unstored`: the in-game save could not be stored. A place that was taken but not stored still comes with `resume`.
+ * Only this page holds it. The other kinds offer no Resume.
  */
 type StopOutcome = {
-  kind: "saved" | "page" | "noStates" | "unsaved" | "failed" | "unstored";
+  kind: "saved" | "skipped" | "page" | "noStates" | "unsaved" | "failed" | "unstored";
   /** Storage holds an in-game save that the game has written to. */
   hasInGameSave?: boolean;
   resume?: Uint8Array;
@@ -74,6 +76,21 @@ const takePlayerState = (frame: HTMLIFrameElement | null) => {
     logger.warn("could not take a save state", { message: String(error) });
     return undefined;
   }
+};
+
+/** Pauses a game that can give a place, and says how it goes on. */
+const pauseForAnswer = (frame: HTMLIFrameElement | null): { goOn: () => void } | undefined => {
+  const player = playerWindow(frame);
+  const emulator = player?.EJS_emulator;
+  const canSave = player?.__romWeaverCanStop?.() !== false && emulator?.gameManager?.supportsStates?.() !== false;
+  if (!(emulator && canSave)) return undefined;
+  const wasPaused = emulator.paused === true;
+  emulator.pause?.();
+  return {
+    goOn: () => {
+      if (!wasPaused) emulator.play?.();
+    },
+  };
 };
 
 /** A player that goes away while it compresses would never answer. */
@@ -158,24 +175,52 @@ const tryStorePlace = async (
   }
 };
 
+/** The last auto save, for a Stop that made none. */
+const readLastPlace = async (stopKey: string): Promise<Pick<StopOutcome, "resume" | "stored" | "thumbnail">> => {
+  try {
+    const place = await readEmulatorStopState(stopKey);
+    if (!place) return {};
+    const { data: resume, thumbnail, ...stored } = place;
+    return { resume, stored, thumbnail };
+  } catch (error) {
+    logger.warn("could not read the last auto save", { message: String(error) });
+    return {};
+  }
+};
+
+type StopRequest = {
+  saveId: string;
+  stopKey: string;
+  storageEnabled: boolean;
+  /** Stops also when the in-game save cannot be stored. */
+  mustStop: boolean;
+};
+
+/** `storeStop` for a visitor who wants no auto save now. The last one stays, and is what the stopped view offers. */
+const storeStopWithoutPlace = async (
+  frame: HTMLIFrameElement,
+  { saveId, stopKey, storageEnabled, mustStop }: StopRequest,
+): Promise<StopOutcome> => {
+  const emulator = playerWindow(frame)?.EJS_emulator;
+  const startedAt = Date.now();
+  try {
+    await pauseAndStoreSave(emulator, saveId, emulator?.paused === true);
+  } catch (error) {
+    await retireStoredPlace(stopKey, startedAt);
+    if (mustStop) return { kind: "unstored" };
+    throw error;
+  }
+  if (!storageEnabled) return { kind: "skipped" };
+  return { ...(await readLastPlace(stopKey)), hasInGameSave: await readHasInGameSave(saveId), kind: "skipped" };
+};
+
 /**
  * Stores the running game's place and its in-game save while its player is still mounted. Rejects only when the
  * in-game save could not be stored.
  */
 const storeStop = async (
   frame: HTMLIFrameElement,
-  {
-    saveId,
-    stopKey,
-    storageEnabled,
-    mustStop,
-  }: {
-    saveId: string;
-    stopKey: string;
-    storageEnabled: boolean;
-    /** Stops also when the in-game save cannot be stored. */
-    mustStop: boolean;
-  },
+  { saveId, stopKey, storageEnabled, mustStop }: StopRequest,
 ): Promise<StopOutcome> => {
   const player = playerWindow(frame);
   // A Stop that another game replaced can end after a later Stop stored a newer place.
@@ -251,6 +296,7 @@ const useStoppedGame = ({
 }) => {
   // PS2 games share one save ID, so each keeps its place under its ROM's checksum.
   const stopKey = core === PS2_CORE ? checksum : saveId;
+  const { preferences } = usePlayerPreferences();
   const [stopped, setStopped] = useState<StoppedGame>();
   const [checkedId, setCheckedId] = useState<string>();
   const hasGame = Boolean(entryId && stopKey);
@@ -308,11 +354,16 @@ const useStoppedGame = ({
     leftRef.current = undefined;
     return left?.entryId === entryId && left?.revision === revision ? left : undefined;
   };
-  const storeAndShow = async (frame: HTMLIFrameElement, game: { entryId: string; saveId: string; stopKey: string }) => {
+  const storeAndShow = async (
+    frame: HTMLIFrameElement,
+    game: { entryId: string; saveId: string; stopKey: string },
+    savesPlace: boolean,
+  ) => {
     let outcome: StopOutcome;
     try {
       const mustStop = unstoredRef.current === game.entryId;
-      outcome = await storeStop(frame, { mustStop, saveId: game.saveId, stopKey: game.stopKey, storageEnabled });
+      const store = savesPlace ? storeStop : storeStopWithoutPlace;
+      outcome = await store(frame, { mustStop, saveId: game.saveId, stopKey: game.stopKey, storageEnabled });
     } catch (reason) {
       unstoredRef.current = game.entryId;
       onStopFailed(reason);
@@ -324,7 +375,8 @@ const useStoppedGame = ({
     setCheckedId(game.entryId);
     const left = takeLeft();
     // A player that is still on its way to its place has none to give.
-    setStopped(left && outcome.kind === "unsaved" ? left : { ...outcome, entryId: game.entryId, revision });
+    const hasNoPlace = outcome.kind === "unsaved" || (outcome.kind === "skipped" && !outcome.resume);
+    setStopped(left && hasNoPlace ? left : { ...outcome, entryId: game.entryId, revision });
     onStopped();
   };
 
@@ -350,16 +402,16 @@ const useStoppedGame = ({
     setStopped(left);
     return onStopped();
   };
+  const hasRunningGame = () => !(busy || shown) && hasStartedGame(frameRef.current);
   /** Stores a running game's place and save, then removes its player. Any other game is unloaded. */
-  const stop = async () => {
+  const stop = async ({ savesPlace = autoSaveChoices(preferences).stopSave !== "no" } = {}) => {
     const frame = frameRef.current;
     const game = entryId && saveId && stopKey ? { entryId, saveId, stopKey } : undefined;
-    const isRunning = !(busy || shown) && hasStartedGame(frame);
-    if (!(isRunning && frame && game)) return stopIdle();
+    if (!(hasRunningGame() && frame && game)) return stopIdle();
     if (stoppingRef.current === frame) return undefined;
     stoppingRef.current = frame;
     try {
-      await storeAndShow(frame, game);
+      await storeAndShow(frame, game, savesPlace);
     } finally {
       if (stoppingRef.current === frame) stoppingRef.current = undefined;
     }
@@ -387,6 +439,11 @@ const useStoppedGame = ({
     leave(...args);
   };
   return {
+    /** The running game waits for an answer on its auto save. It gives undefined when a Stop needs none. */
+    askBeforeStop: () =>
+      hasRunningGame() && autoSaveChoices(preferences).stopSave === "ask"
+        ? pauseForAnswer(frameRef.current)
+        : undefined,
     checking: needsCheck,
     onPlayerRemoved,
     resume: resumeShown,

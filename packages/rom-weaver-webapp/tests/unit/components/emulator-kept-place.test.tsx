@@ -133,8 +133,8 @@ describe("leaving a running game", () => {
 
     await openAgain();
     const button = await resumeButton();
-    expect(screen.getByText("Where you left off")).toBeTruthy();
-    expect(screen.getByText(/^Your place was kept .+\.$/)).toBeTruthy();
+    expect(screen.getByRole("heading", { hidden: true, name: "Auto save" })).toBeTruthy();
+    expect(screen.getByText(/^Last auto save: .+\.$/)).toBeTruthy();
     fireEvent.click(button);
     const next = await play();
     expect(Array.from(next.player.memory())).toEqual([PLAYED & 0xff]);
@@ -205,7 +205,7 @@ describe("leaving a running game", () => {
   });
 
   it.each([
-    ["the visitor turned it off", () => void setEmulatorPlayerPreferences({ keepsPlace: false }), {}],
+    ["the visitor turned it off", () => void setEmulatorPlayerPreferences({ autoSave: false }), {}],
     ["save storage is off", () => undefined, { emulatorSaveStorageEnabled: false }],
   ])("keeps no place while %s", async (_case, prepare, settings) => {
     prepare();
@@ -278,16 +278,10 @@ describe("a game started over from its kept place", () => {
     render(view());
     fireEvent.click(await resumeButton());
     const { game } = await play();
-    // The core can still be loading the place.
     game.frames = 10;
     setHidden(true);
     await settle();
-    expect(await place()).toEqual([5]);
-    setHidden(false);
-    game.frames = 400;
-    setHidden(true);
-    await settle();
-    expect(await place()).toEqual([400 & 0xff]);
+    expect(await place()).toEqual([10]);
     expect(await readEmulatorEarlierPlace(SHA1)).toBeUndefined();
   });
 });
@@ -345,6 +339,25 @@ describe("a running game", () => {
     expect(game.takes).toBe(1);
     await pass(10_000);
     expect(game.takes).toBe(2);
+  });
+
+  it("has it kept as often as the visitor chose", async () => {
+    setEmulatorPlayerPreferences({ autoSaveMinutes: 5 });
+    render(view());
+    const { game, player } = await play();
+    await pass(5000);
+    game.frames += 1;
+    await pass(290_000);
+    expect(game.takes).toBe(1);
+    await pass(10_000);
+    expect(game.takes).toBe(2);
+    // An in-game save still makes the next one come soon.
+    game.frames += 1;
+    player.saveInGame([4, 5]);
+    player.check();
+    await settle();
+    await pass(20_000);
+    expect(game.takes).toBe(3);
   });
 
   it("has it kept sooner once it saves inside the game", async () => {

@@ -110,7 +110,7 @@ test("a game whose page was hidden offers its place on the next visit, and goes 
   isHidden.mockReturnValue(false);
   document.dispatchEvent(new Event("visibilitychange"));
   open();
-  await screen.findByText("Where you left off", {}, { timeout: 10_000 });
+  await screen.findByRole("heading", { hidden: true, name: "Auto save" }, { timeout: 10_000 });
   fireEvent.click(document.querySelector(".emulator-stopped .btn.primary"));
   await screen.findByText("Back where you stopped", {}, { timeout: 60_000 });
   expect(countInCore()).toBe(1);

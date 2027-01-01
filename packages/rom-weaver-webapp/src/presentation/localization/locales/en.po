@@ -755,6 +755,51 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlace"
+#~ msgstr "Keep my place automatically"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptEarlier"
+#~ msgstr "Kept {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptByItself"
+#~ msgstr "Kept automatically, {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlaceNote"
+#~ msgstr "Offers Resume the next time you open the game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.savedByStop"
+#~ msgstr "Saved by Stop, {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereLeft"
+#~ msgstr "Where you left off"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereStopped"
+#~ msgstr "Where you stopped"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.stopped.kept"
+#~ msgstr "Your place was kept {age}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.beforeStartOver"
+#~ msgstr "Before you started over"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -892,6 +937,11 @@ msgstr "{count, plural, one {# item} other {# items}}"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.lineCount"
 msgstr "{count, plural, one {# line} other {# lines}}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.minutes"
+msgstr "{count, plural, one {# minute} other {# minutes}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1875,6 +1925,11 @@ msgstr "Also compress disc images, edit saves, trim ROMs, add cheats, and more."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveNote"
+msgstr "Also when you leave. Resume then brings you back"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.always"
 msgstr "Always patch anyway, for every patch. You can change this in Settings."
 
@@ -2100,6 +2155,11 @@ msgstr "As is"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.ask"
+msgstr "Ask"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.supportPromptEnabled"
 msgstr "Ask for support after a run"
 
@@ -2157,6 +2217,41 @@ msgstr "Auto keeps headers emulators require and drops junk copier headers."
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64ByteOrderHelp"
 msgstr "Auto matches the patch source checksum against all three N64 byte orders. The original ROM order is restored on output."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.autoSave"
+msgstr "Auto save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.confirm"
+msgstr "Auto save and stop"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSave"
+msgstr "Auto save as you play"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.title"
+msgstr "Auto save before you stop?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutes"
+msgstr "Auto save every"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadedStopped"
+msgstr "Auto save loaded"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave"
+msgstr "Auto save on Stop"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2252,11 +2347,6 @@ msgstr "Back where you stopped"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.identify.body"
 msgstr "Before adding a ROM, Identify can search by game name or checksum. Choose a title, then its release, to set the expected ROM checks. This search hides once a ROM is added or the patches already supply checks. In Detailed view, the ROM’s Identify drawer shows database matches, region and revision when available. The homebrew practice ROM has no public database entry."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.beforeStartOver"
-msgstr "Before you started over"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4700,6 +4790,11 @@ msgstr "Each patch can carry a name, description, version, and author. It can al
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.earlierAutoSave"
+msgstr "Earlier auto save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.editCheck"
 msgstr "Edit {check} check"
 
@@ -5550,6 +5645,11 @@ msgstr "GameCube saves (.gci)"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutesNote"
+msgstr "GameCube, Wii, PSP and 3DS save only when you leave"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.gamepad"
 msgstr "Gamepad"
 
@@ -6095,11 +6195,6 @@ msgstr "Keep header: the patched output carries the ROM header."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.setting.keepsPlace"
-msgstr "Keep my place automatically"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "settings.keepFileNames"
 msgstr "Keep original file names"
 
@@ -6175,16 +6270,6 @@ msgstr "Keeps this selection"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.keptEarlier"
-msgstr "Kept {age}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.keptByItself"
-msgstr "Kept automatically, {age}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.keptRoms.title"
 msgstr "Kept ROMs"
 
@@ -6232,6 +6317,11 @@ msgstr "Languages"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.size.large"
 msgstr "Large"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.lastAutoSave"
+msgstr "Last auto save: {age}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6382,11 +6472,6 @@ msgstr "Loaded {fileName}"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.loadedSlot"
 msgstr "Loaded slot {slot}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.loadedStopped"
-msgstr "Loaded where you stopped"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6920,6 +7005,11 @@ msgstr "Nintendo DS, Game Boy Advance, and Nintendo 3DS dumps and Xbox XISO imag
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.no"
+msgstr "No"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.factNoTelemetry"
 msgstr "No account, no telemetry"
 
@@ -7242,11 +7332,6 @@ msgstr "Off"
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.readoutOff"
 msgstr "Off"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.setting.keepsPlaceNote"
-msgstr "Offers Resume the next time you open the game"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9135,6 +9220,11 @@ msgstr "Resume"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.body"
+msgstr "Resume then brings you back to this moment. Your in-game save is kept either way."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.lpl.description"
 msgstr "RetroArch lists each game in the playlist under the name Identify found. Enter the database name and the folder these files are in on the device that runs RetroArch, then copy the .lpl file to RetroArch's playlists folder."
 
@@ -9615,6 +9705,11 @@ msgstr "Saved {age}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savedAgo"
+msgstr "Saved {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneSaved"
 msgstr "Saved {fileName} in {folder}"
 
@@ -9627,11 +9722,6 @@ msgstr "Saved {fileName} to {folder} on your server."
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
 msgstr "saved {size}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.savedByStop"
-msgstr "Saved by Stop, {age}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10350,6 +10440,11 @@ msgstr "Stop recording"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.skip"
+msgstr "Stop without it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.title"
 msgstr "Stopped"
 
@@ -10685,6 +10780,11 @@ msgstr "The {system} emulator can't read {fileName}. The file may be damaged, or
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteStopBody"
+msgstr "The auto save of {label} is deleted from this device. This cannot be undone."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr "The boot check could not run: {message}"
 
@@ -10930,6 +11030,11 @@ msgstr "The in-game save could not be stored."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSaveNote"
+msgstr "The in-game save is always kept"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr "The in-game save is kept. This system cannot save your place."
 
@@ -11027,11 +11132,6 @@ msgstr "The patch is applied to the layout it was made for. The switch only sets
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightCompared"
 msgstr "The patch's source checksum was compared and passed."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.emulator.deleteStopBody"
-msgstr "The place where you stopped {label} is deleted from this device. This cannot be undone."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11382,6 +11482,16 @@ msgstr "This server holds more than a search reads, so some files are missing."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.restartNeeded"
 msgstr "This setting applies after the game restarts. Unsaved progress is lost."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skippedNoSave"
+msgstr "This Stop was not auto saved."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skipped"
+msgstr "This Stop was not auto saved. The in-game save is kept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12185,16 +12295,6 @@ msgstr "Where should these go?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.whereLeft"
-msgstr "Where you left off"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.whereStopped"
-msgstr "Where you stopped"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.checksumAlgorithmsQuestion"
 msgstr "Which checksums can I calculate?"
 
@@ -12342,6 +12442,11 @@ msgstr "xdelta guide"
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
 msgstr "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.yes"
+msgstr "Yes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12522,11 +12627,6 @@ msgstr "Your place is saved."
 #: src/presentation/localization/messages.ts
 msgid "ui.player.close.stored"
 msgstr "Your place stays saved. Add the same ROM to get Resume again."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.stopped.kept"
-msgstr "Your place was kept {age}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

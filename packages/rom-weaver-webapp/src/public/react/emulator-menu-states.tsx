@@ -48,19 +48,14 @@ const useStopPlaces = (stopKey: string | undefined, held: StopPlace | undefined)
   return { earlier: stored.earlier, last: held && !isStored ? held : stored.last };
 };
 
-/** What a row says of its place: the ID of its name, and of when it was kept. */
-const LAST_BY_STOP = ["ui.player.whereStopped", "ui.player.savedByStop"] as const;
-const LAST_BY_ITSELF = ["ui.player.whereLeft", "ui.player.keptByItself"] as const;
-const BEFORE_START_OVER = ["ui.player.beforeStartOver", "ui.player.keptEarlier"] as const;
-
 const StopRow = ({
   place,
-  messages: [name, kept],
+  name,
   stopped,
   onLoad,
 }: {
   place: StopPlace;
-  messages: typeof LAST_BY_STOP | typeof LAST_BY_ITSELF | typeof BEFORE_START_OVER;
+  name: "ui.player.autoSave" | "ui.player.earlierAutoSave";
   stopped: boolean;
   onLoad: (fromPointer: boolean) => void;
 }) => {
@@ -74,7 +69,7 @@ const StopRow = ({
       <span className="emulator-menu-name">
         <span>
           <b>{localizer.message(name)}</b>
-          {age ? <small>{localizer.message(kept, { age })}</small> : null}
+          {age ? <small>{localizer.message("ui.player.savedAgo", { age })}</small> : null}
         </span>
       </span>
       <button className="btn slim" onClick={(event) => onLoad(event.detail > 0)} type="button">
@@ -114,10 +109,10 @@ const MenuStates = ({
 }: MenuStatesProps) => {
   const localizer = useUiLocalizer();
   const { earlier, last } = useStopPlaces(stopKey, heldPlace);
-  const stopRow = (place: StopPlace | undefined, messages: Parameters<typeof StopRow>[0]["messages"]) =>
+  const stopRow = (place: StopPlace | undefined, name: Parameters<typeof StopRow>[0]["name"]) =>
     place ? (
       <StopRow
-        messages={messages}
+        name={name}
         onLoad={(fromPointer) => {
           actions.loadStopState(place);
           onClose(fromPointer);
@@ -190,8 +185,8 @@ const MenuStates = ({
   });
   return (
     <>
-      {stopRow(last, last?.isAuto ? LAST_BY_ITSELF : LAST_BY_STOP)}
-      {stopRow(earlier, BEFORE_START_OVER)}
+      {stopRow(last, "ui.player.autoSave")}
+      {stopRow(earlier, "ui.player.earlierAutoSave")}
       <div className="emulator-tiles-head">
         <p>{localizer.message("ui.player.statesIntro")}</p>
         <DropdownSelect

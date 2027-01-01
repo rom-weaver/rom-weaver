@@ -26,7 +26,7 @@ import {
   readEmulatorStopState,
   saveEmulatorStopState,
 } from "../../../src/storage/browser/emulator-saves.ts";
-import { setEmulatorOption } from "../../../src/storage/browser/emulator-settings.ts";
+import { setEmulatorOption, setEmulatorPlayerPreferences } from "../../../src/storage/browser/emulator-settings.ts";
 import { attachPlayer, createMemoryIndexedDb, settle as settleTurns } from "../emulator-player-fixture.ts";
 
 const exportedSave = vi.hoisted(() => vi.fn(async () => undefined));
@@ -842,6 +842,85 @@ describe("Stop on a stopped game", () => {
     expect(dialog()).toBeNull();
     await findStartOver();
     expect(dialog()).toBeNull();
+  });
+});
+
+describe("Stop with its auto save turned off", () => {
+  const place = async () => Array.from((await readEmulatorStopState(SHA1))?.data ?? []);
+
+  it("stores the in-game save alone, and offers the last auto save", async () => {
+    setEmulatorPlayerPreferences({ stopSave: "no" });
+    openView();
+    const { player } = await play();
+    await saveEmulatorStopState({ data: new Uint8Array([4, 4]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+    player.saveInGame([2, 3]);
+    pressStop();
+    await findStartOver();
+    expect(screen.getByText("This Stop was not auto saved. The in-game save is kept.")).toBeTruthy();
+    expect(screen.getByText(/^Last auto save: /)).toBeTruthy();
+    expect(screen.getByText(/Your in-game save is newer than this place/)).toBeTruthy();
+    expect(await storedSave()).toEqual([2, 3]);
+    expect(await place()).toEqual([4, 4]);
+    fireEvent.click(await findResume());
+    const next = attachPlayer(await findFrame(), [0xff, 0xff]);
+    next.start();
+    await settle();
+    expect(Array.from(next.memory())).toEqual([4, 4]);
+  });
+
+  it("offers only the start when there is no auto save", async () => {
+    setEmulatorPlayerPreferences({ stopSave: "no" });
+    await stopGame();
+    expect(document.querySelector(".emulator-stopped .btn.primary")?.textContent).toBe("Start from the beginning");
+    expect(await storedSave()).toEqual([2, 3]);
+    expect(await place()).toEqual([]);
+  });
+});
+
+describe("Stop that asks about its auto save", () => {
+  const question = () => screen.queryByRole("dialog", { hidden: true, name: "Auto save before you stop?" });
+  const ask = async (emulator: Record<string, unknown> = {}) => {
+    setEmulatorPlayerPreferences({ stopSave: "ask" });
+    openView();
+    const { frame } = await play();
+    const game = { pause: vi.fn(), paused: false, play: vi.fn(), ...emulator };
+    (frame.contentWindow as Window & Record<string, unknown>).EJS_emulator = game;
+    pressStop();
+    await settle();
+    return game;
+  };
+  const answer = (name: string) => fireEvent.click(within(question() as HTMLElement).getByText(name));
+
+  it.each([
+    ["Auto save and stop", "Resume", "Your place is saved"],
+    ["Stop without it", "Start from the beginning", "This Stop was not auto saved."],
+  ])("pauses the game, and stops it on %s", async (button, main, text) => {
+    const game = await ask();
+    expect(game.pause).toHaveBeenCalledOnce();
+    expect(document.querySelector(".emulator-stopped")).toBeNull();
+    answer(button);
+    await findStartOver();
+    expect(document.querySelector(".emulator-stopped .btn.primary")?.textContent).toBe(main);
+    expect(document.querySelector(".emulator-stopped")?.textContent).toContain(text);
+    expect(question()).toBeNull();
+  });
+
+  it.each([
+    ["goes on", false, 1],
+    ["stays paused", true, 0],
+  ])("a game %s on Cancel", async (_case, paused, plays) => {
+    const game = await ask({ paused });
+    answer("Cancel");
+    await settle();
+    expect(question()).toBeNull();
+    expect(game.play).toHaveBeenCalledTimes(plays);
+    expect(document.querySelector(".emulator-stopped")).toBeNull();
+  });
+
+  it("asks nothing when the core has no save states", async () => {
+    await ask({ gameManager: { supportsStates: () => false } });
+    expect(question()).toBeNull();
+    await findStartOver();
   });
 });
 

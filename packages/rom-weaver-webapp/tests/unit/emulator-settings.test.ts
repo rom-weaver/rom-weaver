@@ -482,9 +482,17 @@ describe("emulator settings storage", () => {
 
     setEmulatorPlayerPreferences({ savesKept: 5, slotSize: "large" });
     expect(readEmulatorSettings().global.player).toEqual({ savesKept: 5, slotSize: "large" });
-    setEmulatorPlayerPreferences({ keepsPlace: false });
-    expect(readEmulatorSettings().global.player).toEqual({ keepsPlace: false, savesKept: 5, slotSize: "large" });
-    setEmulatorPlayerPreferences({ keepsPlace: true });
+    setEmulatorPlayerPreferences({ autoSave: false, autoSaveMinutes: 5, stopSave: "ask" });
+    expect(readEmulatorSettings().global.player).toEqual({
+      autoSave: false,
+      autoSaveMinutes: 5,
+      savesKept: 5,
+      slotSize: "large",
+      stopSave: "ask",
+    });
+    setEmulatorPlayerPreferences({ autoSaveMinutes: 7 });
+    expect(readEmulatorSettings().global.player.autoSaveMinutes).toBeUndefined();
+    setEmulatorPlayerPreferences({ autoSave: true, stopSave: "yes" });
     expect(readEmulatorSettings().global.player).toEqual({ savesKept: 5, slotSize: "large" });
 
     setEmulatorGameCheats(SHA_B, [{ checked: true, code: "CODE", desc: "One" }]);
