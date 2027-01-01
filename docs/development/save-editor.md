@@ -107,14 +107,6 @@ cargo test -p rom-weaver-save
 cargo test -p rom-weaver-cli --test integration cli_smoke::
 ```
 
-Run the real-save tests when a profile, a container, or the schema engine changed. They need `tests/saves` of a [Game Tools Collection](https://github.com/RyudoSynbios/game-tools-collection) checkout, and the saves must stay out of this repository:
-
-```bash
-GTC_SAVES_DIR=/path/to/game-tools-collection/tests/saves cargo test -p rom-weaver-save --lib -- --ignored --skip final_fantasy_crystal_chronicles
-```
-
-One of them edits up to six fields of every profile, writes each old value back, and compares every byte. A difference that cannot harm a save MUST be listed with its reason in `KNOWN_DIFFERENCES` in `crates/rom-weaver-save/src/schema/catalog/gtc_restore.rs`. An entry that no save needs fails the test.
-
 Run type generation when Rust command or metadata types changed:
 
 ```bash
@@ -148,6 +140,8 @@ The collection-wide test is `crates/rom-weaver-save/src/schema/catalog/gtc_colle
 - up to six fields of each such profile take a new value, and the edited save keeps its size and holds the value when it is read again
 
 `crates/rom-weaver-save/tests/fixtures/save-collection-unopened.txt` lists every save that no profile of its game opens, under its reason. The test fails for an unlisted save that does not open and for a listed save that does. A reason that starts with `Gap:` marks a normal save of a supported game that the editor should open. When you close a gap, remove its lines and raise the minimums at the top of the test.
+
+The undo test, `crates/rom-weaver-save/src/schema/catalog/gtc_restore.rs`, edits up to six fields of every profile of the save's game, writes each old value back, and compares every byte. A difference that cannot harm a save MUST be listed with its reason in `KNOWN_DIFFERENCES` in that file. An entry that no save needs fails the test.
 
 ## Related
 

@@ -129,7 +129,7 @@ fn breaks_linked_rule(error: &rom_weaver_core::RomWeaverError) -> bool {
 }
 
 /// Every file under `dir`, as `/`-separated paths relative to `root`.
-fn files_under(root: &Path, dir: &Path, found: &mut Vec<String>) {
+pub(super) fn files_under(root: &Path, dir: &Path, found: &mut Vec<String>) {
     for entry in std::fs::read_dir(dir).expect("list the collection") {
         let path = entry.expect("read a directory entry").path();
         if path.is_dir() {
@@ -165,7 +165,7 @@ fn unopened_saves(list: &str) -> BTreeSet<String> {
 }
 
 /// The profiles of each game directory's platform directories.
-fn profiles_by_directory(
+pub(super) fn profiles_by_directory(
     registry: &SaveGameRegistry,
     saves: &[String],
 ) -> BTreeMap<String, Vec<SaveGameIdentity>> {
@@ -216,7 +216,7 @@ fn profiles_by_directory(
 }
 
 /// `game/platform` of a save's path.
-fn game_directory(save: &str) -> &str {
+pub(super) fn game_directory(save: &str) -> &str {
     let end = save
         .match_indices('/')
         .nth(1)

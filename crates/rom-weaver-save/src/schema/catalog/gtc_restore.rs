@@ -1,15 +1,17 @@
 //! Edits every save of a Game Tools Collection checkout, then writes the old values back.
 //! The result MUST have the bytes of the original save, apart from [`KNOWN_DIFFERENCES`].
-//! Point `GTC_SAVES_DIR` at its `tests/saves` directory and run with `--ignored`.
+//! `mise run test-save-collection` fetches the pinned checkout and runs this test.
 
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::PathBuf;
 
+use rayon::prelude::*;
+
+use super::gtc_collection::{files_under, game_directory, profiles_by_directory};
+use super::gtc_real_saves::{another_value, input};
 use crate::{
-    SaveDetectionInput, SaveDocument, SaveEdit, SaveField, SaveGameIdentity, SaveGameRegistry,
-    SaveIntegrityState, SaveRecognitionOutcome, SaveValue, split_game_selection,
+    SaveDocument, SaveEdit, SaveField, SaveGameIdentity, SaveGameRegistry, SaveIntegrityState,
+    SaveRecognitionOutcome, SaveValue, split_game_selection,
 };
 
 /// Lower limits, so that saves cannot drop out of the test unseen.
@@ -18,81 +20,6 @@ const MIN_RESTORES: usize = 9_343;
 
 /// Fields edited in each opened profile, spread from its first field to its last.
 const EDITS_PER_PROFILE: usize = 6;
-
-/// A platform directory of the collection and the catalog's ids for it.
-const PLATFORMS: &[(&str, &[&str])] = &[
-    ("dreamcast", &["dreamcast"]),
-    ("game-boy", &["game-boy"]),
-    ("game-boy-advance", &["game-boy-advance", "gba"]),
-    ("game-boy-color", &["game-boy-color"]),
-    ("gamecube", &["gamecube"]),
-    ("master-system", &["master-system"]),
-    ("mega-drive", &["genesis"]),
-    ("nintendo-3ds", &["nintendo-3ds"]),
-    ("nintendo-64", &["nintendo-64", "n64"]),
-    ("nintendo-ds", &["nintendo-ds", "nds"]),
-    ("nintendo-entertainment-system", &["nes"]),
-    ("pc-engine-cd", &["pc-engine-cd"]),
-    ("playstation", &["playstation"]),
-    ("playstation-2", &["playstation-2"]),
-    ("playstation-portable", &["psp"]),
-    ("saturn", &["saturn"]),
-    ("steam", &["steam"]),
-    ("super-nintendo", &["snes"]),
-    ("wii", &["wii"]),
-];
-
-/// Game directories whose profiles have another name. Every other directory's name starts the ids
-/// of its profiles.
-const PROFILE_NAMES: &[(&str, &[&str])] = &[
-    ("akumajou-dracula-x-chi-no-rondo", &["rondo-of-blood-japan"]),
-    ("bouncer-the", &["the-bouncer"]),
-    ("final-fantasy", &["final-fantasy-nes"]),
-    ("kirby-s-adventure", &["kirbys-adventure"]),
-    (
-        "legend-of-zelda-the-a-link-to-the-past",
-        &["zelda-a-link-to-the-past"],
-    ),
-    (
-        "legend-of-zelda-the-link-s-awakening",
-        &["zelda-links-awakening"],
-    ),
-    ("legend-of-zelda-the-majora-s-mask", &["zelda-majoras-mask"]),
-    (
-        "legend-of-zelda-the-ocarina-of-time",
-        &["zelda-ocarina-of-time"],
-    ),
-    (
-        "legend-of-zelda-the-oracle-of-ages",
-        &["zelda-oracle-of-ages"],
-    ),
-    (
-        "legend-of-zelda-the-oracle-of-seasons",
-        &["zelda-oracle-of-seasons"],
-    ),
-    (
-        "legend-of-zelda-the-the-minish-cap",
-        &["zelda-the-minish-cap"],
-    ),
-    (
-        "legend-of-zelda-the-the-wind-waker",
-        &["legend-of-zelda-the-wind-waker"],
-    ),
-    (
-        "pokemon-gold-silver-and-crystal",
-        &["pokemon-gold", "pokemon-silver", "pokemon-crystal"],
-    ),
-    (
-        "pokemon-red-blue-and-yellow",
-        &["pokemon-red", "pokemon-blue", "pokemon-yellow"],
-    ),
-    ("shin-megami-tensei-persona-3", &["persona-3"]),
-    (
-        "super-mario-rpg-legend-of-the-seven-stars",
-        &["super-mario-rpg"],
-    ),
-    ("yoshi-s-story", &["yoshis-story"]),
-];
 
 #[derive(Debug, PartialEq, Eq)]
 enum Difference {
@@ -168,102 +95,6 @@ const KNOWN_DIFFERENCES: &[(&str, &str, Difference, &str)] = &[
     ),
 ];
 
-/// Every file under `dir`, as `/`-separated paths relative to `root`.
-fn files_under(root: &Path, dir: &Path, found: &mut Vec<String>) {
-    for entry in std::fs::read_dir(dir).expect("list the collection") {
-        let path = entry.expect("read a directory entry").path();
-        if path.is_dir() {
-            files_under(root, &path, found);
-            continue;
-        }
-        let parts: Vec<_> = path
-            .strip_prefix(root)
-            .expect("path is under the root")
-            .iter()
-            .map(|part| part.to_str().expect("UTF-8 name"))
-            .collect();
-        found.push(parts.join("/"));
-    }
-}
-
-fn starts_id(id: &str, name: &str) -> bool {
-    id.strip_prefix(name)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('-'))
-}
-
-fn find<'a>(table: &'a [(&str, &[&str])], name: &str) -> Option<&'a [&'a str]> {
-    table
-        .iter()
-        .find(|(key, _)| *key == name)
-        .map(|(_, value)| *value)
-}
-
-/// The game and platform directories of a save.
-fn directories(path: &str) -> Option<(&str, &str)> {
-    let (game, rest) = path.split_once('/')?;
-    Some((game, rest.split_once('/')?.0))
-}
-
-/// The catalog's profiles for the directory of a save.
-fn own_profiles(
-    registry: &SaveGameRegistry,
-    games: &BTreeSet<&str>,
-    path: &str,
-) -> Vec<SaveGameIdentity> {
-    let Some((game, platform)) = directories(path) else {
-        return Vec::new();
-    };
-    let own_name = [game];
-    let names = find(PROFILE_NAMES, game).unwrap_or(&own_name);
-    let platforms = find(PLATFORMS, platform).unwrap_or_default();
-    // `golden-sun` also starts the ids of `golden-sun-the-lost-age`, which has a directory.
-    let is_sequel = |id: &str| {
-        games
-            .iter()
-            .any(|other| *other != game && starts_id(other, game) && starts_id(id, other))
-    };
-    registry
-        .definitions()
-        .into_iter()
-        .filter(|definition| platforms.contains(&definition.platform.as_str()))
-        .map(|definition| definition.identity)
-        .filter(|identity| names.iter().any(|name| starts_id(&identity.id, name)))
-        .filter(|identity| !is_sequel(&identity.id))
-        .collect()
-}
-
-/// A value the field does not hold now: its maximum or minimum, the other flag, another choice.
-fn another_value(field: &SaveField) -> Option<SaveValue> {
-    let number = |current: i64| match field.constraints.max {
-        Some(max) if max != current => max,
-        _ => field.constraints.min.unwrap_or(0),
-    };
-    match &field.value {
-        SaveValue::U32(current) => {
-            Some(SaveValue::U32(number(i64::from(*current)).try_into().ok()?))
-        }
-        SaveValue::I32(current) => {
-            Some(SaveValue::I32(number(i64::from(*current)).try_into().ok()?))
-        }
-        SaveValue::Bool(current) => Some(SaveValue::Bool(!current)),
-        SaveValue::Enum(current) => field
-            .constraints
-            .choices
-            .iter()
-            .find(|choice| *choice != current)
-            .map(|choice| SaveValue::Enum(choice.clone())),
-        _ => None,
-    }
-}
-
-fn input(bytes: &[u8], game: Option<&str>) -> SaveDetectionInput {
-    SaveDetectionInput {
-        bytes: bytes.to_vec(),
-        selected_game: game.map(String::from),
-        rom_sha1: None,
-    }
-}
-
 #[derive(Default)]
 struct Outcome {
     profiles: usize,
@@ -281,7 +112,7 @@ struct Save<'a> {
 impl Save<'_> {
     /// The game's own profiles that take this save. Detection also names the save on a card that
     /// holds several.
-    fn profiles(&self, own: Vec<SaveGameIdentity>) -> Vec<SaveGameIdentity> {
+    fn profiles(&self, own: &[SaveGameIdentity]) -> Vec<SaveGameIdentity> {
         let is_own = |id: &str| own.iter().any(|profile| profile.id == id);
         let mut profiles: Vec<_> = self
             .registry
@@ -299,7 +130,7 @@ impl Save<'_> {
             if !is_detected
                 && !matches!(detected.outcome, SaveRecognitionOutcome::Unsupported { .. })
             {
-                profiles.push(identity);
+                profiles.push(identity.clone());
             }
         }
         profiles
@@ -357,7 +188,7 @@ impl Save<'_> {
     }
 
     fn known_difference(&self, field: &str, found: &Difference) -> Option<usize> {
-        let (game, _) = directories(self.path)?;
+        let (game, _) = self.path.split_once('/')?;
         KNOWN_DIFFERENCES
             .iter()
             .position(|(directory, part, allowed, _)| {
@@ -370,7 +201,7 @@ impl Save<'_> {
             })
     }
 
-    fn check(&self, own: Vec<SaveGameIdentity>) -> Outcome {
+    fn check(&self, own: &[SaveGameIdentity]) -> Outcome {
         let mut outcome = Outcome::default();
         for game in self.profiles(own) {
             let Some(document) = self.open(&game) else {
@@ -408,45 +239,25 @@ impl Save<'_> {
     }
 }
 
-/// Runs `check` on every item, on all cores.
-fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let results = Mutex::new(Vec::with_capacity(items.len()));
-    let workers = std::thread::available_parallelism().map_or(1, usize::from);
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = check(item);
-                    results.lock().expect("no worker panicked").push(result);
-                }
-            });
-        }
-    });
-    results.into_inner().expect("no worker panicked")
-}
-
 #[test]
 #[ignore = "quality-reason: reads real saves from the checkout GTC_SAVES_DIR names"]
 fn an_edit_and_its_undo_keep_every_byte() {
     let root = PathBuf::from(std::env::var("GTC_SAVES_DIR").expect("set GTC_SAVES_DIR"));
     let mut saves = Vec::new();
     files_under(&root, &root, &mut saves);
-    let games: BTreeSet<&str> = saves
-        .iter()
-        .filter_map(|path| directories(path))
-        .map(|(game, _)| game)
-        .collect();
     let registry = SaveGameRegistry::default();
-    let outcomes = in_parallel(&saves, |path| {
+    let profiles = profiles_by_directory(&registry, &saves);
+    let check = |path: &String| {
         let bytes = std::fs::read(root.join(path)).expect("read the save");
         let save = Save {
             registry: &registry,
             path,
             bytes: &bytes,
         };
-        save.check(own_profiles(&registry, &games, path))
-    });
+        let own = profiles.get(game_directory(path));
+        save.check(own.map_or(&[][..], |own| own))
+    };
+    let outcomes: Vec<Outcome> = saves.par_iter().map(check).collect();
     let profiles: usize = outcomes.iter().map(|outcome| outcome.profiles).sum();
     let restores: usize = outcomes.iter().map(|outcome| outcome.restores).sum();
     let used: BTreeSet<usize> = outcomes
