@@ -23,6 +23,7 @@ import {
 } from "./controller-utils.ts";
 import {
   cloneParentCompressions,
+  getHeldAssets,
   normalizeParentCompressions,
   releasePreparedRomSource,
   releasePreparedRomSourceAndWait,
@@ -65,8 +66,28 @@ const copySelectedOwnerIdentity = (target: Record<string, unknown>, owner: Recor
 
 const MAX_SELECTION_RETRY_COUNT = 12;
 
+/**
+ * The picked ROM out of everything its archive held, with the rest of its disc when it has one. The
+ * archive's patches move onto it, because they are stored on whichever ROM was unpacked first.
+ */
+const narrowToPickedAssets = (assets: InputAsset[], picked: InputAsset): InputAsset[] => {
+  const sidecarPatches = assets.flatMap((asset) => asset.sidecarPatches ?? []);
+  return assets
+    .filter((asset) => asset === picked || (!!picked.groupId && asset.groupId === picked.groupId))
+    .map((asset, index) => ({
+      ...asset,
+      sidecarPatches: index === 0 && sidecarPatches.length ? sidecarPatches : undefined,
+      ...(asset.archiveChain && asset.preparation
+        ? { preparation: { ...asset.preparation, parentCompressions: asset.archiveChain } }
+        : {}),
+    }));
+};
+
 const getDefaultPreparedFileName = (asset: InputAsset | undefined, fallback: string) =>
   getBaseFileName(asset?.file.fileName || asset?.fileName || fallback || "input.bin");
+
+/** Two inner archives can hold a ROM of the same name, so the asset id alone can repeat. */
+const getHeldCandidateId = (asset: InputAsset, index: number) => `${asset.id}#${index}`;
 
 class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
   private nextCandidateSequence = 0;
@@ -176,7 +197,10 @@ class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
     const preparedAssetRequest = this.createPreparedAssetSelectionRequest(stage);
     if (preparedAssetRequest) {
       requests.push(preparedAssetRequest);
-      releasePreparedRomSource(stage as never);
+      // Keep the unpacked ROMs for the pick. Unpacking again by name asks at the outer archive, which
+      // does not list a ROM that sits in an inner one, and it loses the archive's patches.
+      stage.candidateInputAssets = stage.preparedInputAssets;
+      stage.preparedInputAssets = undefined;
     }
     return requests;
   }
@@ -463,7 +487,7 @@ class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
 
   getRuntimeSourcesForStage(stage?: SharedRomStagedSource<TSource, TState>): unknown[] {
     if (!stage) return [];
-    return (stage.preparedInputAssets || []).map((asset) => asset.file);
+    return getHeldAssets(stage).map((asset) => asset.file);
   }
 
   async releaseSession(session?: SharedRomSourceSession<TSource, TState>): Promise<void> {
@@ -611,10 +635,33 @@ class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
   private setSelectedCandidate(stage: SharedRomStagedSource<TSource, TState>, candidateId: string): void {
     if (!stage.internalCandidates.has(candidateId))
       throw new RomWeaverError("SELECTION_NOT_FOUND", `Selection candidate was not found: ${candidateId}`);
+    const pickedAssets = this.takePickedAssets(stage, candidateId);
     if (this.releasePreparedOnSelection === "always" || !stage.preparedInputAssets?.length)
       releasePreparedRomSource(stage as never);
+    if (pickedAssets) stage.preparedInputAssets = pickedAssets;
     stage.state.selectedCandidateId = candidateId;
     stage.selectedArchiveEntry = stage.internalCandidates.get(candidateId)?.archiveEntry;
+  }
+
+  /** Take the picked ROM out of the held ones, leaving the others on the stage to be released. */
+  private takePickedAssets(
+    stage: SharedRomStagedSource<TSource, TState>,
+    candidateId: string,
+  ): InputAsset[] | undefined {
+    const held = stage.candidateInputAssets;
+    const pickedId = stage.internalCandidates.get(candidateId)?.candidate.id;
+    const picked = held?.find((asset, index) => getHeldCandidateId(asset, index) === pickedId);
+    if (!(held && picked)) return undefined;
+    const pickedAssets = narrowToPickedAssets(held, picked);
+    const pickedFiles = new Set(pickedAssets.map((asset) => asset.file));
+    stage.candidateInputAssets = held.filter((asset) => !pickedFiles.has(asset.file));
+    this.trace?.("source.selection.keep-unpacked", {
+      fileName: picked.fileName,
+      keptCount: pickedAssets.length,
+      releasedCount: stage.candidateInputAssets.length,
+      role: stage.state.role,
+    });
+    return pickedAssets;
   }
 
   // A multi-track disc (cue/gdi sheet plus the tracks it groups) is one logical ROM, not an
@@ -641,9 +688,9 @@ class StagedRomSourceController<TSource, TState extends SharedRomSourceState> {
     if (assets.filter((asset) => asset.patchable).length <= 1) return null;
     if (this.isCohesiveDiscGroup(assets)) return null;
     return {
-      candidates: assets.map((asset) => ({
+      candidates: assets.map((asset, index) => ({
         fileName: asset.fileName,
-        id: asset.id,
+        id: getHeldCandidateId(asset, index),
         kind: asset.kind,
         patchable: asset.patchable,
         path: asset.fileName,
