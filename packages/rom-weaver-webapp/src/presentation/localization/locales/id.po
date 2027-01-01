@@ -2856,7 +2856,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Kompres tidak dapat menulis citra XISO, tetapi Pangkas dapat membangun ulang citra cakram Xbox ini sebagai XISO."
+msgstr "XISO bukan format keluaran di sini, tetapi Pangkas dapat membangun ulang citra cakram Xbox ini sebagai XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

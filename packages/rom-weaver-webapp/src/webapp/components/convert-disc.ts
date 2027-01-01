@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { type Disc, describeDisc, isDiscSheetName } from "../../lib/disc/disc-model.ts";
 import { layOutDiscFiles, readOutputDiscs, readOutputFiles } from "../../lib/disc/disc-rewrite.ts";
 import { getBaseFileName } from "../../lib/input/path-utils.ts";
@@ -97,21 +97,25 @@ const holdsDisc = async (file: File): Promise<boolean> => {
   return !!listed?.entries.some((entry) => isDiscSheetName(entry.filename));
 };
 
-/** The discs the staged files hold: loose sheets, or a container unpacked when staged. */
-const useConvertDisc = ({ extraction, files, opening, packsAll, validated }: ConvertDiscOptions) => {
-  const { busy, discs: extractedDiscs, extract, outputs } = extraction;
-  const looseDiscs = useFormDiscs(files);
-  const container: ExtractSelection | null = useMemo(
-    () => (!(opening || packsAll) && isCompressedSet(files) ? selectConvertExtractSource(files) : null),
-    [files, opening, packsAll],
-  );
+/** The one container that the staged files make up, unless the run packs them as they are. */
+const selectPackedSource = (files: File[], packsAll: boolean): ExtractSelection | null =>
+  !packsAll && isCompressedSet(files) ? selectConvertExtractSource(files) : null;
+
+/** Unpacks a container that holds a disc, once. Returns the last one it started on. */
+const useUnpackDiscOnce = (
+  container: ExtractSelection | null,
+  extract: ConvertDiscOptions["extraction"]["extract"],
+) => {
   const [unpacked, setUnpacked] = useState<ExtractSelection | null>(null);
+  // Closing the picker restores the same container, which MUST NOT unpack a second time.
+  const startedRef = useRef<ExtractSelection | null>(null);
 
   useEffect(() => {
-    if (!container) return;
+    if (!container || startedRef.current === container) return;
     let isCurrent = true;
     void holdsDisc(container.file).then((hasDisc) => {
       if (!(isCurrent && hasDisc)) return;
+      startedRef.current = container;
       setUnpacked(container);
       void extract(container.file, container.companions);
     });
@@ -119,6 +123,17 @@ const useConvertDisc = ({ extraction, files, opening, packsAll, validated }: Con
       isCurrent = false;
     };
   }, [container, extract]);
+
+  return unpacked;
+};
+
+/** The discs the staged files hold: loose sheets, or a container unpacked when staged. */
+const useConvertDisc = ({ extraction, files, opening, packsAll, validated }: ConvertDiscOptions) => {
+  const { busy, discs: extractedDiscs, extract, outputs } = extraction;
+  const looseDiscs = useFormDiscs(files);
+  const packedSource = useMemo(() => selectPackedSource(files, packsAll), [files, packsAll]);
+  const container = opening ? null : packedSource;
+  const unpacked = useUnpackDiscOnce(container, extract);
 
   // A cancelled or failed unpack leaves nothing, so the container shows as a file again and Run can retry it.
   const isContainerDisc = !!container && unpacked === container && (busy || outputs.length + extractedDiscs.length > 0);

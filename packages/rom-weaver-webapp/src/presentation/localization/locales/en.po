@@ -3126,7 +3126,7 @@ msgstr "Compress can write {formats}. The rest are extract-only."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO."
+msgstr "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1,6 +1,4 @@
 import { getDiscOrigin } from "../../lib/disc/disc-model.ts";
-import { ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS } from "../../lib/compression/rom-specific-format-support.ts";
-import { getFileNameExtension } from "../../lib/path-utils.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
 import { DiscCard, NoCueCard } from "../../public/react/components/ds/disc-card.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
@@ -8,17 +6,38 @@ import { StageStatus, stageBarValue } from "../../public/react/components/ds/sta
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { canTestOriginal, testOriginal } from "../../public/react/test-original.ts";
 import { isOpenableCompressInput } from "../compress-service.ts";
+import { ROM_WEAVER_CONTAINER_FORMATS } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import type { PendingArchive } from "./compress-archive-inputs.tsx";
 import type { useConvertDisc } from "./convert-disc.ts";
 
 /** `sourceName` is the archive a file came from. `packed` marks an archive to keep as it is. */
 type StagedFile = { file: File; id: number; packed?: boolean; sourceName?: string };
 
-/** A whole archive, which can also open to choose the files inside. A compressed disc holds one image. */
+/** Containers that hold one image, so there is nothing inside to choose from. */
+const SINGLE_IMAGE_FORMATS: ReadonlySet<string> = new Set([
+  "chd",
+  "cso",
+  "ecm",
+  "gc-ciso",
+  "gcz",
+  "nfs",
+  "pbp",
+  "rvz",
+  "tgc",
+  "wbfs",
+  "wia",
+  "z3ds",
+  "zso",
+]);
+const SINGLE_IMAGE_EXTENSIONS = ROM_WEAVER_CONTAINER_FORMATS.filter((format) =>
+  SINGLE_IMAGE_FORMATS.has(format.name),
+).flatMap((format) => [...format.extensions]);
+
+/** A whole archive, which can also open to choose the files inside. */
 const canChooseInside = ({ file, packed }: StagedFile): boolean =>
   !packed &&
   isOpenableCompressInput(file) &&
-  !ROM_SPECIFIC_DECOMPRESSION_INPUT_EXTENSIONS.includes(getFileNameExtension(file.name));
+  !SINGLE_IMAGE_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension));
 
 const StagedFileCard = ({
   disabled,

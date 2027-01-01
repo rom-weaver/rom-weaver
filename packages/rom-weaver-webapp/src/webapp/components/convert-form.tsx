@@ -1,4 +1,4 @@
-import { Download, FileArchive, Repeat } from "lucide-react";
+import { Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isPbpTrackSequence } from "../../lib/compression/pbp-input.ts";
 import { type Disc, getDiscOrigin } from "../../lib/disc/disc-model.ts";
@@ -190,7 +190,7 @@ const describeConvertOutput = (
   // A raw extract is named after its source file, not an earlier loose file.
   const rawFile = isRaw ? selectConvertExtractSource(files)?.file : undefined;
   const nameFile = looseSheet ?? rawFile ?? files[0];
-  const names = resolveConvertNames(sourceName ?? nameFile?.name, outputName);
+  const names = resolveConvertNames(isRaw ? nameFile?.name : (sourceName ?? nameFile?.name), outputName);
   const needsCue = isRaw && !!disc.binWithoutCue;
   return { ...names, format, formatOptions, formats, isRaw, needsCue, panel };
 };
@@ -324,7 +324,7 @@ const ConvertOutputStep = ({
 }) => {
   const localizer = useUiLocalizer();
   const copy = CONVERT_PAGES[page];
-  const RunIcon = page === "compress" ? FileArchive : Repeat;
+  const RunIcon = copy.runIcon;
   const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   return (
     <WorkflowOutputStep
@@ -535,7 +535,8 @@ const ConvertForm = ({
   const current = inputInfo?.files === files ? inputInfo : null;
   const { setWantedFormat, sheetFor } = useWantedFormat({
     files,
-    formats: opening ? undefined : current?.formats,
+    formats: current?.formats,
+    paused: opening,
     onSelect: setSelectedFormat,
     requestedFormat,
   });

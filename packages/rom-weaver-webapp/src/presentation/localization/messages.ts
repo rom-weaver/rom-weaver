@@ -30,7 +30,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.compress.xisoTrimNotice": msg({
     id: "ui.compress.xisoTrimNotice",
-    message: "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO.",
+    message: "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO.",
   }),
   "ui.compress.xisoTrimAction": msg({ id: "ui.compress.xisoTrimAction", message: "Trim to XISO instead" }),
   "ui.compress.keepPacked": msg({ id: "ui.compress.keepPacked", message: "Keep packed" }),

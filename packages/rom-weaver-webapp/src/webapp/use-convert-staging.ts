@@ -75,12 +75,15 @@ const useWantedFormat = ({
   files,
   formats,
   onSelect,
+  paused,
   requestedFormat,
 }: {
   files: File[];
   /** The formats of `files`, or undefined while they are read. */
   formats: readonly string[] | undefined;
   onSelect: (format: string) => void;
+  /** The picker is open, so the staged files are about to change. */
+  paused: boolean;
   requestedFormat: string | undefined;
 }) => {
   const [wantedFormat, setWantedFormat] = useState<string | null>(requestedFormat ?? null);
@@ -91,10 +94,10 @@ const useWantedFormat = ({
   }, [requestedFormat]);
 
   useEffect(() => {
-    if (!(wantedFormat && formats?.includes(wantedFormat)) || needsSheet) return;
+    if (paused || needsSheet || !(wantedFormat && formats?.includes(wantedFormat))) return;
     onSelect(wantedFormat);
     setWantedFormat(null);
-  }, [formats, needsSheet, onSelect, wantedFormat]);
+  }, [formats, needsSheet, onSelect, paused, wantedFormat]);
 
   return { setWantedFormat, sheetFor: needsSheet ? wantedFormat : null };
 };

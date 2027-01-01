@@ -3030,7 +3030,7 @@ msgstr "O Compactar grava {formats}. Os demais são só para extração."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "O Compactar não grava imagens XISO, mas o Cortar pode reconstruir esta imagem de disco de Xbox como XISO."
+msgstr "XISO não é um formato de saída aqui, mas o Cortar pode reconstruir esta imagem de disco de Xbox como XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

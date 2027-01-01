@@ -1,3 +1,4 @@
+import { FileArchive, type LucideIcon, Repeat } from "lucide-react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { WorkflowGuide } from "../../public/react/components/ds/unified-drop-zone.tsx";
 import { COMPRESS_FORMAT_GUIDES, CONVERT_FORMAT_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
@@ -16,6 +17,7 @@ type ConvertPageCopy = {
   hero: { description: MessageId; drop: MessageId; info: MessageId; tap: MessageId; thesis: MessageId };
   run: MessageId;
   runDownload: MessageId;
+  runIcon: LucideIcon;
   runId?: string;
   running: MessageId;
 };
@@ -39,6 +41,7 @@ const CONVERT_PAGES: Record<ConvertPage, ConvertPageCopy> = {
     },
     run: "ui.compress.run",
     runDownload: "ui.compress.runDownload",
+    runIcon: FileArchive,
     running: "ui.compress.running",
   },
   convert: {
@@ -59,6 +62,7 @@ const CONVERT_PAGES: Record<ConvertPage, ConvertPageCopy> = {
     },
     run: "ui.convert.run",
     runDownload: "ui.convert.runDownload",
+    runIcon: Repeat,
     runId: "convert-run",
     running: "ui.convert.running",
   },

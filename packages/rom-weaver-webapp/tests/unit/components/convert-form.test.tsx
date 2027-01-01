@@ -135,13 +135,13 @@ describe("ConvertForm", () => {
         (screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement).options,
         (option) => option.value,
       );
-    const chooseInside = async (name: string) => {
+    const chooseInside = async (name: string, paths = ["game.sfc", "readme.txt"]) => {
       const dispose = vi.fn(async () => undefined);
       service.listCompressInput.mockResolvedValue({
-        entries: ["game.sfc", "readme.txt"].map((path) => ({ path, size: 1 })),
+        entries: paths.map((path) => ({ path, size: 1 })),
       });
-      service.extractCompressEntries.mockImplementation(async (_file: File, paths: string[]) =>
-        paths.map((path) => ({ file: new File(["x"], path), output: { dispose }, path })),
+      service.extractCompressEntries.mockImplementation(async (_file: File, chosen: string[]) =>
+        chosen.map((path) => ({ file: new File(["x"], path), output: { dispose }, path })),
       );
       const view = render(<ConvertForm />);
       addFiles([new File(["archive"], name)]);
@@ -210,13 +210,70 @@ describe("ConvertForm", () => {
       unmount();
     });
 
-    it("offers it for archives and not for a compressed disc", async () => {
-      const { unmount } = render(<ConvertForm />);
-      addFiles([new File(["rvz"], "game.rvz")]);
+    it("lets go of a picked archive's copy once its own files replace it", async () => {
+      const { dispose, unmount } = await chooseInside("outer.zip", ["inner.zip"]);
+      fireEvent.click(await screen.findByRole("button", { name: "Add 1 file" }));
+      await screen.findByRole("button", { name: "Remove inner.zip" });
       await ready();
-      expect(screen.queryByRole("button", { name: "Choose files inside" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Choose files inside" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Add 1 file" }));
+      await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
       unmount();
     });
+
+    it("holds a picked archive's copy until it is removed once it is kept packed", async () => {
+      const { dispose, unmount } = await chooseInside("outer.zip", ["inner.zip"]);
+      fireEvent.click(await screen.findByRole("button", { name: "Add 1 file" }));
+      await screen.findByRole("button", { name: "Remove inner.zip" });
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Choose files inside" }));
+      fireEvent.click(await screen.findByRole("switch", { name: "Keep packed" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add archive" }));
+      await waitFor(() => expect(formatValues()).toEqual(["zip", "7z"]));
+      expect(dispose).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Remove inner.zip" }));
+      await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+      unmount();
+    });
+
+    it("does not unpack a disc again when the picker closes on it", async () => {
+      runtime.probe.mockImplementation(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+      runtime.extract.mockRejectedValueOnce(new Error("The disc is damaged"));
+      service.listCompressInput.mockResolvedValue({ entries: [{ path: "game.cue", size: 1 }] });
+      const { unmount } = render(<ConvertForm />);
+      addFiles([new File(["zip"], "disc.zip")]);
+      await screen.findByText(/The disc is damaged/);
+      expect(runtime.extract).toHaveBeenCalledOnce();
+      fireEvent.click(await screen.findByRole("button", { name: "Choose files inside" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await ready();
+      await act(async () => undefined);
+      expect(runtime.extract).toHaveBeenCalledOnce();
+      unmount();
+    });
+
+    it("shows an extracted file's own name, which it is saved under", async () => {
+      const { unmount } = await chooseInside("Great Game.zip", ["disc.rvz"]);
+      fireEvent.click(await screen.findByRole("button", { name: "Add 1 file" }));
+      await screen.findByRole("button", { name: "Remove disc.rvz" });
+      await ready();
+      chooseFormat("none");
+      expect((screen.getByRole("textbox", { name: "Output filename (no extension)" }) as HTMLInputElement).value).toBe(
+        "disc",
+      );
+      unmount();
+    });
+
+    it.each(["rvz", "wbfs", "cso", "ciso", "zso", "ecm", "tgc", "nfs"])(
+      "does not offer it for a .%s",
+      async (extension) => {
+        const { unmount } = render(<ConvertForm />);
+        addFiles([new File(["x"], `game.${extension}`)]);
+        await ready();
+        expect(screen.queryByRole("button", { name: "Choose files inside" })).toBeNull();
+        unmount();
+      },
+    );
   });
 
   describe("files dropped on the page", () => {

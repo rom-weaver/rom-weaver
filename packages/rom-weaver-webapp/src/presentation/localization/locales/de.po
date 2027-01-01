@@ -3126,7 +3126,7 @@ msgstr "Komprimieren kann {formats} schreiben. Die übrigen lassen sich nur extr
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Komprimieren kann keine XISO-Images schreiben, aber Kürzen kann dieses Xbox-Disc-Image als XISO neu aufbauen."
+msgstr "XISO ist hier kein Ausgabeformat, aber Kürzen kann dieses Xbox-Disc-Image als XISO neu aufbauen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
