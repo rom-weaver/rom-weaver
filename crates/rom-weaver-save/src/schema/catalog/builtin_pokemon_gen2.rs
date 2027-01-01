@@ -42,9 +42,8 @@ fn sound() -> Vec<FieldChoice> {
     choices(&[("mono", 0), ("stereo", 1)])
 }
 
-// These option fields write only 0x2000, not the Gold and Silver backup at 0x7E30 (`sBackupOptions`
-// in https://github.com/pret/pokegold). They MUST NOT have a copy at 0x1200, where Crystal mirrors
-// its options: that is party data in the Gold and Silver backup copy.
+// These options write only 0x2000, not the Gold/Silver backup at 0x7E30 (`sBackupOptions`, https://github.com/pret/pokegold).
+// They MUST NOT copy to 0x1200: Crystal mirrors options there, but Gold/Silver back up party data.
 fn gold_silver_header(scope: &FieldScope) -> Vec<FieldDefinition> {
     let fields = vec![
         scope

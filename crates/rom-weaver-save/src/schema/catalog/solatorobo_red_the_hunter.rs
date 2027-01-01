@@ -1,7 +1,7 @@
 use super::*;
 
-/// The first save preview with its checksum. Deleting a save in the game clears it, but the game data
-/// stays and still passes its own checksums.
+/// The first save preview with its checksum.
+/// In-game deletion clears it, but the game data still passes its checksums.
 const PREVIEW_START: usize = 0x14;
 const CLEARED_PREVIEW: [u8; 4] = [0; 4];
 

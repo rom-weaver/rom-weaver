@@ -266,7 +266,7 @@ impl Save<'_> {
             .collect()
     }
 
-    /// Adds each of `own` that is not in `profiles` and takes the save when it is selected.
+    /// Adds each of `own` not yet listed that takes the save when selected.
     pub(super) fn add_selectable(
         &self,
         profiles: &mut Vec<SaveGameIdentity>,
@@ -289,8 +289,8 @@ impl Save<'_> {
         }
     }
 
-    /// Parses the save as `game`. `None` when the profile does not take this save, such as an empty
-    /// slot, a damaged save or another region's layout.
+    /// Parses the save as `game`, or `None` if the profile rejects it.
+    /// Examples are an empty slot, damage or another region's layout.
     pub(super) fn parse_intact(&self, game: &SaveGameIdentity) -> Option<SaveDocument> {
         let document = self
             .registry
@@ -303,8 +303,7 @@ impl Save<'_> {
         .then_some(document)
     }
 
-    /// The profiles to open: those detection names by itself, then those of the directory's game
-    /// that take the save when they are selected.
+    /// Returns the detected profiles, then the directory game's profiles that accept selection.
     fn profiles(&self, own: &[SaveGameIdentity], outcome: &mut Outcome) -> Vec<SaveGameIdentity> {
         let mut profiles = self.detected();
         let is_own = |identity: &SaveGameIdentity| is_one_of(identity, own);

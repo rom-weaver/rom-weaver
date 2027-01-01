@@ -531,8 +531,8 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
     let mut crc_cursor = payload.end;
     let stored_crc = read_u32(bytes, &mut crc_cursor)?;
     let computed_crc = shark_port_checksum(&bytes[payload.clone()]);
-    // Some exports state half the size of a 128 KiB save and have no checksum, so the bytes here are
-    // the rest of the save. A checksum written over them would damage it.
+    // Some exports state half a 128 KiB save's size and lack a checksum.
+    // The bytes here are then save data, which a written checksum would damage.
     let has_checksum = stored_crc == computed_crc || crc_cursor == bytes.len();
     trace!(
         stored_crc,

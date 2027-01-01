@@ -269,7 +269,7 @@ Zelda II stores no checksum. After the game is finished, its containers, items, 
 
 Final Fantasy IV covers the Japanese version and the USA version, which is titled Final Fantasy II. The USA version is untested.
 
-When the level of an ActRaiser save identifies its region, the profiles of the other regions refuse the save.
+When an ActRaiser save's level identifies its region, the other regions' profiles refuse it.
 
 The Final Fantasy IV, Final Fantasy V, Lufia, Seiken Densetsu 3, and Yoshi's Island profiles hold every slot of a save. A new level does not change the other values.
 

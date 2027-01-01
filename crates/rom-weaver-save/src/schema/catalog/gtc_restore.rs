@@ -1,6 +1,5 @@
-//! Edits every save of a Game Tools Collection checkout, then writes the old values back.
-//! The result MUST have the bytes of the original save, apart from [`KNOWN_DIFFERENCES`].
-//! `mise run test-save-collection` fetches the pinned checkout and runs this test.
+//! Each save that a profile of its game opens MUST restore byte-for-byte, bar [`KNOWN_DIFFERENCES`].
+//! `mise run test-save-collection` fetches the pinned Game Tools Collection and edits them.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
@@ -25,8 +24,8 @@ enum Difference {
     Bytes(usize),
 }
 
-/// `(game directory, last part of the field id, difference, reason)`. An empty field part means every
-/// field of the game. An entry that no save needs any more fails the test.
+/// `(game directory, field id's last part or "" for all fields, difference, reason)`.
+/// An entry that no save needs fails the test.
 const KNOWN_DIFFERENCES: &[(&str, &str, Difference, &str)] = &[
     (
         "crash-bandicoot",
@@ -125,8 +124,8 @@ impl Save<'_> {
             .map(|result| result.bytes)
     }
 
-    /// Writes another value and then the old one. `None` when the save takes no such edit, which
-    /// other tests cover. `Some(None)` when every byte came back.
+    /// Writes another value, then the old one, and returns `Some(None)` if nothing differs.
+    /// `None` means the save takes no such edit, which other tests cover.
     fn restore(
         &self,
         game: &SaveGameIdentity,
