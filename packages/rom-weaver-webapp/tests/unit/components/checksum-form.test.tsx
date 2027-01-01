@@ -77,7 +77,8 @@ describe("ChecksumForm", () => {
     fireEvent.click(await screen.findByLabelText("SHA-256"));
     fireEvent.click(await screen.findByRole("button", { name: /calculate/i }));
     await screen.findByText(/The engine failed/);
-    expect(log.steps.at(-1)).toBe("checksum: failed");
+    // The step is logged in an effect, which can run after the message shows.
+    await waitFor(() => expect(log.steps.at(-1)).toBe("checksum: failed"));
     log.stop();
   });
 
