@@ -125,3 +125,17 @@ fn disc_header_detection_needs_the_gamecube_magic() {
     header[0x1C..].copy_from_slice(&[0xC2, 0x33, 0x9F, 0x3D]);
     assert!(is_gamecube_wii_disc_header(&header));
 }
+
+#[test]
+fn an_unknown_output_format_is_answered_with_the_known_ones() {
+    let message = unregistered_output_format_message("rvzz");
+    assert!(
+        message.starts_with("requested output format is not registered; supported output formats"),
+        "{message}"
+    );
+    assert!(message.contains(&supported_create_formats_text()));
+    assert!(
+        message.contains("did you mean") && message.contains("rvz"),
+        "{message}"
+    );
+}

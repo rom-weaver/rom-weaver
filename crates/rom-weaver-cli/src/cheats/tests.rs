@@ -1356,3 +1356,57 @@ fn playstation_addresses_are_cartridge_rom_only_inside_the_exe_payload() {
     assert_eq!(target(0x8001_000F), CheatTarget::CartridgeRom);
     assert_eq!(target(0x8001_0010), CheatTarget::RuntimeMemory);
 }
+
+#[test]
+fn each_nes_letter_bit_has_its_own_place() {
+    // One letter that sets a single bit: `P` bit 0, `Z` bit 1, `G` bit 2 and `E` bit 3.
+    const ONE_BIT: [char; 4] = ['P', 'Z', 'G', 'E'];
+    // (letter, (address, value, compare) of its low three bits as a shift, and of its high bit)
+    type Part = fn(u32) -> (u32, u32, u8);
+    let places: [(usize, Part, Part); 8] = [
+        (0, |bit| (0, bit, 0), |_| (0, 0x80, 0)),
+        (1, |bit| (0, bit << 4, 0), |_| (0x80, 0, 0)),
+        (2, |bit| (bit << 4, 0, 0), |_| (0, 0, 0)),
+        (3, |bit| (bit << 12, 0, 0), |_| (0x08, 0, 0)),
+        (4, |bit| (bit, 0, 0), |_| (0x800, 0, 0)),
+        (5, |bit| (bit << 8, 0, 0), |_| (0, 0, 0x08)),
+        (6, |bit| (0, 0, bit as u8), |_| (0, 0, 0x80)),
+        (7, |bit| (0, 0, (bit as u8) << 4), |_| (0, 0x08, 0)),
+    ];
+    for (position, low, high) in places {
+        for (shift, letter) in ONE_BIT.into_iter().enumerate() {
+            let mut letters = ['A'; 8];
+            letters[position] = letter;
+            let code: String = letters.into_iter().collect();
+            let (address, value, compare) = if shift < 3 { low(1 << shift) } else { high(8) };
+            let decoded = decode(&code, CheatSystem::Nes, CheatKind::GameGenie).unwrap();
+            assert_eq!(decoded.address, 0x8000 + address, "{code}");
+            assert_eq!(decoded.value, value, "{code}");
+            assert_eq!(decoded.compare, Some(compare), "{code}");
+        }
+    }
+    // Six letters keep bit 3 of the value in the last letter and compare nothing.
+    for (code, value) in [
+        ("PAAAAA", 0x01),
+        ("EAAAAA", 0x80),
+        ("APAAAA", 0x10),
+        ("AAAAAE", 0x08),
+    ] {
+        let decoded = decode(code, CheatSystem::Nes, CheatKind::GameGenie).unwrap();
+        assert_eq!((decoded.value, decoded.compare), (value, None), "{code}");
+    }
+}
+
+#[test]
+fn every_playstation_xploder_write_targets_main_memory() {
+    for (code, width) in [
+        ("30012345 00FF", 1),
+        ("80012345 00FF", 2),
+        ("00012345 00FF", 4),
+    ] {
+        let decoded = decode(code, CheatSystem::PlayStation, CheatKind::Xploder).unwrap();
+        assert_eq!(decoded.address, 0x8001_2345, "{code}");
+        assert_eq!(decoded.value, 0xFF, "{code}");
+        assert_eq!(decoded.width, width, "{code}");
+    }
+}

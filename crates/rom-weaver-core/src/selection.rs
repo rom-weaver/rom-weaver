@@ -310,7 +310,9 @@ pub fn normalize_archive_name(name: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{SelectionMatcher, normalize_archive_name};
+    use super::{
+        SelectionMatcher, literal_selection, matches_wildcard_segment, normalize_archive_name,
+    };
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -518,5 +520,22 @@ mod tests {
             assert!(caret_negated.matches("p^"));
             assert!(caret_negated.matches("py"));
         });
+    }
+
+    #[test]
+    fn a_literal_selection_matches_only_its_own_name() {
+        for (name, expected) in [
+            ("plain ]name!.bin", "plain ]name!.bin"),
+            ("a*b.bin", "a[*]b.bin"),
+            ("a?b.bin", "a[?]b.bin"),
+            ("a[x]b.bin", "a[[]x]b.bin"),
+        ] {
+            let selection = literal_selection(name);
+            assert_eq!(selection, expected);
+            assert!(matches_wildcard_segment(&selection, name), "{name}");
+        }
+        for (name, other) in [("a*b", "axxb"), ("a?b", "axb"), ("a[x]b", "axb")] {
+            assert!(!matches_wildcard_segment(&literal_selection(name), other));
+        }
     }
 }

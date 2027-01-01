@@ -259,3 +259,37 @@ fn gamecube_fixture_has_the_layout_the_nod_tests_rely_on() {
     assert!(image[GC_USER_END as usize..].iter().all(|&b| b == 0));
     assert_eq!(GC_DISC_SIZE % SECTOR_SIZE, 0);
 }
+
+// --- ISO output -----------------------------------------------------------
+
+#[test]
+fn writing_an_iso_copies_the_disc_and_reports_its_digests() {
+    let iso = build_gamecube_iso();
+    let disc = super::read::DiscReader::new_stream(
+        Box::new(iso.clone()),
+        &super::read::DiscOptions::default(),
+    )
+    .expect("open synthetic iso");
+    let writer = super::write::DiscWriter::new(
+        disc,
+        &super::write::FormatOptions::new(super::common::Format::Iso),
+    )
+    .expect("create iso writer");
+    let mut out = Vec::new();
+    let finalization = writer
+        .process(
+            |data, processed, total| {
+                out.extend_from_slice(data.as_ref());
+                assert_eq!(processed, out.len() as u64);
+                assert_eq!(total, iso.len() as u64);
+                Ok(())
+            },
+            &super::write::ProcessOptions {
+                digest_crc32: true,
+                ..Default::default()
+            },
+        )
+        .expect("write iso");
+    assert!(out == iso, "the written image differs");
+    assert_eq!(finalization.crc32, Some(crc32fast::hash(&iso)));
+}

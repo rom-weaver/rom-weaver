@@ -67,21 +67,22 @@ fn decode_nes(code: &str, raw: &str) -> Result<DecodedCode> {
         })?;
     }
 
+    // Each term has its own bits, so adding them never carries.
     let address = 0x8000
-        | ((n[3] & 7) << 12)
-        | ((n[5] & 7) << 8)
-        | ((n[4] & 8) << 8)
-        | ((n[2] & 7) << 4)
-        | ((n[1] & 8) << 4)
-        | (n[4] & 7)
-        | (n[3] & 8);
+        + ((n[3] & 7) << 12)
+        + ((n[5] & 7) << 8)
+        + ((n[4] & 8) << 8)
+        + ((n[2] & 7) << 4)
+        + ((n[1] & 8) << 4)
+        + (n[4] & 7)
+        + (n[3] & 8);
 
     let (value, compare) = if code.len() == 6 {
-        let value = ((n[1] & 7) << 4) | ((n[0] & 8) << 4) | (n[0] & 7) | (n[5] & 8);
+        let value = ((n[1] & 7) << 4) + ((n[0] & 8) << 4) + (n[0] & 7) + (n[5] & 8);
         (value, None)
     } else {
-        let value = ((n[1] & 7) << 4) | ((n[0] & 8) << 4) | (n[0] & 7) | (n[7] & 8);
-        let compare = ((n[7] & 7) << 4) | ((n[6] & 8) << 4) | (n[6] & 7) | (n[5] & 8);
+        let value = ((n[1] & 7) << 4) + ((n[0] & 8) << 4) + (n[0] & 7) + (n[7] & 8);
+        let compare = ((n[7] & 7) << 4) + ((n[6] & 8) << 4) + (n[6] & 7) + (n[5] & 8);
         (value, Some(compare as u8))
     };
 

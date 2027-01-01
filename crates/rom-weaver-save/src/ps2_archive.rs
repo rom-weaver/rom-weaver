@@ -312,3 +312,40 @@ fn read_shark_port(bytes: &[u8]) -> Option<Ps2Directory> {
         .collect::<Option<Vec<_>>>()?;
     Some(Ps2Directory { entry, files })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write as _;
+
+    use flate2::{Compression, write::ZlibEncoder};
+
+    use super::*;
+
+    /// A CodeBreaker save of one file whose unpacked data, its entry header included, is `size` bytes.
+    fn code_breaker_save(size: usize) -> Vec<u8> {
+        let mut data = vec![0; size];
+        let length = size - CBS_FILE_HEADER_SIZE;
+        data[0x10..0x14].copy_from_slice(&(length as u32).to_le_bytes());
+        data[0x14..0x16].copy_from_slice(&ENTRY_FILE.to_le_bytes());
+        data[0x20..0x24].copy_from_slice(b"SAVE");
+        let mut encoder = ZlibEncoder::new(Vec::new(), Compression::fast());
+        encoder.write_all(&data).unwrap();
+        let mut body = encoder.finish().unwrap();
+        apply_cbs_cipher(&mut body);
+
+        let mut save = vec![0; CBS_MIN_HEADER_SIZE];
+        save[..4].copy_from_slice(CBS_MAGIC);
+        save[CBS_HEADER_SIZE_OFFSET..][..4]
+            .copy_from_slice(&(CBS_MIN_HEADER_SIZE as u32).to_le_bytes());
+        save[CBS_UNPACKED_SIZE..][..4].copy_from_slice(&(size as u32).to_le_bytes());
+        save[CBS_DIRECTORY_NAME..][..4].copy_from_slice(b"GAME");
+        save.extend(body);
+        save
+    }
+
+    #[test]
+    fn a_code_breaker_save_may_unpack_to_exactly_the_limit() {
+        assert!(read_cbs(&code_breaker_save(MAX_UNPACKED)).is_some());
+        assert!(read_cbs(&code_breaker_save(MAX_UNPACKED + 1)).is_none());
+    }
+}

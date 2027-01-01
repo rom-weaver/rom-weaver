@@ -3,6 +3,7 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File},
     io::{BufReader, BufWriter, Read, Result as IoResult, Write},
+    num::NonZeroUsize,
     ops::Range,
     path::{Path, PathBuf},
     sync::{
@@ -1232,9 +1233,9 @@ where
                                 ))
                             })?;
                             decode += read_at.elapsed().unwrap_or_default();
-                            if read == 0 {
+                            let Some(read) = NonZeroUsize::new(read).map(NonZeroUsize::get) else {
                                 break;
-                            }
+                            };
                             let write_at = SystemTime::now();
                             output.write_all(&buffer[..read]).map_err(|error| {
                                 RomWeaverError::from(error).with_context(

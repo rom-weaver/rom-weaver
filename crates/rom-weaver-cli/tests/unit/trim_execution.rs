@@ -1591,3 +1591,20 @@ fn a_size_target_reports_how_much_of_a_short_source_was_copied() {
         "{message}"
     );
 }
+
+#[test]
+fn trimming_opens_its_source_for_writing_only_when_it_writes_there() {
+    let dir = assert_fs::TempDir::new().expect("temp dir");
+    let source = dir.path().join("game.nds");
+    fs::write(&source, nds_rom(&nds_header(false, 0x4000, 0), 0x8000)).expect("rom");
+    let mut permissions = fs::metadata(&source).expect("metadata").permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&source, permissions).expect("read-only source");
+
+    let copy = dir.path().join("trimmed.nds");
+    CliApp::trim_nds_file(&source, &copy, false, false, TrimOperation::Trim)
+        .expect("a copy only reads its source");
+    assert!(copy.is_file());
+    CliApp::trim_nds_file(&source, &source, true, true, TrimOperation::Trim)
+        .expect("a dry run only reads its source");
+}

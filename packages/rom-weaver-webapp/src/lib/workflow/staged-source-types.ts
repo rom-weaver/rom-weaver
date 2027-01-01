@@ -58,6 +58,8 @@ type SharedRomStagedSource<TSource, TState extends SharedRomSourceState> = {
   state: TState;
   internalCandidates: Map<string, SharedInternalCandidate<TSource, TState>>;
   preparedInputAssets?: InputAsset[];
+  /** Every ROM unpacked from one archive, held until the user picks one. */
+  candidateInputAssets?: InputAsset[];
   selectedArchiveEntry?: string;
   parentCompressions: SharedParentCompression[];
 };

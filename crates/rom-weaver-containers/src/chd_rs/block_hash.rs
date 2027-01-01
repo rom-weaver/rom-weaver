@@ -57,3 +57,33 @@ impl BlockChecksum for Crc<u32> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The published check values of both algorithms for "123456789".
+    const DATA: &[u8] = b"123456789";
+
+    #[test]
+    fn a_crc16_mismatch_is_a_decompression_error() {
+        let verify = |crc: Option<u32>| Crc::<u16>::verify_block_checksum(crc, DATA, 7);
+        assert_eq!(verify(Some(0x29b1)).unwrap(), 7);
+        assert_eq!(verify(None).unwrap(), 7);
+        assert!(matches!(
+            verify(Some(0x29b0)),
+            Err(Error::DecompressionError)
+        ));
+    }
+
+    #[test]
+    fn a_crc32_mismatch_is_a_decompression_error() {
+        let verify = |crc: Option<u32>| Crc::<u32>::verify_block_checksum(crc, DATA, 7);
+        assert_eq!(verify(Some(0xcbf4_3926)).unwrap(), 7);
+        assert_eq!(verify(None).unwrap(), 7);
+        assert!(matches!(
+            verify(Some(0xcbf4_3927)),
+            Err(Error::DecompressionError)
+        ));
+    }
+}

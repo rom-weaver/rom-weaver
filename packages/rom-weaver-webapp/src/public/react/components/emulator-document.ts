@@ -20,6 +20,7 @@ import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript 
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
+import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -1660,6 +1661,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
   const saveId = options.saveId || gameName;
   return `
     <script>${createCoreLogScript({ core, headless: options.headless })}</script>
+    <script>${createRefusedGameScript(core)}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}

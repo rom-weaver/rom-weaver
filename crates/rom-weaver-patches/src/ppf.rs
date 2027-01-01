@@ -33,7 +33,7 @@ const PPF3_FILE_ID_OVERHEAD: usize = 36;
 const PPF3_FILE_ID_PADDED_OVERHEAD: usize = 38;
 const PPF3_DEFAULT_DESCRIPTION: &str = "rom-weaver PPF3 patch";
 const PPF3_ENCODING_METHOD: u8 = 0x02;
-const CREATE_COMPARE_BUFFER_SIZE: usize = 64 * 1024;
+const CREATE_COMPARE_BUFFER_SIZE: usize = 65_536;
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
 pub struct PpfPatchHandler {

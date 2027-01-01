@@ -334,6 +334,16 @@ describe("a core that prints without end", () => {
     ]);
   });
 
+  it("counts only the lines that the log level shows as left out", async () => {
+    const { print, window } = await openCore("debug");
+    for (let line = 0; line < 1000; line += 1) {
+      print(`[libretro ERROR] IllegalOpcode at PC=${line}`);
+      print(`[libretro DEBUG] step ${line}`);
+    }
+    window.__romWeaverReportCoreProblems?.();
+    expect(lines().at(-1)).toBe("warn emulator:nes: The core printed too much. The log leaves out 200 lines.");
+  });
+
   it("still has the line that ends the game, and the number of lines left out", async () => {
     const { print, window } = await openCore("debug");
     for (let line = 0; line < 1000; line += 1) print(`[libretro ERROR] IllegalOpcode at PC=${line}`);

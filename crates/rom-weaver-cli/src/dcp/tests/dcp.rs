@@ -503,3 +503,34 @@ fn apply_dcp_keeps_the_engine_code_of_a_failed_delta() {
         "{err}"
     );
 }
+
+#[test]
+fn the_central_directory_skips_extra_fields_and_comments() {
+    let plain = sample_dcp();
+    let names = |zip: &[u8]| -> Vec<String> {
+        read_central_directory(&mut Cursor::new(zip))
+            .expect("read cd")
+            .into_iter()
+            .map(|entry| entry.name)
+            .collect()
+    };
+    // Give every central record a 5-byte extra field and a 3-byte comment after its name.
+    let eocd = plain.len() - 22;
+    let mut pos = u32::from_le_bytes(plain[eocd + 16..eocd + 20].try_into().unwrap()) as usize;
+    let mut zip = plain[..pos].to_vec();
+    let central_start = zip.len();
+    while pos < eocd {
+        let name_len = usize::from(u16::from_le_bytes([plain[pos + 28], plain[pos + 29]]));
+        let mut record = plain[pos..pos + 46 + name_len].to_vec();
+        record[30..32].copy_from_slice(&u16(5));
+        record[32..34].copy_from_slice(&u16(3));
+        record.extend_from_slice(b"extraend");
+        zip.extend(record);
+        pos += 46 + name_len;
+    }
+    let central_len = (zip.len() - central_start) as u32;
+    let mut end = plain[eocd..].to_vec();
+    end[12..16].copy_from_slice(&u32(central_len));
+    zip.extend(end);
+    assert_eq!(names(&zip), names(&plain));
+}

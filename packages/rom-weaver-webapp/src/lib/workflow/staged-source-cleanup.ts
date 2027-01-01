@@ -27,24 +27,31 @@ const releasePreparedFileAndWait = async (file?: InputAsset["file"]) => {
   if (cleanup) await Promise.resolve(cleanup()).catch(() => undefined);
 };
 
+const getHeldAssets = <TSource, TState extends SharedRomSourceState>(
+  source: SharedRomStagedSource<TSource, TState>,
+): InputAsset[] => [...(source.preparedInputAssets || []), ...(source.candidateInputAssets || [])];
+
 const releasePreparedRomSource = <TSource, TState extends SharedRomSourceState>(
   source?: SharedRomStagedSource<TSource, TState>,
 ) => {
   if (!source) return;
-  for (const asset of source.preparedInputAssets || []) releasePreparedFile(asset.file);
+  for (const asset of getHeldAssets(source)) releasePreparedFile(asset.file);
   source.preparedInputAssets = undefined;
+  source.candidateInputAssets = undefined;
 };
 
 const releasePreparedRomSourceAndWait = async <TSource, TState extends SharedRomSourceState>(
   source?: SharedRomStagedSource<TSource, TState>,
 ) => {
   if (!source) return;
-  await Promise.all((source.preparedInputAssets || []).map((asset) => releasePreparedFileAndWait(asset.file)));
+  await Promise.all(getHeldAssets(source).map((asset) => releasePreparedFileAndWait(asset.file)));
   source.preparedInputAssets = undefined;
+  source.candidateInputAssets = undefined;
 };
 
 export {
   cloneParentCompressions,
+  getHeldAssets,
   normalizeParentCompressions,
   releasePreparedFile,
   releasePreparedRomSource,

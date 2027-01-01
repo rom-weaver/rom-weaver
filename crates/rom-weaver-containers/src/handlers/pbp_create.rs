@@ -442,6 +442,7 @@ fn encode_bcd(value: u8) -> u8 {
     ((value / 10) << 4) | (value % 10)
 }
 
+/// Writes the three BCD bytes of `frames` at the start of `dst`.
 fn write_msf_bcd(dst: &mut [u8], frames: u32) {
     let minutes = (frames / (60 * 75)) as u8;
     let seconds = ((frames / 75) % 60) as u8;
@@ -501,15 +502,15 @@ fn write_toc(header: &mut [u8], disc: &PbpDiscPlan) {
 
     header[base + 20] = TRACK_TYPE_AUDIO;
     header[base + 22] = 0xA2;
-    write_msf_bcd(&mut header[base + 27..base + 30], disc.total_sectors);
+    write_msf_bcd(&mut header[base + 27..], disc.total_sectors);
 
     for (index, track) in disc.toc.iter().enumerate() {
         let entry = base + 30 + index * 10;
         header[entry] = track.track_type;
         header[entry + 2] = encode_bcd(track.track_number);
-        write_msf_bcd(&mut header[entry + 3..entry + 6], track.index01_frames);
+        write_msf_bcd(&mut header[entry + 3..], track.index01_frames);
         write_msf_bcd(
-            &mut header[entry + 7..entry + 10],
+            &mut header[entry + 7..],
             track.index01_frames + LEAD_IN_FRAMES,
         );
     }
