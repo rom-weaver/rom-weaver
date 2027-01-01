@@ -14,6 +14,7 @@ These competitor comparisons measure the native CLI, not the browser app. They d
 - [Summary](#summary)
 - [Benchmarks in this repository](#benchmarks-in-this-repository)
 - [Performance regressions](#performance-regressions)
+  - [Browser regressions](#browser-regressions)
 - [Method](#method)
   - [Settings](#settings)
   - [Two chdman behaviors the harness works around](#two-chdman-behaviors-the-harness-works-around)
@@ -57,6 +58,7 @@ Ratios compare wall time. "2× faster" means the reference tool took twice as lo
 | `scripts/bench-checksum-threading.py` | Checksum scaling from one thread to many | `python3 scripts/bench-checksum-threading.py` |
 | `scripts/bench-solid-extract.py` | Redundant decode when extracting a solid archive in parallel, as user CPU relative to one thread | `python3 scripts/bench-solid-extract.py` |
 | `scripts/bench-compare.py` | One rom-weaver binary against another, case by case, failing on a slowdown ([Performance regressions](#performance-regressions)) | `python3 scripts/bench-compare.py --base <old> --candidate <new> --fixtures <dir> --out <dir>` |
+| `scripts/bench-browser-compare.mjs` | The browser WASM of one checkout against another, case by case, failing on a slowdown ([Browser regressions](#browser-regressions)) | `node scripts/bench-browser-compare.mjs --base <dir> --candidate <dir> --out <dir>` |
 | `packages/rom-weaver-webapp/tests/wasm/*.bench.mjs` | Browser WASM worker-client and checksum threading | `npm --prefix packages/rom-weaver-webapp run test:browser:wasm:bench` |
 
 `scripts/parity-check.mjs` is the correctness counterpart. It checks that CHD, RVZ, 7z, and ZIP payloads round-trip through rom-weaver and their reference tools in both directions. It compares extracted payload bytes. Archive metadata and compression streams differ between tools, so it cannot compare archive bytes.
@@ -69,6 +71,17 @@ The `perf` job in `parity.yml` runs `scripts/bench-compare.py` every night. It t
 - **Fixtures.** The script writes a 512 MiB GameCube ISO and a 256 MiB file, and builds the CHD, zip, and patch with the base binary. `rom-weaver compress` stores no NKit digests, so the NKit images come from `cargo run --release -p rom-weaver-containers --example nkit_fixture -- <dir>`, which writes them the way nodtool and NKit do. A slowdown in the extract-side NKit digest check showed only on images like these; no image rom-weaver made itself showed it.
 - **Gate.** A case fails when both its median and its fastest run are more than 10% slower than the release's (`--threshold 1.10`). Interference only adds time, so requiring both keeps one slow run from hiding a regression or inventing one. The job summary has the table, and the `perf-compare` artifact has each case's run times.
 - **Locally.** `--slow-candidate 0.1` sleeps before each candidate command, which proves the gate trips without a real regression. Fixtures are reused when present, so a rerun only times.
+
+### Browser regressions
+
+The `browser-perf` job in `parity.yml` runs `scripts/bench-browser-compare.mjs` every night. It times WASM commands in Chrome for this commit and for the latest release. The release's side uses its own source for the worker code and the module from its published `rom-weaver-webapp.zip`.
+
+- **Cases.** CHD, RVZ, ZIP, and 7z create and extract, SHA-1 checksum, and xdelta and BPS patch apply. `tests/wasm/browser-speed.timing.mjs` writes 32 MiB files for them and runs the commands on four threads.
+- **Rounds.** Each round opens the browser once for each side and alternates which goes first. The first round only warms up, and five rounds count.
+- **Gate.** A case fails when both its median and its fastest run are more than 15% slower than the release's.
+- **Not covered.** The job does not time games in the Emulator page. The runners have no graphics processor, so their frame rate says little about a real device.
+
+A failing night of any `parity.yml` job opens [a tracking issue](ci.md#scriptscinightly-alertmjs).
 
 ## Method
 
