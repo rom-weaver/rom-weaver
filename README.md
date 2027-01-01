@@ -13,7 +13,7 @@
 
 Your ROM workflow. One toolkit.
 
-An open-source ROM, cheat, patch, and save toolkit for desktop browsers, supported mobile browsers, and CLI.
+A free, open-source ROM patcher and toolkit for desktop browsers, supported mobile browsers, and CLI.
 
 Drop in a compressed ROM and your patches, apply them in order, and recompress the result. One workflow, without unpacking each file by hand.
 
