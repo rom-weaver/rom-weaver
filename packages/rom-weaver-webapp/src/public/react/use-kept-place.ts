@@ -16,6 +16,8 @@ const logger = createLogger("kept-place");
 
 /** A game that only showed its title has no place worth keeping. This is about ten seconds of play. */
 const MIN_NEW_GAME_FRAMES = 600;
+/** The core says nothing once it has loaded the place of a Resume. A state taken before that would replace the place with a game that only booted. */
+const MIN_RESUMED_FRAMES = 300;
 const CHECK_INTERVAL_MS = 5000;
 /** The time between two places of a running game, per 8 MB of its state, so a large state does not wear out storage. */
 const KEEP_INTERVAL_MS = 60_000;
@@ -66,7 +68,8 @@ const takePicture = async (thumbnail: Promise<Uint8Array | undefined>, known: Pl
 const findNewPlace = (player: PlayerWindow, known: PlayerPlaces, stopKey: string) => {
   const frame = player.EJS_emulator?.gameManager?.getFrameNum?.() ?? 0;
   if (frame < known.frame) known.frame = 0;
-  const wanted = isEmulatorPlaceContinued(stopKey) ? 1 : MIN_NEW_GAME_FRAMES;
+  const firstWanted = known.keptAt ? 1 : MIN_RESUMED_FRAMES;
+  const wanted = isEmulatorPlaceContinued(stopKey) ? firstWanted : MIN_NEW_GAME_FRAMES;
   return frame - known.frame < wanted ? undefined : frame;
 };
 

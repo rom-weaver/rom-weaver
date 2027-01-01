@@ -278,10 +278,16 @@ describe("a game started over from its kept place", () => {
     render(view());
     fireEvent.click(await resumeButton());
     const { game } = await play();
+    // The core can still be loading the place.
     game.frames = 10;
     setHidden(true);
     await settle();
-    expect(await place()).toEqual([10]);
+    expect(await place()).toEqual([5]);
+    setHidden(false);
+    game.frames = 400;
+    setHidden(true);
+    await settle();
+    expect(await place()).toEqual([400 & 0xff]);
     expect(await readEmulatorEarlierPlace(SHA1)).toBeUndefined();
   });
 });
