@@ -64,4 +64,4 @@ const CONVERT_PAGES: Record<ConvertPage, ConvertPageCopy> = {
   },
 };
 
-export { CONVERT_PAGES, type ConvertPage, type ConvertPageCopy };
+export { CONVERT_PAGES, type ConvertPage };
