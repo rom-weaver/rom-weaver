@@ -3,7 +3,7 @@ import { captureConsoleTail, openWorkflow } from "./production-workflow-journeys
 const RAM_MARK = "RWPLACE!";
 
 /** An NES cartridge without a battery. It writes a mark to RAM at $0010, then counts frames behind it, from zero on each boot. */
-export const makeFrameCounterRom = () => {
+const makeFrameCounterRom = () => {
   const header = [0x4e, 0x45, 0x53, 0x1a, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
   const program = [
     [0x78, 0xd8, 0xa2, 0xff, 0x9a, 0xe8], // SEI; CLD; LDX #$FF; TXS; INX
@@ -109,9 +109,17 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
     await second.getByText("Where you left off", { exact: true }).waitFor({ state: "visible" });
     await second.locator(".emulator-stopped .btn.primary").click();
     await second.getByText("Back where you stopped").first().waitFor({ state: "attached" });
-    const after = await countedFrames(second);
-    if (after < before) throw new Error(`the game came back at frame ${after}, but was at ${before} before the close`);
-    process.stdout.write(`PASS a closed tab keeps the place of its game (frame ${before}, then ${after})\n`);
+    // The core loads the place a moment later. A game that started over needs twice this time to count as far.
+    const resumedAt = Date.now();
+    const after = await waitUntil(
+      () => countedFrames(second),
+      (count) => count >= before,
+      `frames counted after the Resume of a game closed at ${before}`,
+      10_000,
+    );
+    process.stdout.write(
+      `PASS a closed tab keeps the place of its game (frame ${before}, then ${after} in ${Date.now() - resumedAt} ms)\n`,
+    );
   } finally {
     await context.close();
   }
