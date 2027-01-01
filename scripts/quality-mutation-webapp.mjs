@@ -24,6 +24,27 @@ export function isMutatedSource(file) {
 
 const pathHash = (file) => createHash("sha256").update(file).digest().readUInt32BE(0);
 
+/** Deals `files` into `count` groups of about the same total size, largest file first. */
+function balance(files, count) {
+  const groups = Array.from({ length: count }, () => ({ files: [], size: 0 }));
+  const ordered = [...files].sort((a, b) => b.size - a.size || (a.file < b.file ? -1 : 1));
+  for (const { file, size } of ordered) {
+    const smallest = groups.reduce((best, group) => (group.size < best.size ? group : best));
+    smallest.files.push(file);
+    smallest.size += size;
+  }
+  return groups.map((group) => group.files.sort());
+}
+
+/**
+ * Files of part `i/n` of one shard. A night runs the parts side by side, so each job has less of the
+ * shard's module-level code, whose mutants take minutes each.
+ */
+export function selectPart(files, part) {
+  const [index, count] = parseShard(part);
+  return balance(files, count)[index];
+}
+
 /**
  * Files of shard `i/n`. A file's path alone picks its week of the rotation, so an edit
  * never moves it to a week that has passed. That week's shards then share its files by size.
@@ -32,19 +53,8 @@ export function selectShard(files, shard) {
   const [index, count] = parseShard(shard);
   const weeks = Math.min(ROTATION_WEEKS, count);
   const week = index % weeks;
-  const groups = Array.from({ length: Math.ceil((count - week) / weeks) }, () => ({
-    files: [],
-    size: 0,
-  }));
-  const ordered = files
-    .filter(({ file }) => pathHash(file) % weeks === week)
-    .sort((a, b) => b.size - a.size || (a.file < b.file ? -1 : 1));
-  for (const { file, size } of ordered) {
-    const smallest = groups.reduce((best, group) => (group.size < best.size ? group : best));
-    smallest.files.push(file);
-    smallest.size += size;
-  }
-  return groups[Math.floor(index / weeks)].files.sort();
+  const inWeek = files.filter(({ file }) => pathHash(file) % weeks === week);
+  return balance(inWeek, Math.ceil((count - week) / weeks))[Math.floor(index / weeks)];
 }
 
 export function webappMutationSummary(report) {
@@ -107,8 +117,18 @@ export function sourceFiles(packageDir) {
 
 export function runWebappMutation(argv, { run = spawnSync, root = ROOT, env = process.env } = {}) {
   const packageDir = path.join(root, PACKAGE);
-  const files = selectShard(sourceFiles(packageDir), argv[0] ?? "0/1");
+  const sources = sourceFiles(packageDir);
+  let files = selectShard(sources, argv[0] ?? "0/1");
   if (!files.length) throw new Error("Mutation shard selected no files");
+  if (argv[1]) {
+    const inShard = new Set(files);
+    files = selectPart(sources.filter(({ file }) => inShard.has(file)), argv[1]);
+    // A shard of one file has nothing for its second part. The first part runs that file.
+    if (!files.length) {
+      console.log("This part of the shard has no files.");
+      return 0;
+    }
+  }
   const output = path.join(root, ".agent/quality-mutation");
   const report = path.join(output, "stryker.json");
   fs.mkdirSync(output, { recursive: true });
