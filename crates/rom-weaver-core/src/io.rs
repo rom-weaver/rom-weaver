@@ -119,8 +119,9 @@ pub fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
         || native_file_identity_matches(left, right)
 }
 
-// `same_file` compares device and inode on Unix, and volume serial and file index on Windows.
-// The std equivalents for Windows are unstable (`windows_by_handle`, rust-lang/rust#63010).
+// Unix compares metadata. `same_file` would open a named pipe and wait for its other end.
+// On Windows `same_file` compares volume serial and file index. The std equivalents are
+// unstable (`windows_by_handle`, rust-lang/rust#63010).
 // WASI has neither, so no two paths match there.
 pub fn native_file_identity_matches(left: &Path, right: &Path) -> bool {
     #[cfg(target_family = "wasm")]
@@ -128,7 +129,15 @@ pub fn native_file_identity_matches(left: &Path, right: &Path) -> bool {
         let _ = (left, right);
         false
     }
-    #[cfg(not(target_family = "wasm"))]
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        matches!(
+            (fs::metadata(left), fs::metadata(right)),
+            (Ok(left), Ok(right)) if (left.dev(), left.ino()) == (right.dev(), right.ino())
+        )
+    }
+    #[cfg(windows)]
     {
         same_file::is_same_file(left, right).unwrap_or(false)
     }
@@ -347,6 +356,10 @@ impl StagedOutput {
     /// Flushes the output. Call it on every part of a set before the first commit.
     /// A full disk then replaces none of them.
     pub fn sync(&self) -> Result<()> {
+        // Opening a named pipe to flush it waits for a writer.
+        if fs::metadata(self.path()).is_ok_and(|metadata| !metadata.is_file()) {
+            return Ok(());
+        }
         self.keep_permissions();
         sync_staged(self.path()).io_op(IoOp::Write, &self.target)
     }

@@ -1395,11 +1395,6 @@ msgstr "Ajouter des triches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeCheats"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addCheats"
 msgstr ""
 
@@ -1680,11 +1675,6 @@ msgstr "Appliquer un patch BPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routePatch"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyPpfGuide"
 msgstr ""
 
@@ -1766,11 +1756,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.file.patchTarget"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.applyPatchCta"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3105,11 +3090,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeChecksum"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoVerifyAnswer"
 msgstr ""
 
@@ -3157,11 +3137,6 @@ msgstr "Compresser"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
 msgstr "Compresser"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goCompress"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3327,11 +3302,6 @@ msgstr "Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.runDownload"
 msgstr "Convertir et télécharger"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeConvert"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3635,11 +3605,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeEdited"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCreateCheats"
 msgstr "Créer un patch depuis des codes de triche"
 
@@ -3681,11 +3646,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.title"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeCreate"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4470,11 +4430,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeSave"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.editCheatTitle"
 msgstr ""
 
@@ -4601,11 +4556,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeTest"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -4886,11 +4836,6 @@ msgstr "Extraire à nouveau"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody2"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeExtract"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -5492,11 +5437,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
 msgstr "Identifier"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeUnknown"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6251,11 +6191,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routePlaylist"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8011,11 +7946,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoBody3"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goPpfUndo"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11225,11 +11155,6 @@ msgstr "Rogner"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeTrim"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceTrim"
 msgstr ""
 
@@ -11731,11 +11656,6 @@ msgstr "Fichier weave"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.outputFilename"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeWeave"
 msgstr ""
 
 #. js-lingui-explicit-id

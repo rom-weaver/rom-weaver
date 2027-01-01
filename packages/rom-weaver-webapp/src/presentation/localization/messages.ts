@@ -1640,7 +1640,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.openSourceDescription",
     message: "AGPL-3.0 licensed. Read the code, build it yourself, or host the webapp on your own domain.",
   }),
-  "ui.home.applyPatchCta": msg({ id: "ui.home.applyPatchCta", message: "Apply Patches" }),
   "ui.home.patches": msg({ id: "ui.home.patches", message: "Patches" }),
   "ui.home.selfHostingGuide": msg({ id: "ui.home.selfHostingGuide", message: "Self-hosting guide" }),
   "ui.home.title": msg({ id: "ui.home.title", message: "Online ROM patcher and toolkit." }),
@@ -1728,7 +1727,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.validation.fixChecksum",
     message: "Compare the expected ROM before bypassing checks (opens in a new tab)",
   }),
-  "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
   "ui.home.installMethodGuide": msg({ id: "ui.home.installMethodGuide", message: "{method} install guide" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
@@ -1751,22 +1749,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
   "ui.nav.groupCheats": msg({ id: "ui.nav.groupCheats", message: "Cheats" }),
-  "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
     message: "Extract a CHD to ISO or BIN/CUE, or open an archive.",
   }),
-  "ui.home.routeSave": msg({ id: "ui.home.routeSave", message: "Edit a save" }),
   "ui.home.routeSaveBody": msg({
     id: "ui.home.routeSaveBody",
     message: "Edit a game save in the browser and download it with every checksum recalculated.",
   }),
-  "ui.home.routeTrim": msg({ id: "ui.home.routeTrim", message: "Trim a ROM" }),
   "ui.home.routeTrimBody": msg({
     id: "ui.home.routeTrimBody",
     message: "Remove unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images.",
   }),
-  "ui.home.routePlaylist": msg({ id: "ui.home.routePlaylist", message: "Make a playlist" }),
   "ui.home.routePlaylistBody": msg({
     id: "ui.home.routePlaylistBody",
     message: "List every disc of a multi-disc game in an .m3u playlist, so an emulator can change discs.",
@@ -1783,22 +1777,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.containerCompressNote",
     message: "Compress can write {formats}. The rest are extract-only.",
   }),
-  "ui.home.routeWeave": msg({ id: "ui.home.routeWeave", message: "Weave patches" }),
   "ui.home.routeWeaveBody": msg({
     id: "ui.home.routeWeaveBody",
     message: "Save their order and checksums in one weave file that others can apply.",
   }),
-  "ui.home.routeCheats": msg({ id: "ui.home.routeCheats", message: "Add cheats" }),
   "ui.home.routeCheatsBody": msg({
     id: "ui.home.routeCheatsBody",
     message: "Write supported codes into the ROM so they work in any emulator.",
   }),
-  "ui.home.routeChecksum": msg({ id: "ui.home.routeChecksum", message: "Compare checksums" }),
   "ui.home.routeChecksumBody": msg({
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
-  "ui.home.routeConvert": msg({ id: "ui.home.routeConvert", message: "Convert a file" }),
   "ui.home.routeConvertBody": msg({
     id: "ui.home.routeConvertBody",
     message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
@@ -1817,27 +1807,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routesCompressBefore",
     message: "Packing files into a ZIP or 7z? Open",
   }),
-  "ui.home.goCompress": msg({ id: "ui.home.goCompress", message: "Compress" }),
   "ui.home.routesMoreBefore": msg({
     id: "ui.home.routesMoreBefore",
     message: "Need to undo a PPF3 patch? Open",
   }),
-  "ui.home.routeEdited": msg({ id: "ui.home.routeEdited", message: "Create a patch" }),
   "ui.home.routeEditedBody": msg({
     id: "ui.home.routeEditedBody",
     message: "Compare your edited ROM with the original to make a patch you can share.",
   }),
-  "ui.home.routePatch": msg({ id: "ui.home.routePatch", message: "Apply a patch" }),
   "ui.home.routePatchBody": msg({
     id: "ui.home.routePatchBody",
     message: "Translations, fixes, and hacks. Add the game it changes.",
   }),
-  "ui.home.routeTest": msg({ id: "ui.home.routeTest", message: "Emulate a ROM" }),
   "ui.home.routeTestBody": msg({
     id: "ui.home.routeTestBody",
     message: "Play supported games in this tab before you save anything.",
   }),
-  "ui.home.routeUnknown": msg({ id: "ui.home.routeUnknown", message: "Identify a ROM" }),
   "ui.home.routeUnknownBody": msg({
     id: "ui.home.routeUnknownBody",
     message: "Look up its checksum to find the game, region, and revision.",
@@ -2794,7 +2779,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.routeSaveTitle": msg({ id: "ui.drop.routeSaveTitle", message: "What do you want to do with this save?" }),
   "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
-  "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),
   "ui.drop.routeDiscTitle": msg({ id: "ui.drop.routeDiscTitle", message: "What do you want to do with this disc?" }),
   "ui.drop.routeMixedBody": msg({
     id: "ui.drop.routeMixedBody",

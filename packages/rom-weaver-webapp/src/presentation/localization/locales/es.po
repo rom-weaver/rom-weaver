@@ -1665,11 +1665,6 @@ msgstr "Añadir trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeCheats"
-msgstr "Añadir trucos"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addCheats"
 msgstr "Añadir trucos al orden de parches"
 
@@ -1950,11 +1945,6 @@ msgstr "Aplicar un parche BPS"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routePatch"
-msgstr "Aplicar un parche"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyPpfGuide"
 msgstr "Aplicar un parche PPF"
 
@@ -2037,11 +2027,6 @@ msgstr "Aplicarlo y jugar el resultado."
 #: src/presentation/localization/messages.ts
 msgid "ui.file.patchTarget"
 msgstr "Aplicar parche en"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.applyPatchCta"
-msgstr "Aplicar parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3375,11 +3360,6 @@ msgstr "Compara una ROM limpia con tu copia editada y descarga la diferencia com
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeChecksum"
-msgstr "Comparar sumas de verificación"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoVerifyAnswer"
 msgstr "Compárala con una suma de verificación conocida antes de volver a parchearla. Deshacer PPF no puede deshacer otros formatos de parche ni reconstruir bytes que el parche no guardó."
 
@@ -3426,11 +3406,6 @@ msgstr "Comprimir"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.compress"
-msgstr "Comprimir"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goCompress"
 msgstr "Comprimir"
 
 #. js-lingui-explicit-id
@@ -3597,11 +3572,6 @@ msgstr "Convertir"
 #: src/presentation/localization/messages.ts
 msgid "ui.convert.runDownload"
 msgstr "Convertir y descargar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeConvert"
-msgstr "Convertir un archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3905,11 +3875,6 @@ msgstr "Crear y descargar parche"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeEdited"
-msgstr "Crear un parche"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.toolCreateCheats"
 msgstr "Crear un parche a partir de códigos de trucos"
 
@@ -3951,11 +3916,6 @@ msgstr "Crear genera un archivo de parche que puedes compartir. Aplicar escribe 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.title"
-msgstr "Crear parche"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.routeCreate"
 msgstr "Crear parche"
 
 #. js-lingui-explicit-id
@@ -4740,11 +4700,6 @@ msgstr "Edita una partida guardada en el navegador y descárgala con cada suma d
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeSave"
-msgstr "Editar una partida guardada"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.editCheatTitle"
 msgstr "Editar truco"
 
@@ -4872,11 +4827,6 @@ msgstr "Vacía"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeTest"
 msgstr "Emular"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeTest"
-msgstr "Emular una ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5157,11 +5107,6 @@ msgstr "Extraer de nuevo"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.extractBody2"
 msgstr "Extraer archivos también abre ZIP, 7z y otros archivos comprimidos, además de archivos Z3DS, ZCCI, ZCXI, ZCIA y Z3DSX de Nintendo 3DS. Descarga un archivo, o varios como un solo ZIP."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeExtract"
-msgstr "Extraer archivos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5762,11 +5707,6 @@ msgstr "Identificar"
 #: src/presentation/localization/messages.ts
 msgid "ui.nav.short.identify"
 msgstr "Identificar"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeUnknown"
-msgstr "Identificar una ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6522,11 +6462,6 @@ msgstr "Crear un parche con ROM de práctica"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.romsMakePatchTitle"
 msgstr "¿Crear un parche con estas ROMs?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routePlaylist"
-msgstr "Crear una lista de reproducción"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8282,11 +8217,6 @@ msgstr "Funciona con"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoBody3"
 msgstr "Los parches PPF son habituales en juegos de PlayStation. Comprueba la copia restaurada con una suma de verificación conocida antes de volver a parchearla."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.goPpfUndo"
-msgstr "Deshacer PPF"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11495,11 +11425,6 @@ msgstr "Recortar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routeTrim"
-msgstr "Recortar una ROM"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceTrim"
 msgstr "Recortarla"
 
@@ -12002,11 +11927,6 @@ msgstr "Archivo weave"
 #: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.outputFilename"
 msgstr "Nombre de salida del weave (sin extensión)"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.routeWeave"
-msgstr "Crear un weave de parches"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
