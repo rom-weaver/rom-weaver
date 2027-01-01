@@ -971,13 +971,11 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
 /// link and other hard links see the new save.
 #[cfg(not(target_arch = "wasm32"))]
 fn replace_save_output(path: &Path, bytes: &[u8]) -> Result<()> {
-    let output = StagedOutput::new(path)?;
     process_cancellation_token().check()?;
-    fs::write(output.path(), bytes)
-        .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))?;
-    output.sync()?;
-    process_cancellation_token().check()?;
-    output.commit()
+    super::playlist::write_staged_output(path, |staged| {
+        fs::write(staged, bytes)
+            .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]

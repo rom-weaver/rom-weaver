@@ -2113,6 +2113,33 @@ fn save_set_names_each_new_edit_without_replacing_an_earlier_one() {
     assert_eq!(fs::read(&source).unwrap(), original);
 }
 
+#[cfg(unix)]
+#[test]
+fn save_set_picks_another_name_when_a_broken_link_has_the_first() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let missing = temp.child("missing.srm").path().to_path_buf();
+    std::os::unix::fs::symlink(&missing, temp.child("start-edited.srm").path()).unwrap();
+
+    run_single_json_event(
+        &[
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            "slot_1.resources.rupees=11",
+            "--force",
+            "--json",
+        ],
+        0,
+    );
+
+    assert!(!missing.exists());
+    assert_eq!(
+        save_field(&temp.child("start-edited-1.srm"), "slot_1.resources.rupees"),
+        "11"
+    );
+}
+
 #[test]
 fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
     let temp = setup_temp_dir();
