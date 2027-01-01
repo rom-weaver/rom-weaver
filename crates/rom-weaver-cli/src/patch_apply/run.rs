@@ -19,6 +19,10 @@ struct PatchApplyRun {
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
     msu1_sources: Vec<PathBuf>,
+    /// From [`RunPatchApplyResolvedInputs::check_dir`].
+    check_dir: Option<PathBuf>,
+    /// The format of each applied patch, in order.
+    applied_formats: Vec<&'static str>,
     patch_step_metadata: Vec<PatchApplyStepMetadata>,
     weave_step_metadata_selected: bool,
     direct_has_step_selectors: bool,
@@ -217,6 +221,7 @@ impl CliApp {
             emit_checks,
             emit_steps,
             applied_cheats,
+            check_dir,
         } = inputs;
         let mut run = match self.settle_patch_apply_run(
             args,
@@ -228,6 +233,7 @@ impl CliApp {
             Err(report) => return *report,
         };
         run.msu1_sources = msu1_sources;
+        run.check_dir = check_dir;
         run.hash_for_emit = emit_checks.is_some();
         if let Err(report) = self
             .resolve_patch_apply_route(&mut run)
@@ -245,6 +251,7 @@ impl CliApp {
         {
             *target = checks;
         }
+        products.formats = std::mem::take(&mut run.applied_formats);
         Self::finish_patch_apply_run(report, run, products)
     }
 
@@ -385,6 +392,8 @@ impl CliApp {
             original_input,
             local_weave,
             msu1_sources: Vec::new(),
+            check_dir: None,
+            applied_formats: Vec::new(),
             patch_step_metadata,
             weave_step_metadata_selected,
             direct_has_step_selectors,
@@ -777,6 +786,15 @@ impl CliApp {
                 .and_then(|resolution| resolution.expected_rom_name.as_deref()),
             &run.resolved_input,
         );
+        if let Some(dir) = &run.check_dir {
+            // A plain disc is written by its sheet, not by the patched track.
+            let source = run
+                .disc_context
+                .as_ref()
+                .map_or(run.resolved_input.as_path(), DiscContext::sheet_path);
+            let extension = source.extension().unwrap_or("bin".as_ref());
+            run.args.output = Some(dir.join("checked").with_extension(extension));
+        }
         let (output, output_was_inferred) = self
             .resolve_patch_apply_output_path(
                 run.args.output.take(),
@@ -1662,6 +1680,7 @@ impl CliApp {
             mut terminal_output_source,
             disc_track_overrides,
         } = paths;
+        run.applied_formats.clone_from(&chain.applied_formats);
         if let Err(error_report) = self.decorate_patch_apply_report(
             &mut report,
             &mut chain.checksum_verification_labels,
