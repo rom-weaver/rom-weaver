@@ -576,6 +576,10 @@ for (const url of [
   `${siteOrigin}/docs/cli-get-started`,
   `${siteOrigin}/docs/compression-formats`,
   `${siteOrigin}/docs/supported-formats`,
+  `${siteOrigin}/docs/emulator-support`,
+  `${siteOrigin}/docs/play-ps2-games`,
+  `${siteOrigin}/docs/play-gamecube-wii-games`,
+  `${siteOrigin}/docs/play-3ds-roms`,
   `${siteOrigin}/docs/create-bundles`,
   `${siteOrigin}/docs/create-rom-patches`,
   `${siteOrigin}/docs/faq`,
@@ -645,6 +649,10 @@ for (const slug of [
   "docs/n64-save-editor",
   "docs/ps2-save-editor",
   "docs/snes-save-editor",
+  "docs/emulator-support",
+  "docs/play-ps2-games",
+  "docs/play-gamecube-wii-games",
+  "docs/play-3ds-roms",
 ]) {
   assertIncludes(homeHtml, `href="/${slug}"`, `home ${slug} guide link`);
 }
@@ -738,6 +746,10 @@ assertIncludes(
 );
 assertIncludes(testHtml, `href="https://rom-weaver.com/${WORKFLOW_SEO_ROUTES.test.slug}"`, "test canonical");
 assertIncludes(testHtml, WORKFLOW_SEO_ROUTES.test.description, "test description");
+assertIncludes(testHtml, 'href="/docs/emulator-support"', "test emulator support guide link");
+assertIncludes(testHtml, 'href="/docs/play-ps2-games"', "test PS2 guide link");
+assertIncludes(testHtml, 'href="/docs/play-gamecube-wii-games"', "test GameCube and Wii guide link");
+assertIncludes(testHtml, 'href="/docs/play-3ds-roms"', "test 3DS guide link");
 assertIncludes(read("test/index.html"), WORKFLOW_SEO_ROUTES.test.description, "static-host test description");
 assertIncludes(
   applyHtml,

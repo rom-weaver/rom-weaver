@@ -96,6 +96,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 
 <a id="check-that-an-apply-result-boots"></a>
 
+- **By console:** [PlayStation 2](play-ps2-games-browser.md), [GameCube and Wii](play-gamecube-wii-games-browser.md), [Nintendo 3DS](play-3ds-roms-browser.md), and the [full emulator support reference](../reference/emulator-support.md) for all 26 supported systems.
 - **Saves:** [save and load your place](emulator-saves-browser.md#save-and-load-your-place), [start a hack with the original game's save](emulator-saves-browser.md#start-a-hack-with-the-original-games-save), [load one from another emulator](emulator-saves-browser.md#load-a-save-from-another-emulator), [export a backup](emulator-saves-browser.md#export-and-restore-a-save), [sync to your server](emulator-saves-browser.md#keep-saves-on-your-own-server), or [turn storage off](emulator-saves-browser.md#disable-save-storage).
 - **Your ROM library:** play from [a folder](play-roms-from-folder-or-server.md#play-roms-from-a-local-folder) or [your own server](play-roms-from-folder-or-server.md#play-roms-from-your-own-server), or [keep ROMs in the browser](play-roms-from-folder-or-server.md#keep-tested-roms-across-visits).
 - **Patched games:** [test an Apply result](test-patched-roms-browser.md#test-an-apply-result), or [check that it boots](test-patched-roms-browser.md#check-that-an-apply-result-boots).
@@ -104,14 +105,14 @@ The game pauses when you switch away or lock the screen, and carries on when you
 
 | Console | What is different |
 | --- | --- |
-| PlayStation 2 | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
-| Nintendo 3DS | Beta. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
-| GameCube | Add a disc image or a standalone GameCube program (`.dol` file). |
-| Wii | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
+| [PlayStation 2](play-ps2-games-browser.md) | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
+| [Nintendo 3DS](play-3ds-roms-browser.md) | Beta. Needs a decrypted ROM. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
+| [GameCube](play-gamecube-wii-games-browser.md) | Add a disc image (`.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`) or a standalone GameCube program (`.dol` file). |
+| [Wii](play-gamecube-wii-games-browser.md) | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
 | Saturn | Starts with the 4 MB RAM expansion cartridge inserted. For broken graphics or a freeze, see [Saturn memory cartridge](#saturn-memory-cartridge). |
 | Sega CD, Dreamcast | These do not play here. Use an emulator for that console. |
 
-Beta games may run slowly or not work. The player shows a notice over the picture. It closes after 10 seconds, or later if you are using it. [Browser emulator support](../reference/formats.md#browser-emulator-support) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
+Beta games may run slowly or not work. The player shows a notice over the picture. It closes after 10 seconds, or later if you are using it. [Emulator support](../reference/emulator-support.md) lists every console, its file formats, and its limits. Converting, patching, or identifying a ROM does not mean the player supports it.
 
 ### Play from a CHD
 
@@ -180,16 +181,7 @@ A paused game larger than 128 MiB, such as a disc image, closes when another act
 
 ### Nintendo 3DS controls
 
-On a touch screen, the circle pad is above the D-pad and the C-stick is under A, B, X, and Y. L, ZL, R, ZR, **Select**, and **Start** have buttons too. On a keyboard:
-
-| 3DS control | Keys |
-| --- | --- |
-| A, B, X, Y | Z, X, A, S |
-| L, R, ZL, ZR | Q, E, Tab, R |
-| Select, Start | V, Enter |
-| D-pad | Arrow keys |
-| Circle pad | T, F, G, H |
-| C-stick | I, J, K, L |
+Tap or click the lower picture to use the touch screen. [Play Nintendo 3DS ROMs online](play-3ds-roms-browser.md#controls-and-touch-screen) lists the touch-screen pad layout and default keyboard bindings.
 
 ### Saturn memory cartridge
 
@@ -205,7 +197,7 @@ The browser remembers the choice for that game.
 
 ### Bundled BIOS files
 
-PlayStation 2 games run on [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS), and Saturn games on [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios), so you do not need to add your own console startup firmware (BIOS file). The shared PlayStation 2 memory card is kept with your other emulator saves.
+PlayStation 2 runs on [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS), Saturn on [SaturnOpenBios](https://github.com/rom-weaver/saturn-open-bios), and Famicom Disk System on [FreeDiskSysROM](https://github.com/rom-weaver/FreeDiskSysROM), so you do not need to add your own console startup firmware (BIOS file). The shared PlayStation 2 memory card is kept with your other emulator saves. See [Browser requirements and bundled files](../reference/emulator-support.md#browser-requirements-and-bundled-files) for every bundled system file.
 
 ## Play with an MSU-1 audio pack
 
@@ -231,7 +223,7 @@ Two warnings can appear under **MSU-1 pack attached**:
 ## Fix a game that does not start
 
 - **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, select **Copy details** on the message. Add the details to a bug report. Do not clear the site data, which deletes your saves.
-- **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support) to see if that console is supported.
+- **No emulator core for this system:** check [Emulator support](../reference/emulator-support.md) to see if that console is supported.
 - **WebGL 2 is required:** enable hardware acceleration in your browser settings, or use a browser that supports 3D graphics (WebGL 2).
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.

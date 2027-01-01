@@ -69,6 +69,7 @@ A Wii disc can be several gigabytes. Your browser needs enough free memory and s
 
 ## Related
 
+- [Play GameCube and Wii games online](play-gamecube-wii-games-browser.md): run a patched GameCube or Wii disc in the browser Emulator.
 - [Apply an xdelta patch](apply-xdelta-patch-browser.md): what an xdelta patch checks.
 - [Convert ISO to RVZ](convert-to-rvz-browser.md): compress a disc without patching it.
 - [Convert RVZ to ISO](convert-rvz-to-iso-browser.md): unpack an RVZ for another tool.

@@ -129,6 +129,17 @@ const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: Mes
     ],
     title: "ui.home.guidesSaves",
   },
+  {
+    guides: [
+      { label: "ui.home.guidePlayRoms", path: "docs/play-roms" },
+      { label: "ui.hero.emulatorSupportGuide", path: "docs/emulator-support" },
+      { label: "ui.hero.playPs2Guide", path: "docs/play-ps2-games" },
+      { label: "ui.hero.playGcWiiGuide", path: "docs/play-gamecube-wii-games" },
+      { label: "ui.hero.play3dsGuide", path: "docs/play-3ds-roms" },
+      { label: "ui.hero.emulatorSavesGuide", path: "docs/emulator-saves" },
+    ],
+    title: "ui.home.guidesEmulating",
+  },
 ];
 
 const HomeAbout = (): React.ReactElement => {

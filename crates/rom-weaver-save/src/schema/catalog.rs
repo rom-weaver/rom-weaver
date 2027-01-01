@@ -826,6 +826,8 @@ pub(crate) mod golden_sun;
 pub(crate) mod goldeneye_007;
 pub(crate) mod gran_turismo;
 #[cfg(test)]
+mod gtc_collection;
+#[cfg(test)]
 mod gtc_real_saves;
 #[cfg(test)]
 mod gtc_restore;

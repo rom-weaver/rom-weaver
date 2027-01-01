@@ -70,6 +70,7 @@ A PS2 DVD can be several gigabytes. Your browser needs enough free memory and st
 
 ## Related
 
+- [Play PS2 games online](play-ps2-games-browser.md): run a patched PS2 ISO, BIN/CUE, or CHD in the browser Emulator.
 - [Apply an xdelta patch](apply-xdelta-patch-browser.md): what an xdelta patch checks.
 - [Undo a PPF patch](undo-ppf-browser.md): restore a disc a PPF patch changed.
 - [Patch a compressed CHD disc](../tutorials/patch-compressed-disc.md): practice on a supplied disc.

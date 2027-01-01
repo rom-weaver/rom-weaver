@@ -46,6 +46,7 @@ Find ROM Weaver guides for ROM patching, checksum errors, supported files, priva
   - [Can I undo a patch?](#can-i-undo-a-patch)
   - [Can I edit a save state?](#can-i-edit-a-save-state)
   - [Where are the console save editor guides?](#where-are-the-console-save-editor-guides)
+  - [Which consoles can I play in the browser?](#which-consoles-can-i-play-in-the-browser)
   - [How do I back up my progress?](#how-do-i-back-up-my-progress)
 - [Devices, browsers, and offline](#devices-browsers-and-offline)
   - [Does it work on a phone or tablet?](#does-it-work-on-a-phone-or-tablet)
@@ -229,6 +230,10 @@ No. Save inside the game and edit that save instead. See [unsupported data](refe
 ### Where are the console save editor guides?
 
 [Game Boy Advance](how-to/edit-gba-saves-browser.md), [GameCube](how-to/edit-gamecube-saves-browser.md), [Nintendo DS](how-to/edit-ds-saves-browser.md), [Nintendo 64](how-to/edit-n64-saves-browser.md), [PlayStation 1](how-to/edit-ps1-saves-browser.md), [PlayStation 2](how-to/edit-ps2-saves-browser.md), and [Super Nintendo](how-to/edit-snes-saves-browser.md) saves each have a step-by-step guide.
+
+### Which consoles can I play in the browser?
+
+[Emulator support](reference/emulator-support.md) lists all 26 supported browser systems, file formats, and limits. For step-by-step guides, see [Play and test ROMs](how-to/test-roms-in-browser.md) or the console guides for [PlayStation 2](how-to/play-ps2-games-browser.md), [GameCube and Wii](how-to/play-gamecube-wii-games-browser.md), and [Nintendo 3DS](how-to/play-3ds-roms-browser.md).
 
 ### How do I back up my progress?
 
