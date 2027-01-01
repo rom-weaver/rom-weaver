@@ -1834,7 +1834,6 @@ fn game_zelda_a_link_to_the_past() -> GameDefinition {
         fields.extend(file(&FieldScope {
             base: slot * 1280,
             index: (slot + 1).to_string(),
-            ordinal: 1,
             prefix: format!("slot_{}", slot + 1),
             group: Some(format!("slot_{}", slot + 1)),
             ..Default::default()

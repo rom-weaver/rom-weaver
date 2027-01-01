@@ -16,7 +16,6 @@ fn extend_guarded_fields(
             bits: item * repetition.stride,
             bit_stride: repetition.bit_stride,
             index,
-            ordinal: item + 1,
             prefix: scope.id(repetition.prefix),
             group: scope.group.clone(),
             guards: scope.guards.clone(),
