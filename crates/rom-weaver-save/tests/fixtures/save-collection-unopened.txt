@@ -65,7 +65,7 @@ legend-of-zelda-the-the-minish-cap/game-boy-advance: deleted.sav empty.sav
 marvel-vs-capcom-2-new-age-of-heroes/dreamcast: deleted.bin
 micro-machines-64-turbo/nintendo-64: deleted.mpk empty.mpk
 mystic-quest-legend/super-nintendo: empty.sav
-paper-mario/nintendo-64: deleted-slot3.fla deleted.fla
+paper-mario/nintendo-64: deleted.fla
 phantasy-star/master-system: empty.ssm
 pokemon-gold-silver-and-crystal/game-boy-color: empty.sav
 pokemon-red-blue-and-yellow/game-boy: empty.sav
@@ -90,7 +90,7 @@ super-punch-out/super-nintendo: empty.sav
 tales-of-phantasia/playstation: deleted.mcr
 timesplitters-2/playstation-2: deleted.ps2
 wario-land-3/game-boy-color: deleted.sav empty.sav
-wario-land-4/game-boy-advance: deleted-slot1.sav deleted.sav empty.sav
+wario-land-4/game-boy-advance: deleted.sav empty.sav
 warioware-inc-minigame-mania/game-boy-advance: deleted.sav empty.sav
 
 # Damaged on purpose by the collection
@@ -229,23 +229,3 @@ shining-the-holy-ark/saturn: europe.bcr filled.bcr hook.bin japan-1m.bcr japan-3
 
 # Two saves of one game on the card, which the reader does not choose between
 marvel-vs-capcom-2-new-age-of-heroes/dreamcast: filled.bin
-
-# Gap: 128 KiB flash file of a game whose profile takes 64 KiB
-advance-wars/game-boy-advance: japan.sav
-golden-sun-the-lost-age/game-boy-advance: france.sav germany.sav spain.sav
-
-# Gap: 2 KiB EEPROM file of a game with a 512-byte EEPROM
-banjo-kazooie/nintendo-64: europe.eep japan.eep usa.eep
-bomberman-64/nintendo-64: europe.eep japan.eep usa.eep
-
-# Gap: 32 KiB SRAM file, which the profile takes only when cut to 8 KiB
-konami-krazy-racers/game-boy-advance: europe.sav usa.sav
-wario-land-4/game-boy-advance: europeusa.sav
-warioware-inc-minigame-mania/game-boy-advance: europe.sav japan.sav usa.sav
-
-# Gap: FlashRAM file with the bytes of each word reversed
-paper-mario/nintendo-64: europe.fla japan.fla usa.fla
-pokemon-snap/nintendo-64: australia.fla europe.fla france.fla germany.fla italy.fla japan.fla spain.fla usa.fla
-
-# Gap: the profile expects the file's signature in every record, and only the first has it
-sonic-rush/nintendo-ds: europe.dsv europe.duc japan.dsv japan.duc usa.dsv usa.duc

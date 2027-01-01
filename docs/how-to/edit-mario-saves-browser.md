@@ -44,7 +44,7 @@ The editor lists official retail games only. A Super Mario World or Super Mario 
 
 - Your game's normal in-game save file from your emulator, such as `.srm`, `.sav`, `.eep`, `.fla`, or `.gci`. An emulator quick-save state does not work.
 - For Super Mario Galaxy and Super Mario Galaxy 2 on Wii, the decrypted `GameData.bin` file (exported with a Wii save manager). Console-encrypted `data.bin` files copied straight from an SD card do not open.
-- For Nintendo 64 games, RetroArch's Mupen64Plus-Next combined `.srm` save also opens. Super Mario 64, Paper Mario, and both Mario Party games require standard emulator byte order rather than a flashcart-swapped save. If your save is byte-swapped, use [Convert game saves](convert-game-saves-browser.md) first.
+- For Nintendo 64 games, RetroArch's Mupen64Plus-Next combined `.srm` save also opens. Super Mario 64 and both Mario Party games require standard emulator byte order rather than a flashcart-swapped save. If your save is byte-swapped, use [Convert game saves](convert-game-saves-browser.md) first.
 
 ## Which games work?
 

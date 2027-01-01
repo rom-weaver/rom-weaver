@@ -909,7 +909,7 @@ fn accepts_save(
 
 /// The first window of an N64 multi-device or word-swapped file that `handler` recognizes for
 /// `definition`. `None` leaves the input to the handler as it is.
-/// That includes a plain SRAM file the handler already recognizes.
+/// That includes a plain SRAM or FlashRAM file the handler already recognizes.
 fn select_n64_window(
     handler: &SchemaSaveHandler,
     definition: &SaveGameDefinition,
@@ -937,9 +937,9 @@ fn select_n64_window(
         selected_game: Some(definition.identity.id.clone()),
         rom_sha1: input.rom_sha1.clone(),
     };
-    let swappable = layout == N64Layout::SwappableSram;
+    let swappable = layout.is_swappable();
     if swappable && usable(&with_bytes(input.bytes.clone())) {
-        trace!(game = %definition.identity.id, "SRAM reads without word swapping");
+        trace!(game = %definition.identity.id, "the save reads without word swapping");
         return None;
     }
     let tried: Vec<SelectedWindow> = layout
