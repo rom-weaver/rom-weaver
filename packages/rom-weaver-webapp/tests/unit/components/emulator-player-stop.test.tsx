@@ -357,29 +357,47 @@ describe("Stop", () => {
         finishMsu1Pack("game", files, pack);
       });
     };
-    const replaceResumedPlayer = async (replace: (frame: HTMLIFrameElement) => void, hasStarted: boolean) => {
-      await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
-      openView();
+    const resumeAndReplacePlayer = async (
+      replace: (frame: HTMLIFrameElement) => void,
+      { hasReachedPlace }: { hasReachedPlace: boolean },
+    ) => {
       fireEvent.click(await findResume());
       const { frame } = await play();
       const frameWindow = frame.contentWindow as Window & Record<string, unknown>;
-      frameWindow.__romWeaverCanStop = () => hasStarted;
+      frameWindow.__romWeaverCanStop = () => hasReachedPlace;
       replace(frame);
       await waitFor(async () => expect(await findFrame()).not.toBe(frame));
+    };
+    const replaceResumedPlayer = async (
+      replace: (frame: HTMLIFrameElement) => void,
+      { hasReachedPlace }: { hasReachedPlace: boolean },
+    ) => {
+      await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+      openView();
+      await resumeAndReplacePlayer(replace, { hasReachedPlace });
     };
 
     it.each([
       ["the menu restarted it", restartFromMenu],
       ["it got an MSU-1 pack", addMsu1Pack],
     ])("Stop does not go back to the place the game ran on from when %s", async (_case, replace) => {
-      await replaceResumedPlayer(replace, true);
+      await replaceResumedPlayer(replace, { hasReachedPlace: true });
       // The open menu has a Stop too.
       fireEvent.click(screen.getAllByRole("button", { hidden: true, name: "Stop" })[0] as HTMLElement);
       await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
     });
 
     it("Stop goes back to the place that the replaced player had not reached yet", async () => {
-      await replaceResumedPlayer(addMsu1Pack, false);
+      await replaceResumedPlayer(addMsu1Pack, { hasReachedPlace: false });
+      pressStop();
+      await findResume();
+    });
+
+    it("Stop goes back to a place that only this page holds", async () => {
+      openView({ emulatorSaveStorageEnabled: false });
+      await play();
+      pressStop();
+      await resumeAndReplacePlayer(addMsu1Pack, { hasReachedPlace: true });
       pressStop();
       await findResume();
     });

@@ -288,7 +288,8 @@ const useStoppedGame = ({
   }, [crashed, stopKey, storageEnabled]);
   /** Call this while the frame of a player that goes away is still in the page. */
   const onPlayerRemoved = (frame: HTMLIFrameElement) => {
-    if (isPastItsPlace(frame)) leftRef.current = undefined;
+    // Without storage, only this page holds the place, and no newer save is stored that it could replace.
+    if (storageEnabled && isPastItsPlace(frame)) leftRef.current = undefined;
   };
   const takeLeft = () => {
     const left = leftRef.current;
