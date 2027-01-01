@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { expect, test } from "vitest";
+import { ApplyWorkflow } from "../../src/platform/browser/browser-api.ts";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import {
   clearOpfsInputDirectory,
@@ -141,4 +142,22 @@ test("closing the ROM window adds nothing and asks nothing more", async () => {
     .poll(() => getCandidateSelectionList()?.textContent || getInputStackRows().length, { timeout: 60000 })
     .toBe(0);
   expect(getPatchStackFileNames()).toEqual([]);
+});
+
+test.each([4096, 8192])("uses the picked one of two ROMs with one name (%i bytes)", async (size) => {
+  const rom = (bytes) => new File([new Uint8Array(bytes).fill(0x11)], "quest.bin");
+  const collection = await zip("collection.zip", [
+    await zip("first.zip", [rom(4096)]),
+    await zip("second.zip", [rom(8192)]),
+  ]);
+  const workflow = new ApplyWorkflow({
+    selectFile: ({ candidates }) => ({ id: candidates.find((candidate) => candidate.size === size)?.id }),
+    settings: { workers: { threads: 1 } },
+  });
+  try {
+    await workflow.setInput(collection);
+    expect(workflow.getInput()).toMatchObject({ fileName: "quest.bin", size });
+  } finally {
+    await workflow.dispose();
+  }
 });

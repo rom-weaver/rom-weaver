@@ -5,7 +5,9 @@ import { TrimWorkflow } from "../../src/platform/browser/browser-api.ts";
 import { warmupBrowserRuntimeExtraction } from "../../src/platform/browser/browser-runtime-warmup.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { readRuntimeOutputBytes } from "../../src/storage/vfs/runtime-output.ts";
+import { getInputSelectionRequestCount } from "../../src/workers/rom-weaver/runner-control.ts";
 import { xisoFixture } from "../fixtures/synthetic-patch-containers.mjs";
+import { zipEntriesToFile } from "./patcher-test-shared.js";
 
 const ndsCrc16 = (bytes) => {
   let crc = 0xffff;
@@ -195,6 +197,46 @@ test("trim workflow sends extracted archive payload to the trim worker", async (
     expect(secondResult.output.fileName).toBe("custom-trim.zip");
     await secondResult.output.dispose();
     expect(logs.filter((entry) => String(entry?.message || "") === "runJson ingest dispatch")).toHaveLength(1);
+  } finally {
+    await workflow.dispose();
+  }
+});
+
+test("trim uses the ROM picked from archives inside an archive", async () => {
+  const roms = await zipEntriesToFile(
+    [
+      { file: new File([new Uint8Array(0x2000).fill(0x77)], "other.nds"), fileName: "other.nds" },
+      { file: new File([buildTestNdsRom()], "game.nds"), fileName: "game.nds" },
+    ],
+    "roms.zip",
+  );
+  const collection = await zipEntriesToFile(
+    [
+      { file: roms, fileName: "roms.zip" },
+      { file: new File(["Read me first"], "readme.txt"), fileName: "readme.txt" },
+    ],
+    "collection.zip",
+  );
+  const asked = [];
+  const workflow = new TrimWorkflow({
+    selectFile: ({ candidates }) => {
+      asked.push(candidates.map((candidate) => candidate.fileName));
+      return { id: candidates.find((candidate) => candidate.fileName === "game.nds")?.id };
+    },
+    settings: { output: { compression: "none", outputName: "game.nds" }, workers: { threads: 1 } },
+  });
+  const engineQuestions = getInputSelectionRequestCount();
+  try {
+    await workflow.setInput(collection);
+
+    expect(asked).toEqual([["other.nds", "game.nds"]]);
+    // The engine asks only when the picked ROM is looked up again in the outer archive.
+    expect(getInputSelectionRequestCount()).toBe(engineQuestions);
+    expect(workflow.getInput()).toMatchObject({ fileName: "game.nds", size: 0x5000, trimSupported: true });
+
+    const result = await workflow.run();
+    expect(result.output.size).toBe(0x3000 + REVERT_FOOTER_BYTES);
+    await result.output.dispose();
   } finally {
     await workflow.dispose();
   }
