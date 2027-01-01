@@ -752,12 +752,16 @@ const OfflineCachedFiles = ({
 /** Which settings field a deep link asks for; `token` re-arms an unchanged field. */
 type SettingsFocusHint = { fieldId: string; token: number };
 
+/** The sections that hold settings fields, so Find can focus one there. */
+const FIELD_TABS: ReadonlySet<LogDialogTab> = new Set(["settings", "storage"]);
+
 /**
  * Deep link into a settings field: scroll it into view, focus its control, and
  * flash its row so the eye lands where the focus ring already is. The panel is
  * lazy, so the element may not exist for a few frames after the tab opens.
  */
-const useSettingsFieldFocus = (active: boolean, focusHint: SettingsFocusHint | null | undefined) => {
+const useSettingsFieldFocus = (open: boolean, tab: LogDialogTab, focusHint: SettingsFocusHint | null | undefined) => {
+  const active = open && FIELD_TABS.has(tab);
   useEffect(() => {
     if (!(active && focusHint)) return undefined;
     let frame = 0;
@@ -1372,6 +1376,29 @@ const TraceList = ({
  * state it renders is owned by the dialog, so switching tabs keeps the fetched
  * OPFS listing, the filter, and the reader's scroll position.
  */
+/** What this device keeps, each list with the switch that turns it on. */
+const StoragePanels = ({
+  emulatorSaveImport,
+  onEmulatorSaveImportStarted,
+  renderSetting,
+}: {
+  emulatorSaveImport?: EmulatorSaveImportRequest | null;
+  onEmulatorSaveImportStarted?: () => void;
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
+}) => (
+  <>
+    <EmulatorSavesPanel
+      active
+      importRequest={emulatorSaveImport}
+      onImportStarted={onEmulatorSaveImportStarted}
+      setting={renderSetting?.("emulatorSaveStorageEnabled")}
+    />
+    <KeptRomsPanel setting={renderSetting?.("keepTestedRomsEnabled")} />
+    <LocalFolderPanel compact />
+    <SaveSyncSettings />
+  </>
+);
+
 const LogsStoragePanel = ({
   advanced,
   copyFeedback,
@@ -1425,17 +1452,11 @@ const LogsStoragePanel = ({
 }) => {
   const showingOpfs = tab === "storage";
   const storagePanels = (
-    <>
-      <EmulatorSavesPanel
-        active
-        importRequest={emulatorSaveImport}
-        onImportStarted={onEmulatorSaveImportStarted}
-        setting={renderSetting?.("emulatorSaveStorageEnabled")}
-      />
-      <KeptRomsPanel setting={renderSetting?.("keepTestedRomsEnabled")} />
-      <LocalFolderPanel compact />
-      <SaveSyncSettings />
-    </>
+    <StoragePanels
+      emulatorSaveImport={emulatorSaveImport}
+      onEmulatorSaveImportStarted={onEmulatorSaveImportStarted}
+      renderSetting={renderSetting}
+    />
   );
   // The raw OPFS listing is a debugging tool, so without Advanced the storage
   // section is the emulator saves alone.
@@ -1795,7 +1816,7 @@ const LogDialog = ({
     [onTabChange],
   );
   const settingsOpen = open && tab === "settings";
-  useSettingsFieldFocus(open && (tab === "settings" || tab === "storage"), settingsFocusHint);
+  useSettingsFieldFocus(open, tab, settingsFocusHint);
   const settingsBodyRef = useRef<HTMLDivElement | null>(null);
   const settingsSections = useSettingsSections(settingsBodyRef, settingsOpen);
   const runtimeState =

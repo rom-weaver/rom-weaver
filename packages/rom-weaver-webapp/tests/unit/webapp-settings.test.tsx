@@ -107,16 +107,16 @@ describe("SettingsPanel sections", () => {
         />
       </RomWeaverSettingsProvider>,
     );
-    const { getAllByRole, getByRole } = within(container);
-    expect(getAllByRole("checkbox").map(({ id }) => id)).toEqual([
+    const panel = within(container);
+    expect(panel.getAllByRole("checkbox").map(({ id }) => id)).toEqual([
       "settings-emulator-save-storage-enabled",
       "settings-keep-tested-roms-enabled",
     ]);
     expect(container.querySelector(".gtitle")).toBeNull();
     for (const key of STORAGE_TAB_FIELDS) {
       const name = SETTINGS_FIELD_METADATA[key].label;
-      expect(getByRole("button", { name: `About ${name}` })).toBeTruthy();
-      const checkbox = getByRole("checkbox", { name }) as HTMLInputElement;
+      expect(panel.getByRole("button", { name: `About ${name}` })).toBeTruthy();
+      const checkbox = panel.getByRole("checkbox", { name }) as HTMLInputElement;
       const before = checkbox.checked;
       fireEvent.click(checkbox);
       expect(onDraftChange).toHaveBeenLastCalledWith(key, !before);
