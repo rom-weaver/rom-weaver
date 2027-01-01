@@ -9,7 +9,7 @@ import type { HeldInputs } from "./netplay-input.ts";
 import { joinNetplay, type NetplayGame, type NetplayStatus } from "./netplay-session.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useNetplayGuestInputs } from "./use-netplay-guest-inputs.ts";
-import { dropNetplayInvite } from "./use-netplay-invite.ts";
+import { dropNetplayInvite, useNetplayInvite } from "./use-netplay-invite.ts";
 
 type MessageId = Parameters<Localizer["message"]>[0];
 
@@ -99,9 +99,11 @@ const GuestPlayer = ({
             ref={gameRef}
             role="application"
             style={{ "--emulator-aspect": getEmulatorJsAspectRatio(core) } as CSSProperties}
+            // biome-ignore lint/a11y/noNoninteractiveTabindex: quality-reason: The game takes the keys, like the emulator's own frame, so it needs the focus.
             tabIndex={0}
             {...keyHandlers}
           >
+            {/* biome-ignore lint/a11y/useMediaCaption: quality-reason: A live game has no captions to show. */}
             <video playsInline ref={videoRef} />
             <div className="emulator-pad-host" ref={setPadHost} />
             {padHost && game
@@ -173,4 +175,10 @@ const NetplayGuest = ({ roomId, touch }: { roomId: string; touch: boolean }) => 
   );
 };
 
-export { NetplayGuest };
+/** The invitation in the page's address, if there is one. */
+const NetplayInvite = ({ active, touch }: { active: boolean; touch: boolean }) => {
+  const roomId = useNetplayInvite();
+  return active && roomId ? <NetplayGuest key={roomId} roomId={roomId} touch={touch} /> : null;
+};
+
+export { NetplayInvite };

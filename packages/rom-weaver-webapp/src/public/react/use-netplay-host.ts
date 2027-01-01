@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { createNetplayInviteUrl, createNetplayRoomId } from "../../lib/netplay-invite.ts";
 import type { NetplayFrame } from "./components/emulator-netplay-script.ts";
@@ -7,14 +8,15 @@ import { useUiLocalizer } from "./settings-context.tsx";
 
 const logger = createLogger("netplay");
 
-type NetplayHosting = { invite: string; status: NetplayStatus };
+type NetplayHosting = { invite: string; launchKey: string; status: NetplayStatus };
 
 type NetplayHostOptions = {
   core: string;
   wii: boolean;
   frameRef: RefObject<HTMLIFrameElement | null>;
+  isMounted: boolean;
   /** Names the running player. A restarted or stopped game ends its room, because its picture ends. */
-  playerKey: string;
+  launchKey: string;
   showToast: (text: string) => void;
 };
 
@@ -22,7 +24,7 @@ const findNetplayFrame = (frame: HTMLIFrameElement | null): NetplayFrame | undef
   (frame?.contentWindow as (Window & { __romWeaverNetplay?: NetplayFrame }) | null | undefined)?.__romWeaverNetplay;
 
 /** The room that this browser's game is shared in, if any. */
-const useNetplayHost = ({ core, frameRef, playerKey, showToast, wii }: NetplayHostOptions) => {
+const useNetplayHost = ({ core, frameRef, isMounted, launchKey, showToast, wii }: NetplayHostOptions) => {
   const localizer = useUiLocalizer();
   const [hosting, setHosting] = useState<NetplayHosting>();
   const endRef = useRef<() => void>(undefined);
@@ -65,12 +67,22 @@ const useNetplayHost = ({ core, frameRef, playerKey, showToast, wii }: NetplayHo
       session.end();
       inFrame(frame.stop);
     };
-    setHosting({ invite: createNetplayInviteUrl(roomId, window.location.href), status: "waiting" });
-  }, [core, end, frameRef, localizer, showToast, wii]);
+    setHosting({ invite: createNetplayInviteUrl(roomId, window.location.href), launchKey, status: "waiting" });
+  }, [core, end, frameRef, launchKey, localizer, showToast, wii]);
 
-  useEffect(() => end, [end, playerKey]);
+  const isGameGone = hosting !== undefined && !(isMounted && hosting.launchKey === launchKey);
+  useEffect(() => {
+    if (isGameGone) end();
+  }, [end, isGameGone]);
+  useEffect(() => end, [end]);
 
-  return { end, hosting, start };
+  return {
+    end,
+    hosting,
+    /** The row of the player's menu. Only the alpha tools have it. */
+    menu: areAlphaToolsEnabled() ? { isHosting: hosting !== undefined, toggle: hosting ? end : start } : undefined,
+    start,
+  };
 };
 
 export type { NetplayHosting };

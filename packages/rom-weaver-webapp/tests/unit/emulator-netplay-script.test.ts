@@ -31,6 +31,7 @@ const startFrame = ({ area = [10, 0, 1920, 1440], canCapture = true, context = u
     emulator,
     gameArea: () => area,
     requestAnimationFrame: (draw: () => void) => frames.push(draw),
+    setTimeout: (next: () => void) => next(),
     simulate,
     window,
   });

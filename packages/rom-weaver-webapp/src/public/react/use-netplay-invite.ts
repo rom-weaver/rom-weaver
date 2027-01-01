@@ -15,7 +15,7 @@ const subscribe = (onChange: () => void) => {
 
 let openInvite: string | null = null;
 
-/** Settings and the other dialogs put their own name in the address while they are open. The game goes on under them. */
+/** Settings and the other dialogs put their own name in the address while open. The game goes on under them. */
 const readOpenInvite = () => {
   const { hash } = window.location;
   if (!hash.startsWith(CONSOLE_HASH_PREFIX)) openInvite = readNetplayRoomId(hash);

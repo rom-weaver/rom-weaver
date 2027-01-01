@@ -63,10 +63,13 @@ const NETPLAY_SCRIPT = `
             // A game without its sound can still be played.
             console.warn("Could not send the game's sound", error);
           }
+          // The game's canvas is blank from the moment a frame is shown until the game draws again. Frame callbacks run
+          // in the order they were asked for, and a timer runs after those of this frame. So each copy is asked for
+          // after the game has asked for its own next frame, and comes right behind it.
           const draw = () => {
             if (netplay !== session) return;
             drawNetplayFrame(canvas, context);
-            requestAnimationFrame(draw);
+            setTimeout(() => requestAnimationFrame(draw));
           };
           requestAnimationFrame(draw);
           return session.stream;

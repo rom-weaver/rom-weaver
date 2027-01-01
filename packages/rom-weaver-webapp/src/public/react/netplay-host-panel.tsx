@@ -45,8 +45,9 @@ const InviteLink = ({ invite }: { invite: string }) => {
 };
 
 /** Under the player while its game is shared: the link to send, whether the friend is there, and the way out. */
-const NetplayHostPanel = ({ hosting, onEnd }: { hosting: NetplayHosting; onEnd: () => void }) => {
+const NetplayHostPanel = ({ hosting, onEnd }: { hosting: NetplayHosting | undefined; onEnd: () => void }) => {
   const localizer = useUiLocalizer();
+  if (!hosting) return null;
   return (
     <section aria-label={localizer.message("ui.netplay.title")} className="netplay-panel">
       <p role="status">{localizer.message(HOST_MESSAGES[hosting.status])}</p>

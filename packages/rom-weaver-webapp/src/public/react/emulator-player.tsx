@@ -10,7 +10,6 @@ import {
   type ResolvedEmulatorSettings,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts";
-import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { installPspMemoryStickHost } from "../../storage/browser/psp-memory-stick.ts";
 import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
 import { join } from "./components/ds/cx.ts";
@@ -336,7 +335,8 @@ const EmulatorPlayer = ({
   const netplay = useNetplayHost({
     core,
     frameRef: iframeRef,
-    playerKey: mounted ? launchKey : "stopped",
+    isMounted: mounted,
+    launchKey,
     showToast: playerToast.showToast,
     wii,
   });
@@ -348,9 +348,7 @@ const EmulatorPlayer = ({
     // With storage off or full, only the stopped view holds the place.
     heldPlace: stoppedPlace(stopped),
     launchedAspectRatio: launch.aspectRatio,
-    netplay: areAlphaToolsEnabled()
-      ? { isHosting: Boolean(netplay.hosting), toggle: netplay.hosting ? netplay.end : netplay.start }
-      : undefined,
+    netplay: netplay.menu,
     onCopySlot,
     onImportSave,
     platform: game.platform,
@@ -464,7 +462,7 @@ const EmulatorPlayer = ({
           {closeConfirm.dialog}
         </div>
       </dialog>
-      {netplay.hosting ? <NetplayHostPanel hosting={netplay.hosting} onEnd={netplay.end} /> : null}
+      <NetplayHostPanel hosting={netplay.hosting} onEnd={netplay.end} />
     </>
   );
 };

@@ -172,7 +172,7 @@ type JoinOptions = SessionOptions & { onGame: (stream: MediaStream, game: Netpla
 const joinNetplay = ({ onGame, ...options }: JoinOptions): { end: () => void; hold: (next: HeldInputs) => void } => {
   let host: string | undefined;
   let held: HeldInputs = new Map();
-  let send = () => {};
+  let send: (() => void) | undefined;
   const session = startRoom(options, (room) => {
     const action = room.makeAction(INPUT_ACTION);
     send = () => {
@@ -192,7 +192,7 @@ const joinNetplay = ({ onGame, ...options }: JoinOptions): { end: () => void; ho
       favorLowDelay(connectionOf(room, peerId));
       onGame(stream, readGame(metadata));
       session.report("connected");
-      send();
+      send?.();
     });
     room.onPeerLeave(({ peerId }) => {
       if (peerId !== host) return;
@@ -205,7 +205,7 @@ const joinNetplay = ({ onGame, ...options }: JoinOptions): { end: () => void; ho
     hold: (next) => {
       if (sameInputs(held, next)) return;
       held = next;
-      send();
+      send?.();
     },
   };
 };

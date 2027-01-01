@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
-import { NetplayGuest } from "../../../src/public/react/netplay-guest.tsx";
+import { NetplayInvite } from "../../../src/public/react/netplay-guest.tsx";
 import { NetplayHostPanel } from "../../../src/public/react/netplay-host-panel.tsx";
 import { hostNetplay, joinNetplay } from "../../../src/public/react/netplay-session.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -24,12 +24,14 @@ const startHost = () => {
   const { end } = hostNetplay({ game: { core: "snes", wii: false }, onInput, onStatus, roomId, stream });
   return { end, onInput, onStatus };
 };
-const openInvite = (touch = false) =>
+const openInvite = (touch = false) => {
+  window.history.replaceState({}, "", `/rom-emulator#netplay=${roomId}`);
   render(
     <RomWeaverSettingsProvider settings={{}}>
-      <NetplayGuest roomId={roomId} touch={touch} />
+      <NetplayInvite active={true} touch={touch} />
     </RomWeaverSettingsProvider>,
   );
+};
 
 beforeEach(() => {
   rooms.network = createFakeNetwork();
@@ -130,8 +132,15 @@ describe("a netplay host", () => {
   const frame = { input: vi.fn(), start: vi.fn((): MediaStream | null => stream), stop: vi.fn() };
   const showToast = vi.fn();
   const frameRef = { current: { contentWindow: { __romWeaverNetplay: frame } } as unknown as HTMLIFrameElement };
-  const Host = ({ playerKey }: { playerKey: string }) => {
-    const { end, hosting, start } = useNetplayHost({ core: "snes", frameRef, playerKey, showToast, wii: false });
+  const Host = ({ isMounted = true, launchKey = "first" }: { isMounted?: boolean; launchKey?: string }) => {
+    const { end, hosting, start } = useNetplayHost({
+      core: "snes",
+      frameRef,
+      isMounted,
+      launchKey,
+      showToast,
+      wii: false,
+    });
     return hosting ? (
       <NetplayHostPanel hosting={hosting} onEnd={end} />
     ) : (
@@ -140,9 +149,9 @@ describe("a netplay host", () => {
       </button>
     );
   };
-  const page = (playerKey = "first") => (
+  const page = (player: Parameters<typeof Host>[0] = {}) => (
     <RomWeaverSettingsProvider settings={{}}>
-      <Host playerKey={playerKey} />
+      <Host {...player} />
     </RomWeaverSettingsProvider>
   );
 
@@ -175,11 +184,14 @@ describe("a netplay host", () => {
     await waitFor(() => expect(rooms.network?.members).toHaveLength(0));
   });
 
-  it("closes the room of a game that restarts", async () => {
+  it.each([
+    ["restarts", { launchKey: "second" }],
+    ["stops", { isMounted: false }],
+  ])("closes the room of a game that %s", async (_name, player) => {
     const view = render(page());
     fireEvent.click(button("Share"));
     await waitFor(() => expect(rooms.network?.members).toHaveLength(1));
-    view.rerender(page("second"));
+    view.rerender(page(player));
     expect(frame.stop).toHaveBeenCalledOnce();
     expect(button("Share")).toBeTruthy();
     await waitFor(() => expect(rooms.network?.members).toHaveLength(0));
