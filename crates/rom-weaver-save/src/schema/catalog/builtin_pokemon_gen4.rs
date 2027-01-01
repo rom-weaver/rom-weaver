@@ -1,7 +1,7 @@
 use super::*;
 use pokemon_tables::{
-    FieldTable, GENDER, KANTO_BADGES, MONEY_MESSAGE, at_most, equals, failure, gender_check,
-    play_time_checks, recovery, save_layout,
+    FieldTable, KANTO_BADGES, MAX_MONEY, MONEY_MESSAGE, at_most, battle_points_check, equals,
+    failure, flat_place, gender_check, play_time_checks, recovery, recovery_outcome, save_layout,
 };
 
 const SAVE_SIZE: usize = 524288;
@@ -9,6 +9,7 @@ const SAVE_SIZE: usize = 524288;
 const COPY_SIZE: usize = 262144;
 /// The last word of each block's footer before its index and checksum.
 const FOOTER_MAGIC: i64 = 537265699;
+const MAX_COINS: i64 = 50000;
 
 /// What one pair of games stores differently from the others.
 struct Tables {
@@ -57,54 +58,27 @@ static HEARTGOLD_SOULSILVER: Tables = Tables {
 
 impl Tables {
     fn fields(&self) -> Vec<FieldDefinition> {
-        let table = FieldTable {
-            place: &|offset| (0, offset as u16),
-        };
+        let table = FieldTable { place: &flat_place };
         let trainer = self.trainer;
-        let mut fields = vec![
-            table.identifier(
-                "trainer.id",
-                "Trainer ID",
-                "Public trainer identifier",
-                (trainer, Storage::U16Le),
-            ),
-            table.identifier(
-                "trainer.secret_id",
-                "Secret ID",
-                "Hidden trainer identifier",
-                (trainer + 2, Storage::U16Le),
-            ),
-            table.choice(
-                "trainer.gender",
-                "Gender",
-                "Player gender",
-                (trainer + 8, Storage::U8),
-                GENDER,
-            ),
+        let mut fields = Vec::from(table.trainer_ids(trainer));
+        fields.extend([
+            table.gender(trainer + 8),
             table.number(
                 "trainer.money",
                 "Money",
                 "Money carried by the player",
-                (trainer + 4, Storage::U32Le),
-                999999,
+                ((trainer + 4, Storage::U32Le), MAX_MONEY),
             ),
             table.play_time_text(trainer + 18, 2),
             table.number(
                 "trainer.coins",
                 "Coins",
                 "Game Corner coins",
-                (trainer + 16, Storage::U16Le),
-                50000,
+                ((trainer + 16, Storage::U16Le), MAX_COINS),
             ),
-        ];
+        ]);
         fields.extend(table.play_time(trainer + 18));
-        fields.push(table.number(
-            "progress.battle_points",
-            "Battle Points",
-            "Battle Frontier points",
-            (self.battle_points, Storage::U16Le),
-            9999,
-        ));
+        fields.push(table.battle_points(self.battle_points));
         fields.extend(table.badges(1, (trainer + 10, 0), &self.badges));
         fields.extend(table.badges(9, (trainer + 15, 0), self.more_badges));
         fields
@@ -115,22 +89,17 @@ impl Tables {
             gender_check(self.trainer + 8),
             at_most(
                 scalar(self.trainer + 4, Storage::U32Le),
-                999999,
+                MAX_MONEY,
                 "save_money",
                 MONEY_MESSAGE,
             ),
             at_most(
                 scalar(self.trainer + 16, Storage::U16Le),
-                50000,
+                MAX_COINS,
                 "save_coins",
                 "the save has coins above the game limit",
             ),
-            at_most(
-                scalar(self.battle_points, Storage::U16Le),
-                9999,
-                "save_battle_points",
-                "the save has battle points above the game limit",
-            ),
+            battle_points_check(self.battle_points),
         ];
         checks.extend(play_time_checks(self.trainer + 20));
         checks
@@ -198,8 +167,7 @@ impl Tables {
                 save_format_name: Some("Nintendo DS save 512 KiB".into()),
                 logical_size: Some(COPY_SIZE),
                 layout: Some(save_layout(
-                    0,
-                    COPY_SIZE,
+                    0..COPY_SIZE,
                     layout::Copies::Fixed {
                         candidates: vec![self.candidate(0), self.candidate(COPY_SIZE)],
                     },
@@ -229,33 +197,28 @@ impl Tables {
 
 /// Edits need both copies of the save.
 fn two_copy_recovery() -> runtime::Recovery {
-    let outcome = |state, issue, warning: &str| runtime::RecoveryOutcome {
-        state,
+    let blocking = |outcome| runtime::RecoveryOutcome {
         disable_editing: true,
-        issue: Some(issue),
-        warning: Some(warning.into()),
-        field_warning: None,
         edit_error: Some(failure(
             "save_integrity_partial",
             "normal edits need two valid Pokémon HeartGold or SoulSilver save copies",
         )),
-        parse_error: None,
-        section_id: false,
+        ..outcome
     };
     runtime::Recovery {
-        incomplete: Some(outcome(
+        incomplete: Some(blocking(recovery_outcome(
             SaveIntegrityState::ValidWithWarnings,
             failure("redundant_slot_empty", "The redundant save copy is empty"),
             "The redundant save copy is empty; the editor preserves it",
-        )),
-        damaged: Some(outcome(
+        ))),
+        damaged: Some(blocking(recovery_outcome(
             SaveIntegrityState::PartiallyRecoverable,
             failure(
                 "redundant_slot_invalid",
                 "One redundant save copy failed integrity checks",
             ),
             "One redundant save copy is invalid; normal editing is disabled",
-        )),
+        ))),
         ..recovery("the main save block checksum is invalid")
     }
 }

@@ -31,8 +31,7 @@ impl FieldTable<'_> {
         id: &str,
         label: &str,
         description: &str,
-        at: (usize, Storage),
-        max: i64,
+        (at, max): ((usize, Storage), i64),
     ) -> FieldDefinition {
         self.field(id, label, description, at).min(0).max(max)
     }
@@ -45,7 +44,7 @@ impl FieldTable<'_> {
         description: &str,
         at: (usize, Storage),
     ) -> FieldDefinition {
-        self.number(id, label, description, at, 65535)
+        self.number(id, label, description, (at, 65535))
             .presentation(self.presentation(at.0).step(None))
     }
 
@@ -55,13 +54,48 @@ impl FieldTable<'_> {
         id: &str,
         label: &str,
         description: &str,
-        at: (usize, Storage),
-        options: &[(&str, i64)],
+        (at, options): ((usize, Storage), &[(&str, i64)]),
     ) -> FieldDefinition {
         let names = options.iter().map(|(name, _)| (*name).into()).collect();
         self.field(id, label, description, at)
             .choices(choices(options))
             .presentation(self.presentation(at.0).choices(names).step(None))
+    }
+
+    /// The public trainer ID at `offset` and the secret one after it.
+    pub fn trainer_ids(&self, offset: usize) -> [FieldDefinition; 2] {
+        [
+            self.identifier(
+                "trainer.id",
+                "Trainer ID",
+                "Public trainer identifier",
+                (offset, Storage::U16Le),
+            ),
+            self.identifier(
+                "trainer.secret_id",
+                "Secret ID",
+                "Hidden trainer identifier",
+                (offset + 2, Storage::U16Le),
+            ),
+        ]
+    }
+
+    pub fn gender(&self, offset: usize) -> FieldDefinition {
+        self.choice(
+            "trainer.gender",
+            "Gender",
+            "Player gender",
+            ((offset, Storage::U8), GENDER),
+        )
+    }
+
+    pub fn battle_points(&self, offset: usize) -> FieldDefinition {
+        self.number(
+            "progress.battle_points",
+            "Battle Points",
+            "Battle Frontier points",
+            ((offset, Storage::U16Le), MAX_BATTLE_POINTS),
+        )
     }
 
     /// A single bit that the editor shows as on or off.
@@ -109,22 +143,19 @@ impl FieldTable<'_> {
                 "trainer.play_time_hours",
                 "Play time hours",
                 "Hours played",
-                (offset, Storage::U16Le),
-                65535,
+                ((offset, Storage::U16Le), 65535),
             ),
             self.number(
                 "trainer.play_time_minutes",
                 "Play time minutes",
                 "Minutes in the current hour",
-                (offset + 2, Storage::U8),
-                59,
+                ((offset + 2, Storage::U8), 59),
             ),
             self.number(
                 "trainer.play_time_seconds",
                 "Play time seconds",
                 "Seconds in the current minute",
-                (offset + 3, Storage::U8),
-                59,
+                ((offset + 3, Storage::U8), 59),
             ),
         ]
     }
@@ -147,6 +178,11 @@ impl FieldTable<'_> {
         };
         names.iter().enumerate().map(badge).collect()
     }
+}
+
+/// The place of a field in a save that has no sections.
+pub(super) fn flat_place(offset: usize) -> (u8, u16) {
+    (0, offset as u16)
 }
 
 /// A play time such as `12:05:09`. Every part after the first has two digits.
@@ -196,7 +232,7 @@ pub(super) const KANTO_BADGES: [&str; 8] = [
     "Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth",
 ];
 
-pub(super) const GENDER: &[(&str, i64)] = &[("male", 0), ("female", 1)];
+const GENDER: &[(&str, i64)] = &[("male", 0), ("female", 1)];
 
 pub(super) fn gender_check(offset: usize) -> rules::Check {
     at_most(
@@ -204,6 +240,15 @@ pub(super) fn gender_check(offset: usize) -> rules::Check {
         1,
         "save_gender",
         "the save has an invalid player gender value",
+    )
+}
+
+pub(super) fn battle_points_check(offset: usize) -> rules::Check {
+    at_most(
+        scalar(offset, Storage::U16Le),
+        MAX_BATTLE_POINTS,
+        "save_battle_points",
+        "the save has battle points above the game limit",
     )
 }
 
@@ -219,6 +264,10 @@ pub(super) fn play_time_checks(offset: usize) -> impl Iterator<Item = rules::Che
     })
 }
 
+/// The money limit of Generations III and IV.
+pub(super) const MAX_MONEY: i64 = 999999;
+/// The Battle Points limit of Generations III and IV.
+const MAX_BATTLE_POINTS: i64 = 9999;
 pub(super) const MONEY_MESSAGE: &str = "the save has a money value above the game limit";
 
 /// A recovery that only says why no copy of the save is valid.
@@ -234,6 +283,24 @@ pub(super) fn recovery(message: &str) -> runtime::Recovery {
     }
 }
 
+/// An outcome that keeps editing enabled. Callers override what differs.
+pub(super) fn recovery_outcome(
+    state: SaveIntegrityState,
+    issue: runtime::Failure,
+    warning: &str,
+) -> runtime::RecoveryOutcome {
+    runtime::RecoveryOutcome {
+        state,
+        disable_editing: false,
+        issue: Some(issue),
+        warning: Some(warning.into()),
+        field_warning: None,
+        edit_error: None,
+        parse_error: None,
+        section_id: false,
+    }
+}
+
 pub(super) fn failure(code: &str, message: &str) -> runtime::Failure {
     runtime::Failure {
         code: code.into(),
@@ -243,8 +310,7 @@ pub(super) fn failure(code: &str, message: &str) -> runtime::Failure {
 
 /// A layout whose one group holds the save.
 pub(super) fn save_layout(
-    logical_offset: usize,
-    logical_length: usize,
+    logical: std::ops::Range<usize>,
     copies: layout::Copies,
     selection: layout::Selection,
     empty: Vec<u8>,
@@ -252,8 +318,8 @@ pub(super) fn save_layout(
     layout::Layout {
         groups: vec![layout::Group {
             id: "save".into(),
-            logical_offset,
-            logical_length,
+            logical_offset: logical.start,
+            logical_length: logical.len(),
             copies,
             selection,
             write: layout::WritePolicy::Selected,

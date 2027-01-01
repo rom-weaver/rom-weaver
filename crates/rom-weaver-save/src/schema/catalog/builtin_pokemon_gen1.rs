@@ -1,6 +1,6 @@
 use super::*;
 use pokemon_tables::{
-    FieldTable, KANTO_BADGES, at_most, check, play_time_format, recovery, save_layout,
+    FieldTable, KANTO_BADGES, at_most, check, flat_place, play_time_format, recovery, save_layout,
 };
 
 const SAVE_SIZE: usize = 32768;
@@ -58,14 +58,14 @@ impl ItemList {
                 .min(1)
                 .presentation(table.presentation(offset).range(1, 255));
             let quantity = table
-                .number(
+                .field(
                     &format!("{id}.quantity"),
                     &format!("{label} Quantity"),
                     description,
                     (offset + 1, Storage::U8),
-                    99,
                 )
-                .min(1);
+                .min(1)
+                .max(99);
             [item, quantity].map(|mut field| {
                 field.array_guards.push(field::ArrayGuard {
                     count: scalar(self.count, Storage::U8),
@@ -126,11 +126,9 @@ fn name_field(table: &FieldTable, id: &str, label: &str, offset: usize) -> Field
 /// A number that reports the range from 0 to `max`.
 fn ranged(
     table: &FieldTable,
-    id: &str,
-    label: &str,
+    (id, label): (&str, &str),
     description: &str,
-    at: (usize, Storage),
-    max: i64,
+    (at, max): ((usize, Storage), i64),
 ) -> FieldDefinition {
     table
         .field(id, label, description, at)
@@ -140,13 +138,13 @@ fn ranged(
 /// A decimal number of `length` bytes with two digits in each.
 fn decimal(
     table: &FieldTable,
-    id: &str,
-    label: &str,
+    (id, label): (&str, &str),
     description: &str,
     (offset, length): (usize, u8),
 ) -> FieldDefinition {
     let max = 100i64.pow(length.into()) - 1;
-    ranged(table, id, label, description, (offset, Storage::BcdBe), max)
+    table
+        .field(id, label, description, (offset, Storage::BcdBe))
         .length(length)
         .max(max)
         .presentation(
@@ -167,23 +165,19 @@ fn trainer(table: &FieldTable) -> Vec<FieldDefinition> {
         name_field(table, "trainer.rival_name", "Rival name", 9718),
         ranged(
             table,
-            "trainer.id",
-            "Trainer ID",
+            ("trainer.id", "Trainer ID"),
             "Public trainer identifier",
-            (9733, Storage::U16Be),
-            65535,
+            ((9733, Storage::U16Be), 65535),
         ),
         decimal(
             table,
-            "trainer.money",
-            "Money",
+            ("trainer.money", "Money"),
             "Money carried by the player",
             (MONEY, 3),
         ),
         decimal(
             table,
-            "trainer.coins",
-            "Coins",
+            ("trainer.coins", "Coins"),
             "Coins carried by the player",
             (COINS, 2),
         ),
@@ -210,11 +204,9 @@ fn trainer(table: &FieldTable) -> Vec<FieldDefinition> {
             ),
         ranged(
             table,
-            "trainer.play_time.hours",
-            "Play time hours",
+            ("trainer.play_time.hours", "Play time hours"),
             "Hours played",
-            (PLAY_TIME, Storage::U8),
-            255,
+            ((PLAY_TIME, Storage::U8), 255),
         )
         .behavior(field::FieldBehavior {
             on_edit: vec![maxed_out],
@@ -222,29 +214,23 @@ fn trainer(table: &FieldTable) -> Vec<FieldDefinition> {
         }),
         ranged(
             table,
-            "trainer.play_time.minutes",
-            "Play time minutes",
+            ("trainer.play_time.minutes", "Play time minutes"),
             "Minutes played",
-            (PLAY_TIME + 2, Storage::U8),
-            59,
+            ((PLAY_TIME + 2, Storage::U8), 59),
         )
         .max(59),
         ranged(
             table,
-            "trainer.play_time.seconds",
-            "Play time seconds",
+            ("trainer.play_time.seconds", "Play time seconds"),
             "Seconds played",
-            (PLAY_TIME + 3, Storage::U8),
-            59,
+            ((PLAY_TIME + 3, Storage::U8), 59),
         )
         .max(59),
         ranged(
             table,
-            "trainer.play_time.frames",
-            "Play time frames",
+            ("trainer.play_time.frames", "Play time frames"),
             "Frames played",
-            (PLAY_TIME + 4, Storage::U8),
-            59,
+            ((PLAY_TIME + 4, Storage::U8), 59),
         )
         .max(59),
     ]
@@ -274,8 +260,7 @@ fn options(table: &FieldTable, is_yellow: bool) -> Vec<FieldDefinition> {
                 "options.text_speed",
                 "Text speed",
                 "Text delay setting",
-                (OPTIONS, Storage::U8),
-                TEXT_SPEEDS,
+                ((OPTIONS, Storage::U8), TEXT_SPEEDS),
             )
             .mask(7)
             .behavior(field::FieldBehavior {
@@ -307,13 +292,15 @@ fn options(table: &FieldTable, is_yellow: bool) -> Vec<FieldDefinition> {
             "options.sound",
             "Sound",
             "Sound output mode",
-            (OPTIONS, Storage::U8),
-            &[
-                ("mono", 0),
-                ("earphone_1", 1),
-                ("earphone_2", 2),
-                ("earphone_3", 3),
-            ],
+            (
+                (OPTIONS, Storage::U8),
+                &[
+                    ("mono", 0),
+                    ("earphone_1", 1),
+                    ("earphone_2", 2),
+                    ("earphone_3", 3),
+                ],
+            ),
         );
         fields.push(sound.mask(48));
     }
@@ -337,38 +324,30 @@ fn yellow_extras(table: &FieldTable) -> [FieldDefinition; 3] {
     [
         ranged(
             table,
-            "yellow.pikachu_friendship",
-            "Pikachu friendship",
+            ("yellow.pikachu_friendship", "Pikachu friendship"),
             "Yellow's starter Pikachu friendship",
-            (PIKACHU_FRIENDSHIP, Storage::U8),
-            255,
+            ((PIKACHU_FRIENDSHIP, Storage::U8), 255),
         ),
         ranged(
             table,
-            "yellow.pikachu_beach_score",
-            "Pikachu Beach score",
+            ("yellow.pikachu_beach_score", "Pikachu Beach score"),
             "Pokémon Yellow Pikachu Beach high score",
-            (10049, Storage::BcdLe),
-            9999,
+            ((10049, Storage::BcdLe), 9999),
         )
         .length(2)
         .max(9999),
         ranged(
             table,
-            "yellow.printer_brightness",
-            "Printer brightness",
+            ("yellow.printer_brightness", "Printer brightness"),
             "Game Boy Printer brightness",
-            (10052, Storage::U8),
-            127,
+            ((10052, Storage::U8), 127),
         )
         .max(127),
     ]
 }
 
 fn fields(is_yellow: bool) -> Vec<FieldDefinition> {
-    let table = FieldTable {
-        place: &|offset| (0, offset as u16),
-    };
+    let table = FieldTable { place: &flat_place };
     let mut fields = trainer(&table);
     fields.extend(options(&table, is_yellow));
     fields.extend(table.badges(1, (9730, 0), &KANTO_BADGES));
@@ -377,13 +356,11 @@ fn fields(is_yellow: bool) -> Vec<FieldDefinition> {
     for list in &ITEM_LISTS {
         fields.extend(list.fields(&table));
     }
-    let current_box = ranged(
-        &table,
+    let current_box = table.field(
         "storage.current_box",
         "Current PC box",
         "Current PC box number. Changing boxes requires moving their Pokémon data.",
         (CURRENT_BOX, Storage::U8),
-        11,
     );
     fields.push(
         current_box.max(11).editable(false).mask(127).presentation(
@@ -467,8 +444,7 @@ fn save_data_layout() -> layout::Layout {
         ..Default::default()
     };
     save_layout(
-        DATA,
-        length,
+        DATA..DATA + length,
         layout::Copies::Fixed {
             candidates: vec![candidate],
         },

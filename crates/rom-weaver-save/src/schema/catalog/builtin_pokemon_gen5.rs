@@ -1,12 +1,13 @@
 use super::*;
 use pokemon_tables::{
-    FieldTable, GENDER, MONEY_MESSAGE, at_most, equals, gender_check, play_time_checks, recovery,
+    FieldTable, MONEY_MESSAGE, at_most, equals, gender_check, play_time_checks, recovery,
     save_layout,
 };
 
 const SAVE_SIZE: usize = 524288;
 const INVENTORY: usize = 99328;
 const TRAINER: usize = 103424;
+const MAX_MONEY: i64 = 9999999;
 const BADGES: [&str; 8] = [
     "Trio", "Basic", "Insect", "Bolt", "Quake", "Jet", "Freeze", "Legend",
 ];
@@ -19,7 +20,7 @@ struct Tables {
     money: usize,
     battle_points: usize,
     /// Start and length of each checksummed block after the 25 that every game has.
-    blocks: &'static [(usize, usize)],
+    extra_blocks: &'static [(usize, usize)],
 }
 
 static BLACK_WHITE: Tables = Tables {
@@ -28,7 +29,7 @@ static BLACK_WHITE: Tables = Tables {
     highest_item: 632,
     money: 135680,
     battle_points: 138496,
-    blocks: &[
+    extra_blocks: &[
         (99328, 2496),
         (101888, 1332),
         (103424, 104),
@@ -83,7 +84,7 @@ static BLACK_2_WHITE_2: Tables = Tables {
     highest_item: 638,
     money: 135424,
     battle_points: 137984,
-    blocks: &[
+    extra_blocks: &[
         (99328, 2540),
         (101888, 1332),
         (103424, 176),
@@ -141,7 +142,7 @@ impl Tables {
         let boxes = (0..24).map(|index| (1024 + index * 4096, 4080));
         let mut blocks = vec![(0, 992)];
         blocks.extend(boxes);
-        blocks.extend(self.blocks);
+        blocks.extend(self.extra_blocks);
         blocks
     }
 
@@ -176,16 +177,16 @@ impl Tables {
             },
         };
         let mut fields = self.trainer(&table);
-        let mut pocket = |name: &str, offset: usize, slots: usize, max: i64| {
+        let mut add_pocket = |name: &str, offset: usize, slots: usize, max: i64| {
             for slot in 0..slots {
-                fields.extend(self.inventory_slot(&table, name, slot, offset + slot * 4, max));
+                fields.extend(self.inventory_slot(&table, (name, slot), offset + slot * 4, max));
             }
         };
-        pocket("items", INVENTORY, 261, 999);
-        pocket("key_items", INVENTORY + 1240, self.key_item_slots, 1);
-        pocket("tm_hm", INVENTORY + 1572, 105, 1);
-        pocket("medicine", INVENTORY + 2008, 47, 999);
-        pocket("berries", INVENTORY + 2200, 64, 999);
+        add_pocket("items", INVENTORY, 261, 999);
+        add_pocket("key_items", INVENTORY + 1240, self.key_item_slots, 1);
+        add_pocket("tm_hm", INVENTORY + 1572, 105, 1);
+        add_pocket("medicine", INVENTORY + 2008, 47, 999);
+        add_pocket("berries", INVENTORY + 2200, 64, 999);
         fields.extend(table.badges(1, (self.money + 4, 0), &BADGES));
         fields
     }
@@ -212,57 +213,44 @@ impl Tables {
                 "trainer.id",
                 "Trainer ID",
                 "Public trainer identifier",
-                (TRAINER + 20, Storage::U16Le),
-                65535,
+                ((TRAINER + 20, Storage::U16Le), 65535),
             ),
             table.number(
                 "trainer.secret_id",
                 "Secret ID",
                 "Secret trainer identifier",
-                (TRAINER + 22, Storage::U16Le),
-                65535,
+                ((TRAINER + 22, Storage::U16Le), 65535),
             ),
             table.number(
                 "trainer.money",
                 "Money",
                 "Current money",
-                (self.money, Storage::U32Le),
-                9999999,
+                ((self.money, Storage::U32Le), MAX_MONEY),
             ),
-            table.choice(
-                "trainer.gender",
-                "Gender",
-                "Player gender",
-                (TRAINER + 33, Storage::U8),
-                GENDER,
-            ),
+            table.gender(TRAINER + 33),
             table.number(
                 "trainer.play_time_hours",
                 "Play Time Hours",
                 "Recorded play-time hours",
-                (TRAINER + 36, Storage::U16Le),
-                65535,
+                ((TRAINER + 36, Storage::U16Le), 65535),
             ),
             table.number(
                 "trainer.play_time_minutes",
                 "Play Time Minutes",
                 "Recorded play-time minutes",
-                (TRAINER + 38, Storage::U8),
-                59,
+                ((TRAINER + 38, Storage::U8), 59),
             ),
             table.number(
                 "trainer.play_time_seconds",
                 "Play Time Seconds",
                 "Recorded play-time seconds",
-                (TRAINER + 39, Storage::U8),
-                59,
+                ((TRAINER + 39, Storage::U8), 59),
             ),
             table.number(
                 "progress.battle_points",
                 "Battle Points",
                 "Battle Subway points",
-                (self.battle_points, Storage::U16Le),
-                65535,
+                ((self.battle_points, Storage::U16Le), 65535),
             ),
         ]
     }
@@ -271,8 +259,7 @@ impl Tables {
     fn inventory_slot(
         &self,
         table: &FieldTable,
-        pocket: &str,
-        slot: usize,
+        (pocket, slot): (&str, usize),
         offset: usize,
         max: i64,
     ) -> [FieldDefinition; 2] {
@@ -283,15 +270,13 @@ impl Tables {
                 &format!("{id}.item_id"),
                 &format!("{label} item"),
                 "Inventory item identifier; zero marks an empty slot",
-                (offset, Storage::U16Le),
-                self.highest_item,
+                ((offset, Storage::U16Le), self.highest_item),
             ),
             table.number(
                 &format!("{id}.quantity"),
                 &format!("{label} quantity"),
                 "Inventory item quantity",
-                (offset + 2, Storage::U16Le),
-                max,
+                ((offset + 2, Storage::U16Le), max),
             ),
         ]
     }
@@ -308,7 +293,7 @@ impl Tables {
         checks.extend(play_time_checks(TRAINER + 38));
         checks.push(at_most(
             scalar(self.money, Storage::U32Le),
-            9999999,
+            MAX_MONEY,
             "save_money",
             MONEY_MESSAGE,
         ));
@@ -335,8 +320,7 @@ impl Tables {
                 save_format_name: Some("Nintendo DS save 512 KiB".into()),
                 logical_size: Some(SAVE_SIZE),
                 layout: Some(save_layout(
-                    0,
-                    SAVE_SIZE,
+                    0..SAVE_SIZE,
                     layout::Copies::Fixed {
                         candidates: vec![candidate],
                     },
