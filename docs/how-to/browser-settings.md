@@ -58,7 +58,7 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 | RVZ *(Advanced)* | **Block size** |
 | File names *(Advanced)* | **Replacement character** and **Keep original file names** |
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
-| Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** (system-specific settings) |
+| Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Auto save**, **Controls & on-screen pad**, and **Core options** (system-specific settings) |
 | Your server | Connect a personal file server (WebDAV, web folder listing, or public S3 bucket) to browse and play ROMs from it |
 
 A few choices sit beside what they control instead:

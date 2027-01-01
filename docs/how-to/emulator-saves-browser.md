@@ -35,7 +35,7 @@ In **Save states**:
 
 - Select a slot's name to replace, download, or delete it. For an empty slot, **Save here next** makes the next **Save** write there.
 - Pick the picture size from the list above the slots.
-- **Where you stopped** holds the place that the last **Stop** kept. **Where you left off** holds one that was [kept automatically](#go-back-to-a-game-you-left).
+- **Auto save** holds the place from your last **Stop**, or from when you [left the game without it](#go-back-to-a-game-you-left).
 - **Load a state file** loads a downloaded state.
 - To get a file from **Save** instead, set **When you save a state** to **Download**.
 
@@ -61,26 +61,36 @@ While the game is stopped, **Load** and **Menu** still open. Picking a state or 
 
 ## Go back to a game you left
 
-ROM Weaver keeps your place when you leave a running game without **Stop**. To go back to it:
+ROM Weaver auto saves your place when you select **Stop**, and when you leave a running game without it. To go back to it:
 
-1. Load the same ROM in the Emulator. **Where you left off** shows when the place was kept.
+1. Load the same ROM in the Emulator. **Auto save** shows how old it is.
 2. Select **Resume**. Or select **Start from the beginning** to start the game from its in-game save.
 
-ROM Weaver keeps your place when you hide or close the tab, open another page, or choose another ROM. It also does so about once a minute while you play, and soon after you save inside the game. If the browser closes the page without warning, you can thus lose about a minute. A large save state, such as a Nintendo 64 one, is kept less often. A game that ran for less than about ten seconds keeps no place.
+ROM Weaver auto saves when you hide or close the tab, open another page, or choose another ROM. It also does so every minute while you play, and soon after you save inside the game. If the browser closes the page without warning, you thus lose about a minute at most. A large save state, such as a Nintendo 64 one, is auto saved less often. A game that ran for less than about ten seconds gets no auto save.
 
-Some systems have limits:
+Each game has one auto save, apart from its nine slots. Some systems have limits:
 
-- **PSP, Nintendo 3DS, GameCube, and Wii:** the place is kept only as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
-- **GameCube and Wii:** the place takes a few seconds to store after you hide the tab. Before you close the tab, select **Stop**.
+- **PSP, Nintendo 3DS, GameCube, and Wii:** there are no auto saves while you play. You get one as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
+- **GameCube and Wii:** the auto save takes a few seconds after you hide the tab. Before you close the tab, select **Stop**.
 - **PlayStation 2:** there are no save states, so save inside the game.
 
-If you start from the beginning, the place you did not use stays. Find it in **Save states** as **Before you started over**. It stays until you start over again from a newer place.
+If you start from the beginning, the auto save that you did not use stays. Find it in **Save states** as **Earlier auto save**. It stays until you start over again from a newer one.
 
-If the in-game save is newer than the place, the Emulator says so. Start from the beginning to use that save. If you select **Resume**, what you save next goes to a [conflicting copy](#fix-a-conflicting-or-unreadable-save), so the newer save stays.
+If the in-game save is newer than the auto save, the Emulator says so. Start from the beginning to use that save. If you select **Resume**, what you save next goes to a [conflicting copy](#fix-a-conflicting-or-unreadable-save), so the newer save stays.
 
-An update of ROM Weaver can change the emulator. A place from before may then not open, and the Emulator warns you. The in-game save still works.
+An update of ROM Weaver can change the emulator. An auto save from before may then not open, and the Emulator warns you. The in-game save still works.
 
-To turn this off, open **Menu**, then **Save states**, and turn off **Keep my place automatically**. **Stop** still keeps your place. Places are not kept while [save storage is off](#disable-save-storage), and a backup or sync does not include them.
+### Choose when it auto saves
+
+Open **Settings**, then **Emulator**, and find **Auto save** under **All games**. In the player, the same choices are in **Menu**, then **Save states**.
+
+- **Auto save as you play:** turn this off to auto save only on **Stop**.
+- **Auto save every:** 1, 2, 5, 10, 15, or 30 minutes while you play. The first one comes after about ten seconds.
+- **Auto save on Stop:** **Yes**, **No**, or **Ask**. With **Ask**, the game waits while you choose.
+
+After a **Stop** without an auto save, **Resume** goes back to the last auto save, if the game has one. **Stop** stores the in-game save whatever you choose.
+
+Nothing is auto saved as you play while [save storage is off](#disable-save-storage). A backup or sync does not include auto saves.
 
 ## Start a hack with the original game's save
 
@@ -144,7 +154,7 @@ Restore the save in a browser that has the same ROM:
 
 **Saves & storage** also accepts the older uncompressed JSON export.
 
-A game that holds only a kept place shows as **Where you stopped**. It has no backup.
+A game that holds only an auto save shows as **Auto save**. It has no backup.
 
 You can also drop an exported ZIP or JSON file on any page. **Saves & storage** opens with the file ready to import; select **Import** to restore it. If the drop also holds ROMs, those are opened first.
 

@@ -166,18 +166,18 @@ A narrow player shows fewer buttons. The other actions are in **Menu**.
 
 Select **Choose another ROM** to replace the current game.
 
-Select **Stop** in the player bar to stop the game. ROM Weaver stores your place and the in-game save, and keeps the ROM:
+Select **Stop** in the player bar to stop the game. ROM Weaver auto saves your place, stores the in-game save, and keeps the ROM:
 
 - Select **Resume** to return to the same place.
 - Select **Start from the beginning** to start the game again.
 
 After you reload or close the page, add the same ROM to get **Resume** back. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
 
-You also get **Resume** back when you leave a game without **Stop**. See [Go back to a game you left](emulator-saves-browser.md#go-back-to-a-game-you-left).
+You also get **Resume** back when you leave a game without **Stop**. See [Go back to a game you left](emulator-saves-browser.md#go-back-to-a-game-you-left), or [choose when it auto saves](emulator-saves-browser.md#choose-when-it-auto-saves).
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
-A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, and your place too if [it keeps places for that system](emulator-saves-browser.md#go-back-to-a-game-you-left). Otherwise, progress since the last in-game save is lost. Load the game again to continue.
+A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, and your place too if [it auto saves for that system](emulator-saves-browser.md#go-back-to-a-game-you-left). Otherwise, progress since the last in-game save is lost. Load the game again to continue.
 
 ## Console notes
 

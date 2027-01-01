@@ -97,20 +97,20 @@ How each system stores in-game saves and states in the browser:
 
 | System group | In-game saves | Save states | Speed controls (FF, slow, rewind) |
 | --- | --- | --- | --- |
-| Cartridge systems (NES, FDS, SNES, GB, GBC, GBA, VB, N64, DS, Master System, Game Gear, Mega Drive, 32X, PC Engine, NGP, WonderSwan) | Per-ROM SRAM with recent-saves list; drop external saves to import | 9 browser slots + kept place | Supported |
-| PlayStation (PS1), Sega Saturn | Per-disc memory card / RAM with recent-saves list; drop external saves to import | 9 browser slots + kept place (Saturn states do not restore the 4 MB RAM cartridge) | Supported |
-| GameCube | Per-region `.gci` card folder (no recent-saves list); drop `.gci`, `.gcs`, `.sav`, `.gcp`, or Dolphin `MemoryCardA*.raw` / `MemoryCardB*.raw` | 9 browser slots + compressed kept place | Supported |
+| Cartridge systems (NES, FDS, SNES, GB, GBC, GBA, VB, N64, DS, Master System, Game Gear, Mega Drive, 32X, PC Engine, NGP, WonderSwan) | Per-ROM SRAM with recent-saves list; drop external saves to import | 9 browser slots + auto save | Supported |
+| PlayStation (PS1), Sega Saturn | Per-disc memory card / RAM with recent-saves list; drop external saves to import | 9 browser slots + auto save (Saturn states do not restore the 4 MB RAM cartridge) | Supported |
+| GameCube | Per-region `.gci` card folder (no recent-saves list); drop `.gci`, `.gcs`, `.sav`, `.gcp`, or Dolphin `MemoryCardA*.raw` / `MemoryCardB*.raw` | 9 browser slots + compressed auto save | Supported |
 | PlayStation 2 (PS2) | One shared 8 MiB memory card for all games (no recent-saves list); drop `.ps2`, `.psu`, `.max`, `.cbs` | Not supported | Not supported |
-| PlayStation Portable (PSP) | One shared memory stick folder (no recent-saves list); single save files cannot be dropped | 9 browser slots + kept place | Supported |
-| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + kept place | Supported |
-| Nintendo Wii | Console storage folders; saves cannot be loaded or imported | 9 browser slots + compressed kept place | Supported |
-| Atari 2600, Atari 7800, Atari Lynx | No in-game save files | 9 browser slots + kept place | Supported |
+| PlayStation Portable (PSP) | One shared memory stick folder (no recent-saves list); single save files cannot be dropped | 9 browser slots + auto save | Supported |
+| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + auto save | Supported |
+| Nintendo Wii | Console storage folders; saves cannot be loaded or imported | 9 browser slots + compressed auto save | Supported |
+| Atari 2600, Atari 7800, Atari Lynx | No in-game save files | 9 browser slots + auto save | Supported |
 
-The kept place is the state that **Resume** returns to. **Stop** stores it, and so does [leaving a running game](../how-to/emulator-saves-browser.md#go-back-to-a-game-you-left):
+The auto save is the state that **Resume** returns to. **Stop** makes one, and so does [leaving a running game](../how-to/emulator-saves-browser.md#go-back-to-a-game-you-left). You can [change when](../how-to/emulator-saves-browser.md#choose-when-it-auto-saves):
 
 | System | While you play | When you leave on a computer | When you leave on a phone or tablet |
 | --- | --- | --- | --- |
-| Cartridge systems, Atari, PlayStation, Saturn | About once a minute, less often for states over 8 MiB | Yes | Yes |
+| Cartridge systems, Atari, PlayStation, Saturn | Every minute, or the interval you choose. Less often for states over 8 MiB | Yes | Yes |
 | PSP, Nintendo 3DS | No | Yes | No |
 | GameCube, Wii | No | If the tab stays open for the few seconds that compression takes | No |
 | PlayStation 2 | No | No | No |

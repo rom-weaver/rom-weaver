@@ -68,7 +68,7 @@ Un mensaje con **Deshacer** permanece hasta que lo cierras, haces otra cosa que 
 
 Nota: ROM Weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
 
-En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
+En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Autoguardado** contiene el punto en el que detuviste o dejaste el juego por última vez. En **Ajustes** → **Emulador** eliges cada cuánto se autoguarda y si también al detener. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
 
 La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** lista las partidas recientes y marca la que está en uso. Selecciona una anterior para reiniciar el juego desde ella. **Partidas a conservar** decide cuántas guarda la lista: 3, 5, 10 o 20. También puedes exportar o importar un archivo de partida allí. PlayStation 2, PSP, GameCube, Wii y Nintendo 3DS no tienen lista: guardan en una tarjeta compartida o en carpetas.
 

@@ -36,7 +36,7 @@ Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage int�
 1. Ouvrez l'[Émulateur ROM](https://rom-weaver.com/rom-emulator).
 2. Déposez une ROM sur **Load a game**, ou sélectionnez cette zone pour choisir un fichier. Une archive ZIP ou 7z fonctionne aussi ; si elle contient plusieurs jeux, choisissez-en un. Une feuille `.cue` et ses fichiers de pistes `.bin` comptent comme un seul choix.
 3. Si le lecteur affiche **Play**, sélectionnez-le. Sur les appareils tactiles, un appui peut être nécessaire avant la lecture.
-4. Utilisez la barre de contrôle à côté du jeu pour sauvegarder, charger ou ouvrir **Menu**. **Menu** met le jeu en pause. Sélectionnez **Resume**, ou **Menu** à nouveau, pour revenir.
+4. Utilisez la barre de contrôle à côté du jeu pour sauvegarder, charger ou ouvrir **Menu**. **Menu** met le jeu en pause. Sélectionnez **Reprendre**, ou **Menu** à nouveau, pour revenir.
 
 **Menu** contient les sections **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats** et **Core options**. **Find a setting** parcourt toutes ces sections.
 
@@ -68,7 +68,7 @@ Un message avec **Undo** reste affiché jusqu'à ce que vous le fermiez, fassiez
 
 Remarque : ROM Weaver 0.30.0 a mis à jour ses moteurs d'émulation (cœurs) ; les états de sauvegarde d'une version antérieure peuvent donc ne pas se charger, mais les sauvegardes en jeu ne sont pas affectées.
 
-Dans **Save states**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Save here next** définit où écrira la prochaine sauvegarde. L'entrée **Where you stopped** conserve la position du dernier **Stop**. **Load a state file** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
+Dans **Save states**, sélectionnez le nom d'un emplacement pour le remplacer, le télécharger ou le supprimer. **Save here next** définit où écrira la prochaine sauvegarde. L'entrée **Sauvegarde auto** conserve la position où vous avez arrêté ou quitté le jeu en dernier. Dans **Paramètres** → **Émulateur**, choisissez sa fréquence et si **Stop** en fait une aussi. **Load a state file** charge un état téléchargé. Les raccourcis de l'émulateur utilisent les mêmes emplacements.
 
 La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **In-game save**, vous voyez les sauvegardes récentes et pouvez en choisir une plus ancienne pour redémarrer depuis celle-ci. **Saves to keep** définit combien d'entrées la liste garde : 3, 5, 10 ou 20. Vous pouvez aussi y exporter ou importer un fichier de sauvegarde. PlayStation 2, PSP, GameCube, Wii et Nintendo 3DS enregistrent sur une carte commune ou dans des dossiers et n'ont pas cette liste.
 
@@ -96,7 +96,7 @@ La sauvegarde importée ne remplace la sauvegarde en jeu que si elle en contient
 
 Sélectionnez **Full** dans la barre du lecteur pour passer en plein écran, et **Exit** pour en sortir. Avec une souris, la barre flotte au-dessus de l'image et se masque après 3 secondes sans mouvement. Sur iPhone et iPad, le bouton utilise un lecteur sur tout l'écran visible ; Safari ne propose pas le plein écran pour ce type de contenu. Un lecteur étroit affiche moins de boutons ; les autres actions sont dans **Menu**.
 
-Sélectionnez **Choisir une autre ROM** pour remplacer le jeu actuel. Sélectionnez **Stop** dans la barre du lecteur pour arrêter le jeu. ROM Weaver conserve votre position et la sauvegarde du jeu, et garde la ROM : **Resume** vous ramène au même endroit, **Start from the beginning** relance le jeu. Après avoir rechargé ou fermé la page, ajoutez à nouveau la même ROM pour retrouver **Resume**. **Resume** apparaît aussi si vous quittez un jeu en cours sans **Stop**, par exemple en fermant l'onglet.
+Sélectionnez **Choisir une autre ROM** pour remplacer le jeu actuel. Sélectionnez **Stop** dans la barre du lecteur pour arrêter le jeu. ROM Weaver conserve votre position et la sauvegarde du jeu, et garde la ROM : **Reprendre** vous ramène au même endroit, **Start from the beginning** relance le jeu. Après avoir rechargé ou fermé la page, ajoutez à nouveau la même ROM pour retrouver **Reprendre**. **Reprendre** apparaît aussi si vous quittez un jeu en cours sans **Stop**, par exemple en fermant l'onglet.
 
 Un jeu en pause de plus de 128 Mio, comme une image de disque, se ferme lorsqu'une autre action commence, par exemple Appliquer ou Compresser. Il se ferme aussi lorsque vous ajoutez plus de 1 Gio de fichiers d'un coup sur une autre page. Une bannière sur les autres pages prévient tant qu'un tel jeu est en pause. La sauvegarde du jeu est conservée, et sur la plupart des systèmes votre position aussi. Sinon, la progression depuis la dernière sauvegarde du jeu est perdue ; rechargez le jeu pour continuer.
 

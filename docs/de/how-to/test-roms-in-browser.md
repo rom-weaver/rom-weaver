@@ -68,7 +68,7 @@ Eine Meldung mit **Rückgängig** bleibt, bis du sie schließt, etwas anderes tu
 
 Hinweis: ROM Weaver 0.30.0 hat seine Emulator-Engines (Cores) aktualisiert; Speicherstände einer älteren Version laden daher möglicherweise nicht, im Spiel selbst gespeicherte Spielstände sind jedoch nicht betroffen.
 
-Unter **Speicherstände** kannst du den Namen eines Slots wählen, um ihn zu ersetzen, herunterzuladen oder zu löschen. **Als Nächstes hier** legt fest, wohin der nächste Speichervorgang schreibt. Der Eintrag **Wo du gestoppt hast** hält die Stelle, die zuletzt mit **Stopp** gesichert wurde. Mit **Speicherstand-Datei laden** lädst du einen heruntergeladenen Stand. Die Hotkeys des Emulators nutzen dieselben Slots.
+Unter **Speicherstände** kannst du den Namen eines Slots wählen, um ihn zu ersetzen, herunterzuladen oder zu löschen. **Als Nächstes hier** legt fest, wohin der nächste Speichervorgang schreibt. Der Eintrag **Automatische Speicherung** hält die Stelle, an der du zuletzt gestoppt oder das Spiel verlassen hast. Unter **Einstellungen** → **Emulator** legst du fest, wie oft und ob beim Stoppen automatisch gespeichert wird. Mit **Speicherstand-Datei laden** lädst du einen heruntergeladenen Stand. Die Hotkeys des Emulators nutzen dieselben Slots.
 
 Der Spielstand des Spiels (SRAM) wird beim Spielen gespeichert. Unter **Spielstand** siehst du die letzten Spielstände und kannst einen älteren wählen, um von dort neu zu starten. **Aufbewahrte Spielstände** legt fest, wie viele Einträge die Liste behält (3, 5, 10 oder 20). Dort kannst du auch eine Spielstanddatei exportieren oder importieren. PlayStation 2, PSP, GameCube, Wii und Nintendo 3DS speichern auf eine gemeinsame Speicherkarte oder in Ordner und haben keine solche Liste.
 
