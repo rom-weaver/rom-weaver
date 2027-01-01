@@ -13,6 +13,7 @@ import {
   type EmulatorControlsMap,
 } from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
+import { createCoreLogScript } from "./emulator-core-log.ts";
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
@@ -1647,6 +1648,7 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
   const saveId = options.saveId || gameName;
   return `
+    <script>${createCoreLogScript({ core, headless: options.headless })}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
