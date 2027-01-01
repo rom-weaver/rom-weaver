@@ -234,8 +234,18 @@ impl Tables {
         let id = format!("inventory.{}_{number}", pocket.name);
         let label = format!("{} slot {number}", pocket.name.replace('_', " "));
         let offset = pocket.offset + slot * 4;
-        let item = table.number(&format!("{id}.item_id"), &format!("{label} item ID"), "Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.", ((offset, Storage::U16Le), self.highest_item));
-        let quantity = table.number(&format!("{id}.quantity"), &format!("{label} quantity"), "Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.", ((offset + 2, Storage::U16Le), pocket.max_quantity));
+        let item = table.number(
+            &format!("{id}.item_id"),
+            &format!("{label} item ID"),
+            "Game item ID. Use an item for this pocket. Set both ID and quantity to zero to clear a slot.",
+            ((offset, Storage::U16Le), self.highest_item),
+        );
+        let quantity = table.number(
+            &format!("{id}.quantity"),
+            &format!("{label} quantity"),
+            "Set a positive quantity with an item ID to fill a slot; empty slots have quantity zero.",
+            ((offset + 2, Storage::U16Le), pocket.max_quantity),
+        );
         let quantity = match security_key {
             Some(key_offset) => {
                 let key = scalar(key_offset, Storage::U16Le);
