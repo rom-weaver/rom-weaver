@@ -17,10 +17,11 @@ use crate::{
 };
 
 /// Lower limits, so that saves and profiles cannot drop out of the test unseen. Raise them when
-/// support grows; lower one only when the collection's pinned commit changes.
+/// support grows. Lower one only when the collection's pinned commit changes, or when a fix stops
+/// a save from opening as the wrong game.
 const MIN_RECOGNIZED_SAVES: usize = 530;
-const MIN_OPENED_PROFILES: usize = 2_186;
-const MIN_EDITS: usize = 10_328;
+const MIN_OPENED_PROFILES: usize = 2_184;
+const MIN_EDITS: usize = 10_318;
 
 /// Fields edited in each opened profile, spread from its first field to its last.
 const EDITS_PER_PROFILE: usize = 6;
@@ -98,15 +99,6 @@ const PROFILE_NAMES: &[(&str, &[&str])] = &[
         &["super-mario-rpg"],
     ),
     ("yoshi-s-story", &["yoshis-story"]),
-];
-
-/// Single-game saves that detection takes for another game.
-const MISTAKEN_FOR_ANOTHER_GAME: &[(&str, &str)] = &[
-    (
-        "final-fantasy-vi/super-nintendo/japan.sav",
-        "final-fantasy-v",
-    ),
-    ("final-fantasy-vi/super-nintendo/usa.sav", "final-fantasy-v"),
 ];
 
 /// Cards that hold several games on purpose, so detection names more than the directory's game.
@@ -289,16 +281,8 @@ impl Save<'_> {
         failures: &mut Vec<String>,
     ) {
         let found: BTreeSet<&str> = others.map(|identity| identity.id.as_str()).collect();
-        let known: BTreeSet<&str> = MISTAKEN_FOR_ANOTHER_GAME
-            .iter()
-            .filter(|(path, _)| *path == self.path)
-            .map(|(_, game)| *game)
-            .collect();
-        if found != known {
-            failures.push(format!(
-                "{}: detected as another game {found:?}, known {known:?}",
-                self.path
-            ));
+        if !found.is_empty() {
+            failures.push(format!("{}: detected as another game {found:?}", self.path));
         }
     }
 
