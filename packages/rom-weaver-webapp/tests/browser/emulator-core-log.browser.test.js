@@ -77,6 +77,21 @@ test.each([
   START_TIMEOUT_MS + 30_000,
 );
 
+// Only the cores that rom-weaver builds have more to say here. They leave these lines out below the trace level.
+test.each([
+  ["dolphin", "gxtest-trace.dol", gameCubeDol, /^trace .* D\[COMMON\]: CreateFullPath: /],
+  ["3ds", "loop-trace.3dsx", build3dsxTestProgram, /^trace .*Common\.Filesystem <Trace> .*CreateFullPath/],
+  [PS2_CORE, "teapot-trace.chd", teapot, /^debug IOP resetting main memory/],
+])(
+  "the trace level makes the %s core say more",
+  async (core, fileName, build, expected) => {
+    configureLogger({ level: "trace" });
+    const readLines = await openGame(core, fileName, build);
+    await expect.poll(readLines, { timeout: START_TIMEOUT_MS }).toContainEqual(expect.stringMatching(expected));
+  },
+  START_TIMEOUT_MS + 30_000,
+);
+
 test.each([
   // Without an early end, these two crash the whole page.
   ["nes", "broken.nes", /Not an iNES file[\s\S]*Failed to load content/],

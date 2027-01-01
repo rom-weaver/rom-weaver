@@ -20,6 +20,8 @@ const installCoreLogHost = () => {
 const LIVE_BURST_LINES = 800;
 const DEBUG_LINES_PER_SECOND = 5;
 const TRACE_LINES_PER_SECOND = 20;
+/** Trace lines leave this much of the burst to the lines that matter more. */
+const KEPT_FROM_TRACE_LINES = 200;
 const MAX_LINE_CHARS = 1000;
 /** Lines remembered to count repeats. */
 const MAX_COUNTED_LINES = 500;
@@ -29,6 +31,15 @@ const KEPT_FIRST_PROBLEMS = 10;
 
 /** Script for a repeated line: its text for the 1st, 10th, 100th time and so on, and nothing for the others. */
 const COUNTED_LINE = `(line, count) => (/^10*$/.test(count) ? line + (count > 1 ? " (" + count + " times)" : "") : "")`;
+
+/**
+ * The core option for how much a core prints, and its values.
+ * Cores that rom-weaver builds itself have one. PlayStation 2 gets its level from the page.
+ */
+const CORE_LOG_OPTIONS: Record<string, { name: string; trace: string; debug: string; quiet: string }> = {
+  "3ds": { debug: "Info", name: "citra_log_level", quiet: "Info", trace: "Trace" },
+  dolphin: { debug: "4", name: "dolphin_log_level", quiet: "3", trace: "5" },
+};
 
 /**
  * Lines that come with every game that runs well, many of them as warnings or errors. They would hide the cause of a
@@ -50,6 +61,8 @@ const EXPECTED_LINES = [
   "Requesting OpenGL.* context, but RetroArch is compiled",
   "SET_HW_RENDER - Dynamic request HW context failed",
   "failed to set hw renderer",
+  // The name of each file that a game reads from the disc.
+  "\\[FileMon\\]: ",
   "[Mm]icrophone interface",
   "VFS V4|GET_VFS_INTERFACE",
   "Missing OGL Extensions",
@@ -94,8 +107,8 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
         // The color of a line is the only sign of its level that TabStationToo gives.
         const colorLevels = { "\\x1b[31m": "error", "\\x1b[35m\\x1b[1m": "warn", "\\x1b[37m\\x1b[1m": "trace" };
         // Threads print at once, so a line can carry another line's tag or lack its own. These names stand in the text.
-        const ownLevel = /<(Critical|Debug|Error|Info|Warning)> |:\\d+ ([EINW])\\[\\w+\\]: /;
-        const ownLevels = { Critical: "error", Debug: "trace", E: "error", Error: "error", I: "debug", Info: "debug", N: "debug", W: "warn", Warning: "warn" };
+        const ownLevel = /<(Critical|Debug|Error|Info|Trace|Warning)> |:\\d+ ([DEINW])\\[[^\\]]+\\]: /;
+        const ownLevels = { Critical: "error", D: "trace", Debug: "trace", E: "error", Error: "error", I: "debug", Info: "debug", N: "debug", Trace: "trace", W: "warn", Warning: "warn" };
         const tagLevels = { DEBUG: "trace", ERROR: "error", INFO: "debug", WARN: "warn" };
         const readLevel = (text) => {
           const own = ownLevel.exec(text);
@@ -145,7 +158,7 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
           const level = readLevel(text);
           if (level === "trace" && !trace) return;
           // The line that says why the game failed is often the last one, so no limit applies to it.
-          if (!hasCredit() && !failed) {
+          if (!failed && (!hasCredit() || (level === "trace" && credit < ${KEPT_FROM_TRACE_LINES}))) {
             leftOut += 1;
             return;
           }
@@ -196,7 +209,9 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
         document.addEventListener("webglcontextlost", () => console.warn("The browser took away the game's picture (WebGL context lost)."), true);
 ${
   core === PS2_CORE
-    ? `        // This core prints straight to the console, all levels at once.
+    ? `        // The disc script passes this to the core, which prints warnings and errors as information.
+        window.__romWeaverPs2LogLevel = { trace: "debug", debug: "dev" }[logLevel] || "info";
+        // This core prints straight to the console, all levels at once.
         const log = console.log;
         console.log = function (...args) {
           log.apply(console, args);
@@ -205,6 +220,17 @@ ${
     : `        // 0 is debug, 1 is info and 2 is warnings. RetroArch prints a core's messages to the player as info.
         // The 3DS player reads why a game did not start from the core's info lines.
         const levels = { frontend_log_level: trace ? 0 : 1, libretro_log_level: trace ? 0 : live ? 1 : ${core === "3ds" ? 1 : 2} };
+        const option = ${JSON.stringify(CORE_LOG_OPTIONS[core] ?? null)};
+        // RetroArch asks for this file just before the core reads its options. Of two lines with one name, the first counts.
+        const writeOption = (FS, callbacks) => {
+          const setUp = option && callbacks && callbacks.setupCoreSettingFile;
+          if (typeof setUp !== "function") return;
+          callbacks.setupCoreSettingFile = (path) => {
+            setUp(path);
+            const value = { trace: option.trace, debug: option.debug }[logLevel] || option.quiet;
+            FS.writeFile(path, option.name + ' = "' + value + '"\\n' + FS.readFile(path, { encoding: "utf8" }));
+          };
+        };
         const writeLevels = (FS) => {
           const path = "/home/web_user/.config/retroarch/retroarch.cfg";
           const lines = Object.entries(levels).map(([name, value]) => name + " = " + value + "\\n");
@@ -224,6 +250,7 @@ ${
               try {
                 // EmulatorJS has written this file by now.
                 writeLevels(module.FS);
+                writeOption(module.FS, module.callbacks);
               } catch (error) {
                 console.warn("Could not set the core's log level", error);
               }
