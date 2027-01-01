@@ -4015,11 +4015,6 @@ msgstr "current order"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.levelOverride"
-msgstr "Custom compression level"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.truncate"
 msgstr "Cut data that doesn't fit"
 

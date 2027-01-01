@@ -3745,11 +3745,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.levelOverride"
-msgstr "Tingkat kompresi khusus"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.truncate"
 msgstr ""
 

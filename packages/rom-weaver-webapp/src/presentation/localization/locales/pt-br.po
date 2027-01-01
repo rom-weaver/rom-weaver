@@ -3919,11 +3919,6 @@ msgstr "ordem atual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.levelOverride"
-msgstr "Nível de compactação personalizado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.truncate"
 msgstr "Cortar os dados que não couberem"
 

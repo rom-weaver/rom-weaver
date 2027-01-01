@@ -4015,11 +4015,6 @@ msgstr "orden actual"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "settings.levelOverride"
-msgstr "Nivel de compresión personalizado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.truncate"
 msgstr "Cortar los datos que no quepan"
 

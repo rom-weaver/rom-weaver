@@ -855,15 +855,14 @@ const usesThreads = (view: WebappView) =>
   view === "weave" || view === "patcher" || view === "creator" || view === "trim";
 
 /** Checksum has its own switch in its form. The others show the same cards in both views. */
-const hasViewToggle = (view: WebappView) =>
-  !(
-    view === "checksum" ||
-    view === "compress" ||
-    view === "convert" ||
-    view === "extract" ||
-    view === "playlist" ||
-    view === "ppf-undo"
-  );
+const VIEWS_WITHOUT_TOGGLE: ReadonlySet<WebappView> = new Set([
+  "checksum",
+  "compress",
+  "convert",
+  "extract",
+  "playlist",
+  "ppf-undo",
+]);
 
 const appClassName = (pageDragging: boolean, dropRouting: DropRouting | null) =>
   `rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`;
@@ -1602,12 +1601,12 @@ function WebappRoot({
           onPreloadSettings={preloadSettingsPanel}
         />
       ) : null}
-      {hasViewToggle(view) ? (
+      {VIEWS_WITHOUT_TOGGLE.has(view) ? null : (
         <PanelViewToggle
           detailed={state.settings.detailedViewEnabled === true}
           onChange={actions.onDetailedViewEnabledChange}
         />
-      ) : null}
+      )}
       <ResetButton onReset={actions.onReset} />
     </WorkflowPanelHead>
   );
