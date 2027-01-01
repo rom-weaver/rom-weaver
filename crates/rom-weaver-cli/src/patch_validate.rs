@@ -66,7 +66,7 @@ impl CliApp {
             return self.finish("patch-validate", report);
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if args.patches.is_empty() {
+        if args.patches.is_empty() || super::weave_apply::is_canonical_weave_input(&args.input) {
             return self.run_weave_validate(args);
         }
         let PatchValidateCommand {

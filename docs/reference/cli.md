@@ -761,8 +761,9 @@ The recipe is [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 - `--with`, `--without`, and `--without-cheats` choose the parts of the weave to check, as on `patch apply`.
 - `--patch`, `--patch-select`, `--patch-basis`, `--patch-input-check`, `--patch-output-check`, `--independent`, and `--plan` cannot be used with a weave.
 - `--expect-in` accepts only checksums with a weave.
+- `patch validate` has no `--allow-cheat-conflicts`, `--msu1`, `--repair-checksum`, or `--target`. A weave that needs one of them on `patch apply` fails the check.
 
-With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and the patches or weave can be read, and an archive can use `--select`. It says that no patches were validated and exits `0`.
+With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and the patches or weave can be read, and `--select` has an archive to use. With a weave, `--select` is checked only together with `--no-extract`. It says that no patches were validated and exits `0`.
 
 - `--expect-in` adds a check on the ROM itself, and accepts a checksum (`ALGO=HEX`), an exact size (`size=N`), or a minimum size (`min-size=N`).
 - `--patch-header` and `--n64-byte-order` put the ROM in the form the patches expect before checking; N64 byte order defaults to matching the patch's source CRC32.

@@ -230,6 +230,59 @@ fn a_weave_archive_and_a_disc_weave_are_validated() {
         0,
     );
     assert_eq!(report["details"]["patch_validation"]["status"], "passed");
+    // The disc was written only to be checked, so the report names no file.
+    let label = report["label"].as_str().expect("label");
+    assert!(
+        !label.contains("wrote") && !label.contains("checked."),
+        "{label}"
+    );
+}
+
+#[test]
+fn weave_validation_reports_every_patch_format() {
+    let temp = fixture();
+    write_weave(&temp, "both.json", &weave());
+    let args = ["-i", "game.bin", "--weave", "both.json", "--with", "Extra"];
+    let report = run_in(&temp, &[&["patch", "validate"], &args[..]].concat(), 0);
+    let validation = &report["details"]["patch_validation"];
+    assert_eq!(validation["formats"], json!(["IPS", "IPS"]), "{report}");
+}
+
+#[test]
+fn weave_validation_names_an_input_it_cannot_read() {
+    let temp = fixture();
+    fs::write(
+        temp.path().join("corrupt.zip"),
+        b"PK\x03\x04 not an archive",
+    )
+    .expect("zip");
+    for input in ["gone.zip", "corrupt.zip"] {
+        let report = run_in(&temp, &["patch", "validate", "-i", input], 1);
+        let label = report["label"].as_str().expect("label");
+        assert!(!label.contains("--patch"), "{input}: {label}");
+    }
+}
+
+#[test]
+fn weave_validation_names_the_rom_in_msu1_warnings() {
+    let temp = fixture();
+    fs::write(temp.path().join("song-1.pcm"), b"MSU1\0\0\0\0\0\0\0\0").expect("track");
+    let mut spec = weave();
+    spec["version"] = json!(2);
+    spec["patchBasis"] = json!("previous");
+    spec["msu1"] = json!(["song-1.pcm"]);
+    write_weave(&temp, "rom-weaver-weave.json", &spec);
+    // A weave brings its pack only from an archive.
+    Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .current_dir(temp.path())
+        .args(["compress", "-o", "release.zip", "rom-weaver-weave.json"])
+        .args(["game.bin", "main.ips", "extra.ips", "song-1.pcm"])
+        .assert()
+        .success();
+    let report = run_in(&temp, &["patch", "validate", "-i", "release.zip"], 0).to_string();
+    assert!(report.contains("game.msu"), "{report}");
+    assert!(!report.contains("checked.msu"), "{report}");
 }
 
 #[test]
@@ -238,7 +291,8 @@ fn weave_validation_refuses_options_for_patch_files_and_an_input_without_a_weave
     write_weave(&temp, "rom-weaver-weave.json", &weave());
 
     for flag in [
-        &["--plan"][..],
+        &["--patch", "main.ips"][..],
+        &["--plan"],
         &["--independent"],
         &["--patch-select", "*.ips"],
         &["--patch-basis", "base"],
@@ -304,4 +358,8 @@ fn a_weave_validation_dry_run_only_reads_the_weave() {
         ],
         1,
     );
+    let select = ["--no-extract", "--select", "*.bin", "-n"];
+    let args = ["patch", "validate", "-i", "game.bin", "--weave", "bad.json"];
+    let label = run_in(&temp, &[&args[..], &select].concat(), 2)["label"].to_string();
+    assert!(label.contains("--select"), "{label}");
 }

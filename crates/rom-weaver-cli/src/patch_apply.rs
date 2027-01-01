@@ -706,17 +706,8 @@ impl CliApp {
             let mut sources = vec![original_input];
             sources.extend(local_weave);
             sources.extend(msu1_sources);
-            // Only the lookup of a `.dcp` inside an archive reads `--select`.
-            let used_select =
-                !zipped_dcp_temp_paths.is_empty() && args.patch_select.iter().all(String::is_empty);
-            let archives = usize::from(used_select);
             let patch = original_patches.first().unwrap_or(&args.input);
-            let selection = SelectFlag {
-                flag: "--select",
-                select: &args.select,
-                no_extract: args.no_extract,
-            };
-            match Self::refuse_unused_select(&selection, patch, archives) {
+            match Self::refuse_unused_dcp_select(&args, patch, !zipped_dcp_temp_paths.is_empty()) {
                 Ok(()) => {
                     sources.extend(original_patches);
                     self.run_dcp_apply(args, weave_resolution.as_ref(), &sources)
@@ -1029,6 +1020,22 @@ struct RunPatchApplyLoopInputs<'a> {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
+    /// Refuse a `--select` that a `.dcp` run leaves unused: only the lookup of a `.dcp` inside an
+    /// archive reads it.
+    fn refuse_unused_dcp_select(
+        args: &PatchApplyCommand,
+        patch: &Path,
+        patch_was_zipped: bool,
+    ) -> Result<()> {
+        let used_select = patch_was_zipped && args.patch_select.iter().all(String::is_empty);
+        let selection = SelectFlag {
+            flag: "--select",
+            select: &args.select,
+            no_extract: args.no_extract,
+        };
+        Self::refuse_unused_select(&selection, patch, usize::from(used_select))
+    }
+
     /// Runs the weave of `args` as `patch apply` would, with every output inside `check_dir`.
     /// Returns the report and how many patches ran. Emits no terminal report.
     pub(super) fn check_weave_apply(
@@ -1036,7 +1043,7 @@ impl CliApp {
         mut args: PatchApplyCommand,
         check_dir: PathBuf,
         context: &OperationContext,
-    ) -> Result<(OperationReport, usize)> {
+    ) -> Result<WeaveCheck> {
         let original_input = args.input.clone();
         let local_weave = args.bundle.clone().filter(|path| path.exists());
         let mut weave = self.resolve_weave_apply(&mut args, context)?;
@@ -1045,16 +1052,19 @@ impl CliApp {
             .map(|weave| weave.warnings.clone())
             .unwrap_or_default();
         if let Some(pack) = weave.as_mut().and_then(|weave| weave.msu1.take()) {
-            // The run copies the pack last and turns a problem with it into a warning.
-            match super::msu1::plan_apply_msu1_copy(
-                &pack,
-                Some(&check_dir.join("checked.sfc")),
-                true,
-            ) {
+            // The run copies the pack last and turns a problem with it into a warning. The weave
+            // may name no output, so the pack is planned beside the ROM's own name.
+            let rom = check_dir
+                .join(args.input.file_name().unwrap_or("rom".as_ref()))
+                .with_extension("sfc");
+            match super::msu1::plan_msu1_copy(&pack, Some(&rom), true) {
                 Ok(plan) => warnings.extend(plan.warnings()),
-                Err(warning) => warnings.push(warning),
+                Err(error) => {
+                    warnings.push(format!("the weave's MSU-1 pack cannot be copied: {error}"));
+                }
             }
         }
+        let first_patch = args.patches.first().cloned();
         let zipped_dcp_temp_paths = self.unwrap_zipped_dcp_patch(&mut args, context);
         args.inherit_shared_patch_basis(
             weave
@@ -1063,7 +1073,16 @@ impl CliApp {
         );
         args.no_compress = true;
         let patch_count = args.patches.len();
+        let mut products = PatchApplyProducts::default();
         let mut report = if args.patches.iter().any(|patch| Self::is_dcp_patch(patch)) {
+            let patch = first_patch.as_ref().unwrap_or(&args.input);
+            if let Err(error) =
+                Self::refuse_unused_dcp_select(&args, patch, !zipped_dcp_temp_paths.is_empty())
+            {
+                Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
+                return Err(error);
+            }
+            products.formats.push("dcp");
             let extension = args.input.extension().unwrap_or_default();
             args.output = Some(check_dir.join("checked").with_extension(extension));
             self.run_dcp_apply(args, weave.as_ref(), &[original_input])
@@ -1074,7 +1093,7 @@ impl CliApp {
                 original_input,
                 local_weave,
                 msu1_sources: Vec::new(),
-                products: &mut PatchApplyProducts::default(),
+                products: &mut products,
                 emit_checks: None,
                 emit_steps: None,
                 applied_cheats: &mut Vec::new(),
@@ -1083,7 +1102,11 @@ impl CliApp {
         };
         Self::cleanup_temp_paths(&zipped_dcp_temp_paths);
         Self::append_report_warnings(&mut report, warnings);
-        Ok((report, patch_count))
+        Ok(WeaveCheck {
+            report,
+            patch_count,
+            formats: products.formats,
+        })
     }
 
     /// Runs `patch apply` on plain files: no weave lookup, no sidecars, and
@@ -1118,6 +1141,15 @@ pub(super) struct PatchApplyProducts {
     /// Why the run chose a header basis or N64 byte order without proof, for notes that are not
     /// already `warning=` segments of the report label.
     pub(super) guess_notes: Vec<String>,
+    /// The format of each applied patch, in order.
+    pub(super) formats: Vec<&'static str>,
+}
+
+/// What [`CliApp::check_weave_apply`] ran.
+pub(super) struct WeaveCheck {
+    pub(super) report: OperationReport,
+    pub(super) patch_count: usize,
+    pub(super) formats: Vec<&'static str>,
 }
 
 struct RunPatchApplyResolvedInputs<'a> {

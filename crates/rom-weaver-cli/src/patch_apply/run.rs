@@ -21,6 +21,8 @@ struct PatchApplyRun {
     msu1_sources: Vec<PathBuf>,
     /// From [`RunPatchApplyResolvedInputs::check_dir`].
     check_dir: Option<PathBuf>,
+    /// The format of each applied patch, in order.
+    applied_formats: Vec<&'static str>,
     patch_step_metadata: Vec<PatchApplyStepMetadata>,
     weave_step_metadata_selected: bool,
     direct_has_step_selectors: bool,
@@ -249,6 +251,7 @@ impl CliApp {
         {
             *target = checks;
         }
+        products.formats = std::mem::take(&mut run.applied_formats);
         Self::finish_patch_apply_run(report, run, products)
     }
 
@@ -390,6 +393,7 @@ impl CliApp {
             local_weave,
             msu1_sources: Vec::new(),
             check_dir: None,
+            applied_formats: Vec::new(),
             patch_step_metadata,
             weave_step_metadata_selected,
             direct_has_step_selectors,
@@ -1676,6 +1680,7 @@ impl CliApp {
             mut terminal_output_source,
             disc_track_overrides,
         } = paths;
+        run.applied_formats.clone_from(&chain.applied_formats);
         if let Err(error_report) = self.decorate_patch_apply_report(
             &mut report,
             &mut chain.checksum_verification_labels,

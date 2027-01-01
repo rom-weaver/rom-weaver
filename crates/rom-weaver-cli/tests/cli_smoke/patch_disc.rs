@@ -2904,6 +2904,34 @@ fn patch_apply_dcp_rejects_structured_cheat_records() {
 }
 
 #[test]
+fn a_dcp_weave_refuses_an_unused_select_on_validate_as_on_apply() {
+    let temp = dcp_disc_fixture();
+    let weave = temp.child("rom-weaver-weave.json");
+    weave
+        .write_str(r#"{"version":1,"patches":[{"path":"game.dcp"}]}"#)
+        .expect("weave");
+    let disc = temp.child("disc.gdi");
+    let output = temp.child("out.gdi");
+    let shared = [
+        "--input",
+        disc.path().to_str().unwrap(),
+        "--weave",
+        weave.path().to_str().unwrap(),
+        "--json",
+    ];
+    let select = ["--select", "*.bin"];
+    let apply = ["--no-compress", "--output", output.path().to_str().unwrap()];
+    command_stdout(&[&["patch", "validate"], &shared[..]].concat(), 0);
+    let report = |args: &[&str]| {
+        let args = [args, &shared, &select].concat();
+        parse_single_json_line(&command_stdout(&args, 1))["label"].clone()
+    };
+    let applied = report(&[&["patch", "apply"], &apply[..]].concat());
+    assert_eq!(report(&["patch", "validate"]), applied);
+    assert!(applied.as_str().unwrap().contains("--select"), "{applied}");
+}
+
+#[test]
 fn patch_apply_dcp_skips_optional_weave_cheats_like_other_patches() {
     let temp = dcp_disc_fixture();
     let weave = temp.child("rom-weaver-weave.json");

@@ -289,16 +289,10 @@ impl CliApp {
         if let Some(outcome) = self.plan_weave_dependent_flags(args) {
             return outcome;
         }
-        let mut downloads = Vec::new();
-        if let Some(weave) = &args.bundle {
-            if let Some(url) = super::weave_apply::weave_ref_as_url(weave) {
-                downloads.push(url.to_string());
-            } else if let Some(outcome) =
-                self.plan_readable_file(command, OperationFamily::Patch, weave)
-            {
-                return outcome;
-            }
-        }
+        let downloads = match self.plan_weave_source(command, args.bundle.as_deref()) {
+            Ok(downloads) => downloads,
+            Err(outcome) => return outcome,
+        };
         if let Some(outcome) = self.plan_flag_conflicts(args) {
             return outcome;
         }
@@ -1342,7 +1336,7 @@ impl CliApp {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if args.patches.is_empty() {
+        if args.patches.is_empty() || super::weave_apply::is_canonical_weave_input(&args.input) {
             return self.plan_weave_validate_dry_run(command, args);
         }
         let selection = SelectFlag {
@@ -1382,8 +1376,15 @@ impl CliApp {
         command: &str,
         args: &PatchValidateCommand,
     ) -> AppRunOutcome {
-        let weave = match self.weave_check_command(args.clone()) {
-            Ok(apply) => apply.bundle,
+        let checked = self.weave_check_command(args.clone()).and_then(|apply| {
+            // Without extraction no archive opens, so nothing in the weave can use `--select`.
+            if apply.no_extract {
+                self.plan_patch_apply_select(&apply)?;
+            }
+            Ok(apply.bundle)
+        });
+        let weave = match checked {
+            Ok(weave) => weave,
             Err(error) => {
                 let report = OperationReport::failed_with_error(
                     OperationFamily::Patch,
@@ -1395,16 +1396,10 @@ impl CliApp {
                 return self.finish(command, report);
             }
         };
-        let mut downloads = Vec::new();
-        if let Some(weave) = &weave {
-            if let Some(url) = super::weave_apply::weave_ref_as_url(weave) {
-                downloads.push(url.to_string());
-            } else if let Some(outcome) =
-                self.plan_readable_file(command, OperationFamily::Patch, weave)
-            {
-                return outcome;
-            }
-        }
+        let downloads = match self.plan_weave_source(command, weave.as_deref()) {
+            Ok(downloads) => downloads,
+            Err(outcome) => return outcome,
+        };
         trace!(
             ?weave,
             "patch validate dry run: weave readable, nothing validated"
@@ -1422,6 +1417,24 @@ impl CliApp {
                 ..PlanReportOptions::default()
             },
         )
+    }
+
+    /// The download a URL `weave` needs. A local one must be readable, or its failure is returned.
+    fn plan_weave_source(
+        &self,
+        command: &str,
+        weave: Option<&Path>,
+    ) -> std::result::Result<Vec<String>, AppRunOutcome> {
+        let Some(weave) = weave else {
+            return Ok(Vec::new());
+        };
+        if let Some(url) = super::weave_apply::weave_ref_as_url(weave) {
+            return Ok(vec![url.to_string()]);
+        }
+        match self.plan_readable_file(command, OperationFamily::Patch, weave) {
+            Some(outcome) => Err(outcome),
+            None => Ok(Vec::new()),
+        }
     }
 
     /// Plans the readability check for an input that must be a single file, so a

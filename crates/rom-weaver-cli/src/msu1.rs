@@ -586,9 +586,16 @@ pub(super) fn plan_apply_msu1_copy(
     rom: Option<&Path>,
     force: bool,
 ) -> std::result::Result<Msu1PackPlan, String> {
-    apply_output_target(rom)
-        .and_then(|target| plan_checked_pack(pack, &target, force))
-        .map_err(|error| apply_msu1_warning(&error))
+    plan_msu1_copy(pack, rom, force).map_err(|error| apply_msu1_warning(&error))
+}
+
+/// Like [`plan_apply_msu1_copy`], but returns the error itself.
+pub(super) fn plan_msu1_copy(
+    pack: &Msu1Pack,
+    rom: Option<&Path>,
+    force: bool,
+) -> Result<Msu1PackPlan> {
+    apply_output_target(rom).and_then(|target| plan_checked_pack(pack, &target, force))
 }
 
 /// Add `plan` and its warnings to an apply's report details.
