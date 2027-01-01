@@ -4249,12 +4249,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.cheats.changeGameConfirm": msg({ id: "ui.cheats.changeGameConfirm", message: "Change game" }),
   "ui.cheats.changeSystem": msg({ id: "ui.cheats.changeSystem", message: "Change system" }),
-  "ui.cheats.mixedSystems": msg({ id: "ui.cheats.mixedSystems", message: "Mixed systems" }),
-  "ui.cheats.mixedKinds": msg({ id: "ui.cheats.mixedKinds", message: "Mixed code types" }),
-  "ui.cheats.writeCount": msg({
-    id: "ui.cheats.writeCount",
-    message: "{count, plural, one {# write} other {# writes}}",
-  }),
   "ui.cheats.validation.empty": msg({
     id: "ui.cheats.validation.empty",
     message: "Add at least one cheat code to create a patch.",

@@ -660,11 +660,6 @@ msgstr "{count, plural, one {# cheat tersimpan} other {# cheat tersimpan}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.writeCount"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.select.addFiles"
 msgstr "{count, plural, one {Tambahkan # berkas} other {Tambahkan # berkas}}"
 
@@ -6361,16 +6356,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.missing"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedKinds"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedSystems"
 msgstr ""
 
 #. js-lingui-explicit-id

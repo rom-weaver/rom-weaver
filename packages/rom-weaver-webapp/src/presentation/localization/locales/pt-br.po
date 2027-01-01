@@ -834,11 +834,6 @@ msgstr "{count, plural, one {# trapaça salva} other {# trapaças salvas}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.writeCount"
-msgstr "{count, plural, one {# gravação} other {# gravações}}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.select.addFiles"
 msgstr "{count, plural, one {Adicionar # arquivo} other {Adicionar # arquivos}}"
 
@@ -6536,16 +6531,6 @@ msgstr "ausente"
 #: src/presentation/localization/messages.ts
 msgid "ui.identifyDrawer.missing"
 msgstr "Ausente"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedKinds"
-msgstr "Tipos de código misturados"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.mixedSystems"
-msgstr "Sistemas misturados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
