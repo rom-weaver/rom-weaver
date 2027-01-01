@@ -121,14 +121,17 @@ pub fn paths_refer_to_same_file(left: &Path, right: &Path) -> bool {
 
 // `same_file` compares device and inode on Unix, and volume serial and file index on Windows.
 // The std equivalents for Windows are unstable (`windows_by_handle`, rust-lang/rust#63010).
-#[cfg(not(target_family = "wasm"))]
+// WASI has neither, so no two paths match there.
 pub fn native_file_identity_matches(left: &Path, right: &Path) -> bool {
-    same_file::is_same_file(left, right).unwrap_or(false)
-}
-
-#[cfg(target_family = "wasm")]
-pub fn native_file_identity_matches(_left: &Path, _right: &Path) -> bool {
-    false
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (left, right);
+        false
+    }
+    #[cfg(not(target_family = "wasm"))]
+    {
+        same_file::is_same_file(left, right).unwrap_or(false)
+    }
 }
 
 /// Creates `path` and any missing parents. On Unix, only their owner can open the new ones.
@@ -312,24 +315,21 @@ impl StagedOutput {
             let staged = parent.join(format!(".rw-partial-{index}-{name}"));
             match create(&staged) {
                 Ok(_) => return Ok(Some(staged)),
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-                // Writing in place would truncate the original before running out of space.
-                Err(error)
-                    if matches!(
-                        error.kind(),
-                        ErrorKind::StorageFull | ErrorKind::QuotaExceeded
-                    ) =>
-                {
-                    return Err(RomWeaverError::io_path(IoOp::Write, output, error));
-                }
-                Err(error) => {
-                    tracing::debug!(
-                        %error,
-                        staged = %staged.display(),
-                        "cannot stage beside the original; writing in place"
-                    );
-                    return Ok(None);
-                }
+                Err(error) => match error.kind() {
+                    ErrorKind::AlreadyExists => {}
+                    // Writing in place would truncate the original before running out of space.
+                    ErrorKind::StorageFull | ErrorKind::QuotaExceeded => {
+                        return Err(RomWeaverError::io_path(IoOp::Write, output, error));
+                    }
+                    _ => {
+                        tracing::debug!(
+                            %error,
+                            staged = %staged.display(),
+                            "cannot stage beside the original; writing in place"
+                        );
+                        return Ok(None);
+                    }
+                },
             }
         }
         Ok(None)

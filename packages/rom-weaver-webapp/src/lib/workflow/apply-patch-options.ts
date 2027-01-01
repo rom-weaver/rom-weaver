@@ -41,17 +41,17 @@ const writePatchIdentityOptions = (state: InternalSourceState, option: PatchOpti
 
 /** Write the options that only change what the run verifies. Returns true when any of them changed. */
 const writePatchVerificationOptions = (state: InternalSourceState, option: PatchOption): boolean => {
-  const changes: boolean[] = [];
+  let changed = false;
   if ("outputChecks" in option)
-    changes.push(writeField(state, "outputChecks", trimmedOrUndefined(option.outputChecks)));
-  if ("basis" in option) changes.push(writeField(state, "basisChoice", option.basis));
+    changed = writeField(state, "outputChecks", trimmedOrUndefined(option.outputChecks)) || changed;
+  if ("basis" in option) changed = writeField(state, "basisChoice", option.basis) || changed;
   if ("validateInputChecksum" in option)
-    changes.push(writeField(state, "validateInputChecksum", trimmedOrUndefined(option.validateInputChecksum)));
+    changed = writeField(state, "validateInputChecksum", trimmedOrUndefined(option.validateInputChecksum)) || changed;
   if ("validateOutputChecksum" in option)
-    changes.push(writeField(state, "validateOutputChecksum", trimmedOrUndefined(option.validateOutputChecksum)));
-  if ("header" in option) changes.push(writeField(state, "headerChoice", option.header));
-  if ("n64ByteOrder" in option) changes.push(writeField(state, "n64ByteOrderChoice", option.n64ByteOrder));
-  return changes.includes(true);
+    changed = writeField(state, "validateOutputChecksum", trimmedOrUndefined(option.validateOutputChecksum)) || changed;
+  if ("header" in option) changed = writeField(state, "headerChoice", option.header) || changed;
+  if ("n64ByteOrder" in option) changed = writeField(state, "n64ByteOrderChoice", option.n64ByteOrder) || changed;
+  return changed;
 };
 
 export type { PatchOption };

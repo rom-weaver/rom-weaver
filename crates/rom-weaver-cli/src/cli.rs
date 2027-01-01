@@ -1682,6 +1682,73 @@ mod tests {
     }
 
     #[test]
+    fn next_line_headings_name_each_section_with_wrapped_flag_help_once() {
+        let flag = |name: &'static str, heading: &'static str, next_line: bool| {
+            clap::Arg::new(name)
+                .long(name)
+                .help_heading(heading)
+                .help(format!("What {name} does:"))
+                .next_line_help(next_line)
+        };
+        let mut probe = clap::Command::new("probe")
+            .disable_help_flag(true)
+            .args([
+                flag("a", "First", true),
+                flag("b", "First", true),
+                flag("c", "Beside", false),
+                flag("d", "Last", true),
+            ])
+            .term_width(super::HELP_WIDTH);
+        assert_eq!(super::next_line_headings(&mut probe), ["First", "Last"]);
+    }
+
+    #[test]
+    fn parsing_groups_the_root_help_and_returns_every_other_result() {
+        let parse = |args: &[&str]| {
+            let args: Vec<_> = args.iter().map(std::ffi::OsString::from).collect();
+            super::parse_with_help_layout(&args)
+        };
+
+        let (command, parsed) = parse(&["rom-weaver", "checksum", "game.bin"]);
+        assert_eq!(command.get_name(), cli_command().get_name());
+        assert_eq!(
+            parsed.expect("arguments").subcommand_name(),
+            Some("checksum")
+        );
+
+        let (_, parsed) = parse(&["rom-weaver", "--help"]);
+        let help = parsed.expect_err("help");
+        assert_eq!(help.kind(), clap::error::ErrorKind::DisplayHelp);
+        let help = help.to_string();
+        for (heading, _) in COMMAND_GROUPS {
+            assert!(
+                help.contains(&format!("\n{heading}:\n")),
+                "{heading}: {help}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_second_stdin_input_conflicts() {
+        let conflict = |args: &[&str]| {
+            let argv = [&["rom-weaver"], args].concat();
+            let matches = cli_command().try_get_matches_from(argv).expect("arguments");
+            let mut cli = Cli::from_arg_matches(&matches).expect("command");
+            if let super::CliCommand::App(command) = &mut cli.command {
+                crate::cli_inputs::resolve(command, &matches).expect("inputs");
+            }
+            super::checksum_stdin_conflict(&cli)
+        };
+        assert_eq!(conflict(&["formats"]), None);
+        assert_eq!(conflict(&["checksum", "game.bin"]), None);
+        assert_eq!(conflict(&["checksum", "-", "game.bin"]), None);
+        assert_eq!(
+            conflict(&["checksum", "-", "-"]),
+            Some("stdin can be used only once; give one input -")
+        );
+    }
+
+    #[test]
     fn color_flags_map_to_override() {
         assert_eq!(color_override(false, false), None);
         assert_eq!(color_override(true, false), Some(true));

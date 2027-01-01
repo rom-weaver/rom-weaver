@@ -23,6 +23,9 @@ pub mod rules;
 #[cfg(test)]
 mod rules_tests;
 pub mod runtime;
+#[cfg(test)]
+#[path = "../../tests/unit/schema_runtime.rs"]
+mod runtime_tests;
 mod saturn_backup_ram;
 mod slot_mask;
 #[cfg(test)]
