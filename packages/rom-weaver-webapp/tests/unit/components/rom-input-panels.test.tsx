@@ -139,4 +139,25 @@ describe("RomInputPanels view detail", () => {
     expect(open(false, true)).toBe(true);
     expect(open(true, false)).toBe(false);
   });
+
+  it("names the file's own checksum in the heading: the CRC32, or the start of the SHA-1", () => {
+    const quickChecksum = (checksums?: { crc32?: string; sha1?: string }, detailedViewEnabled = false) =>
+      render(
+        <RomWeaverSettingsProvider settings={{ detailedViewEnabled }}>
+          <RomInputPanels
+            info={{
+              bytes: 4,
+              database: { checksums: { crc32: "deadbeef" }, variantId: "raw" },
+              ...(checksums ? { checksums } : {}),
+            }}
+          />
+        </RomWeaverSettingsProvider>,
+      ).container.querySelector(".cks-head .quick-sum")?.textContent;
+    const sha1 = "0123456789abcdef0123456789abcdef01234567";
+    expect(quickChecksum({ crc32: "1234abcd", sha1 })).toBe("CRC32 1234abcd");
+    expect(quickChecksum({ crc32: "1234abcd" }, true)).toBe("CRC32 1234abcd");
+    expect(quickChecksum({ sha1 })).toBe("SHA-1 01234567…");
+    // The database's claim isn't the file's checksum.
+    expect(quickChecksum()).toBeUndefined();
+  });
 });

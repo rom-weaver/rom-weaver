@@ -4,6 +4,7 @@ import type { ChecksumVariant, ExtractTiming } from "../../../../types/checksum.
 import type { ParsedIdentifyLookupResult } from "../../../../types/identify.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../settings-context.tsx";
 import { DiscSheetsPanel } from "./cue-panel.tsx";
+import { DrawerReadout } from "./drawer.tsx";
 import { RomIdentificationReadouts } from "./rom-identification-readouts.tsx";
 import { IdentifyDrawer, PendingIdentifyDrawer } from "../../../../webapp/components/identify-drawer.tsx";
 import {
@@ -82,6 +83,24 @@ const IdentifySlot = ({
   );
 };
 
+/** Characters of a SHA-1 the closed drawer shows; a CRC32 is this long in full. */
+const QUICK_CHECKSUM_CHARS = 8;
+
+/**
+ * The file's own checksum, readable without opening the drawer. The open drawer lists it in full, so the chip hides
+ * then. A database's claimed checksums stay out: only their rows can mark them as such.
+ */
+const quickChecksum = ({ crc32, sha1 }: SourceInfoChecksums) => {
+  if (!(crc32 || sha1)) return null;
+  return (
+    <DrawerReadout className="quick-sum">
+      {/* A phone drops the algorithm, so the value stays whole. */}
+      <span className="quick-sum-name">{crc32 ? "CRC32 " : "SHA-1 "}</span>
+      {crc32 || `${sha1?.slice(0, QUICK_CHECKSUM_CHARS)}…`}
+    </DrawerReadout>
+  );
+};
+
 const RomInputPanels = ({
   info = {},
   identification,
@@ -125,13 +144,23 @@ const RomInputPanels = ({
       const { openFollowsView, ...sourceInfo } = info;
       const openByView = detailedViewEnabled || conditionNote !== null;
       const open = sourceInfo.open ?? (openFollowsView ? openByView : undefined);
+      const checksum = quickChecksum(sourceInfo.checksums ?? {});
       return (
         <SourceInfoList
           {...sourceInfo}
           {...(open === undefined ? {} : { open })}
           integrated
           lead={checksLead}
-          summary={summary}
+          summary={
+            checksum ? (
+              <>
+                {summary}
+                {checksum}
+              </>
+            ) : (
+              summary
+            )
+          }
         />
       );
     }

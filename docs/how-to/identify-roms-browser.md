@@ -23,7 +23,7 @@ Use [Checksum](checksum-roms-browser.md) to compare a file against a published h
 1. Open [Identify](https://rom-weaver.com/identify-rom).
 2. Drop one or more ROMs or archives onto the page, or select **Choose ROMs or archives**. Each file gets its own result.
 3. Wait for identification to finish.
-4. Read the result on your ROM's card. Open **Properties** to see its checksums, or use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view and open the **Identify** section.
+4. Read the result on your ROM's card. The closed **Properties** header shows its CRC32. Open it to see every checksum, or use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view and open the **Identify** section.
 
 An archive can produce several results. Each result shows the file's path inside the archive so you can tell which ROM it describes.
 
