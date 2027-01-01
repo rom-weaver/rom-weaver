@@ -1407,7 +1407,7 @@ const SampleTutorial = ({
       stage?.classList.add("sample-tutorial-stage");
       target.setAttribute("aria-describedby", [previousDescription, bodyId].filter(Boolean).join(" "));
       // Drawers stay as the reader left them: opened, the optional download
-      // jobs and every Checks list stretch the row the step describes, so a
+      // jobs and every Properties list stretch the row the step describes, so a
       // step's Try it names the one worth opening instead.
       if (stepOpenMenu) openedMenu = openDesktopMenu(target);
       if (stepLift) lifted = liftControl(target, stepLift);

@@ -299,7 +299,7 @@ test("source-check patch formats report runtime patch validation success", async
     selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(RAW_ROM));
     selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(patchPath));
 
-    // BPS/UPS declare embedded requirements, so the card's Checks drawer opens
+    // BPS/UPS declare embedded requirements, so the card's Properties drawer opens
     // by default and carries the clickable dry-apply success control.
     const validation = await waitForState(() => {
       const element = document.querySelector("#rom-weaver-list-patch-stack .file.ok");
@@ -307,7 +307,7 @@ test("source-check patch formats report runtime patch validation success", async
       return element.querySelector(".dry-apply-info .info-btn") ? element : null;
     }, 60000);
     expect(validation).toBeInstanceOf(HTMLElement);
-    expect(validation.textContent).toContain("Checks");
+    expect(validation.textContent).toContain("Properties");
   }
 });
 
@@ -439,12 +439,12 @@ test("ROM info panel shows checksum variant rows", async () => {
   );
 
   // Variants render as labeled sub-groups ("Header removed") inside the single
-  // "Checks" drawer with their own BYTES/CRC32/MD5/SHA-1 value table; the raw
+  // "Properties" drawer with their own BYTES/CRC32/MD5/SHA-1 value table; the raw
   // variant is folded into the main checksums.
   const inputRow = await waitForState(() => {
     const row = getInputStackRows()[0];
     if (!(row instanceof HTMLElement)) return null;
-    return row.textContent?.includes("Checks") && row.textContent.includes("Header removed") ? row : null;
+    return row.textContent?.includes("Properties") && row.textContent.includes("Header removed") ? row : null;
   }, 30000);
   expect(inputRow.textContent).toContain("Header removed");
   expect(inputRow.textContent).toContain("12345678");
@@ -469,7 +469,7 @@ test("requirement-less patch passes without requirement rows", async () => {
   );
 
   // A dry-run-only patch declares no requirements: the ok mark rides the card
-  // (and the Checks drawer header), and no requirement rows render inside the
+  // (and the Properties drawer header), and no requirement rows render inside the
   // verification groups - only the per-side "Add check" affordances.
   const validation = await waitForState(() => {
     const element = document.querySelector("#rom-weaver-list-patch-stack .file.ok");
@@ -851,7 +851,7 @@ test("typed input checksum is format-validated and re-verifies the ROM", async (
   selectFileInput(document.getElementById("rom-weaver-input-file-unified"), await loadFixtureFile(RAW_PATCH));
   await waitForApplyButtonEnabled();
 
-  // The Checks drawer starts collapsed for a requirement-less patch: open it
+  // The Properties drawer starts collapsed for a requirement-less patch: open it
   // and add an input CRC32 check.
   document.querySelector("#rom-weaver-list-patch-stack .patch-checks .cks-head")?.click();
   const addCheck = await waitForState(() => document.getElementById("rom-weaver-patch-input-add-check-0"), 30000);

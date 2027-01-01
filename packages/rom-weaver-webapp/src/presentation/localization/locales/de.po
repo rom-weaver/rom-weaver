@@ -931,7 +931,7 @@ msgstr "Ein Patch funktioniert nur mit genau der ROM, für die er erstellt wurde
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
-msgstr "Ein Patch funktioniert nur mit genau der ROM, die sein Autor verwendet hat. BPS-Patches speichern die Prüfsumme dieser ROM, daher zeigt Prüfungen vor dem Anwenden, ob sie übereinstimmt. Eine Abweichung bedeutet meist eine falsche Region oder Revision, einen Header oder eine bereits gepatchte Kopie."
+msgstr "Ein Patch funktioniert nur mit genau der ROM, die sein Autor verwendet hat. BPS-Patches speichern die Prüfsumme dieser ROM, daher zeigt Eigenschaften vor dem Anwenden, ob sie übereinstimmt. Eine Abweichung bedeutet meist eine falsche Region oder Revision, einen Header oder eine bereits gepatchte Kopie."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2516,17 +2516,17 @@ msgstr "Wird geprüft…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Prüfungen"
+msgstr "Eigenschaften"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Prüfungen"
+msgstr "Eigenschaften"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Prüfungen"
+msgstr "Eigenschaften"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7151,7 +7151,7 @@ msgstr "Bildschirm-Pad"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr "Eine Prüfungen-Schublade pro Datei: Konsole, erkannt oder nicht, Prüfsummen."
+msgstr "Eine Eigenschaften-Schublade pro Datei: Konsole, erkannt oder nicht, Prüfsummen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7266,12 +7266,12 @@ msgstr "Öffnet Archive und Container vor dem Berechnen der Prüfsummen. Ausscha
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.tryIt"
-msgstr "Öffne Prüfungen, um ihre Prüfsummen zu sehen."
+msgstr "Öffne Eigenschaften, um ihre Prüfsummen zu sehen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Öffne Prüfungen, um CRC32, MD5 und SHA-1 zu sehen."
+msgstr "Öffne Eigenschaften, um CRC32, MD5 und SHA-1 zu sehen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12361,7 +12361,7 @@ msgstr "Du bist in der detaillierten Ansicht: Schubladen für Dateien und Identi
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr "Du bist in der einfachen Ansicht: eine Prüfungen-Schublade pro Datei."
+msgstr "Du bist in der einfachen Ansicht: eine Eigenschaften-Schublade pro Datei."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

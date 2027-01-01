@@ -31,7 +31,7 @@ Ein ZIP- oder 7z-Archiv, das eine der Dateien enthält, funktioniert direkt.
 1. Öffne [Anwenden](https://rom-weaver.com/apply-rom-patches).
 2. Lege die ROM und die `.ips`-Datei unter **Eingaben** ab oder wähle **Dateien hinzufügen**.
 3. Warte, bis **Prüfsummen werden berechnet** abgeschlossen ist.
-4. [Prüfe die ROM selbst](#rom-selbst-pr%C3%BCfen). Die Zeile **Prüfungen** auf der Patch-Karte zeigt bei jeder ROM **Bereit, nicht geprüft**, weil der Patch keine Prüfsumme zum Vergleichen enthält. In der Ansicht **Einfach** wird außerdem **IPS** angezeigt.
+4. [Prüfe die ROM selbst](#rom-selbst-pr%C3%BCfen). Die Zeile **Eigenschaften** auf der Patch-Karte zeigt bei jeder ROM **Bereit, nicht geprüft**, weil der Patch keine Prüfsumme zum Vergleichen enthält. In der Ansicht **Einfach** wird außerdem **IPS** angezeigt.
 5. Wähle **Anwenden und herunterladen** und speichere die gepatchte ROM.
 
 Der Download ist nach ROM und Patch benannt, etwa `game [hack].sfc`. Deine Original-ROM bleibt unverändert. [Ausgabe wählen und anwenden](apply-rom-patches.md#ausgabe-w%C3%A4hlen) behandelt Dateinamen, ZIP- oder 7z-Ausgabe und weitere Optionen.
@@ -42,7 +42,7 @@ Ein IPS-Patch speichert weder eine Prüfsumme der ROM noch des Ergebnisses oder 
 
 Wenn der Autor eine CRC32-, MD5- oder SHA-1-Prüfsumme angibt, lass Anwenden sie vergleichen:
 
-1. Öffne **Prüfungen** auf der Patch-Karte.
+1. Öffne **Eigenschaften** auf der Patch-Karte.
 2. Öffne neben **Eingabe: Original-ROM (erkannt)** (oder **Eingabe: Automatische Erkennung**) den Eintrag **Hinzufügen** und wähle den Prüfsummentyp.
 3. Füge den Wert des Autors ein und drücke die Eingabetaste.
 
@@ -64,7 +64,7 @@ Ein IPS-Patch kann keine Änderung ab oder jenseits von 16 MiB beginnen. Patches
 
 1. Speichere [hello-world.nes](https://rom-weaver.com/hello-world.nes), eine kleine Homebrew-ROM, und [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), einen 18 Bytes kleinen Patch.
 2. Füge beide zu [Anwenden](https://rom-weaver.com/apply-rom-patches) hinzu.
-3. Öffne **Prüfungen** auf der Patch-Karte. Öffne neben **Eingabe: Original-ROM (erkannt)** (oder **Eingabe: Automatische Erkennung**) den Eintrag **Hinzufügen**, wähle **CRC32** und füge `3e30b9b3` ein. Der IPS-Patch kann die ROM nicht selbst prüfen, so übernimmt Anwenden die Prüfung für dich.
+3. Öffne **Eigenschaften** auf der Patch-Karte. Öffne neben **Eingabe: Original-ROM (erkannt)** (oder **Eingabe: Automatische Erkennung**) den Eintrag **Hinzufügen**, wähle **CRC32** und füge `3e30b9b3` ein. Der IPS-Patch kann die ROM nicht selbst prüfen, so übernimmt Anwenden die Prüfung für dich.
 4. Wähle **Anwenden und herunterladen**.
 
 Die Meldung des Spiels ändert sich von `HELLO WORLD` zu `ROM WORLD`. Die gepatchte ROM ist weiterhin 24.592 Bytes groß. Um sie in [Datei-Prüfsumme](https://rom-weaver.com/file-checksum) zu prüfen, füge `888a122bc19f2146fb459420f99166b3649a7029` in **Mit einer erwarteten Prüfsumme vergleichen** ein.

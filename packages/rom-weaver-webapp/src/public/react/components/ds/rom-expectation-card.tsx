@@ -191,7 +191,7 @@ const ExpectedDiscCheckGroups = ({
 };
 
 /* What the identify data adds beyond the check itself. The record is shared
-   with the Checks drawer; this only subtracts what the check already asserts,
+   with the Properties drawer; this only subtracts what the check already asserts,
    so the card never repeats a value it is about to show as its own. */
 const databaseOnlyChecks = (
   checks: ParsedWeaveChecks | undefined,
@@ -402,7 +402,7 @@ const RomExpectationCard = ({
   onRemove,
   removeLabel,
 }: ExpectationIdentityProps & {
-  /** Further card sections, under Checks. */
+  /** Further card sections, under Properties. */
   children?: ReactNode;
   /** Owner-scoped element id: the apply and identify panels stay mounted side by side. */
   id?: string;

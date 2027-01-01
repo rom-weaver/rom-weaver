@@ -2246,17 +2246,17 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Pemeriksaan"
+msgstr "Properti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Pemeriksaan"
+msgstr "Properti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Pemeriksaan"
+msgstr "Properti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2286,7 +2286,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.checksumTiming"
-msgstr ""
+msgstr "Checksum {timing}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

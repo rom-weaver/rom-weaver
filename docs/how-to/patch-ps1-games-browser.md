@@ -32,7 +32,7 @@ An M3U playlist only lists discs for an emulator; Apply needs the disc image its
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the disc files and the patch into **Inputs**, or choose **Add files**. For a BIN/CUE disc, include the `.cue` and every `.bin` track it names.
 3. Wait for **Reading** and **Checksumming** to finish. If asked, choose the entry or disc the author names. Apply opens a PlayStation 1 `.pbp` like an archive of disc images.
-4. Read the patch card's **Checks** line and fix any mismatch before applying.
+4. Read the patch card's **Properties** line and fix any mismatch before applying.
 5. In **Apply**, choose the output format and name. The selector starts on **.chd** for a disc image; keep it or choose uncompressed **.bin/.cue** or another offered format.
 6. Open **Options** for compression, **Split BIN by track**, or testing after the run.
 7. Choose **Apply & download** and save the result.
@@ -57,7 +57,7 @@ A checksum is a digital fingerprint of a file's exact contents. Compressed forma
 For a BIN/CUE disc, a single merged `.bin` also has a different checksum from separate track `.bin` files. Compare against the layout the patch author used.
 
 - A BPS patch stores built-in checksums and blocks **Apply & download** on the wrong disc.
-- A PPF patch stores no source checksum, and some xdelta patches do not check the whole original disc either. If **Checks** says **Ready, not checked**, open **Checks** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks the unpacked disc for you.
+- A PPF patch stores no source checksum, and some xdelta patches do not check the whole original disc either. If **Properties** says **Ready, not checked**, open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks the unpacked disc for you.
 
 A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a different ROM** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists common causes. For a BIN/CUE disc, make sure every track came from the same dump and matches the `.cue` sheet.
 

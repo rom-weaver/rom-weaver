@@ -124,7 +124,7 @@ test("export weave weaves the session from main-page options with a checks-only 
     )
     .toBe("replacement.ips");
   await waitForApplyButtonEnabled();
-  // Expected input checks live in the Checks drawer: open it and add a CRC32.
+  // Expected input checks live in the Properties drawer: open it and add a CRC32.
   document.querySelector("#rom-weaver-list-patch-stack .cks-head")?.click();
   const addCheck = await waitForState(() => document.getElementById("rom-weaver-patch-input-add-check-0"));
   addCheck.value = "crc32";

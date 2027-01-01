@@ -31,7 +31,7 @@ An in-game save file or emulator save state is not a patch. Apply needs the game
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the `.nds` ROM and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Reading** and **Checksumming** to finish. If asked, choose the ROM or patch entry the author names.
-4. Read the patch card's **Checks** line and fix any mismatch before applying.
+4. Read the patch card's **Properties** line and fix any mismatch before applying.
 5. In **Apply**, keep the `.nds` output format and name. Open **Options** for ZIP/7z compression or testing after the run.
 6. Choose **Apply & download** and save the patched ROM.
 
@@ -57,7 +57,7 @@ If the ROM was trimmed with rom-weaver's Trim tool, **Restore padding** brings b
 A checksum is a digital fingerprint of a file's exact contents (such as a CRC32, MD5, or SHA-1 code). What Apply checks depends on the patch format:
 
 - A BPS patch stores built-in checksums, so Apply blocks **Apply & download** on the wrong ROM.
-- Some xdelta patches include a built-in checksum for the original ROM, and some do not. An IPS patch stores no checksums at all. If **Checks** says **Ready, not checked**, open **Checks** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first.
+- Some xdelta patches include a built-in checksum for the original ROM, and some do not. An IPS patch stores no checksums at all. If **Properties** says **Ready, not checked**, open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first.
 
 When Apply says **This patch needs a different ROM**, check the region and revision. Also check whether the ROM is trimmed or already patched. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause, including picking the wrong file inside an archive.
 
@@ -76,7 +76,7 @@ If you already have a save from the unpatched game in the browser Emulator, it o
 | What you see | What to do |
 | --- | --- |
 | **This patch needs a different ROM.** | Use the exact region and revision. Restore padding on a trimmed ROM if the author used a full ROM, or use an untrimmed clean copy. See [Fix a source ROM checksum mismatch](fix-checksum-errors.md). |
-| **Ready, not checked** on an IPS or xdelta patch | The patch carries no usable source check. Open **Checks** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
+| **Ready, not checked** on an IPS or xdelta patch | The patch carries no usable source check. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
 | **Patch file is damaged.** | Download the patch again, then use **Patch actions** → **Replace patch**. |
 | A restored ROM is a different size than expected | A ROM trimmed by another tool has no restore data, so restoring fills blank data and may miss the original size. Use an untrimmed clean ROM when you have it. |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. |

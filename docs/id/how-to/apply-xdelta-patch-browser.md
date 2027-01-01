@@ -25,7 +25,7 @@ Terapkan patch xdelta ke ROM atau citra cakram di halaman [Terapkan](https://rom
 1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches).
 2. Letakkan ROM atau citra cakram dan patch ke **Masukan**, atau pilih **Tambahkan berkas**.
 3. Tunggu sampai **Menghitung checksum** selesai. Jika diminta, pilih entri yang disebut pembuatnya.
-4. [Periksa berkas sumber](#periksa-berkas-sumber). Baris **Pemeriksaan** di kartu patch menampilkan tanda centang atau **Siap, belum diperiksa**. Di tampilan **Simple**, kartu juga menampilkan **XDELTA** atau **VCDIFF**.
+4. [Periksa berkas sumber](#periksa-berkas-sumber). Baris **Properti** di kartu patch menampilkan tanda centang atau **Siap, belum diperiksa**. Di tampilan **Simple**, kartu juga menampilkan **XDELTA** atau **VCDIFF**.
 5. Pilih **Terapkan & unduh**, lalu simpan hasilnya.
 
 Hasil unduhan diberi nama menurut berkas sumber dan patch, misalnya `game [hack].bin`. Berkas asli Anda tidak berubah.
@@ -46,7 +46,7 @@ Setelah pemeriksaan gagal, [Memperbaiki galat checksum ROM](fix-checksum-errors.
 
 1. Simpan [hello-world.nes](https://rom-weaver.com/hello-world.nes), ROM homebrew kecil, dan [hello-to-rom.xdelta](../../samples/practice-patches/hello-to-rom.xdelta), patch berukuran 88 bita.
 2. Tambahkan keduanya ke [Terapkan](https://rom-weaver.com/apply-rom-patches).
-3. Buka **Pemeriksaan** di kartu patch. Di samping **Input: Original ROM (detected)** (atau **Input: Automatic detection**), buka **Add**, pilih **CRC32**, lalu tempel `3e30b9b3`. Cara ini membuat **Terapkan** memeriksa ROM sumber untuk Anda.
+3. Buka **Properti** di kartu patch. Di samping **Input: Original ROM (detected)** (atau **Input: Automatic detection**), buka **Add**, pilih **CRC32**, lalu tempel `3e30b9b3`. Cara ini membuat **Terapkan** memeriksa ROM sumber untuk Anda.
 4. Pilih **Terapkan & unduh**.
 
 Pesan gim berubah dari `HELLO WORLD` menjadi `ROM WORLD`. ROM hasil patch tetap berukuran 24.592 bita. Untuk memverifikasinya di [Checksum berkas](https://rom-weaver.com/file-checksum), tempel `888a122bc19f2146fb459420f99166b3649a7029` ke **Compare with an expected checksum**.

@@ -19,12 +19,12 @@ import { useUiLocalizer } from "./settings-context.tsx";
 import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import type { PatchInputBasis } from "./patch-input-basis.ts";
 import {
-  CHECKSUM_TIMING_LABEL,
   getPatchVerificationRows,
   PreflightSuccess,
   preflightBasisFor,
   getEmbeddedChecks,
   weaveCheckRows,
+  checksumTimingLabel,
 } from "./apply-patch-list-helpers.tsx";
 import { checkInputBasisLabel, IdentifiedCheckTitle } from "./apply-patch-chain-labels.tsx";
 import { type RomCheckActuals, matchInputCheck, checkErrorMessage } from "./apply-patch-input-checks.ts";
@@ -280,7 +280,7 @@ const PatchChecksDrawer = ({
       match={bad ? { label: null, ok: false } : undefined}
       summary={patchType ? <DrawerReadout>{patchType}</DrawerReadout> : undefined}
       sublabel={disabled || verifying ? undefined : resolveHeaderNote({ chainChip, index, item, localizer, ok })}
-      timing={disabled ? undefined : CHECKSUM_TIMING_LABEL(item.checksumTiming, localizer.message("ui.patch.checks"))}
+      timing={disabled ? undefined : checksumTimingLabel(item.checksumTiming, localizer)}
       verifying={verifying}
     >
       {sides.map(({ addableFields, builtInRows, editableFields, markFor, metaField, side, userValue, warningFor }) => {

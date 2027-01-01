@@ -74,7 +74,7 @@ La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **In-g
 
 Les états de sauvegarde et la SRAM restent dans ce navigateur. Chaque sauvegarde utilise la somme SHA-1 de la ROM comme identifiant ; la même ROM retrouve donc sa sauvegarde même après renommage du fichier.
 
-Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/formats.md#browser-save-ids) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Vérifications** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
+Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/formats.md#browser-save-ids) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Propriétés** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
 
 ## Exporter et restaurer une sauvegarde
 

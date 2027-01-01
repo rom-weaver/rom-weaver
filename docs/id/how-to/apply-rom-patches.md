@@ -29,7 +29,7 @@ Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii
 ## Terapkan patch dalam empat langkah
 
 1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches), lalu letakkan ROM dan patch ke **Masukan** atau pilih **Tambahkan berkas**. Folder, ZIP, 7z, atau RAR juga bisa dipakai; jika diminta, pilih berkas yang disebut pembuat patch.
-2. Tunggu **Menghitung checksum** selesai dan baca **Pemeriksaan** di kartu patch:
+2. Tunggu **Menghitung checksum** selesai dan baca **Properti** di kartu patch:
    - **Tanda centang:** pilih tanda centang untuk melihat apa yang cocok. Jika tertulis “The input matches what this patch produces”, patch akan membatalkannya—mulailah dari ROM yang bersih untuk mematch gim.
    - **Siap, belum diperiksa:** patch ini tidak bisa memeriksa sendiri; [bandingkan checksum dari pembuatnya](../../how-to/checksum-roms-browser.md) (bahasa Inggris) secara manual.
    - **Patch ini membutuhkan ROM yang berbeda:** [perbaiki ketidakcocokan](fix-checksum-errors.md) terlebih dahulu.
@@ -44,7 +44,7 @@ Simpan salinan bersih Anda agar siap dipakai untuk versi patch berikutnya.
 | --- | --- |
 | BPS dan UPS | Patch menyimpan CRC32 ROM yang benar, dan **Terapkan** membandingkannya untuk Anda |
 | xdelta dan VCDIFF | Tergantung cara patch dibuat (armor atau checksum jendela); bandingkan juga checksum dari pembuatnya bila belum diperiksa |
-| IPS dan IPS32 | Tidak ada; tambahkan checksum pembuatnya di **Pemeriksaan** atau bandingkan di [Checksum berkas](https://rom-weaver.com/file-checksum) |
+| IPS dan IPS32 | Tidak ada; tambahkan checksum pembuatnya di **Properti** atau bandingkan di [Checksum berkas](https://rom-weaver.com/file-checksum) |
 | PPF | Ukuran atau blok sampel sesuai versi; lihat [panduan PPF](../../how-to/apply-ppf-patch-browser.md) (bahasa Inggris) untuk pematch PPF online |
 
 Dengan IPS atau xdelta tanpa armor, proses dapat selesai tanpa galat meskipun ROM-nya salah.
@@ -53,7 +53,7 @@ Dengan IPS atau xdelta tanpa armor, proses dapat selesai tanpa galat meskipun RO
 
 Patch dijalankan dari atas ke bawah. Seret pegangan bernomor untuk mengubah urutan (pengguna keyboard dapat memfokuskannya dan mengikuti kontrol yang diumumkan), lalu ikuti urutan dari pembuat patch. Matikan patch opsional hanya dalam kombinasi yang sudah diuji, karena melewati patch dasar yang wajib dapat merusak patch berikutnya.
 
-Atur **Berlaku untuk** di setiap patch untuk memilih targetnya: biarkan **Automatic** agar rom-weaver mendeteksi berkas yang diharapkan, pilih **Original ROM** untuk sumber bersih, atau pilih **Previous patch's result** untuk hasil patch sebelumnya. Setelah mengubah urutan, masukan, atau sakelar, periksa **Pemeriksaan** lagi—pemeriksaan masukan menunjukkan apa yang diharapkan sebelum berjalan, sedangkan pemeriksaan bawaan menunjukkan hasil satu patch saja.
+Atur **Berlaku untuk** di setiap patch untuk memilih targetnya: biarkan **Automatic** agar rom-weaver mendeteksi berkas yang diharapkan, pilih **Original ROM** untuk sumber bersih, atau pilih **Previous patch's result** untuk hasil patch sebelumnya. Setelah mengubah urutan, masukan, atau sakelar, periksa **Properti** lagi—pemeriksaan masukan menunjukkan apa yang diharapkan sebelum berjalan, sedangkan pemeriksaan bawaan menunjukkan hasil satu patch saja.
 
 ## Pilih hasil keluaran
 

@@ -237,7 +237,7 @@ const ChecksumList = ({
 
 /**
  * The set of checksum groups + rows a still-staging file WILL produce, surfaced
- * early (from the streamed plan, or an always-present base group) so the Checks
+ * early (from the streamed plan, or an always-present base group) so the Properties
  * drawer reserves their exact height with shimmer placeholders. A group with no
  * `label` renders its rows bare (matching a no-variant resolved layout).
  */
@@ -251,7 +251,7 @@ type ChecksumPendingGroup = {
 };
 
 /**
- * Staging form of a Checks drawer: an open {@link ChecksumList} whose rows are
+ * Staging form of a Properties drawer: an open {@link ChecksumList} whose rows are
  * {@link PendingChecksumRow} shimmer placeholders for the planned groups. Shared
  * by the ROM card (variant groups) and the patch card (Input/Output sections) so
  * both reserve their resolved height the same way. `groupClassName` matches the
