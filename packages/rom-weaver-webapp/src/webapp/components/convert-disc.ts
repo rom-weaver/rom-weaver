@@ -62,16 +62,17 @@ const addReplacedFiles = (removed: File[], replaced: ReplacedCue[]): File[] => [
 
 /**
  * The staged files to convert, without the CUEs that loose GDIs replace. Until the sheets are read, `files`
- * holds every staged file and `readyFiles` none.
+ * holds every staged file and `readyFiles` none. `packsAll` keeps every file, because an archive can hold both sheets.
  */
-const useLooseConvertFiles = (staged: File[]) => {
+const useLooseConvertFiles = (staged: File[], packsAll: boolean) => {
   const discs = useReadDiscs(staged);
   return useMemo(() => {
+    if (packsAll) return { files: staged, readyFiles: staged, replaced: [] };
     const replaced = findReplacedCues(discs ?? []);
     const skipped = new Set(replaced.flatMap((pair) => pair.skipped));
     const files = skipped.size ? staged.filter((file) => !skipped.has(file)) : staged;
     return { files, readyFiles: discs ? files : NO_FILES, replaced };
-  }, [discs, staged]);
+  }, [discs, packsAll, staged]);
 };
 
 type ConvertDiscOptions = {
@@ -82,6 +83,10 @@ type ConvertDiscOptions = {
     outputs: PublicOutput[];
   };
   files: File[];
+  /** Set while the picker opens a staged archive, which then MUST NOT unpack by itself. */
+  opening: boolean;
+  /** The files are packed as they are. An archive among them stays closed and a missing track stops nothing. */
+  packsAll: boolean;
   validated: ValidatedCompressInput | null;
 };
 
@@ -93,12 +98,12 @@ const holdsDisc = async (file: File): Promise<boolean> => {
 };
 
 /** The discs the staged files hold: loose sheets, or a container unpacked when staged. */
-const useConvertDisc = ({ extraction, files, validated }: ConvertDiscOptions) => {
+const useConvertDisc = ({ extraction, files, opening, packsAll, validated }: ConvertDiscOptions) => {
   const { busy, discs: extractedDiscs, extract, outputs } = extraction;
   const looseDiscs = useFormDiscs(files);
   const container: ExtractSelection | null = useMemo(
-    () => (isCompressedSet(files) ? selectConvertExtractSource(files) : null),
-    [files],
+    () => (!(opening || packsAll) && isCompressedSet(files) ? selectConvertExtractSource(files) : null),
+    [files, opening, packsAll],
   );
   const [unpacked, setUnpacked] = useState<ExtractSelection | null>(null);
 
@@ -118,12 +123,12 @@ const useConvertDisc = ({ extraction, files, validated }: ConvertDiscOptions) =>
   // A cancelled or failed unpack leaves nothing, so the container shows as a file again and Run can retry it.
   const isContainerDisc = !!container && unpacked === container && (busy || outputs.length + extractedDiscs.length > 0);
   const discs = isContainerDisc ? extractedDiscs : looseDiscs;
-  const loneBin = files.length === 1 && /\.bin$/i.test(files[0]?.name ?? "") ? files[0] : undefined;
+  const loneBin = !packsAll && files.length === 1 && /\.bin$/i.test(files[0]?.name ?? "") ? files[0] : undefined;
   return {
     binWithoutCue: loneBin && hasBinDiscEvidence(validated?.probe) ? loneBin : undefined,
     container: isContainerDisc ? container : null,
     discs,
-    missingTracks: discs.some((disc) => disc.missing.length > 0),
+    missingTracks: !packsAll && discs.some((disc) => disc.missing.length > 0),
   };
 };
 

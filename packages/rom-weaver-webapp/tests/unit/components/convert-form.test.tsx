@@ -4,11 +4,17 @@ import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { ConvertForm } from "../../../src/webapp/components/convert-form.tsx";
 
 const runtime = vi.hoisted(() => ({ create: vi.fn(), extract: vi.fn(), probe: vi.fn(async () => undefined) }));
-const service = vi.hoisted(() => ({ compressFiles: vi.fn() }));
+const service = vi.hoisted(() => ({
+  compressFiles: vi.fn(),
+  extractCompressEntries: vi.fn(),
+  listCompressInput: vi.fn(),
+}));
 vi.mock("../../../src/platform/browser/workflow-runtime.ts", () => ({ browserRuntime: { compression: runtime } }));
 vi.mock("../../../src/webapp/compress-service.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/webapp/compress-service.ts")>()),
   compressFiles: service.compressFiles,
+  extractCompressEntries: service.extractCompressEntries,
+  listCompressInput: service.listCompressInput,
 }));
 
 const output = (fileName: string) => ({
@@ -121,6 +127,96 @@ describe("ConvertForm", () => {
     await waitFor(() => expect(compressed.dispose).toHaveBeenCalledOnce());
     expect(screen.queryByRole("button", { name: /Download/ })).toBeNull();
     unmount();
+  });
+
+  describe("an archive opened to choose the files inside", () => {
+    const formatValues = () =>
+      Array.from(
+        (screen.getByRole("combobox", { name: "Output format" }) as HTMLSelectElement).options,
+        (option) => option.value,
+      );
+    const chooseInside = async (name: string) => {
+      const dispose = vi.fn(async () => undefined);
+      service.listCompressInput.mockResolvedValue({
+        entries: ["game.sfc", "readme.txt"].map((path) => ({ path, size: 1 })),
+      });
+      service.extractCompressEntries.mockImplementation(async (_file: File, paths: string[]) =>
+        paths.map((path) => ({ file: new File(["x"], path), output: { dispose }, path })),
+      );
+      const view = render(<ConvertForm />);
+      addFiles([new File(["archive"], name)]);
+      await ready();
+      expect(formatValues()).toEqual(["none"]);
+      fireEvent.click(screen.getByRole("button", { name: "Choose files inside" }));
+      return { ...view, dispose };
+    };
+
+    it("converts only the picked files, named after the archive", async () => {
+      const compressed = output("Great Game.7z");
+      service.compressFiles.mockResolvedValue(compressed);
+      const { dispose, unmount } = await chooseInside("Great Game.zip");
+      const [, readme] = await screen.findAllByRole("checkbox");
+      if (readme) fireEvent.click(readme);
+      fireEvent.click(screen.getByRole("button", { name: "Add 1 file" }));
+      expect(await screen.findByRole("button", { name: "Remove game.sfc" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Remove Great Game.zip" })).toBeNull();
+      await ready();
+      expect(formatValues()).toEqual(["zip", "7z"]);
+      chooseFormat("7z");
+      fireEvent.click(runButton());
+      await screen.findByRole("button", { name: "Download Great Game.7z again" });
+      expect(service.compressFiles).toHaveBeenCalledWith(
+        [expect.objectContaining({ name: "game.sfc" })],
+        expect.objectContaining({
+          output: expect.objectContaining({ compression: "7z", outputName: "Great Game" }),
+        }),
+        expect.anything(),
+        expect.anything(),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Remove game.sfc" }));
+      await waitFor(() => expect(dispose).toHaveBeenCalledOnce());
+      unmount();
+    });
+
+    it("keeps the archive when the picker is cancelled", async () => {
+      const { unmount } = await chooseInside("game.zip");
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await ready();
+      expect(screen.getByRole("button", { name: "Remove game.zip" })).toBeTruthy();
+      expect(formatValues()).toEqual(["none"]);
+      expect(service.extractCompressEntries).not.toHaveBeenCalled();
+      unmount();
+    });
+
+    it("packs the archive itself once Keep packed is on", async () => {
+      const { unmount } = await chooseInside("game.zip");
+      fireEvent.click(await screen.findByRole("switch", { name: "Keep packed" }));
+      fireEvent.click(screen.getByRole("button", { name: "Add archive" }));
+      await waitFor(() => expect(formatValues()).toEqual(["zip", "7z"]));
+      expect(screen.getByRole("button", { name: "Remove game.zip" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Choose files inside" })).toBeNull();
+      unmount();
+    });
+
+    it("keeps the archive and says why when it cannot be opened", async () => {
+      service.listCompressInput.mockRejectedValue(new Error("Unsupported archive"));
+      const { unmount } = render(<ConvertForm />);
+      addFiles([new File(["broken"], "broken.zip")]);
+      await ready();
+      fireEvent.click(screen.getByRole("button", { name: "Choose files inside" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("broken.zip could not be opened");
+      expect(screen.getAllByRole("button", { name: "Remove broken.zip" })).toHaveLength(1);
+      expect(formatValues()).toEqual(["none"]);
+      unmount();
+    });
+
+    it("offers it for archives and not for a compressed disc", async () => {
+      const { unmount } = render(<ConvertForm />);
+      addFiles([new File(["rvz"], "game.rvz")]);
+      await ready();
+      expect(screen.queryByRole("button", { name: "Choose files inside" })).toBeNull();
+      unmount();
+    });
   });
 
   describe("files dropped on the page", () => {

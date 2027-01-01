@@ -4330,6 +4330,11 @@ msgstr "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z arc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Choose files inside"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Drop a ROM or disc image to convert it"
 

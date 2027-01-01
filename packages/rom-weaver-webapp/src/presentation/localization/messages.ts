@@ -96,6 +96,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.convert.modeLabel": msg({ id: "ui.convert.modeLabel", message: "What to convert" }),
   "ui.convert.modeFiles": msg({ id: "ui.convert.modeFiles", message: "ROMs and files" }),
   "ui.convert.modeSaves": msg({ id: "ui.convert.modeSaves", message: "Saves" }),
+  "ui.convert.chooseInside": msg({ id: "ui.convert.chooseInside", message: "Choose files inside" }),
   "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
   "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
   "ui.convert.local": msg({

@@ -4330,6 +4330,11 @@ msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta, un ar
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Elegir archivos de dentro"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Suelta una ROM o una imagen de disco para convertirla"
 

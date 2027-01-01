@@ -4330,6 +4330,11 @@ msgstr "Lege hier eine ROM und ihre Patches ab: einzelne Dateien, einen Ordner, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Dateien darin auswählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "ROM oder Disc-Image ablegen, um sie umzuwandeln"
 

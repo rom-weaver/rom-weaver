@@ -4234,6 +4234,11 @@ msgstr "Solte aqui uma ROM e os patches: arquivos avulsos, uma pasta, um ZIP ou 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Escolher arquivos dentro"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Solte uma ROM ou uma imagem de disco para convertê-la"
 
