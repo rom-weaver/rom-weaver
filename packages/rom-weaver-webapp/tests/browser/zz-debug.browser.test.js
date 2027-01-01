@@ -1,5 +1,7 @@
 import { test } from "vitest";
-import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
+import { createEmulatorDocument, createEmulatorGameIdentity } from "../../src/public/react/components/emulator-document.ts";
+import { summarizeFrameColors } from "../../src/public/react/components/emulator-boot-check.ts";
+import { createEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
 import * as roms from "./emulator-core-fixtures.js";
 
 const patch = (bytes, offset, values) => {
@@ -7,42 +9,61 @@ const patch = (bytes, offset, values) => {
   copy.set(values, offset);
   return copy;
 };
-const word = (bytes, offset, value) => {
-  const copy = bytes.slice();
-  new DataView(copy.buffer).setUint32(offset, value >>> 0, true);
-  return copy;
-};
-const psp = roms.buildPspElf();
-const code = (index) => 0x100 + index * 4;
 const gg = roms.buildMasterSystemRom();
+const md = roms.buildGenesisRom();
+const pad = (bytes, size) => patch(new Uint8Array(size), 0, bytes);
+// writes 0x5a to $c000, then loops
+const ramMark = patch(new Uint8Array(0x8000), 0, [0xf3, 0x3e, 0x5a, 0x32, 0x00, 0xc0, 0x32, 0x01, 0xc0, 0x32, 0x02, 0xc0, 0x32, 0x03, 0xc0, 0x18, 0xfe]);
 const VARIANTS = [
-  ["psp", "now.elf", psp],
-  ["psp", "no-display-call.elf", word(psp, code(14), 0)],
-  ["psp", "no-fill.elf", word(psp, code(5), 0)],
-  ["psp", "fill-cached.elf", word(psp, code(0), 0x3c080400)],
-  ["psp", "fb-cached.elf", word(psp, code(10), 0x3c040400)],
-  ["psp", "vblank-sync.elf", word(psp, code(13), 0x24070000)],
   ["segaGG", "now.gg", gg],
-  ["segaGG", "region.gg", patch(gg, 0x7fff, [0x70])],
-  ["segaGG", "region-sms.gg", patch(gg, 0x7fff, [0x4c])],
-  ["segaGG", "bright.gg", patch(gg, 0x80 + 22, [0xff, 0x0f, 0x0f, 0x00])],
-  ["segaGG", "late-display.gg", patch(gg, 0x80 + 4, [0xfe, 0x82])],
-  ["segaMS", "now.sms", gg],
+  ["segaGG", "ram.gg", patch(ramMark, 0x7ff0, new TextEncoder().encode("TMR SEGA"))],
+  ["segaGG", "md-inside.gg", md],
+  ["segaGG", "big.gg", pad(gg, 0x20000)],
+  ["segaGG", "as-sms.sms", gg],
+  ["segaMD", "as-gg.gg", gg],
+  ["psp", "now.elf", roms.buildPspElf()],
 ];
-test.each(VARIANTS)("%s %s", async (core, fileName, rom) => {
-  const startedAt = performance.now();
-  let result;
-  try {
-    result = await runEmulatorBootCheck({
-      checksum: "b".repeat(40),
-      core,
-      dataUrl: "/emulatorjs/data/",
-      fileName,
-      rom: new Blob([rom]),
-      timeoutMs: 20_000,
-    });
-  } catch (error) {
-    result = { thrown: String(error) };
+const has = (bytes, needle) => {
+  outer: for (let i = 0; i + needle.length <= bytes.length; i += 1) {
+    for (let j = 0; j < needle.length; j += 1) if (bytes[i + j] !== needle[j]) continue outer;
+    return i;
   }
-  console.log(`DBG ${core} ${fileName} ${Math.round(performance.now() - startedAt)}ms ${JSON.stringify(result)}`);
+  return -1;
+};
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const summary = (source) => {
+  const { width, height } = source;
+  const context = new OffscreenCanvas(width, height).getContext("2d");
+  context.drawImage(source, 0, 0);
+  return { width, height, ...summarizeFrameColors(context.getImageData(0, 0, width, height)) };
+};
+test.each(VARIANTS)("%s %s", async (core, fileName, rom) => {
+  const out = {};
+  const { gameId, gameName } = createEmulatorGameIdentity({ checksum: "c".repeat(40), core, fileName });
+  const iframe = document.createElement("iframe");
+  iframe.style.cssText = "width:640px;height:480px";
+  iframe.srcdoc = createEmulatorDocument("/emulatorjs/data/", createEmulatorGameUrl(new Blob([rom])), gameName, core, { gameId, headless: true });
+  document.body.append(iframe);
+  const player = iframe.contentWindow;
+  try {
+    for (let i = 0; i < 80 && !(player.EJS_emulator?.gameManager?.getFrameNum?.() > 120); i += 1) await sleep(250);
+    const emulator = player.EJS_emulator;
+    const { gameManager } = emulator;
+    out.frames = gameManager.getFrameNum();
+    out.core = emulator.getCore?.();
+    out.file = emulator.fileName;
+    out.root = gameManager.FS.readdir("/").filter((n) => /gg|sms|md|elf|bin|content|data/i.test(n));
+    out.dims = ["width", "height", "aspect"].map((k) => gameManager.getVideoDimensions(k));
+    out.canvas = await new Promise((resolve) => player.requestAnimationFrame(() => resolve(summary(emulator.frontend?.canvas ?? emulator.canvas))));
+    if (core !== "psp") {
+      const png = await Promise.race([gameManager.screenshot(), sleep(5000)]);
+      if (png) out.shot = summary(await createImageBitmap(new Blob([png], { type: "image/png" })));
+      const state = gameManager.getState();
+      out.state = { size: state.length, magic: new TextDecoder("latin1").decode(state.slice(0, 32)).replace(/[^ -~]/g, "."), tile: has(state, [15, 0, 0, 0, 15, 0, 0, 0, 15, 0, 0, 0]), ram: has(state, [0x5a, 0x5a, 0x5a, 0x5a]) };
+    }
+  } catch (error) {
+    out.thrown = String(error);
+  }
+  iframe.remove();
+  console.log(`DBG ${core} ${fileName} ${JSON.stringify(out)}`);
 }, 60_000);
