@@ -43,10 +43,10 @@ const assetsFor = (lock, repo, newTag) =>
     }));
 
 const NEW_TAGS = {
-  azahar: "emulatorjs-2127.1.1-rw999",
-  dolphin: "emulatorjs-v99.0.0",
+  azahar: "2127.1.1-rw.13",
+  dolphin: "2612-rw.1",
   openps2bios: "v99.0-rw.1",
-  tabstationtoo: "emulatorjs-v99.0.0",
+  tabstationtoo: "v2.9.127-rw.1",
 };
 
 for (const [core, { repo }] of Object.entries(CORES)) {
@@ -101,14 +101,13 @@ test("changes nothing when a file is missing from the release or its digest diff
 test("picks only newer, numbered, published releases", () => {
   const release = (tag_name, published_at, extra = {}) => ({ draft: false, prerelease: false, published_at, tag_name, ...extra });
   const pinned = { published_at: "2027-01-02" };
-  const { numbered } = CORES.dolphin;
   const releases = [
-    release("emulatorjs-v0.1.13", "2027-01-01"),
-    release("emulatorjs-v0.1.14", "2027-01-03"),
-    release("emulatorjs-v0.1.15", "2027-01-04"),
-    release("emulatorjs-v0.1.16", "2027-01-05", { draft: true }),
-    release("emulatorjs-nightly-77c9d95", "2027-01-06", { prerelease: true }),
+    release("2612-rw.1", "2027-01-01"),
+    release("2612-rw.2", "2027-01-03"),
+    release("2703-rw.1", "2027-01-04"),
+    release("2703-rw.2", "2027-01-05", { draft: true }),
+    release("2703-nightly.77c9d95", "2027-01-06", { prerelease: true }),
   ];
-  assert.equal(newestNumbered(releases, numbered, pinned).tag_name, "emulatorjs-v0.1.15");
-  assert.equal(newestNumbered(releases.slice(0, 1), numbered, pinned), undefined);
+  assert.equal(newestNumbered(releases, pinned).tag_name, "2703-rw.1");
+  assert.equal(newestNumbered(releases.slice(0, 1), pinned), undefined);
 });

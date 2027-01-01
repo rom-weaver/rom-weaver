@@ -183,8 +183,10 @@ Never replace or delete the assets of a published release. Older commits still d
 
 The `sources` entries for Azahar, Dolphin, TabStationToo, and OpenPS2BIOS point to releases of the rom-weaver forks.
 
-- **Nightly releases:** each merge to a fork's release branch publishes a prerelease.
-- **Numbered releases:** a maintainer starts the fork's release workflow in GitHub Actions. TabStationToo's is named "Pages".
+- **Nightly releases:** each merge to a fork's release branch publishes a prerelease, such as `2612-nightly.167071a`.
+- **Numbered releases:** a maintainer starts the fork's release workflow in GitHub Actions. TabStationToo's is named "Pages". A release is named after the upstream version and a number, such as `2612-rw.1`.
+
+The upstream version comes from the fork's Git history. After a fork merges a newer upstream release, the numbers start at 1 again.
 
 `.github/workflows/emulator-core-updates.yml` looks for newer numbered releases every six hours. It opens one pull request per core with the new links and hashes. Start a game on that system in the preview, then merge the pull request by hand.
 

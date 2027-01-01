@@ -12,14 +12,10 @@ const LOCK_FILE = "packages/rom-weaver-webapp/vendor/emulatorjs.lock.json";
 const TEXT_FILES = ["packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE", "docs/legal/about.md"];
 
 export const CORES = {
-  azahar: { label: "Nintendo 3DS emulator core", numbered: /^emulatorjs-[\d.]+-rw\d+$/, repo: "rom-weaver/azahar" },
-  dolphin: { label: "GameCube emulator core", numbered: /^emulatorjs-v\d+\.\d+\.\d+$/, repo: "rom-weaver/dolphin" },
-  openps2bios: { label: "PlayStation 2 BIOS", numbered: /^v[\d.]+-rw\.\d+$/, repo: "rom-weaver/OpenPS2BIOS" },
-  tabstationtoo: {
-    label: "PlayStation 2 emulator core",
-    numbered: /^emulatorjs-v\d+\.\d+\.\d+$/,
-    repo: "rom-weaver/TabStationToo",
-  },
+  azahar: { label: "Nintendo 3DS emulator core", repo: "rom-weaver/azahar" },
+  dolphin: { label: "GameCube emulator core", repo: "rom-weaver/dolphin" },
+  openps2bios: { label: "PlayStation 2 BIOS", repo: "rom-weaver/OpenPS2BIOS" },
+  tabstationtoo: { label: "PlayStation 2 emulator core", repo: "rom-weaver/TabStationToo" },
 };
 
 const downloadPrefix = (repo) => `https://github.com/${repo}/releases/download/`;
@@ -36,10 +32,10 @@ export const pinnedTag = (lock, repo) => {
   return [...tags][0];
 };
 
-export const newestNumbered = (releases, numbered, pinned) =>
+// Nightly builds are prereleases on GitHub, so every other release is a numbered one.
+export const newestNumbered = (releases, pinned) =>
   releases
-    .filter((release) => !(release.draft || release.prerelease) && numbered.test(release.tag_name))
-    .filter((release) => release.published_at > pinned.published_at)
+    .filter((release) => !(release.draft || release.prerelease) && release.published_at > pinned.published_at)
     .sort((a, b) => (a.published_at < b.published_at ? 1 : -1))[0];
 
 // Maps each lock entry of the repository to its URL at the new release.
@@ -93,7 +89,7 @@ const sha256 = async (url) =>
 export const updateCore = async ({ core, getJson = api, hashUrl = sha256, root, tag }) => {
   const config = CORES[core];
   if (!config) throw new Error(`Unknown core ${core}; use one of ${Object.keys(CORES).join(", ")}`);
-  const { label, numbered, repo } = config;
+  const { label, repo } = config;
   const lockPath = join(root, LOCK_FILE);
   const lock = JSON.parse(readFileSync(lockPath, "utf8"));
   const oldTag = pinnedTag(lock, repo);
@@ -101,7 +97,6 @@ export const updateCore = async ({ core, getJson = api, hashUrl = sha256, root, 
     ? await getJson(`${repo}/releases/tags/${encodeURIComponent(tag)}`)
     : newestNumbered(
         await getJson(`${repo}/releases?per_page=100`),
-        numbered,
         await getJson(`${repo}/releases/tags/${encodeURIComponent(oldTag)}`),
       );
   if (!release || release.tag_name === oldTag) return null;
