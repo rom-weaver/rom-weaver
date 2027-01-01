@@ -5550,7 +5550,7 @@ msgstr "Saves de GameCube (.gci)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii, PSP e 3DS salvam só quando você sai"
+msgstr "GameCube, Wii e PSP salvam só quando você sai"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

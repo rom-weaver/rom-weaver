@@ -5376,7 +5376,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii, PSP et 3DS n'enregistrent que lorsque vous quittez"
+msgstr "GameCube, Wii et PSP n'enregistrent que lorsque vous quittez"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

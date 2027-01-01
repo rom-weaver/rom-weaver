@@ -247,6 +247,18 @@ describe("leaving a running game", () => {
     await settle();
     expect(game.takes).toBe(0);
   });
+
+  it("takes none for a Nintendo 3DS game, whose core loads no state", async () => {
+    act(() => {
+      disposeEntry("game");
+      addEntry(entry({ core: "3ds", fileName: "game.3ds", id: "3ds" }));
+    });
+    render(view());
+    const { game } = await play("game.3ds");
+    setHidden(true);
+    await settle();
+    expect(game.takes).toBe(0);
+  });
 });
 
 describe("a game started over from its kept place", () => {

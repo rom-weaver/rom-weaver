@@ -70,9 +70,10 @@ ROM Weaver auto saves when you hide or close the tab, open another page, or choo
 
 Each game has one auto save, apart from its nine slots. Some systems have limits:
 
-- **PSP, Nintendo 3DS, GameCube, and Wii:** there are no auto saves while you play. You get one as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
+- **PSP, GameCube, and Wii:** there are no auto saves while you play. You get one as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
 - **GameCube and Wii:** the auto save takes a few seconds after you hide the tab. Before you close the tab, select **Stop**.
 - **PlayStation 2:** there are no save states, so save inside the game.
+- **Nintendo 3DS:** save states do not load yet, so there are no auto saves as you play or leave. Save inside the game.
 
 If you start from the beginning, the auto save that you did not use stays. Find it in **Save states** as **Earlier auto save**. It stays until you start over again from a newer one.
 

@@ -5376,7 +5376,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii, PSP, dan 3DS hanya menyimpan saat Anda keluar"
+msgstr "GameCube, Wii, dan PSP hanya menyimpan saat Anda keluar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

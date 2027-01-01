@@ -111,9 +111,9 @@ The auto save is the state that **Resume** returns to. **Stop** makes one, and s
 | System | While you play | When you leave on a computer | When you leave on a phone or tablet |
 | --- | --- | --- | --- |
 | Cartridge systems, Atari, PlayStation, Saturn | Every minute, or the interval you choose. Less often for states over 8 MiB | Yes | Yes |
-| PSP, Nintendo 3DS | No | Yes | No |
+| PSP | No | Yes | No |
 | GameCube, Wii | No | If the tab stays open for the few seconds that compression takes | No |
-| PlayStation 2 | No | No | No |
+| PlayStation 2, Nintendo 3DS | No | No | No |
 
 ### Browser save IDs
 

@@ -1104,7 +1104,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.setting.autoSaveMinutes": msg({ id: "ui.player.setting.autoSaveMinutes", message: "Auto save every" }),
   "ui.player.setting.autoSaveMinutesNote": msg({
     id: "ui.player.setting.autoSaveMinutesNote",
-    message: "GameCube, Wii, PSP and 3DS save only when you leave",
+    message: "GameCube, Wii and PSP save only when you leave",
   }),
   "ui.player.setting.minutes": msg({
     id: "ui.player.setting.minutes",

@@ -5646,7 +5646,7 @@ msgstr "GameCube-Spielstände (.gci)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii, PSP und 3DS speichern nur beim Verlassen"
+msgstr "GameCube, Wii und PSP speichern nur beim Verlassen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
