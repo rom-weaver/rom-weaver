@@ -270,19 +270,14 @@ impl VmFileBuffer {
         if end > self.len {
             return Err("attempted to read past the end of the file buffer".to_string());
         }
-        let mut processed = 0usize;
-        while processed < data.len() {
-            let chunk_len = (data.len() - processed).min(FILE_IO_CHUNK_BYTES);
-            let offset = position + processed;
-            let mut chunk = self.read_vec_at(offset, chunk_len)?;
-            for (dest, src) in chunk
-                .iter_mut()
-                .zip(&data[processed..processed + chunk_len])
-            {
+        let mut offset = position;
+        for source in data.chunks(FILE_IO_CHUNK_BYTES) {
+            let mut chunk = self.read_vec_at(offset, source.len())?;
+            for (dest, src) in chunk.iter_mut().zip(source) {
                 *dest ^= *src;
             }
             self.write_at(offset, chunk.as_slice())?;
-            processed += chunk_len;
+            offset += source.len();
         }
         Ok(())
     }

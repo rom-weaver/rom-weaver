@@ -28,18 +28,10 @@ impl CliApp {
             base_inputs.prepared_headerless,
             base_inputs.prepared_n64_byte_order,
         )?;
-        let endpoint_inputs = if base_inputs.prepared == base_inputs.original {
-            vec![(base_inputs.prepared, "raw", prepared_representation)]
-        } else {
-            vec![
-                (
-                    base_inputs.prepared,
-                    "prepared-raw",
-                    prepared_representation,
-                ),
-                (base_inputs.original, "raw", original_representation),
-            ]
-        };
+        let endpoint_inputs = Self::base_endpoint_inputs(
+            (base_inputs.prepared, prepared_representation),
+            (base_inputs.original, original_representation),
+        );
         Self::declare_apply_step_bases(steps, cheat_steps, shared, cli_basis_count)?;
         let (plan_inputs, base_endpoint_matches) =
             self.apply_step_plan_inputs(steps, &endpoint_inputs, context)?;
@@ -88,6 +80,21 @@ impl CliApp {
             step.metadata.verification = Some(verification);
         }
         Ok(())
+    }
+
+    /// The base files a reversible patch may start from, each with its variant name.
+    pub(super) fn base_endpoint_inputs<'a>(
+        (prepared, prepared_representation): (&'a Path, patch_plan::BaseRepresentation),
+        (original, original_representation): (&'a Path, patch_plan::BaseRepresentation),
+    ) -> Vec<(&'a Path, &'static str, patch_plan::BaseRepresentation)> {
+        if prepared == original {
+            vec![(prepared, "raw", prepared_representation)]
+        } else {
+            vec![
+                (prepared, "prepared-raw", prepared_representation),
+                (original, "raw", original_representation),
+            ]
+        }
     }
 
     /// Give cheat steps an empty verification and apply the shared basis and

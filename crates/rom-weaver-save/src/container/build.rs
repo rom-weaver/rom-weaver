@@ -185,3 +185,32 @@ fn sign(mut out: Vec<u8>, signature: Ps1Signature) -> Vec<u8> {
     out[signature.hash..][..PS1_SIGNATURE_SIZE].copy_from_slice(&hash);
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_desmume_save_type_has_its_chip_size() {
+        // DeSmuME names its flash chips by megabits.
+        let mbit = 1_048_576 / 8;
+        assert_eq!(
+            DESMUME_SAVE_TYPES,
+            [
+                (512, 1, 1),
+                (8_192, 2, 2),
+                (65_536, 3, 2),
+                (32_768, 4, 2),
+                (2 * mbit, 5, 3),
+                (4 * mbit, 6, 3),
+                (8 * mbit, 7, 3),
+                (16 * mbit, 8, 3),
+                (32 * mbit, 9, 3),
+                (64 * mbit, 10, 3),
+                (128 * mbit, 11, 3),
+                (256 * mbit, 12, 3),
+                (512 * mbit, 13, 3),
+            ]
+        );
+    }
+}

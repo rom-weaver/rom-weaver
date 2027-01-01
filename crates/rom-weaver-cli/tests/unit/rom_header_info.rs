@@ -546,3 +546,18 @@ fn a_copier_header_with_nsrt_metadata_is_kept() {
     assert!(header.nsrt);
     assert!(header.kept_by_default);
 }
+
+#[test]
+fn nes2_header_names_its_timing_region() {
+    for (timing, region) in [
+        (0, "NTSC"),
+        (1, "PAL"),
+        (2, "Multiple regions"),
+        (3, "Dendy"),
+    ] {
+        let mut rom = b"NES\x1A".to_vec();
+        rom.extend([2, 1, 0, 0x08, 0, 0, 0, 0, timing, 0, 0, 0]);
+        rom.resize(16 + 2 * 16384 + 8192, 0);
+        assert_eq!(parse(&rom, ".nes").region.as_deref(), Some(region));
+    }
+}

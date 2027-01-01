@@ -774,3 +774,45 @@ fn read_block_rejects_rvz_group_data_left_unconsumed() {
         "unexpected error: {err}"
     );
 }
+
+#[test]
+fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
+    const FILE_BYTES: usize = 0x1000;
+    let mut disc = vec![0u8; 10 * SECTOR_SIZE];
+    fill_junk_sectors(&mut disc, 8..10, *b"RWTE");
+    disc[9 * SECTOR_SIZE..][..FILE_BYTES].fill(0xA5);
+    let group = &disc[8 * SECTOR_SIZE..];
+
+    let inner = crate::nod::read::DiscReader::new_stream(
+        Box::new(gamecube_iso_fixture()),
+        &crate::nod::read::DiscOptions::default(),
+    )
+    .expect("open synthetic iso")
+    .into_inner();
+    let mut processor = BlockProcessorWIA {
+        inner,
+        header: WIAFileHeader::new_zeroed(),
+        disc: test_disc(2 * SECTOR_SIZE as u32, false),
+        partitions: Arc::new([]),
+        raw_data: Arc::new([]),
+        compressor: Compressor::new(Compression::None, group.len()),
+        lfg: LaggedFibonacci::default(),
+        junk_info: Arc::new([JunkInfo {
+            start_sector: 0,
+            end_sector: 10,
+            file_ends: [(9 * SECTOR_SIZE + FILE_BYTES) as u64].into(),
+            disc_id: *b"RWTE",
+            disc_num: 0,
+        }]),
+    };
+    let info = GroupInfo {
+        sector: 8,
+        section_offset: 8 * SECTOR_SIZE as u64,
+        ..raw_data_group_info(group.len() as u32)
+    };
+    let packed = processor
+        .try_rvz_pack(group, &info)
+        .expect("the group holds junk");
+    // Two junk runs, each a length and a seed, around the stored file.
+    assert_eq!(packed.len(), 2 * (4 + SEED_SIZE_BYTES) + 4 + FILE_BYTES);
+}

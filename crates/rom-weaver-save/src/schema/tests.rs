@@ -851,3 +851,137 @@ fn releases_of_one_block_share_a_single_field_list() {
     assert!(std::sync::Arc::ptr_eq(fields(0), fields(6)));
     assert!(!std::sync::Arc::ptr_eq(fields(6), fields(7)));
 }
+
+#[test]
+fn choices_need_unique_names_and_unique_values() {
+    let build = |choices: [(&str, i64); 2]| {
+        let choices = choices.map(|(name, value)| FieldChoice {
+            name: name.into(),
+            value,
+        });
+        GameSchema::build(game(
+            vec![field("value", 0, Storage::U8).choices(choices.to_vec())],
+            1,
+        ))
+    };
+    assert!(build([("A", 1), ("B", 2)]).is_ok());
+    assert!(build([("A", 1), ("A", 2)]).is_err());
+    assert!(build([("A", 1), ("B", 1)]).is_err());
+}
+
+#[test]
+fn a_checksum_exclusion_must_end_inside_its_input() {
+    let build = |offset, length| {
+        let mut raw = checksum(ChecksumAlgorithm::Add8, 4, 4, 15);
+        raw.exclude = vec![ChecksumExclusion { offset, length }];
+        Checksum::build(raw, 16)
+    };
+    assert!(build(4, 4).is_ok());
+    assert!(build(7, 1).is_ok());
+    assert!(build(3, 2).is_err());
+    assert!(build(7, 2).is_err());
+}
+
+#[test]
+fn game_metadata_text_must_be_present_and_bounded() {
+    let set: [fn(&mut runtime::Runtime, String); 4] = [
+        |runtime, text| runtime.family = Some(text),
+        |runtime, text| runtime.handler_id = Some(text),
+        |runtime, text| runtime.save_format = Some(text),
+        |runtime, text| runtime.save_format_name = Some(text),
+    ];
+    for set in set {
+        let build = |text: String| {
+            let mut raw = game(vec![field("value", 0, Storage::U8)], 1);
+            set(&mut raw.runtime, text);
+            GameSchema::build(raw).is_ok()
+        };
+        assert!(build("a".repeat(1024)));
+        assert!(!build("a".repeat(1025)));
+        assert!(!build(String::new()));
+    }
+}
+
+fn one_group(copies: layout::Copies, empty: Vec<u8>) -> layout::Layout {
+    layout::Layout {
+        groups: vec![layout::Group {
+            id: "main".into(),
+            logical_offset: 0,
+            logical_length: 4,
+            copies,
+            selection: layout::Selection::FirstValid,
+            write: layout::WritePolicy::Selected,
+            empty,
+            empty_if_no_signature: false,
+        }],
+    }
+}
+
+#[test]
+fn fixed_layout_sections_are_limited_to_4096() {
+    let error = |count| {
+        let section = layout::FixedSection {
+            id: 0,
+            physical_offset: 0,
+            checksum: checksum(ChecksumAlgorithm::Add8, 0, 4, 4),
+            signature: None,
+            counter: None,
+        };
+        let candidate = layout::Candidate {
+            spans: vec![layout::Span {
+                logical_offset: 0,
+                physical_offset: 0,
+                length: 4,
+            }],
+            sections: vec![section; count],
+            ..layout::Candidate::default()
+        };
+        let copies = layout::Copies::Fixed {
+            candidates: vec![candidate],
+        };
+        one_group(copies, Vec::new())
+            .validate(16, 4)
+            .map_err(|error| error.to_string())
+            .err()
+            .unwrap_or_default()
+    };
+    assert_eq!(error(1), "");
+    // Section IDs are one byte, so a long list repeats them.
+    assert!(error(4096).contains("must be unique"), "{}", error(4096));
+    assert!(error(4097).contains("exceed 4096"), "{}", error(4097));
+}
+
+#[test]
+fn a_tagged_copy_is_empty_only_when_every_byte_is_an_empty_value() {
+    let is_empty = |save: [u8; 16], empty: Vec<u8>| {
+        let copies = layout::Copies::Tagged {
+            candidates: vec![layout::TaggedCandidate {
+                offset: 0,
+                section_count: 1,
+            }],
+            sections: vec![layout::TaggedSection {
+                id: 0,
+                logical_offset: 0,
+                length: 4,
+                checksum_length: 4,
+            }],
+            section_size: 16,
+            id_offset: 4,
+            checksum_offset: 6,
+            checksum_algorithm: None,
+            checksum_unit: None,
+            signature_offset: 8,
+            counter_offset: 12,
+            signature: 0x0801_2025,
+        };
+        let resolved = one_group(copies, empty).resolve(&save, 4, false).unwrap();
+        resolved.groups[0].copies[0].empty
+    };
+    let blank = [0; 16];
+    let mut used = blank;
+    used[3] = 1;
+    assert!(is_empty(blank, vec![0]));
+    assert!(!is_empty(used, vec![0]));
+    assert!(!is_empty(blank, vec![0xff]));
+    assert!(!is_empty(blank, Vec::new()));
+}

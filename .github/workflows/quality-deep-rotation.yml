@@ -79,7 +79,7 @@ jobs:
           if-no-files-found: ignore
 
   mutation-webapp:
-    name: Deep quality (webapp mutation ${{ matrix.shard.label }})
+    name: Deep quality (webapp mutation ${{ matrix.shard.label }}, part ${{ matrix.part }})
     needs: plan
     # A week has fewer webapp shards than days.
     if: needs.plan.outputs.webapp_shards != '[]'
@@ -90,6 +90,8 @@ jobs:
       max-parallel: 2
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.webapp_shards) }}
+        # Each part mutates half of the shard's files, so both end before 6 AM.
+        part: [0, 1]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-build-env
@@ -109,7 +111,7 @@ jobs:
         id: mutation
         env:
           QUALITY_MUTATION_JOBS: "4"
-        run: mise run quality-mutation-webapp "${{ matrix.shard.spec }}"
+        run: mise run quality-mutation-webapp "${{ matrix.shard.spec }}" "${{ matrix.part }}/2"
       - name: Report selected signal
         if: ${{ !cancelled() }}
         run: node scripts/quality-summary.mjs "mutation-webapp=${{ steps.mutation.outcome }}"
@@ -117,7 +119,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: deep-quality-mutation-webapp-${{ matrix.shard.artifact }}
+          name: deep-quality-mutation-webapp-${{ matrix.shard.artifact }}-part-${{ matrix.part }}
           overwrite: true
           include-hidden-files: true
           path: |

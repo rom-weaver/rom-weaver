@@ -45,7 +45,7 @@ const CHECKSUMLESS_PROFILES: [&str; 12] = [
 
 /// GBA ROMs larger than this are not scanned for a save library name.
 const GBA_SAVE_SCAN_LIMIT: u64 = 64 * 1024 * 1024;
-const GBA_SAVE_SCAN_CHUNK: usize = 1024 * 1024;
+const GBA_SAVE_SCAN_CHUNK: usize = 1_048_576;
 
 /// What a header tool reads and where it writes, gathered from its command arguments.
 struct HeaderToolRequest<'a> {

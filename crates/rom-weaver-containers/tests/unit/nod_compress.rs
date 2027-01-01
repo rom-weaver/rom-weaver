@@ -460,3 +460,32 @@ fn lzma_decompress_rejects_trailing_input() {
         "unexpected message: {error}"
     );
 }
+
+#[test]
+fn bzip2_decompress_reports_a_stream_that_ends_early() {
+    let input = repetitive(8192);
+    let mut buffer = Vec::with_capacity(input.len());
+    assert!(bzip2_api::compress(&input, 9, &mut buffer).expect("compresses"));
+    let mut out = vec![0u8; input.len() * 2];
+    let error = bzip2_api::decompress(&buffer[..buffer.len() / 2], &mut out)
+        .expect_err("half a stream has no end");
+    assert!(
+        error.to_string().contains("failed with code 0"),
+        "unexpected message: {error}"
+    );
+}
+
+#[test]
+fn lzma2_props_name_the_dictionary_size_of_each_preset() {
+    // 256 KiB, 1, 2, 4, 4, 8, 8, 16, 32 and 64 MiB; an even byte `b` means `2 << (b / 2 + 11)`.
+    for (level, byte) in [12, 16, 18, 20, 20, 22, 22, 24, 26, 28]
+        .into_iter()
+        .enumerate()
+    {
+        assert_eq!(
+            lzma_api::lzma2_props_encode_preset(level as u32).expect("preset"),
+            [byte],
+            "preset {level}"
+        );
+    }
+}

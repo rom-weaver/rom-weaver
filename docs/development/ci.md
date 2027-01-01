@@ -1047,7 +1047,7 @@ Together they are too large for one week. Each week takes one eleventh, split ov
 
 Set `sample` to run only that many shards of each lane. A manual run takes the whole week, on at most 12 runners.
 
-StrykerJS has its own manifest and lockfile in `packages/rom-weaver-webapp/mutation`, so an ordinary webapp install does not download it. It edits the sources in place and restores them afterward, because the tests read files outside the package. A file's path decides its week, so edits never move a file out of the rotation.
+StrykerJS has its own manifest and lockfile in `packages/rom-weaver-webapp/mutation`, so an ordinary webapp install does not download it. It edits the sources in place and restores them afterward, because the tests read files outside the package. A file's path decides its week, so edits never move a file out of the rotation. A night's webapp shard runs as two jobs, each with half of its files.
 
 Container properties compare independently generated paths/bytes after ZIP and 7z creation at thread budgets 1 and 3, including empty entries, 64/128 KiB boundaries, byte-identical outputs across budgets and unsafe member names. The CI import-graph classifier test also covers the real runtime suite’s host helpers outside worker directories; ordinary unrelated UI changes retain their existing selection.
 

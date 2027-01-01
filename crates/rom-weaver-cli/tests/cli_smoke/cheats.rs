@@ -1986,3 +1986,33 @@ fn cheat_list_accepts_a_positional_rom() {
         2,
     );
 }
+
+#[test]
+fn cheat_list_prints_one_row_for_each_cheat() {
+    let temp = setup_temp_dir();
+    let rom = nes_rom();
+    let database = write_cheat_database(&temp, &rom);
+    let input = temp.child("unrelated-dump.nes");
+    fs::write(input.path(), &rom).expect("fixture");
+    let output = command_stdout(
+        &[
+            "cheat",
+            "list",
+            "--input",
+            input.path().to_str().expect("path"),
+            "--cheat-database",
+            &database,
+        ],
+        0,
+    );
+    let text = String::from_utf8(output).expect("text");
+    assert!(
+        text.contains("system nes, matched by exact (game game_test)"),
+        "{text}"
+    );
+    let row = text
+        .lines()
+        .find(|line| line.contains(CHEAT_ROM))
+        .unwrap_or_else(|| panic!("no row for {CHEAT_ROM}: {text}"));
+    assert!(row.contains("rom") && row.contains("AKE-LVS"), "{row}");
+}

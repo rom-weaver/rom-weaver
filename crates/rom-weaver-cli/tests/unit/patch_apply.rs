@@ -2409,3 +2409,91 @@ fn bare_input_match_reuses_seeded_checksums_and_seeds_the_rest() {
         Some(crc)
     );
 }
+
+#[test]
+fn a_reversible_patch_may_start_from_the_prepared_or_the_original_base() {
+    let representation = |headerless| patch_plan::BaseRepresentation {
+        headerless: Some(headerless),
+        n64_byte_order: None,
+    };
+    let (prepared, original) = (Path::new("prepared.bin"), Path::new("original.bin"));
+    let listed = |inputs: Vec<(&Path, &str, patch_plan::BaseRepresentation)>| {
+        inputs
+            .into_iter()
+            .map(|(path, variant, representation)| {
+                (
+                    path.display().to_string(),
+                    variant.to_string(),
+                    representation.headerless,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        listed(CliApp::base_endpoint_inputs(
+            (prepared, representation(true)),
+            (original, representation(false)),
+        )),
+        [
+            (
+                "prepared.bin".to_string(),
+                "prepared-raw".to_string(),
+                Some(true)
+            ),
+            ("original.bin".to_string(), "raw".to_string(), Some(false)),
+        ]
+    );
+    assert_eq!(
+        listed(CliApp::base_endpoint_inputs(
+            (original, representation(true)),
+            (original, representation(false)),
+        )),
+        [("original.bin".to_string(), "raw".to_string(), Some(true))]
+    );
+}
+
+#[test]
+fn only_a_failure_of_the_scratch_copy_is_blamed_on_the_requested_output() {
+    let blamed = |path: &str| {
+        let error = RomWeaverError::io_path(
+            rom_weaver_core::IoOp::Create,
+            Path::new(path),
+            std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        );
+        CliApp::blame_requested_output(error, Path::new("scratch.bin"), Path::new("wanted.zip"))
+            .to_string()
+    };
+    assert!(blamed("scratch.bin").contains("wanted.zip"));
+    let other = blamed("other.bin");
+    assert!(other.contains("other.bin"), "{other}");
+    assert!(!other.contains("wanted.zip"), "{other}");
+}
+
+#[test]
+fn a_second_size_requirement_must_agree_with_the_first() {
+    let merge = |size, expected: &mut Option<u64>| {
+        app()
+            .merge_expected_input_requirements(
+                "patch-apply",
+                "patch file name",
+                &FilenameRequirements {
+                    checksums: BTreeMap::new(),
+                    size: Some(size),
+                },
+                &mut BTreeMap::new(),
+                expected,
+                None,
+            )
+            .map(|report| report.label)
+    };
+    let mut expected = None;
+    assert_eq!(merge(16, &mut expected), None);
+    assert_eq!(expected, Some(16));
+    assert_eq!(merge(16, &mut expected), None);
+    let conflict = merge(17, &mut expected).expect("a conflicting size fails");
+    assert!(
+        conflict.contains("input size 17 byte(s) but 16 byte(s)"),
+        "{conflict}"
+    );
+    assert_eq!(expected, Some(16));
+}

@@ -516,3 +516,25 @@ fn runtime_glibc_matches_the_limit_the_build_enforces() {
             .contains(&format!("GLIBC: \"{major}.{minor}\""))
     );
 }
+
+#[test]
+fn a_core_option_value_holds_at_most_256_bytes() {
+    let check = |len: usize| {
+        let core = CoreFile {
+            id: "core".into(),
+            platform: "nes".into(),
+            path: "core.so".into(),
+            revision: String::new(),
+            sha256: String::new(),
+            extensions: vec!["nes".into()],
+            options: BTreeMap::from([("option".to_string(), "v".repeat(len))]),
+            firmware: Vec::new(),
+        };
+        validate_core_metadata(&core)
+    };
+    check(256).unwrap();
+    for len in [257, 1000] {
+        let error = check(len).unwrap_err();
+        assert!(error.to_string().contains("core option"), "{error}");
+    }
+}

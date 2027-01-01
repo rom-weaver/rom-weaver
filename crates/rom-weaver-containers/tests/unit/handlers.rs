@@ -3990,6 +3990,16 @@ mod tests {
 
     #[test]
     #[cfg(not(target_family = "wasm"))]
+    fn seven_z_sdk_thread_plan_leaves_room_for_the_output_ring() {
+        // Five encoders fit 16 MiB, but five encoders and their output ring do not.
+        assert_eq!(
+            lzma2_sdk_threads_for_budget_with_limits(5 * 1024 * 1024, 0, 16 * 1024 * 1024, None),
+            4
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_family = "wasm"))]
     fn seven_z_sdk_thread_plan_stays_inside_mtcoder_limits() {
         // A huge input with a tiny dictionary would otherwise plan one block
         // thread per 1 MiB block; MtCoder clamps at MTCODER_THREADS_MAX (64),

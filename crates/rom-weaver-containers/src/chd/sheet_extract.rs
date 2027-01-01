@@ -405,3 +405,43 @@ impl ContainerHandlerOperations for DiscSheetHandler {
         Err(crate::extract_only_create_error(self.descriptor.name))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merging_warns_only_for_a_gd_rom_with_several_track_files() {
+        let handler = DiscSheetHandler {
+            kind: DiscSheetKind::Gdi,
+            descriptor: &GDI_SHEET,
+        };
+        let warnings = |split_bin, high_density_first, files: usize| {
+            let disc = SheetDisc {
+                layout: DiscLayout {
+                    kind: DiscKind::GdRom,
+                    tracks: Vec::new(),
+                },
+                high_density_first,
+                track_files: vec![PathBuf::from("track.bin"); files],
+                source_files: Vec::new(),
+            };
+            let request = ContainerExtractRequest {
+                source: PathBuf::from("game.gdi"),
+                selections: Vec::new(),
+                kind_filter: Default::default(),
+                out_dir: PathBuf::from("."),
+                split_bin,
+                ignore_common_files: false,
+                overwrite: false,
+                parent: None,
+                containing_archive: None,
+            };
+            handler.warnings(&disc, &request)
+        };
+        assert_eq!(warnings(false, Some(3), 2), [DREAMCAST_MERGE_WARNING]);
+        assert!(warnings(true, Some(3), 2).is_empty());
+        assert!(warnings(false, None, 2).is_empty());
+        assert!(warnings(false, Some(3), 1).is_empty());
+    }
+}

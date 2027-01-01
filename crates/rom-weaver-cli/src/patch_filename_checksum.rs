@@ -123,7 +123,8 @@ fn collect_enclosed_bare_checksums(
         while run_end < bytes.len() && bytes[run_end].is_ascii_hexdigit() {
             run_end += 1;
         }
-        if run_end > index + 1 && run_end < bytes.len() && bytes[run_end] == closing {
+        // No algorithm has an empty checksum, so an empty pair of brackets records nothing.
+        if bytes.get(run_end) == Some(&closing) {
             let hex = file_name[index + 1..run_end].to_ascii_lowercase();
             if let Some(algorithm) = rom_weaver_checksum::standard_algorithm_for_hex_len(hex.len())
             {
@@ -361,5 +362,23 @@ mod tests {
             parsed.checksums.get("crc32").map(String::as_str),
             Some("deadbeef")
         );
+    }
+
+    #[test]
+    fn a_name_may_open_with_its_bracketed_checksum() {
+        for name in [
+            "[1a2b3c4d] Hack.ips",
+            "(1a2b3c4d).ips",
+            "{1a2b3c4d}",
+            "[] [1a2b3c4d]",
+        ] {
+            let parsed = parse_filename_requirements(name);
+            assert_eq!(
+                parsed.checksums.get("crc32").map(String::as_str),
+                Some("1a2b3c4d"),
+                "{name}"
+            );
+        }
+        assert!(parse_filename_requirements("[]").checksums.is_empty());
     }
 }

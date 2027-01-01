@@ -493,3 +493,45 @@ fn tree_walk_follows_the_right_child() {
 
     assert_eq!(names, ["a", "b"]);
 }
+
+#[test]
+fn required_sectors_rounds_up_only_a_partial_sector() {
+    for (bytes, sectors) in [(0, 1), (1, 1), (2048, 1), (2049, 2), (4096, 2)] {
+        assert_eq!(
+            write::sector::required_sectors(bytes),
+            sectors,
+            "{bytes} bytes"
+        );
+    }
+}
+
+#[test]
+fn a_directory_entry_points_to_both_of_its_subtrees() {
+    let mut writer = DirectoryEntryTableWriter::default();
+    for name in ["a", "b", "c"] {
+        writer.add_file::<std::io::Error>(name, 1).unwrap();
+    }
+    writer.compute_size::<std::io::Error>().unwrap();
+    let table = writer
+        .disk_repr::<std::io::Error>(&mut write::sector::SectorAllocator::default())
+        .unwrap()
+        .entry_table;
+    // Entries of 16 bytes with the root `b` first. Offsets count 4-byte words.
+    assert_eq!(table[0xe..0xf], *b"b");
+    assert_eq!(table[..4], [4, 0, 8, 0]);
+    assert_eq!(table[16 + 0xe], b'a');
+    assert_eq!(table[32 + 0xe], b'c');
+}
+
+#[test]
+fn a_directory_entry_never_crosses_a_sector() {
+    let mut writer = DirectoryEntryTableWriter::default();
+    for index in 0..60 {
+        // 14 bytes and a 30-byte name: 46 entries leave 24 bytes of the first sector.
+        writer
+            .add_file::<std::io::Error>(&format!("{index:030}"), 1)
+            .unwrap();
+    }
+    writer.compute_size::<std::io::Error>().unwrap();
+    assert_eq!(writer.dirtab_size(), 2048 + 14 * 44);
+}

@@ -1122,4 +1122,22 @@ mod test {
     fn extract_hard_drive_unit_bytes_test() {
         assert_eq!(Some(10), extract_bps_value(b"CYLS:2,HEADS:3,SECS:4,BPS:10"))
     }
+
+    #[test]
+    fn a_v1_or_v2_hunk_holds_its_number_of_sectors() {
+        for (version, length, sector_length) in [(1u32, 76u32, 512u32), (2, 80, 1024)] {
+            let mut raw = b"MComprHD".to_vec();
+            // Length, version, flags, compression, sectors per hunk, hunks, cylinders, heads, sectors.
+            for field in [length, version, 0, 1, 8, 5, 5, 2, 4] {
+                raw.extend_from_slice(&field.to_be_bytes());
+            }
+            raw.extend_from_slice(&[0; 32]);
+            raw.extend_from_slice(&1024u32.to_be_bytes());
+            raw.resize(super::CHD_MAX_HEADER_SIZE, 0);
+            let header = super::read_header(&mut std::io::Cursor::new(raw)).unwrap();
+            assert_eq!(header.hunk_size(), 8 * sector_length, "version {version}");
+            assert_eq!(header.unit_bytes(), sector_length, "version {version}");
+            assert_eq!(header.logical_bytes(), 40 * u64::from(sector_length));
+        }
+    }
 }
