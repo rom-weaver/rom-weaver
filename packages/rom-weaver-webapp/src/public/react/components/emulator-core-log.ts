@@ -89,6 +89,7 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
         const trace = logLevel === "trace";
         const live = trace || logLevel === "debug";
         if (logLevel === "off"${headless ? " || !live" : ""}) return;
+        window.__romWeaverLogsCore = true;
         const expected = new RegExp(${JSON.stringify(EXPECTED_LINES)});
         // The color of a line is the only sign of its level that TabStationToo gives.
         const colorLevels = { "\\x1b[31m": "error", "\\x1b[35m\\x1b[1m": "warn", "\\x1b[37m\\x1b[1m": "trace" };
@@ -141,13 +142,13 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
           leftOut = 0;
         };
         const writeLive = (text, failed) => {
+          const level = readLevel(text);
+          if (level === "trace" && !trace) return;
           // The line that says why the game failed is often the last one, so no limit applies to it.
           if (!hasCredit() && !failed) {
             leftOut += 1;
             return;
           }
-          const level = readLevel(text);
-          if (level === "trace" && !trace) return;
           const line = clean(text);
           const counted = line && countLine(line);
           if (!counted) return;

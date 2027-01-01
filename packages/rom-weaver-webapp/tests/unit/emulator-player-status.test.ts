@@ -155,6 +155,14 @@ describe("a player that does not start", () => {
     expect(frame.heard().at(-1)).toEqual({ kind: "player-failed", reason: "game" });
   });
 
+  it("does not ask for another try when the core refused the game", () => {
+    const frame = createFrame();
+    frame.attach();
+    frame.window.__romWeaverGameRefused = true;
+    frame.emulator.startGameError("Failed to start game");
+    expect(frame.heard().at(-1)).toEqual({ kind: "player-failed", reason: "game", refused: true });
+  });
+
   it("reports a file of the core that EmulatorJS only mentions in its loading text", () => {
     const frame = createFrame();
     frame.attach();
