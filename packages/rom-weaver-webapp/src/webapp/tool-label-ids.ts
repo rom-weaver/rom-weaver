@@ -1,6 +1,6 @@
 import type { MessageId } from "../presentation/localization/catalog.ts";
 
-/** The one name each tool page has in the menu, in Find, and on Home, keyed by its slug. */
+/** The name of each tool page in the menu, in Find and on its Home tile, keyed by its slug. */
 const TOOL_LABEL_IDS = {
   "apply-rom-patches": "ui.nav.tool.apply",
   "create-rom-patch": "ui.nav.tool.create",

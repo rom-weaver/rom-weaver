@@ -6,7 +6,6 @@ import type { ConversionDestination, DropEntry } from "../../src/public/react/dr
 import { DropRouteDialog } from "../../src/webapp/components/drop-route-dialog.tsx";
 import type { WebappView } from "../../src/webapp/webapp-state-types.ts";
 
-/** The menu names that the app passes in, for the tools these tests look up by name. */
 const TOOL_NAMES: Partial<Record<WebappView, string>> = {
   creator: "Create Patch",
   patcher: "Apply Patches",
