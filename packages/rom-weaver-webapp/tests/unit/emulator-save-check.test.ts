@@ -326,6 +326,18 @@ describe("the once-a-second save check", () => {
   });
 });
 
+describe("a page that goes away", () => {
+  it("stores the in-game save, and keeps EmulatorJS from resetting the game first", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.emulator.started = true;
+    player.saveInGame([3, 4]);
+    expect(player.leavePage()).toBe(false);
+    await settle();
+    expect(await stored()).toEqual([3, 4]);
+  });
+});
+
 describe("a Resume", () => {
   it.each([
     ["a stored save", [1, 2]],
@@ -374,7 +386,7 @@ describe("a Resume", () => {
       prepare: dropLoads(Number.POSITIVE_INFINITY),
       takeResumeState: () => new Uint8Array([7, 7]),
     });
-    for (let frame = 0; frame < 200; frame += 1) player.runFrame();
+    for (let frame = 0; frame < 20; frame += 1) player.runFrame();
     expect(player.posted("resumed")).toEqual([]);
     expect(player.posted("resume-failed")).toHaveLength(1);
     expect(logged).toHaveBeenCalledOnce();

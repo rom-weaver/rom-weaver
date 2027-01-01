@@ -830,7 +830,7 @@ ${KEEP_LENT_CONTEXT_OPEN}
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
 /** How often a Resume loads a state that the core drops. */
-const MAX_RESUME_LOADS = 60;
+const MAX_RESUME_LOADS = 4;
 const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
@@ -1155,8 +1155,8 @@ ${TAKE_CORE_STATE_SCRIPT}
             run();
           }, 100);
         };
-        // A core drops a state that it gets before its first frame, and says nothing about it. So this compares the
-        // game with the place once frames advance, and loads the place again when the game did not go there.
+        // A core can ignore a state and say nothing about it, as smsplus does until it has given one. So this compares
+        // the game with the place once frames advance, and loads the place again when the game did not go there.
         const resume = (bytes) => {
           const failed = (error) => {
             console.error("Could not resume the game", error);
@@ -1169,18 +1169,15 @@ ${TAKE_CORE_STATE_SCRIPT}
           }
           const manager = window.EJS_emulator.gameManager;
           let loads = 0;
-          const startedAt = performance.now();
           const check = (before) => {
             const now = copyState(manager, bytes);
-            if (loads < 4) console.debug("DIAGNOSTIC load " + loads + " frame " + manager.getFrameNum() + " before " + !!before + " now " + !!now + " gone " + (before && now ? hasGoneTo(bytes, before, now) : "?") + " file " + manager.FS.analyzePath("/game.state").exists);
             if (now && !(before && hasGoneTo(bytes, before, now))) {
               if (loads < ${MAX_RESUME_LOADS}) load();
               else failed("The core did not load the state");
               return;
             }
             resuming = false;
-            console.debug("DIAGNOSTIC resumed after " + loads + " loads, " + Math.round(performance.now() - startedAt) + " ms, compared " + !!now);
-            // The dolphin core has started before it gets a state. Any other core that gives none to compare can have dropped it.
+            // The dolphin core has started before it gets a state. Any other core that gives none to compare can have ignored it.
             window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: !!now || isPacked(bytes) }, "*");
           };
           const load = () => {
@@ -1229,6 +1226,17 @@ ${TAKE_CORE_STATE_SCRIPT}
           emulator.pause();
           window.__romWeaverVisibilityPaused = true;
         };
+        // EmulatorJS resets the core before its page goes away. The page's own auto save comes after that, and would hold
+        // a game that starts over. The reset would also hit a visitor who chooses to stay.
+        window.addEventListener(
+          "beforeunload",
+          (event) => {
+            event.stopImmediatePropagation();
+            const emulator = window.EJS_emulator;
+            if (emulator && emulator.started && saveLoaded) emulator.gameManager.saveSaveFiles();
+          },
+          true,
+        );
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
           if (event.data.kind === "load-sram" && onPreBootSram) {
