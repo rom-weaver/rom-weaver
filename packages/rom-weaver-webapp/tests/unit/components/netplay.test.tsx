@@ -114,6 +114,11 @@ describe("a netplay friend", () => {
       </RomWeaverSettingsProvider>,
     );
     expect(screen.getByText("Your friend invites you to play")).toBeTruthy();
+    // Settings takes over the address while it is open.
+    window.history.pushState({}, "", "/rom-emulator?a=1#console-settings");
+    fireEvent.popState(window);
+    expect(screen.getByText("Your friend invites you to play")).toBeTruthy();
+    window.history.replaceState({}, "", `/rom-emulator?a=1#netplay=${roomId}`);
     fireEvent.click(button("Not now"));
     expect(screen.queryByText("Your friend invites you to play")).toBeNull();
     expect(`${window.location.pathname}${window.location.search}${window.location.hash}`).toBe("/rom-emulator?a=1");
