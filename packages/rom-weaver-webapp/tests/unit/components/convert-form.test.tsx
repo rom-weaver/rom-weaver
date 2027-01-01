@@ -74,7 +74,7 @@ describe("ConvertForm", () => {
   });
 
   it.each([
-    ["cia.encrypted", "game.cia is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."],
+    ["cia.encrypted", "game.cia is encrypted, and ROM Weaver has no console keys. Decrypt it first, then convert it."],
     [
       "cia.unsupported_title",
       "game.cia is an update, downloadable content, or a system title. Only games, demos, and homebrew convert to CCI.",

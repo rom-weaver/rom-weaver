@@ -1,6 +1,6 @@
 # Terapkan patch IPS ke ROM online
 
-Terapkan patch IPS ke ROM online di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) rom-weaver. IPS tidak mengenali ROM yang diharapkan, jadi periksa ROM dulu.
+Terapkan patch IPS ke ROM online di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) ROM Weaver. IPS tidak mengenali ROM yang diharapkan, jadi periksa ROM dulu.
 
 Berkas tetap di perangkat Anda.
 
@@ -54,7 +54,7 @@ Bila pembuat tidak memberikan checksum, cocokkan wilayah dan revisi dari catatan
 
 Sebagian dump kartrid diawali header copier (tambahan 512 bita yang ditambahkan oleh perangkat cadangan lama). Header itu menggeser setiap posisi tempat patch IPS menulis.
 
-rom-weaver membaca patch untuk mencari petunjuk tentang bentuk header yang diharapkannya. Petunjuk bukan bukti. Pertahankan pilihan otomatis di **ROM header** kecuali pembuat menyatakan lain; [Perbedaan header kartrid](fix-checksum-errors.md#perbedaan-header-kartrid) membahas kontrolnya.
+ROM Weaver membaca patch untuk mencari petunjuk tentang bentuk header yang diharapkannya. Petunjuk bukan bukti. Pertahankan pilihan otomatis di **ROM header** kecuali pembuat menyatakan lain; [Perbedaan header kartrid](fix-checksum-errors.md#perbedaan-header-kartrid) membahas kontrolnya.
 
 ## IPS32 dan ROM besar
 

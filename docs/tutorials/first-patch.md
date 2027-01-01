@@ -19,7 +19,7 @@ Patch a tiny, free community-made (homebrew) test ROM in your browser, then chec
 
 ## What you are about to do
 
-A patch is a small file that describes changes to one exact version of a game. rom-weaver combines your game file and the patch into a new file, and leaves your original untouched.
+A patch is a small file that describes changes to one exact version of a game. ROM Weaver combines your game file and the patch into a new file, and leaves your original untouched.
 
 That is all you need to know to start. [How patching works](../explanation/how-patching-works.md) explains the rest once you have seen it happen.
 
@@ -67,7 +67,7 @@ Your browser downloads a new ROM. The sample ROM you started from is untouched.
 2. Add the downloaded ROM and wait for **Checksums** to show the results.
 3. Paste the SHA-1 below into **Compare with an expected checksum**. Read the result under the field.
 
-If you open the downloaded ROM in an emulator (such as rom-weaver's built-in [ROM Emulator](https://rom-weaver.com/rom-emulator)), the game shows `ROM WEAVER` on screen. To verify the file directly, compare its SHA-1 checksum:
+If you open the downloaded ROM in an emulator (such as ROM Weaver's built-in [ROM Emulator](https://rom-weaver.com/rom-emulator)), the game shows `ROM WEAVER` on screen. To verify the file directly, compare its SHA-1 checksum:
 
 ```text
 844b844c845dc99aa4f13a83b6c9cf639684ae8a
@@ -93,7 +93,7 @@ This tutorial is written against the guided sample, so the usual surprises have 
 - **The patches were in the other order.** That is valid for this sample. Both patches target the original ROM, so either order produces the same result.
 - **Your checksum did not match.** Confirm you applied both patches and that you are hashing the downloaded file rather than the sample you started from.
 
-None of these can damage anything here. The files are homebrew, and your input files are never modified - rom-weaver always writes a new one.
+None of these can damage anything here. The files are homebrew, and your input files are never modified - ROM Weaver always writes a new one.
 
 ## What you learned
 

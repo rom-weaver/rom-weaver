@@ -1,6 +1,6 @@
 # xdelta-Patch auf ROM oder Disc anwenden
 
-Wende einen xdelta-Patch auf der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von rom-weaver online auf eine ROM oder ein Disc-Image an – ganz lokal.
+Wende einen xdelta-Patch auf der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von ROM Weaver online auf eine ROM oder ein Disc-Image an – ganz lokal.
 
 Du musst xdelta nicht installieren. Dateien bleiben auf deinem Gerät.
 

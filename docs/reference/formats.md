@@ -81,7 +81,7 @@ Messages a BSP script prints appear as warnings in the apply report, numbered in
 Other apply behavior by format:
 
 - **RUP:** A patch with several file entries applies them in order. After the first matching entry, each later entry whose source MD5 matches the previous output applies too; the report reads `chained N file entries`. Undo walks the entries in reverse.
-- **APSGBA:** A block checksum that covers only the bytes present in a block cut short by the end of the file is accepted, as older rom-weaver versions wrote it.
+- **APSGBA:** A block checksum that covers only the bytes present in a block cut short by the end of the file is accepted, as older ROM Weaver versions wrote it.
 - **PAT:** A line that looks like a record but is damaged, such as one with a bad offset, is skipped and listed by line number in a warning. Titles and other text lines are ignored.
 - **IPS32 and EBP:** Bytes after the IPS32 end marker are ignored with a warning. EBP metadata that is not a JSON object of strings is ignored with a warning; the records still apply.
 - **PPF2:** The check of the source size against the size stored in the patch is skipped by `--ignore-checksum-validation`.
@@ -204,7 +204,7 @@ CSO and ZSO hold one disc image with 2048-byte sectors, such as a PSP or PlaySta
 
 The layout follows [maxcso](https://github.com/unknownbrackets/maxcso), which uses the same header, alignment, and CSO block sizes. ZSO differs from it at 2 GiB: maxcso changes to 16,384-byte blocks, which Open PS2 Loader does not read.
 
-A block is stored uncompressed when compression and alignment padding would not make it smaller. A last block shorter than the block size is padded with zeros. rom-weaver compresses each block once, so its files can be larger than maxcso files made with several compressors. The bytes do not depend on `--threads`. CSO version 2 and custom block sizes are not written.
+A block is stored uncompressed when compression and alignment padding would not make it smaller. A last block shorter than the block size is padded with zeros. ROM Weaver compresses each block once, so its files can be larger than maxcso files made with several compressors. The bytes do not depend on `--threads`. CSO version 2 and custom block sizes are not written.
 
 The output is tested against a decoder written from the layout maxcso documents. It is not tested against a maxcso build, PPSSPP, or a console.
 
@@ -231,7 +231,7 @@ When `patch apply` names its own output, it names a `.3ds` source by its content
 - `3DSX` becomes `.3dsx`.
 - An unrecognized payload becomes `.3ds`.
 
-Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing `NCSD` and `NCCH` at byte offset `0x100` and a CIA by its `0x2020`-byte header size. A `.z3ds` written by an earlier rom-weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
+Compression writes the payload type into the Z3DS header as `NCSD`, `NCCH`, `CIA\0`, or `3DSX`, as Azahar does, recognizing `NCSD` and `NCCH` at byte offset `0x100` and a CIA by its `0x2020`-byte header size. A `.z3ds` written by an earlier ROM Weaver release stored the payload's first four bytes instead, so only its CIA payloads still extract as `.cia`; NCSD and NCCH payloads extract as `.3ds`.
 
 Z3DS compression accepts an input only when it has `NCSD` or `NCCH` at offset `0x100`, or at offset 0 has the `NCSD`, `NCCH`, `CIA\0`, or `3DSX` magic or the CIA header size `0x2020`. Any other input fails with the `container.not_3ds` error before anything is written, whether it comes from `compress`, `patch apply`, or `patch undo` with a Z3DS output; a dry run reports the same error for a plain input file, while an archive or disc input is checked only when the real run resolves it. Z3DS compression and extraction preserve the payload bytes. They do not decrypt files or convert between cartridge images, CIA packages, and homebrew executables. [A CIA converts to a CCI separately](#cia-to-cci).
 
@@ -244,7 +244,7 @@ The CLI `extract` and [`convert`](cli.md#convert) commands, and the browser **Co
 | Input | Result |
 | --- | --- |
 | Decrypted game, demo, download play child, or homebrew | Converts. Contents 0 to 7 become the partitions with the same number. |
-| CIA with a content encrypted by its title key, or with an encrypted NCCH partition | Fails with `cia.encrypted`. rom-weaver ships no console keys. |
+| CIA with a content encrypted by its title key, or with an encrypted NCCH partition | Fails with `cia.encrypted`. ROM Weaver ships no console keys. |
 | Update, downloadable content, DSi title, or system title | Fails with `cia.unsupported_title`. |
 | Truncated or malformed file | Fails. No output is left behind. |
 | Content whose bytes do not match its SHA-256 in the title metadata | Converts with a warning. Some decryption tools keep the old hash. |
@@ -290,7 +290,7 @@ The `checksum` command also accepts `--algo ra`, the [RetroAchievements](https:/
 
 The RA hash depends on the detected console and is never included by default, though `checksum` adds an `ra_hash` field for any file input whose platform has a rule (omitting it when `--start` or `--length` is set, for streamed inputs unless `--algo ra` is requested, and for streamed disc images because disc hashing needs a seekable file).
 
-How rom-weaver reads and hashes ROMs for RetroAchievements:
+How ROM Weaver reads and hashes ROMs for RetroAchievements:
 
 - **Cartridge images (non-DS):** File inputs up to 64 MiB are hashed in memory; larger cartridge rules read only the first 64 MiB and strip any copier or format header before hashing (covering bytes from the end of the header up to 64 MiB).
 - **Nintendo DS:** File inputs are hashed by offset reads with no size cap; streamed inputs skip DS images over 512 MiB.
@@ -371,7 +371,7 @@ The Emulator page supports these platforms:
 
 **GameCube.** The Dolphin core accepts `.iso`, `.gcm`, `.dol`, and compressed `.rvz`, `.wia`, `.gcz`, and `.ciso` discs (streaming 1 MiB pieces on demand without unpacking the whole disc into memory). GameCube discs skip the whole-disc SHA-1 and need WebGL 2 plus a browser tab that supports threaded WebAssembly. When the core cannot boot a disc, the Apply boot check reports the error under **Blank or crashed** (with a 45-second timeout instead of 15 seconds). Homebrew and one commercial game have been tested; other commercial games may not run.
 
-**PlayStation 1 and PSP (`.pbp`).** A PlayStation 1 PBP opens like a disc archive: single-disc PBPs extract to `<name>.cue` and `<name>.bin`, and multi-disc PBPs extract as `<name>.disc01.cue` / `<name>.disc01.bin`, `<name>.disc02.cue`, and so on. Browser procedure: [extract a PS1 EBOOT.PBP](../how-to/extract-pbp-browser.md). On the Emulator page, rom-weaver extracts and bundles up to 5 discs into an M3U playlist ZIP so you can switch discs in the emulator menu, though large multi-disc games can exceed browser storage or memory.
+**PlayStation 1 and PSP (`.pbp`).** A PlayStation 1 PBP opens like a disc archive: single-disc PBPs extract to `<name>.cue` and `<name>.bin`, and multi-disc PBPs extract as `<name>.disc01.cue` / `<name>.disc01.bin`, `<name>.disc02.cue`, and so on. Browser procedure: [extract a PS1 EBOOT.PBP](../how-to/extract-pbp-browser.md). On the Emulator page, ROM Weaver extracts and bundles up to 5 discs into an M3U playlist ZIP so you can switch discs in the emulator menu, though large multi-disc games can exceed browser storage or memory.
 
 `compress --format pbp`, browser **Compress files**, and browser **Convert files** create PlayStation 1 PBPs from 1 to 5 Mode 2/2352 `.cue` disc sets (or a single raw PlayStation 1 Mode 2/2352 `.bin`), keeping CD audio tracks (**Compress files**, **Convert files**, **Apply Patches**, and **PPF undo** offer PBP for matching PS1 discs, while Mode 1/2352 `.cue`, `.gdi`, and Dreamcast discs fail with `disc.not_ps1`). A PSP PBP stays untouched and is passed straight to the PSP core without extracting its `DATA.PSAR` contents.
 
@@ -379,7 +379,7 @@ The Emulator page supports these platforms:
 
 ### Technical details for GameCube and PBP files
 
-- **GameCube runtime requirements:** Dolphin needs `dolphin-sys.zip` (served from rom-weaver's own origin and unpacked before start) and a cross-origin isolated page (`SharedArrayBuffer`); without isolation, loading a ROM fails with `"requires SharedArrayBuffer and cross-origin isolation"`. The core is GPL-2.0-or-later ([core notice](https://rom-weaver.com/emulatorjs/NOTICE), [About](../legal/about.md)).
+- **GameCube runtime requirements:** Dolphin needs `dolphin-sys.zip` (served from ROM Weaver's own origin and unpacked before start) and a cross-origin isolated page (`SharedArrayBuffer`); without isolation, loading a ROM fails with `"requires SharedArrayBuffer and cross-origin isolation"`. The core is GPL-2.0-or-later ([core notice](https://rom-weaver.com/emulatorjs/NOTICE), [About](../legal/about.md)).
 - **PBP boot verification:** Verified on Linux headless Chromium with legal homebrew single-disc and two-disc PS1 PBPs (including core disc switching) and an empty-`DATA.PSAR` PSP `EBOOT.PBP` ([verification notes](../development/emulator-pbp-verification.md)); commercial multi-disc games and in-game disc-swap prompts are unverified.
 - **PS1 PBP audio and block sizing:** Audio beyond the ISO volume is kept when the TOC describes audio, track 1 starts at `00:00:00`, and the leadout fits the ISO volume and validated index table (PSXPackager's full-BIN leadout convention); other layouts use the ISO volume. Populated blocks must cover the disc extent (surplus blocks warn and are ignored; the final block may be short or padded). `checksum` and `identify` require `--select <name>.bin` (or `<name>.discNN.bin` for multi-disc). Single-disc PBPs share [their save ID](#browser-save-ids) with BIN and CHD; multi-disc PBPs use the full PBP SHA-1 and retain the inner PBP identity across outer archives.
 - **PSP PBP container checks:** Accepted layouts are an empty `DATA.PSAR`, `DATA.PSAR` starting with `NPUMDIMG` (at least its 256-byte header), or a nonempty `DATA.PSAR` paired with a `DATA.PSP` executable having a 52-byte ELF32 little-endian version-1 MIPS header (machine 8, version 1, header size 52) or `~PSP` with at least its 336-byte PRX header. All eight section offsets must be nondecreasing, start at or after byte 40, and stay within the file. `PSISOIMG0000` and `PSTITLEIMG000000` prefixes take precedence as PS1 discs; unknown versions, truncated `NPUMDIMG` headers, or unrecognized PSAR data are rejected. `probe` identifies the layout while direct `extract` leaves PSP PBPs intact; `checksum`, `identify`, loading into workflows, and nested archives keep them byte-identical. Format references: [PBP format specification](https://www.psdevwiki.com/ps3/PBP), [PPSSPP PBP reader](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PBPReader.h), [loader](https://github.com/hrydgard/ppsspp/blob/master/Core/Loaders.cpp), [NPUMDIMG reader](https://github.com/hrydgard/ppsspp/blob/master/Core/FileSystems/BlockDevices.cpp), and [PRX header](https://github.com/hrydgard/ppsspp/blob/master/Core/ELF/PrxDecrypter.h).
@@ -424,13 +424,13 @@ Two ROMs with different save IDs can be versions of one game. The Emulator page 
 
 - A ROM that you patched on Apply also matches the save of the ROM it was made from. A PlayStation or Saturn disc with raw CD tracks shares one save ID across its formats, so it usually matches through the table only.
 - A hack that changes the name in the table does not match. Neither does a PlayStation PBP, or a ROM that you load from a file for a system that the table leaves out, such as the NES.
-- A save from before rom-weaver recorded these names matches after you load its own ROM once.
+- A save from before ROM Weaver recorded these names matches after you load its own ROM once.
 - PlayStation 2 games need no copy, because all of them share one memory card.
 - The offer does not cover GameCube, whose saves stay on the player's own memory card.
 
 ### Platforms without a browser core
 
-rom-weaver does not bundle EmulatorJS cores for these platforms:
+ROM Weaver does not bundle EmulatorJS cores for these platforms:
 
 - Sega CD
 - Sega Dreamcast

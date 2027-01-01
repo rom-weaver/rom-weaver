@@ -2,7 +2,7 @@
 
 Wandle eine entschlüsselte Nintendo-3DS-`.cia`-Datei im Browser in ein `.cci`-Kartuschen-Image um, das direkt in Emulatoren läuft.
 
-Eine `.cia` ist ein installierbares 3DS-Paket. rom-weaver wandelt nur `.cia` in `.cci` um, nicht `.cci` in `.cia`. Dateien bleiben auf deinem Gerät.
+Eine `.cia` ist ein installierbares 3DS-Paket. ROM Weaver wandelt nur `.cia` in `.cci` um, nicht `.cci` in `.cia`. Dateien bleiben auf deinem Gerät.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -40,7 +40,7 @@ Umwandeln erstellt `practice-package.cci` mit 18.944 Bytes. Ihre SHA-1-Prüfsumm
 
 | Was du siehst | Was du tun kannst |
 | --- | --- |
-| Die Datei **ist verschlüsselt** | rom-weaver hat keine Konsolenschlüssel. Entschlüssle die `.cia` zuerst mit einem Werkzeug, das Schlüssel deiner eigenen 3DS-Konsole nutzt, und wandle dann die entschlüsselte Kopie um. |
+| Die Datei **ist verschlüsselt** | ROM Weaver hat keine Konsolenschlüssel. Entschlüssle die `.cia` zuerst mit einem Werkzeug, das Schlüssel deiner eigenen 3DS-Konsole nutzt, und wandle dann die entschlüsselte Kopie um. |
 | Die Datei **ist ein Update, herunterladbarer Inhalt oder ein Systemtitel** | Nur Spiele, Demos und Homebrew lassen sich in Kartuschen-Images umwandeln. Installiere Updates, DLCs oder Systemtitel stattdessen in deinem Emulator oder auf deiner Konsole. |
 | Die Datei ist **abgeschnitten** | Die Datei ist unvollständig. Vergleiche ihre Größe mit der Quelle und kopiere oder lade sie erneut herunter. |
 

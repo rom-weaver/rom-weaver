@@ -85,10 +85,6 @@
   font-weight: 650;
   color: var(--thread-text);
 }
-.rw-app .brand-hy {
-  font-weight: 400;
-  color: var(--ink-4);
-}
 
 /* The controls keep their 26px target box while this row stays as tall as its text. */
 .rw-app .build-facts {

@@ -75,10 +75,25 @@ test("published npm package manifests include release discovery keywords", () =>
 
   for (const packagePath of packagePaths) {
     const pkg = readJson(packagePath);
+    assert.equal(new Set(pkg.keywords).size, pkg.keywords?.length, `${pkg.name} has duplicate npm keywords`);
     for (const keyword of requiredReleaseKeywords) {
       assert.ok(pkg.keywords?.includes(keyword), `${pkg.name} is missing npm keyword ${keyword}`);
     }
   }
+
+  const aliasPackage = readJson("packages/rom-weaver-alias/package.json");
+  assert.deepEqual(
+    aliasPackage.keywords,
+    rootPackage.keywords,
+    "alias package keywords must stay in sync with @rom-weaver/cli",
+  );
+  const cliCargoToml = readFileSync("crates/rom-weaver-cli/Cargo.toml", "utf8");
+  const cliDescription = cliCargoToml.match(/^description = "([^"]+)"$/m)?.[1];
+  assert.equal(
+    cliDescription,
+    rootPackage.description,
+    "rom-weaver-cli Cargo description must match root package.json",
+  );
 });
 
 test("platform npm packages leave the identify data to the binary", () => {

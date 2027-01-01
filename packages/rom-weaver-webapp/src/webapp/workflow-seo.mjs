@@ -1,8 +1,8 @@
 import { readExtensionlessRoutePath } from "./app-route-path.mjs";
 import { WORKFLOW_SEO_LOCALES } from "./workflow-seo-locales.mjs";
 
-const SITE_NAME = "rom-weaver";
-const SITE_ALTERNATE_NAMES = Object.freeze(["RomWeaver", "Rom Weaver", "rom weaver"]);
+const SITE_NAME = "ROM Weaver";
+const SITE_ALTERNATE_NAMES = Object.freeze(["rom-weaver", "RomWeaver", "Rom Weaver", "rom weaver"]);
 const ORGANIZATION_ID = "https://rom-weaver.com/#organization";
 const CHANGELOG_DATA_SCRIPT_ID = "rom-weaver-changelog-data";
 
@@ -186,7 +186,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   creator: Object.freeze({
     description:
-      "Create BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF, and other ROM patches online from modified ROMs or supported cheat codes. No uploads.",
+      "Create BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS, and other ROM patches online from modified ROMs or supported cheat codes. No uploads.",
     slug: "create-rom-patch",
     title: `Create ROM patches online | ${SITE_NAME}`,
   }),
@@ -198,13 +198,13 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   compress: Object.freeze({
     description:
-      "Convert ISO, BIN/CUE, or GDI to CHD, GameCube/Wii ISO to RVZ, and 3DS ROMs to Z3DS/ZCCI locally in your browser, plus ZIP and 7z. No uploads.",
+      "Compress ISO or BIN/CUE to CHD or PBP, ISO to CSO, ZSO, or RVZ, and 3DS ROMs to Z3DS/ZCCI locally in your browser, plus ZIP and 7z. No uploads.",
     slug: "compress-files",
     title: `ISO to CHD & RVZ: Compress ROMs online | ${SITE_NAME}`,
   }),
   convert: Object.freeze({
     description:
-      "Convert ISO or BIN/CUE to CHD, ISO to RVZ, or CHD, RVZ, Z3DS, and archives back to raw files, plus game saves, locally in your browser. No uploads.",
+      "Convert discs to CHD, RVZ, PBP, CSO, or ZSO, extract CHD, RVZ, Z3DS, and archives back to raw files, and convert saves in your browser. No uploads.",
     slug: "convert-files",
     title: `Convert ROMs online: CHD, RVZ, ISO & Z3DS | ${SITE_NAME}`,
   }),
@@ -217,7 +217,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   // The apex. An empty slug is deliberate: the canonical URL is the bare origin.
   home: Object.freeze({
     description:
-      "Free online ROM patcher and toolkit: apply BPS, IPS, UPS, and xdelta patches, convert CHD or RVZ to ISO, and identify ROMs locally. No uploads.",
+      "Free online ROM patcher and toolkit: apply BPS, IPS, UPS, and xdelta patches, convert CHD or RVZ to ISO, edit saves, and play locally. No uploads.",
     slug: "",
     title: `${SITE_NAME}: Online ROM Patcher & ROM Toolkit`,
   }),
@@ -307,7 +307,7 @@ const routeSocialImageUrl = (slug) =>
 
 /** Describes `social-preview.png`; index.html carries the same text. */
 const SITE_SOCIAL_IMAGE_ALT =
-  "rom-weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
+  "ROM Weaver: Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com.";
 
 /**
  * The link-preview image tags of a page, as `[attribute, name, content]`.
@@ -371,7 +371,7 @@ const ALPHA_WORKFLOW_ROUTES = Object.freeze({});
 
 // An indexed page outside WORKFLOW_SEO_ROUTES. Its content is fetched release notes, so it has no Markdown twin.
 const WHATS_NEW_ROUTE = Object.freeze({
-  description: "Release notes for rom-weaver: what changed in each version of the browser app and command-line tool.",
+  description: "Release notes for ROM Weaver: what changed in each version of the browser app and command-line tool.",
   slug: "whats-new",
   title: `What's new | ${SITE_NAME}`,
 });

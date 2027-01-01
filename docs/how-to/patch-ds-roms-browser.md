@@ -1,6 +1,6 @@
 # How to patch Nintendo DS ROMs online
 
-Patch a Nintendo DS `.nds` ROM in your browser with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.nds` ROMs with xdelta, BPS, or IPS patches.
+Patch a Nintendo DS `.nds` ROM in your browser with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.nds` ROMs with xdelta, BPS, or IPS patches.
 
 The ROM and patch stay on your device, and your original ROM stays unchanged.
 
@@ -48,7 +48,7 @@ If a patch fails its check on a trimmed ROM, restore the padding with [Trim](htt
 3. Select **Restore & download** and read the warning dialog. Select **Got it** to continue.
 4. Save the restored ROM and add it to Apply again.
 
-If the ROM was trimmed with rom-weaver's Trim tool, **Restore padding** brings back the exact original file. Without that Trim data, restoring pads the file with blank data, which may not match the original size or checksum.
+If the ROM was trimmed with ROM Weaver's Trim tool, **Restore padding** brings back the exact original file. Without that Trim data, restoring pads the file with blank data, which may not match the original size or checksum.
 
 [Restore padding](trim-roms-browser.md#restore-padding) lists the exact limits. You can patch a full ROM first and then trim the result with [Trim a ROM](trim-roms-browser.md#save-a-trimmed-copy).
 

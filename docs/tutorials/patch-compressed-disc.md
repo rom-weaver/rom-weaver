@@ -55,7 +55,7 @@ Keep the default compression settings. A compressed CHD file's checksum differs 
 
 ## Step 5: verify the result
 
-1. Open [Checksum file](https://rom-weaver.com/file-checksum) and add `practice-patched.chd`. (**Auto extract** is on by default, so rom-weaver reads the files inside the CHD.)
+1. Open [Checksum file](https://rom-weaver.com/file-checksum) and add `practice-patched.chd`. (**Auto extract** is on by default, so ROM Weaver reads the files inside the CHD.)
 2. If asked to choose a file from the CHD, select its `.bin` entry.
 3. Wait for **Checksums** to finish, then paste `ebce631d802abe7c450e3f6cb658f9679701fdd6` into **Compare with an expected checksum** and check the verdict below the box.
 

@@ -307,7 +307,7 @@ const playableChd = (probe: RomProbe, blob: Blob, fileName: string, archived: bo
   const core = getEmulatorJsCore(probe.platform, fileName);
   if (!(archived ? core === PS2_CORE : coreReadsChd(core))) return undefined;
   const payloadSha1 = chdPayloadSha1(probe);
-  if (!payloadSha1) throw new Error("The CHD header carries no SHA-1, so rom-weaver cannot identify its saves.");
+  if (!payloadSha1) throw new Error("The CHD header carries no SHA-1, so ROM Weaver cannot identify its saves.");
   return {
     blob,
     ...sharedSaveIdentity(core, probe.discId, payloadSha1),
@@ -450,7 +450,7 @@ const loadEmulatorPbp = async (
   const checksum = normalizedSha1(prepared.checksum);
   if (!checksum) {
     await prepared.release?.();
-    throw new Error("rom-weaver did not return the PBP SHA-1 checksum.");
+    throw new Error("ROM Weaver did not return the PBP SHA-1 checksum.");
   }
   return {
     blob: prepared.blob,
@@ -542,7 +542,7 @@ const loadCopiedInPlaceRom = async (
   { blob, fileName, sampledId }: { blob: Blob; fileName: string; sampledId: SampledId | undefined },
 ): Promise<LoadedEmulatorRom> => {
   const checksum = normalizedSha1(bare.checksums?.sha1);
-  if (!checksum) throw new Error("rom-weaver did not return the ROM SHA-1 checksum.");
+  if (!checksum) throw new Error("ROM Weaver did not return the ROM SHA-1 checksum.");
   const core = getEmulatorJsCore(bare.platform, fileName);
   await assertPlayable3ds(core, readBlobRange(blob));
   const identity = sampledId
@@ -731,7 +731,7 @@ const loadIngestedRom = async (
   if (bare) return await loadCopiedInPlaceRom(bare, { blob, fileName, sampledId });
   const chosen = pickEmulatorRomOutput(outputs, getPickedEntry(blob));
   const checksum = normalizedSha1(chosen.checksums?.sha1);
-  if (!checksum) throw new Error("rom-weaver did not return the extracted ROM SHA-1 checksum.");
+  if (!checksum) throw new Error("ROM Weaver did not return the extracted ROM SHA-1 checksum.");
   const compressed = await loadCompressedPlayRom(api, { blob, fileName, chosen, checksum, outputs });
   if (compressed) return compressed;
   const nested = await loadNestedDiscImage(api, { chosen, fileName, ownedOutputs }, options);

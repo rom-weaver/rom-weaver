@@ -305,8 +305,12 @@ jobs:
             --pattern rom-weaver-webapp.zip --dir "$PERF_DIR"
           unzip -q -j "$PERF_DIR/rom-weaver-webapp.zip" 'assets/rom-weaver-app-*.wasm' -d "$PERF_DIR/module"
           mv "$PERF_DIR"/module/rom-weaver-app-*.wasm "$PERF_DIR/base/$WEBAPP_DIR/src/wasm/rom-weaver-app.wasm"
-          # The module's build writes these. Vite reads notices.md while it loads the config.
-          cp "$WEBAPP_DIR"/src/wasm/{NOTICE,WEBAPP_NOTICE,notices.md} "$PERF_DIR/base/$WEBAPP_DIR/src/wasm/"
+          # Vite reads this generated page while it loads the config. The timing test never opens it, and the
+          # module cache leaves it out, so a stand-in is enough.
+          for checkout in "$GITHUB_WORKSPACE" "$PERF_DIR/base"; do
+            notices="$checkout/$WEBAPP_DIR/src/wasm/notices.md"
+            [ -f "$notices" ] || printf "# Notices\n\nNot generated here.\n" > "$notices"
+          done
           npm ci --prefix "$PERF_DIR/base/$WEBAPP_DIR" --no-audit --no-fund
 
       # FAILS the job when a case is more than 15% slower than the release by both its median and its

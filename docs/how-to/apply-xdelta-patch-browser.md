@@ -1,6 +1,6 @@
 # How to apply an xdelta patch to a ROM or disc
 
-Apply an xdelta patch to a ROM or disc image online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. You do not need to install xdelta. Files stay on your device.
+Apply an xdelta patch to a ROM or disc image online with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. You do not need to install xdelta. Files stay on your device.
 
 <!-- START doctoc -->
 ## Table of contents

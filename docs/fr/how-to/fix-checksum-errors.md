@@ -2,7 +2,7 @@
 
 Votre ROM n'est pas la version exacte attendue par le patch. Ce guide explique comment identifier la bonne ROM et résoudre l'erreur.
 
-Par exemple, il s'agit parfois d'une v1.0 au lieu d'une v1.1 (comme Pokémon Rouge Feu), ou d'un fichier avec un en-tête de copieur supplémentaire (512 octets ajoutés par d'anciens lecteurs de cartouches). Ce guide aide à corriger `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) ou **Ce patch nécessite une autre ROM** dans rom-weaver.
+Par exemple, il s'agit parfois d'une v1.0 au lieu d'une v1.1 (comme Pokémon Rouge Feu), ou d'un fichier avec un en-tête de copieur supplémentaire (512 octets ajoutés par d'anciens lecteurs de cartouches). Ce guide aide à corriger `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) ou **Ce patch nécessite une autre ROM** dans ROM Weaver.
 
 Trouvez la cause, puis choisissez la bonne ROM. **Appliquer quand même** contourne la vérification ; cela ne répare pas la ROM.
 

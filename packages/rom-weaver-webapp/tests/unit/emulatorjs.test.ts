@@ -1188,7 +1188,7 @@ describe("createEmulatorDocument", () => {
     expect(nativeFetch).toHaveBeenCalledExactlyOnceWith("/emulatorjs/data/version.json");
   });
 
-  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
+  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", async () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
     // The 3DS controls script also hooks the player. It needs a page to draw on and takes no part in the core log.
     const scripts = pageScripts(document).filter(
@@ -1221,7 +1221,9 @@ describe("createEmulatorDocument", () => {
         return "started";
       }
     }
-    const context = { console: fakeConsole, window };
+    const reportProblems = vi.fn();
+    Object.assign(window, { __romWeaverReportCoreProblems: reportProblems });
+    const context = { console: fakeConsole, setTimeout, window };
     for (const script of scripts) runInNewContext(script, context);
     // The loader keeps the class to itself and exposes only the player.
     const emulator = new FakeEmulatorJS();
@@ -1247,6 +1249,9 @@ describe("createEmulatorDocument", () => {
         source: "rom-weaver-emulator",
       },
     ]);
+    // The core's log keeps the line after this hook returns.
+    expect(reportProblems).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(reportProblems).toHaveBeenCalledOnce());
     expect(logged).toEqual([
       "[INFO] [Environ]: SET_MESSAGE: Azahar was unable to locate a 3DS system archive: Font",
       "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",

@@ -2,7 +2,7 @@
 
 Converta um arquivo `.cia` descriptografado de Nintendo 3DS em uma imagem de cartucho `.cci` para emuladores. Os arquivos ficam no seu dispositivo.
 
-Um `.cia` é um pacote instalável de 3DS, e você pode abrir o `.cci` gerado direto em emuladores. O rom-weaver converte apenas `.cia` em `.cci`, não `.cci` em `.cia`.
+Um `.cia` é um pacote instalável de 3DS, e você pode abrir o `.cci` gerado direto em emuladores. O ROM Weaver converte apenas `.cia` em `.cci`, não `.cci` em `.cia`.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -40,7 +40,7 @@ O Converter gera `practice-package.cci` com 18.944 bytes. O checksum SHA-1 dele 
 
 | O que aparece | O que fazer |
 | --- | --- |
-| O arquivo **está criptografado** | O rom-weaver não tem chaves de console. Descriptografe o `.cia` primeiro usando uma ferramenta com as chaves do seu próprio console 3DS e depois converta a cópia descriptografada. |
+| O arquivo **está criptografado** | O ROM Weaver não tem chaves de console. Descriptografe o `.cia` primeiro usando uma ferramenta com as chaves do seu próprio console 3DS e depois converta a cópia descriptografada. |
 | O arquivo **é uma atualização, conteúdo para download ou título do sistema** | Apenas jogos, demos e homebrew podem virar imagens de cartucho. Em vez disso, instale atualizações, DLCs ou títulos do sistema no seu emulador ou console. |
 | O arquivo **está truncado** | O arquivo está incompleto. Compare o tamanho com a origem e copie ou baixe-o de novo. |
 

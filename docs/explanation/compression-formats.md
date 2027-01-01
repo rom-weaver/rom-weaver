@@ -32,7 +32,7 @@ Start with what will play the game, then use a format it reads.
 | A PlayStation, Saturn, Sega CD, or Dreamcast emulator that reads CHD | CHD | One file holds the data and audio tracks. |
 | A cartridge system emulator | ZIP | Many load a ROM straight from it. |
 
-WBFS is made with the CLI only. rom-weaver creates the others in the browser too.
+WBFS is made with the CLI only. ROM Weaver creates the others in the browser too.
 
 The formats differ in what they accept:
 
@@ -65,7 +65,7 @@ A compressed disc image such as CHD or RVZ is a purpose-built container for one 
 
 ## Compressed disc images: CHD, PBP, RVZ, CSO, and ZSO
 
-**CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. rom-weaver creates CHD from disc images (`.cue`, `.gdi`, `.iso`, `.bin`), raw images, and hard-disk images.
+**CHD** is a purpose-built container for media images. The official [chdman documentation](https://docs.mamedev.org/tools/chdman.html) covers raw, hard-disk, CD, and DVD images. ROM Weaver creates CHD from disc images (`.cue`, `.gdi`, `.iso`, `.bin`), raw images, and hard-disk images.
 
 Laserdisc or arcade audio/video (A/V) CHD creation needs the CLI. The [formats reference](../reference/formats.md) lists the input rules. Use the [browser CHD guide](../how-to/convert-to-chd-browser.md) or the [CLI archive guide](../how-to/work-with-archives.md#compress-a-rom-or-disc-image-instead).
 
@@ -77,7 +77,7 @@ Browser extraction: [Decompress CHD to ISO, BIN/CUE, or GDI](../how-to/extract-c
 
 Browser procedures: [Convert ISO to RVZ](../how-to/convert-to-rvz-browser.md) and [convert RVZ to ISO](../how-to/convert-rvz-to-iso-browser.md).
 
-rom-weaver's parity suite checks that chdman and dolphin-tool can extract its CHD and RVZ outputs byte for byte, and that rom-weaver can extract the reference tools' outputs. The compressed container bytes and sizes may differ.
+ROM Weaver's parity suite checks that chdman and dolphin-tool can extract its CHD and RVZ outputs byte for byte, and that ROM Weaver can extract the reference tools' outputs. The compressed container bytes and sizes may differ.
 
 **CSO** and **ZSO** hold one `.iso` as small, separately compressed blocks. A player can read any sector without decompressing the disc. CSO uses deflate and is common for PSP games; [PPSSPP](https://www.ppsspp.org/) reads it directly. ZSO uses LZ4, which takes more space but needs far less work to read. That suits a PlayStation 2 running [Open PS2 Loader](https://github.com/ps2homebrew/Open-PS2-Loader).
 
@@ -87,7 +87,7 @@ Neither has room for audio tracks. A CD with several tracks belongs in a CHD. CH
 
 **CISO** and **NKit ISO** are other GameCube and Wii containers. GameCube CISO stores a disc in fixed blocks and is read-only here. NKit ISO shrinks a disc for NKit tools and needs NKit to rebuild the original image; RVZ and WIA can also carry NKit verification data.
 
-rom-weaver reads GCZ and WIA but does not create them. [Extract, convert, and compress archives](../how-to/work-with-archives.md) covers conversion to a format the emulator supports.
+ROM Weaver reads GCZ and WIA but does not create them. [Extract, convert, and compress archives](../how-to/work-with-archives.md) covers conversion to a format the emulator supports.
 
 ## 3DS ROM compression: Z3DS
 
@@ -97,7 +97,7 @@ Browser procedures: [Compress 3DS ROMs to Z3DS](../how-to/convert-to-z3ds-browse
 
 ## General archives: ZIP and 7z
 
-Many emulators load cartridge ROMs straight from a ZIP, making it a practical default when your emulator supports it. Depending on the data and settings, 7z can produce a smaller archive, but direct emulator support is less consistent, so it fits long-term storage more than a play library. rom-weaver creates both, and the [archive formats guide](../how-to/work-with-archives.md) covers everyday extract and convert workflows.
+Many emulators load cartridge ROMs straight from a ZIP, making it a practical default when your emulator supports it. Depending on the data and settings, 7z can produce a smaller archive, but direct emulator support is less consistent, so it fits long-term storage more than a play library. ROM Weaver creates both, and the [archive formats guide](../how-to/work-with-archives.md) covers everyday extract and convert workflows.
 
 Double-wrapping adds another extraction step: most setups must unpack a CHD from its surrounding 7z before booting it.
 

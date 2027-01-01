@@ -30,12 +30,19 @@ const docsChecksum = readFileSync(
 ).match(/^[a-f0-9]{64}/)?.[0];
 if (!docsChecksum) throw new Error(`invalid checksum for ${docsAsset}`);
 
+const rootDescription = JSON.parse(
+  readFileSync(resolve(import.meta.dirname, "../package.json"), "utf8"),
+).description;
+if (typeof rootDescription !== "string" || !rootDescription.trim()) {
+  throw new Error("missing description in root package.json");
+}
+
 // Scoop extracts the binary tar.gz itself (fetching 7-Zip on demand). The
 // identify data is built into the binary. Windows has no standard manpath.
 // So the documentation zip goes into the app's private docs directory.
 const manifest = {
   version,
-  description: "Local-first offline toolkit for ROMs and ROM hack patches",
+  description: rootDescription,
   homepage: "https://rom-weaver.com",
   license: "AGPL-3.0-or-later",
   architecture: Object.fromEntries(

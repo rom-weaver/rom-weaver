@@ -36,7 +36,7 @@ Each added file gets its own result card, and a new drop replaces the earlier fi
 
 With **Auto extract** checked, an archive can ask you to select its file again. Each calculation covers every file on the page.
 
-Select the [RetroAchievements](https://retroachievements.org) hash, labeled **RA**. It needs a console that rom-weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
+Select the [RetroAchievements](https://retroachievements.org) hash, labeled **RA**. It needs a console that ROM Weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
 
 To stop a calculation, cancel it from the progress bar. The previous results stay available.
 
