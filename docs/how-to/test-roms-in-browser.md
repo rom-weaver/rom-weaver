@@ -29,6 +29,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 - [Use the on-screen pad](#use-the-on-screen-pad)
 - [Change emulator settings](#change-emulator-settings)
 - [Use rewind and fullscreen](#use-rewind-and-fullscreen)
+- [Play with a friend](#play-with-a-friend)
 - [Switch games or stop](#switch-games-or-stop)
 - [Console notes](#console-notes)
   - [Nintendo 3DS controls](#nintendo-3ds-controls)
@@ -160,6 +161,25 @@ Select **Full** in the player bar to enter fullscreen, and **Exit** to leave. Wi
 On iPhone and iPad, the button uses a full-viewport player. Safari does not offer fullscreen for this type of content.
 
 A narrow player shows fewer buttons. The other actions are in **Menu**.
+
+## Play with a friend
+
+Two people can play one game over the internet. The game runs on your device. Your friend sees it as video and plays as player 2, so they need no ROM. This is an alpha feature and may not work on every device or network.
+
+1. Open **Settings** and turn on **Enable alpha tools**.
+2. Start a game for two players.
+3. Select **Menu**. Under **Play**, find **Play with a friend (alpha)** and select **Invite**.
+4. Send the link under the player to your friend. Keep the page open and on your screen: a game in the background pauses.
+5. Your friend opens the link and selects **Join**. They do not need to turn on alpha tools.
+
+Your friend can use the on-screen pad, a gamepad, or the keyboard. The keys are the ones that player 1 has by default, without Tab. Your friend hears the game at the volume you set, and nothing while it is muted.
+
+Select **Stop sharing** to send your friend away. The link works until then, and for one friend at a time. Restarting or stopping the game also ends it.
+
+- **Your friend cannot connect:** the two browsers need a direct connection. Some mobile, office, and hotel networks refuse one. Try another network, such as home Wi-Fi, on either side.
+- **The picture lags:** your device sends the video, so use a fast connection there. Close other downloads and video calls.
+
+[Playing with a friend](../legal/privacy.md#playing-with-a-friend) says what the two of you and others can see.
 
 ## Switch games or stop
 

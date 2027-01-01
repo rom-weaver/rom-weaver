@@ -126,7 +126,8 @@
     "@lingui/core": "6.13.0",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "trystero": "0.27.0"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

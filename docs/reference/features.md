@@ -55,6 +55,7 @@ The [format reference](formats.md) owns the complete container, codec, checksum,
 | Feature | In plain words | Availability |
 | --- | --- | --- |
 | Play and test a ROM | Play a supported game or check a patched result with the built-in emulator, with controller input and saves. | [Browser](../how-to/test-roms-in-browser.md), from [a folder or server](../how-to/play-roms-from-folder-or-server.md), or [after patching](../how-to/test-patched-roms-browser.md); [supported systems](formats.md#browser-emulator-support) |
+| Play with a friend (alpha) | Share a running game with one friend, who sees it as video and plays as player 2. Needs a direct connection between the two browsers. | [Browser only](../how-to/test-roms-in-browser.md#play-with-a-friend), with alpha tools on |
 | Boot-check a ROM | Start a ROM without a window for a fixed number of frames and save the last frame. No controller input or gameplay. | [CLI](../how-to/test-roms-cli.md) with the optional native emulator runtime for Linux x86-64, macOS, and Windows x64; flags in [Native ROM testing](cli.md#native-rom-testing) |
 | Store and export emulator saves | Keep progress in this browser and download a backup for another device. | [Browser only](../how-to/emulator-saves-browser.md#export-and-restore-a-save) |
 | Edit a game save | Change supported properties in the game's saved progress, then download a separate copy. | [Browser](../how-to/edit-game-saves.md) and [CLI](../how-to/cli-save.md) |

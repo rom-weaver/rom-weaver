@@ -1141,7 +1141,7 @@ msgstr "Ajoute un lien comme « Patcher une ROM d'entraînement » sous les zone
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Ajoute une fonctionnalité inachevée : l'enregistrement sur un serveur WebDAV. Elle peut ne pas fonctionner."
+msgstr "Ajoute des fonctionnalités inachevées : l'enregistrement sur un serveur WebDAV et le jeu en ligne à deux. Elles peuvent ne pas fonctionner."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3112,6 +3112,141 @@ msgstr "Conversion…"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.copied"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.title"
+msgstr "Jouer avec un ami (alpha)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.note"
+msgstr "Votre ami voit le jeu en vidéo et joue en tant que joueur 2. Il n'a pas besoin de la ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.invite"
+msgstr "Inviter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.end"
+msgstr "Arrêter le partage"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.link"
+msgstr "Lien d'invitation"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.copy"
+msgstr "Copier le lien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.share"
+msgstr "Partager le lien"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.privacy"
+msgstr "Vous et votre ami pouvez voir l'adresse IP l'un de l'autre. Des serveurs relais publics aident vos navigateurs à se trouver. Ensuite, le jeu passe directement entre vous."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.failed"
+msgstr "Ce navigateur n'a pas pu partager le jeu."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.joined"
+msgstr "Votre ami a rejoint la partie"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.left"
+msgstr "Votre ami est parti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.unreachable"
+msgstr "Vous vous êtes trouvés, mais vos deux réseaux ne permettent pas de connexion directe. Essayez un autre réseau d'un côté, comme les données mobiles."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.offline"
+msgstr "Aucun serveur relais n'a répondu. Vérifiez votre connexion internet. Cette page continue d'essayer."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.waiting"
+msgstr "Envoyez ce lien à votre ami et gardez cette page ouverte. Toute personne ayant le lien peut rejoindre la partie."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.connected"
+msgstr "Votre ami est connecté en tant que joueur 2."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.lost"
+msgstr "Votre ami est parti. Il peut revenir avec le même lien."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.title"
+msgstr "Votre ami vous invite à jouer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.intro"
+msgstr "Le jeu tourne sur l'appareil de votre ami. Vous le voyez en vidéo et jouez en tant que joueur 2. Vous n'avez pas besoin de la ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.join"
+msgstr "Rejoindre"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.decline"
+msgstr "Pas maintenant"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.leave"
+msgstr "Quitter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.game"
+msgstr "Le jeu de votre ami"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.sound"
+msgstr "Activer le son"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.waiting"
+msgstr "Recherche de votre ami. Son jeu doit être ouvert à l'écran."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.connected"
+msgstr "Vous êtes le joueur 2."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.full"
+msgstr "Quelqu'un d'autre a déjà rejoint cette partie."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.lost"
+msgstr "Le jeu de votre ami n'est plus là. Il revient tout seul si sa page était seulement en arrière-plan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

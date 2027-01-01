@@ -77,8 +77,9 @@ const startBar = (
   {
     core = "nes",
     heldPlace,
+    netplay,
     started = true,
-  }: { core?: string; heldPlace?: { data: Uint8Array }; started?: boolean } = {},
+  }: { core?: string; heldPlace?: { data: Uint8Array }; netplay?: BarProps["game"]["netplay"]; started?: boolean } = {},
 ) => {
   const frame = document.createElement("iframe");
   document.body.append(frame);
@@ -101,6 +102,7 @@ const startBar = (
     frameRef,
     heldPlace,
     launchedAspectRatio: "auto" as const,
+    netplay,
     onCopySlot: vi.fn(),
     onImportSave: vi.fn(),
     onRestartWithSave: vi.fn(),
@@ -489,6 +491,26 @@ describe("player menu play section", () => {
     press("tab", "Play");
     fireEvent.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "Exit" }));
     expect(bar.onToggleFullscreen).toHaveBeenCalledTimes(1);
+    expect(openMenu()).toBeNull();
+  });
+});
+
+describe("player menu netplay", () => {
+  it("is not offered without the alpha tools", () => {
+    startBar();
+    press("button", "Menu");
+    expect(screen.queryByText("Play with a friend (alpha)")).toBeNull();
+  });
+
+  it.each([
+    [false, "Invite"],
+    [true, "Stop sharing"],
+  ])("closes the menu, which holds the game, once the friend is invited or sent away: %s", (isHosting, name) => {
+    const toggle = vi.fn();
+    startBar({}, {}, { netplay: { isHosting, toggle } });
+    press("button", "Menu");
+    pressInMenu(name);
+    expect(toggle).toHaveBeenCalledOnce();
     expect(openMenu()).toBeNull();
   });
 });

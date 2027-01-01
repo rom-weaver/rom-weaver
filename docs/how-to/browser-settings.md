@@ -43,7 +43,7 @@ The settings most likely to change how a job behaves:
 - **Name outputs after the identified title** (on by default): names downloads using the matched game title instead of the input filename.
 - **Verify boot after Apply** (off by default): tests whether the patched game boots in a hidden emulator on supported systems.
 - **Keep tested ROMs on this device** (off by default): keeps a copy of each ROM you play in the Emulator so you do not have to pick it again.
-- **Enable alpha tools** (off by default): adds [saving exported saves to your own WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
+- **Enable alpha tools** (off by default): adds [saving exported saves to your own WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server) and [playing with a friend](test-roms-in-browser.md#play-with-a-friend).
 - **Show practice-run links** and **Ask for support after a run**: toggle sample links under empty drop zones for [practice runs](../reference/guided-runs.md) and the optional support card shown after a run.
 - **Advanced**: reveals **Threads** (parallel CPU workers; keep automatic unless your device slows down or runs low on memory), **Codecs**, **RVZ**, and **File names**.
 

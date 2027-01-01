@@ -355,6 +355,23 @@ describe("descriptive URL migration", () => {
   });
 });
 
+describe("netplay invites", () => {
+  const invite = `#netplay=${"a".repeat(22)}`;
+
+  it("survive an old name of the Emulator page", () => {
+    window.history.replaceState({}, "", `/play-rom${invite}`);
+    createController();
+    expect(window.location.pathname).toBe("/rom-emulator");
+    expect(window.location.hash).toBe(invite);
+  });
+
+  it("leave with the page", () => {
+    window.history.replaceState({}, "", `/rom-emulator${invite}`);
+    createController().selectView("checksum");
+    expect(window.location.hash).toBe("");
+  });
+});
+
 describe("appPathHref", () => {
   it("keeps root deployments on root paths", () => {
     expect(appPathHref("/docs/faq", "/")).toBe("/docs/faq");

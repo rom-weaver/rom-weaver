@@ -40,6 +40,8 @@ type MenuGame = {
   stopKey: string | undefined;
   heldPlace: StopPlace | undefined;
   frameRef: { readonly current: HTMLIFrameElement | null };
+  /** Shares the running game with a friend. Only the alpha tools have it. */
+  netplay?: { isHosting: boolean; toggle: () => void };
   resumeWith: (data: Uint8Array | undefined, options?: { restarts?: boolean }) => void;
   onRestartWithSave: () => void;
   onImportSave: (file: File) => void;
@@ -153,6 +155,13 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
       onClose();
     },
     localizer,
+    netplay: game.netplay && {
+      isHosting: game.netplay.isHosting,
+      toggle: (fromPointer) => {
+        game.netplay?.toggle();
+        onClose(fromPointer);
+      },
+    },
     playPause: (fromPointer) => {
       if (!player?.paused) return send("pause");
       send("play");

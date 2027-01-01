@@ -7,6 +7,7 @@ import {
 import { CONSOLE_HASH_PREFIX, deferConsoleRouteRebase } from "./console-route-rebase.ts";
 import { createThrottledWriter } from "./throttled-writer.ts";
 import { setFileNameSettings } from "../lib/file-name-rule.ts";
+import { readNetplayRoomId } from "../lib/netplay-invite.ts";
 import { applyAccent } from "./accent.ts";
 import {
   copySettings,
@@ -88,6 +89,9 @@ const viewRouteSlug = (view: WebappView, locale: string): string =>
     ? VIEW_TO_ROUTE_SLUG[view]
     : localizedWorkflowSlug(VIEW_TO_ROUTE_SLUG[view], locale);
 
+/** A fragment that says what to open, not where to scroll. */
+const isLastingHash = (hash: string): boolean => hash.startsWith("#console-") || readNetplayRoomId(hash) !== null;
+
 const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode, leaveEntryPage = false): void => {
   if (typeof window === "undefined") return;
   if (historyMode === "none") return;
@@ -99,8 +103,8 @@ const writeWorkflowViewToPath = (view: WebappView, historyMode: RouteHistoryMode
   const nextUrl = new URL(viewRouteSlug(view, locale), readAppBaseUrl());
   nextUrl.search = window.location.search;
   const currentUrl = new URL(window.location.href);
-  // Console deep links MUST survive canonicalizing aliases of the same workflow.
-  if (!onEntryPageOfView && currentUrl.hash.startsWith("#console-") && matchAppRoute(currentUrl.pathname) === view) {
+  // Console deep links and netplay invites MUST survive canonicalizing aliases of the same workflow.
+  if (!onEntryPageOfView && isLastingHash(currentUrl.hash) && matchAppRoute(currentUrl.pathname) === view) {
     nextUrl.hash = currentUrl.hash;
   }
   if (nextUrl.href === currentUrl.href) return;
@@ -130,6 +134,7 @@ const writeLanguageRouteToPath = (
     nextUrl.hash = currentUrl.hash;
     deferConsoleRouteRebase(currentUrl.pathname, nextUrl.pathname, language);
   }
+  if (readNetplayRoomId(currentUrl.hash)) nextUrl.hash = currentUrl.hash;
   if (nextUrl.href === currentUrl.href) return;
   window.history.replaceState(window.history.state, "", nextUrl);
 };

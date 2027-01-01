@@ -10,6 +10,7 @@ import {
   type ResolvedEmulatorSettings,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import { useEmulatorSettings } from "../../storage/browser/emulator-settings.ts";
+import { areAlphaToolsEnabled } from "../../lib/alpha-tools.ts";
 import { installPspMemoryStickHost } from "../../storage/browser/psp-memory-stick.ts";
 import { ACCENTS, DEFAULT_ACCENT } from "../../webapp/accent-palette.mjs";
 import { join } from "./components/ds/cx.ts";
@@ -39,8 +40,10 @@ import { PlayerHeading } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
 import { StoppedView } from "./emulator-stopped-view.tsx";
+import { NetplayHostPanel } from "./netplay-host-panel.tsx";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
+import { useNetplayHost } from "./use-netplay-host.ts";
 import { usePlayerMenu } from "./use-player-menu.ts";
 import { isPlayerOver, type PlayerStatus } from "./use-player-status.ts";
 import { useStartupRecovery } from "./use-startup-recovery.ts";
@@ -330,6 +333,13 @@ const EmulatorPlayer = ({
     stoppedGame,
     storageEnabled,
   });
+  const netplay = useNetplayHost({
+    core,
+    frameRef: iframeRef,
+    playerKey: mounted ? launchKey : "stopped",
+    showToast: playerToast.showToast,
+    wii,
+  });
   const menuGame = {
     checksum,
     core,
@@ -338,6 +348,9 @@ const EmulatorPlayer = ({
     // With storage off or full, only the stopped view holds the place.
     heldPlace: stoppedPlace(stopped),
     launchedAspectRatio: launch.aspectRatio,
+    netplay: areAlphaToolsEnabled()
+      ? { isHosting: Boolean(netplay.hosting), toggle: netplay.hosting ? netplay.end : netplay.start }
+      : undefined,
     onCopySlot,
     onImportSave,
     platform: game.platform,
@@ -352,104 +365,107 @@ const EmulatorPlayer = ({
     wii,
   };
   return (
-    <dialog className="emulator-fullscreen-dialog" ref={dialogRef}>
-      <div
-        className={join(
-          "emulator-player-shell",
-          fullscreen && "is-fullscreen",
-          pseudoFullscreen && "is-pseudo-fullscreen",
-        )}
-        ref={shellRef}
-      >
-        <PlayerHeading
-          fullscreen={fullscreen}
-          onOpenSaves={() => menuState.open("menu", "save")}
-          saveId={identity.saveId}
-          saveAgeSlot={saveAgeSlot}
-          hasSaveList={coreKeepsSaveList(core)}
-          system={game.platform || core.toUpperCase()}
-          title={game.fileName}
-        />
-        <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
-          <div
-            className={join(
-              "emulator-player-frame",
-              (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks",
-              launch.aspect.stretch && "is-stretch",
-            )}
-            style={{ "--emulator-aspect": launch.aspect.aspectRatio } as CSSProperties}
-          >
-            {mounted && gameUrl ? (
-              <iframe
-                allow="autoplay; fullscreen; gamepad"
-                allowFullScreen
-                data-start-attempt={attempt}
-                key={launchKey}
-                // The view can be hidden before the player exists to hear about it.
-                onLoad={onFrameLoad}
-                ref={registerFrame}
-                referrerPolicy="no-referrer"
-                srcDoc={launch.srcDoc}
-                title={`EmulatorJS test for ${game.fileName}`}
-              />
-            ) : null}
-            <div className="emulator-pad-host" ref={setPadHost} />
-          </div>
-          {stopped ? (
-            <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
-          ) : (
-            <PlayerStatusView
-              game={{ core, fileName: game.fileName, wii }}
-              onChooseRom={onChooseRom}
-              onPlay={() => {
-                const frame = iframeRef.current;
-                prepareEmulatorAudioContext(identity.gameName);
-                // EmulatorJS starts from its own button, which stays hidden.
-                frame?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button")?.click();
-                frame?.focus({ preventScroll: true });
-              }}
-              onRestart={() => {
-                prepareEmulatorAudioContext(identity.gameName);
-                onRestartPlayer();
-              }}
-              saveId={identity.saveId}
-              status={playerStatus}
-            />
+    <>
+      <dialog className="emulator-fullscreen-dialog" ref={dialogRef}>
+        <div
+          className={join(
+            "emulator-player-shell",
+            fullscreen && "is-fullscreen",
+            pseudoFullscreen && "is-pseudo-fullscreen",
           )}
-          {/* A message lies just under the copy row, so it never moves a button. */}
-          <div className="emulator-player-notes">
-            <div className="emulator-offer-slot" ref={offerSlotRef} />
-            <PlayerToastView
-              isBehindMenu={isToastBehindMenu}
-              onDone={playerToast.hideToast}
-              toast={toastBeside(playerStatus, playerToast.toast)}
-            />
+          ref={shellRef}
+        >
+          <PlayerHeading
+            fullscreen={fullscreen}
+            onOpenSaves={() => menuState.open("menu", "save")}
+            saveId={identity.saveId}
+            saveAgeSlot={saveAgeSlot}
+            hasSaveList={coreKeepsSaveList(core)}
+            system={game.platform || core.toUpperCase()}
+            title={game.fileName}
+          />
+          <div className={join("emulator-player-stage", menuState.menu && "has-menu")}>
+            <div
+              className={join(
+                "emulator-player-frame",
+                (core === PS2_CORE || core === N3DS_CORE) && "has-two-sticks",
+                launch.aspect.stretch && "is-stretch",
+              )}
+              style={{ "--emulator-aspect": launch.aspect.aspectRatio } as CSSProperties}
+            >
+              {mounted && gameUrl ? (
+                <iframe
+                  allow="autoplay; fullscreen; gamepad"
+                  allowFullScreen
+                  data-start-attempt={attempt}
+                  key={launchKey}
+                  // The view can be hidden before the player exists to hear about it.
+                  onLoad={onFrameLoad}
+                  ref={registerFrame}
+                  referrerPolicy="no-referrer"
+                  srcDoc={launch.srcDoc}
+                  title={`EmulatorJS test for ${game.fileName}`}
+                />
+              ) : null}
+              <div className="emulator-pad-host" ref={setPadHost} />
+            </div>
+            {stopped ? (
+              <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
+            ) : (
+              <PlayerStatusView
+                game={{ core, fileName: game.fileName, wii }}
+                onChooseRom={onChooseRom}
+                onPlay={() => {
+                  const frame = iframeRef.current;
+                  prepareEmulatorAudioContext(identity.gameName);
+                  // EmulatorJS starts from its own button, which stays hidden.
+                  frame?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button")?.click();
+                  frame?.focus({ preventScroll: true });
+                }}
+                onRestart={() => {
+                  prepareEmulatorAudioContext(identity.gameName);
+                  onRestartPlayer();
+                }}
+                saveId={identity.saveId}
+                status={playerStatus}
+              />
+            )}
+            {/* A message lies just under the copy row, so it never moves a button. */}
+            <div className="emulator-player-notes">
+              <div className="emulator-offer-slot" ref={offerSlotRef} />
+              <PlayerToastView
+                isBehindMenu={isToastBehindMenu}
+                onDone={playerToast.hideToast}
+                toast={toastBeside(playerStatus, playerToast.toast)}
+              />
+            </div>
+            <div className="emulator-menu-host" ref={setMenuHost} />
           </div>
-          <div className="emulator-menu-host" ref={setMenuHost} />
+          <EmulatorPlayerBar
+            canResume={Boolean(stopped?.resume)}
+            dead={isPlayerOver(playerStatus)}
+            frameRef={iframeRef}
+            fullscreen={fullscreen}
+            game={menuGame}
+            key={playerKey}
+            menuHost={menuHost}
+            menuState={menuState}
+            padHost={padHost}
+            onBeforeRestartPlayer={() => prepareEmulatorAudioContext(identity.gameName)}
+            onRestartPlayer={onRestartPlayer}
+            onResume={stoppedGame.resume}
+            onStop={closeConfirm.pressStop}
+            onToggleFullscreen={onToggleFullscreen}
+            shellRef={shellRef}
+            stopped={Boolean(stopped)}
+            storageEnabled={storageEnabled}
+            touch={touch}
+          />
+          {closeConfirm.dialog}
         </div>
-        <EmulatorPlayerBar
-          canResume={Boolean(stopped?.resume)}
-          dead={isPlayerOver(playerStatus)}
-          frameRef={iframeRef}
-          fullscreen={fullscreen}
-          game={menuGame}
-          key={playerKey}
-          menuHost={menuHost}
-          menuState={menuState}
-          padHost={padHost}
-          onBeforeRestartPlayer={() => prepareEmulatorAudioContext(identity.gameName)}
-          onRestartPlayer={onRestartPlayer}
-          onResume={stoppedGame.resume}
-          onStop={closeConfirm.pressStop}
-          onToggleFullscreen={onToggleFullscreen}
-          shellRef={shellRef}
-          stopped={Boolean(stopped)}
-          storageEnabled={storageEnabled}
-          touch={touch}
-        />
-        {closeConfirm.dialog}
-      </div>
-    </dialog>
+      </dialog>
+      {netplay.hosting ? <NetplayHostPanel hosting={netplay.hosting} onEnd={netplay.end} /> : null}
+    </>
   );
 };
 
