@@ -141,13 +141,13 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
           leftOut = 0;
         };
         const writeLive = (text, failed) => {
+          const level = readLevel(text);
+          if (level === "trace" && !trace) return;
           // The line that says why the game failed is often the last one, so no limit applies to it.
           if (!hasCredit() && !failed) {
             leftOut += 1;
             return;
           }
-          const level = readLevel(text);
-          if (level === "trace" && !trace) return;
           const line = clean(text);
           const counted = line && countLine(line);
           if (!counted) return;
