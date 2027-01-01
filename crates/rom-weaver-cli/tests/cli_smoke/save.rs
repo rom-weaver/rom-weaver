@@ -1854,7 +1854,6 @@ fn save_commands_accept_the_input_flag_like_a_positional_save() {
         assert_eq!(run(&["-i", save]), positional, "{before:?}");
         assert_eq!(run(&["--input", save]), positional, "{before:?}");
     }
-    // The flag may also follow the field.
     let trailing = command_stdout(
         &[
             "save",

@@ -179,9 +179,8 @@ fn decorate_scalar(command: Command) -> Command {
         .group(input_forms())
 }
 
-/// For a command whose `FILE` comes before another positional, `next`. With `-i, --input`, the
-/// first positional belongs to `next`, which clap cannot express, so `resolve_save` moves it.
-/// clap then shows `next` as optional, so callers MUST write the usage line themselves.
+/// Makes `next` the positional after `FILE`. With `-i, --input`, `resolve_save` moves the first
+/// positional into `next`, which clap shows as optional, so callers MUST write the usage line.
 fn decorate_file_then(command: Command, next: &'static str) -> Command {
     decorate_scalar(command).mut_arg(next, |arg| {
         arg.index(2)
@@ -190,8 +189,8 @@ fn decorate_file_then(command: Command, next: &'static str) -> Command {
     })
 }
 
-/// Marks the values that [`decorate_file_then`] leaves optional as required, for a man page's
-/// synopsis. The command MUST be built already, because clap refuses the combination there.
+/// Marks the values that [`decorate_file_then`] leaves optional as required. The command MUST be
+/// built already, because clap refuses a required positional after an optional one during the build.
 pub(crate) fn mark_required_save_values(command: &mut Command) {
     let Some(save) = command.find_subcommand_mut("save") else {
         return;
@@ -317,8 +316,8 @@ fn resolve_save(save: &mut SaveCommands, matches: &ArgMatches) -> Result<(), Err
     }
 }
 
-/// The first positional when `-i, --input` gave the file: clap stores it in `FILE`, but it is a
-/// `name`. `None` without `-i`.
+/// Returns the first positional as the value `name` when `-i, --input` gave the save, since clap
+/// stores it in `FILE`. Returns `None` without `-i`.
 fn value_after_input_flag(name: &str, matches: &ArgMatches) -> Result<Option<String>, Error> {
     if matches.value_source("input") != Some(ValueSource::CommandLine) {
         return Ok(None);
