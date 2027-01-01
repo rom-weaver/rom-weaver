@@ -56,6 +56,7 @@ const Drawer = ({
   label,
   labelIcon,
   readouts,
+  closedReadout,
   defaultOpen = false,
   open,
   onToggle,
@@ -72,6 +73,8 @@ const Drawer = ({
   labelIcon?: ReactNode;
   /** Right-edge readout chips / marks ({@link DrawerReadout}, {@link DrawerMark}). */
   readouts?: ReactNode;
+  /** A last readout for the closed drawer only: a value that the open body lists itself. */
+  closedReadout?: ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
   onToggle?: (open: boolean) => void;
@@ -86,6 +89,7 @@ const Drawer = ({
   const bodyId = useId();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
   const isOpen = open ?? uncontrolledOpen;
+  const lastReadout = isOpen ? null : closedReadout;
   const toggle = () => {
     const next = !isOpen;
     if (open === undefined) setUncontrolledOpen(next);
@@ -106,7 +110,12 @@ const Drawer = ({
           {labelIcon}
           {label}
         </span>
-        {readouts ? <span className="readouts">{readouts}</span> : null}
+        {readouts || lastReadout ? (
+          <span className="readouts">
+            {readouts}
+            {lastReadout}
+          </span>
+        ) : null}
       </button>
       {action ? <span className="drawer-action">{action}</span> : null}
       <div className="cks-body" id={bodyId} inert={!isOpen} aria-hidden={!isOpen}>

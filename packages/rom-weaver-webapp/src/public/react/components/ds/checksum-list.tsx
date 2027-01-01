@@ -170,6 +170,7 @@ const ChecksumReadouts = ({
 /** Collapsible container for checksum rows with a summary label, timing, and optional verdict. */
 const ChecksumList = ({
   action,
+  closedReadout,
   label,
   timing,
   match,
@@ -186,6 +187,8 @@ const ChecksumList = ({
   children,
 }: {
   action?: ReactNode;
+  /** See {@link Drawer}: shown only while the list is closed. */
+  closedReadout?: ReactNode;
   label: ReactNode;
   timing?: ReactNode;
   match?: ChecksumMatch;
@@ -211,6 +214,7 @@ const ChecksumList = ({
       action={action}
       bodyClassName={bodyClassName}
       className={className}
+      closedReadout={closedReadout}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label}

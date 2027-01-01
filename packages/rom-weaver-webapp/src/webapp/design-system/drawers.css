@@ -372,13 +372,15 @@
     font-size: calc(var(--badge-fs) * 0.85);
   }
 }
-/* The closed drawer's checksum. Open, the drawer lists it in full. The chip
-   keeps its value whole, and the status note before it shrinks instead. */
-.rw-app .cks.is-open > .cks-head .quick-sum {
-  display: none;
-}
+/* The closed drawer's checksum, in capitals like its row. The chip keeps its
+   value whole, and the status note before it shrinks instead. */
 .rw-app .cks > .cks-head .readouts > .rb.quick-sum {
   flex: none;
+  text-transform: uppercase;
+}
+.rw-app .cks > .cks-head .quick-sum-name {
+  margin-inline-end: 0.3em;
+  color: var(--ink-3);
 }
 .rw-app .cks > .cks-head .readouts > .rb:not(:first-child):has(+ .quick-sum) {
   flex: 0 1 auto;

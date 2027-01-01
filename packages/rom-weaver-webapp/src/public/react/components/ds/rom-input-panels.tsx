@@ -87,11 +87,12 @@ const IdentifySlot = ({
 const QUICK_CHECKSUM_CHARS = 8;
 
 /**
- * The file's own checksum, readable without opening the drawer. The open drawer lists it in full, so the chip hides
- * then. A database's claimed checksums stay out: only their rows can mark them as such.
+ * The file's own checksum, readable without opening the drawer. A database's claimed checksums stay out: only their
+ * rows can mark them as such.
  */
-const quickChecksum = ({ crc32, sha1 }: SourceInfoChecksums) => {
-  if (!(crc32 || sha1)) return null;
+const quickChecksum = (checksums?: SourceInfoChecksums | null) => {
+  const { crc32, sha1 } = checksums ?? {};
+  if (!(crc32 || sha1)) return undefined;
   return (
     <DrawerReadout className="quick-sum">
       {/* A phone drops the algorithm, so the value stays whole. */}
@@ -144,23 +145,14 @@ const RomInputPanels = ({
       const { openFollowsView, ...sourceInfo } = info;
       const openByView = detailedViewEnabled || conditionNote !== null;
       const open = sourceInfo.open ?? (openFollowsView ? openByView : undefined);
-      const checksum = quickChecksum(sourceInfo.checksums ?? {});
       return (
         <SourceInfoList
           {...sourceInfo}
           {...(open === undefined ? {} : { open })}
+          closedReadout={quickChecksum(sourceInfo.checksums)}
           integrated
           lead={checksLead}
-          summary={
-            checksum ? (
-              <>
-                {summary}
-                {checksum}
-              </>
-            ) : (
-              summary
-            )
-          }
+          summary={summary}
         />
       );
     }

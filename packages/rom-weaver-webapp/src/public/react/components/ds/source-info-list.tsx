@@ -638,6 +638,7 @@ const SatisfiedCheckGroups = ({
 const SourceInfoList = ({
   bytes,
   checksums,
+  closedReadout,
   checksumVariants,
   database,
   defaultOpen = false,
@@ -662,6 +663,8 @@ const SourceInfoList = ({
    * rows the run computed no value for, in the one group the record describes -
    * a record matched through a transform speaks for that variant, not the file. */
   database?: IdentifyRecordChecks;
+  /** A header value for the closed drawer only, such as the file's checksum. */
+  closedReadout?: ReactNode;
   defaultOpen?: boolean;
   /** Weave-expected checks for this file, rendered as an "Expected" group with
    * per-row match marks against the computed values. */
@@ -727,6 +730,7 @@ const SourceInfoList = ({
   return (
     <ChecksumList
       action={expectedMismatch ? <ExpectedMismatchInfo /> : undefined}
+      closedReadout={closedReadout}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label ?? localizer.message("ui.checks.title")}
