@@ -616,7 +616,6 @@ struct FieldScope {
     bit_stride: bool,
     prefix: String,
     index: String,
-    ordinal: usize,
     group: Option<String>,
     guards: Vec<field::ArrayGuard>,
 }
@@ -669,10 +668,6 @@ impl FieldScope {
             bit_stride: self.bit_stride,
         }
     }
-
-    fn scalar(&self, offset: usize, storage: Storage, mask: Option<u32>) -> rules::Scalar {
-        self.address().scalar(offset, storage, mask)
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -719,7 +714,6 @@ fn extend_fields(
             bits: item * repetition.stride,
             bit_stride: repetition.bit_stride,
             index,
-            ordinal: item + 1,
             prefix: String::new(),
             group: scope.group.clone(),
             guards: scope.guards.clone(),
