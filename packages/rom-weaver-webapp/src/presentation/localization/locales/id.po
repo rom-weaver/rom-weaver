@@ -6280,6 +6280,21 @@ msgstr "Lebih dari satu ROM dijatuhkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Ditemukan di {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Patch yang mana?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Berkas yang mana?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Lainnya untuk file ini"
 
@@ -9512,16 +9527,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Pilih berkas yang ingin ditambahkan, lalu pilih Tambahkan berkas."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Pilih patch yang ingin ditambahkan, lalu pilih Tambahkan patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

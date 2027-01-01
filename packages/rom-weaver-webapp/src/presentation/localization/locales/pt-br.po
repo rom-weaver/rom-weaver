@@ -6454,6 +6454,21 @@ msgstr "Mais de uma ROM foi adicionada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Encontrado em {source}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Quais patches?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Quais arquivos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.result.more"
 msgstr "Mais com este arquivo"
 
@@ -9686,16 +9701,6 @@ msgstr "Selecione “Reconectar pasta de saves” para retomar a sincronização
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.selectFiles"
 msgstr "Selecione os arquivos a baixar. Vários arquivos são baixados juntos em um único ZIP. Os arquivos ficam neste navegador até você adicionar outro arquivo ou sair desta página."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.filesHint"
-msgstr "Selecione os arquivos que deseja adicionar e escolha Adicionar arquivos."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.patchesHint"
-msgstr "Selecione os patches que deseja adicionar e escolha Adicionar patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

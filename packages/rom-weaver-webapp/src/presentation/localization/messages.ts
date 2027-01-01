@@ -580,15 +580,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.select.noSelectableFiles",
     message: "No selectable files in this source",
   }),
-  "ui.select.filesHint": msg({
-    id: "ui.select.filesHint",
-    message: "Select the files you want to add, then choose Add files.",
-  }),
-  "ui.select.patchesHint": msg({
-    id: "ui.select.patchesHint",
-    message: "Select the patches you want to add, then choose Add patches.",
-  }),
   "ui.select.romsTitle": msg({ id: "ui.select.romsTitle", message: "More than one ROM was dropped" }),
+  "ui.select.foundIn": msg({ id: "ui.select.foundIn", message: "Found in {source}" }),
+  "ui.select.whichPatches": msg({ id: "ui.select.whichPatches", message: "Which patches?" }),
+  "ui.select.whichFiles": msg({ id: "ui.select.whichFiles", message: "Which files?" }),
   "ui.drop.splitWbfs": msg({
     id: "ui.drop.splitWbfs",
     message:
