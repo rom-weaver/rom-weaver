@@ -57,6 +57,11 @@ describe("with original names kept", () => {
     for (const name of ["A/B", "A\\B"]) expect(checkGameName(name)).toBe("separators");
   });
 
+  it("still refuses names that a picked folder cannot hold", () => {
+    expect(checkGameName("Zelda: A?", { inFolder: true })).toBe("characters");
+    expect(checkGameName("CON", { inFolder: true })).toBe("windows");
+  });
+
   it("keeps a database title", () => {
     expect(gameNameFromTitle("Zelda: A? (Disc 1)")).toBe("Zelda: A?");
   });

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import {
@@ -8,6 +8,7 @@ import {
   getSettingsUiState,
   SETTINGS_FIELD_METADATA,
 } from "../../src/webapp/settings/settings-state.ts";
+import { setHostDefaultSettings } from "../../src/webapp/settings/settings-metadata.ts";
 import { setAdvancedSettings } from "../../src/webapp/advanced-settings.ts";
 import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
@@ -45,6 +46,32 @@ describe("SettingsPanel sections", () => {
       "Your server",
     ]);
     act(() => setAdvancedSettings(false));
+  });
+
+  it("lets a visitor empty the replacement character a server set", () => {
+    setHostDefaultSettings({ fileNameReplaceChar: "_" });
+    const draftSettings = getDefaultSettings();
+    const onDraftChange = vi.fn();
+    act(() => setAdvancedSettings(true));
+    onTestFinished(() => {
+      act(() => setAdvancedSettings(false));
+      setHostDefaultSettings({});
+    });
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={draftSettings}>
+        <SettingsPanel
+          draftSettings={draftSettings}
+          onDraftChange={onDraftChange}
+          uiState={getSettingsUiState(draftSettings)}
+          validation={createEmptyValidationState()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const field = container.querySelector<HTMLInputElement>("#settings-file-name-replace-char");
+    if (!field) throw new Error("The replacement character field is missing");
+    expect(field.value).toBe("_");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(onDraftChange).toHaveBeenLastCalledWith("fileNameReplaceChar", "");
   });
 
   it("starts with the offline-copy choice enabled and stages changes", () => {

@@ -1,3 +1,4 @@
+import { useFileNameSettings } from "./use-file-name-settings.ts";
 import { useCallback, useState } from "react";
 import type {
   BrowserPlaylistPlan,
@@ -35,10 +36,11 @@ export function usePlaylistZip({
 }: PlaylistZipInput) {
   const { disposeZip, keptZip, saveKeptZip, writeZip, zipAbortRef } = useKeptZip();
   const threads = useCreateSettings().workers?.threads;
+  const fileNames = useFileNameSettings();
   const [keptZipChoices, setKeptZipChoices] = useState<string | null>(null);
   const [zipPercent, setZipPercent] = useState<number | null>(null);
 
-  const zipChoices = plan ? JSON.stringify([gameName, plan.discs, compress, layout, rename]) : "";
+  const zipChoices = plan ? JSON.stringify([gameName, plan.discs, fileNames, compress, layout, rename]) : "";
   const writtenZip = keptZip && keptZipChoices === zipChoices ? keptZip : null;
 
   /** Stops offering the kept ZIP, even when the choices come back to the ones it was written for. */

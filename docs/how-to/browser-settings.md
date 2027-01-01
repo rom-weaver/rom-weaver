@@ -45,7 +45,7 @@ The settings most likely to change how a job behaves:
 - **Keep tested ROMs on this device** (off by default): keeps a copy of each ROM you play in the Emulator so you do not have to pick it again.
 - **Enable alpha tools** (off by default): adds [saving exported saves to your own WebDAV server](emulator-saves-browser.md#keep-saves-on-your-own-server).
 - **Show practice-run links** and **Ask for support after a run**: toggle sample links under empty drop zones for [practice runs](../reference/guided-runs.md) and the optional support card shown after a run.
-- **Advanced**: reveals **Threads** (parallel CPU workers; keep automatic unless your device slows down or runs low on memory), **Codecs**, and **RVZ**.
+- **Advanced**: reveals **Threads** (parallel CPU workers; keep automatic unless your device slows down or runs low on memory), **Codecs**, **RVZ**, and **File names**.
 
 In **Emulator**, **All games** holds defaults, **System** overrides one console, and **Game** overrides one ROM. Live changes to screen filters (shaders), speed, controls, and volume apply to a running game immediately; **Rewind** and **Aspect ratio** apply after restarting the game. See [Test ROMs in the browser](test-roms-in-browser.md) for the in-player menu.
 
@@ -57,6 +57,7 @@ Apart from **Enable alpha tools**, no setting hides or unlocks a feature. The Sa
 | Compression | **Download format**, **Compression level**, and (with **Advanced** on) **Threads** |
 | Codecs *(Advanced)* | **ZIP**, **7z**, **RVZ**, **CD**, and **DVD** compression methods |
 | RVZ *(Advanced)* | **Block size** |
+| File names *(Advanced)* | **Replacement character** and **Keep original file names** |
 | Behavior | **What a shared weave includes**, **Download after patching**, **Open the Emulator after patching**, **Verify boot after Apply**, **Store emulator saves on this device**, **Keep tested ROMs on this device**, **Repair the header checksum**, **Name outputs after the identified title**, **Only patch ROMs whose checksum matches** |
 | Emulator | **All games**, **System**, and **Game** scopes; **Video & speed**, **Audio**, **Controls & on-screen pad**, and **Core options** (system-specific settings) |
 | Your server | Connect a personal file server (WebDAV, web folder listing, or public S3 bucket) to browse and play ROMs from it |

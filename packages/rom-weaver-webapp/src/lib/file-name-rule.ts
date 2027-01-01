@@ -38,10 +38,19 @@ type FileNameSettings = {
 };
 
 let fileNameSettings: FileNameSettings = { keepNames: false, replaceChar: "" };
+const fileNameListeners = new Set<() => void>();
 const getFileNameSettings = (): FileNameSettings => fileNameSettings;
-/** Settings apply on the main thread only: workers do not name files. */
+/** Set on the main thread. Workers get the choices as command arguments, from {@link fileNameArguments}. */
 const setFileNameSettings = (next: FileNameSettings): void => {
+  if (next.keepNames === fileNameSettings.keepNames && next.replaceChar === fileNameSettings.replaceChar) return;
   fileNameSettings = next;
+  for (const listener of fileNameListeners) listener();
+};
+const subscribeFileNameSettings = (listener: () => void) => {
+  fileNameListeners.add(listener);
+  return () => {
+    fileNameListeners.delete(listener);
+  };
 };
 
 /** Whether a file name can hold `text` in place of each refused character. */
@@ -122,4 +131,6 @@ export {
   REFUSED_CHARACTER,
   replaceRefusedCharacters,
   setFileNameSettings,
+  subscribeFileNameSettings,
 };
+export type { FileNameSettings };

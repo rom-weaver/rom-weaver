@@ -23,7 +23,7 @@ pub struct FileNameRule {
     /// Stands in for each refused character. `None` makes `:` read as ` - `, or a space beside a `-`.
     /// The rest read as a space.
     replacement: Option<char>,
-    /// Replaces only folder separators, which no single name can hold.
+    /// Keeps every character but folder separators, which become spaces, and control characters.
     keeps_names: bool,
 }
 

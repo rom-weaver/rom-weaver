@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { setFileNameSettings } from "../../src/lib/file-name-rule.ts";
 import {
   invokeRomWeaverPlaylistPlan,
   invokeRomWeaverPlaylistWrite,
@@ -94,4 +95,13 @@ describe("playlist commands", () => {
     runJson.mockResolvedValue({ events: [], exitCode: 1, ok: false, stderr: "disk full" });
     await expect(invokeRomWeaverPlaylistWrite(input)).rejects.toThrow();
   });
+});
+
+it("sends the user's file name choices to the plan and the run", async () => {
+  onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+  setFileNameSettings({ keepNames: true, replaceChar: "" });
+  runJson.mockResolvedValue(succeeded(PLAN));
+  await invokeRomWeaverPlaylistPlan(input);
+  await invokeRomWeaverPlaylistWrite(input);
+  for (const [request] of runJson.mock.calls) expect(JSON.stringify(request)).toContain('"keep_names":true');
 });

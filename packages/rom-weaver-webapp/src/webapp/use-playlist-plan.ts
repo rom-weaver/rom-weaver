@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getErrorMessage } from "../lib/errors.ts";
 import type { BrowserPlaylistPlan, PlaylistSourceFile } from "../platform/browser/browser-playlist-api.ts";
 import { isAbort, type PlaylistChoices, planPlaylistSource } from "./playlist-planning.ts";
+import { useFileNameSettings } from "./use-file-name-settings.ts";
 import { usePlaylistIdentity } from "./use-playlist-identity.ts";
 
 const PLAN_DELAY_MS = 250;
@@ -32,6 +33,8 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
   const [reasonFromRename, setReasonFromRename] = useState(false);
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState("");
+  const fileNames = useFileNameSettings();
+  const surveyFileNamesRef = useRef(fileNames);
   const planRunRef = useRef(0);
   const surveyRef = useRef<BrowserPlaylistPlan | null>(null);
   const gameRef = useRef("");
@@ -43,6 +46,11 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
   const plannedName = typedName || identifiedName;
 
   useEffect(() => {
+    if (surveyFileNamesRef.current !== fileNames) {
+      // The cached survey holds names made under the last choices.
+      surveyFileNamesRef.current = fileNames;
+      surveyRef.current = null;
+    }
     if (!source) return;
     const delay = plannedSourceRef.current === source ? PLAN_DELAY_MS : 0;
     plannedSourceRef.current = source;
@@ -96,7 +104,7 @@ const usePlaylistPlan = ({ choices, removed, source, typedName }: PlaylistPlanIn
       clearTimeout(timer);
       abort.abort();
     };
-  }, [canRename, compress, format, layout, plannedName, removed, rename, source]);
+  }, [canRename, compress, fileNames, format, layout, plannedName, removed, rename, source]);
 
   /** Forgets every plan, for files that have nothing to do with the last ones. */
   const resetPlan = useCallback(() => {

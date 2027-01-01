@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { setFileNameSettings } from "../../../src/lib/file-name-rule.ts";
 import { planBrowserPlaylist } from "../../../src/platform/browser/browser-playlist-api.ts";
 import { preloadCatalog } from "../../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -211,6 +212,33 @@ describe("PlaylistForm", () => {
     await dropDiscs();
 
     expect(formatLabels()).toEqual([".zip", ".m3u"]);
+  });
+
+  it("refuses a kept name that a picked folder cannot hold, and allows it in a ZIP", async () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    setFileNameSettings({ keepNames: true, replaceChar: "" });
+    support.canWrite = true;
+    support.identify.mockResolvedValue({ name: "Zelda: A" });
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    dropFolder("A", { "Game (Disc 1).cue": "one", "Game (Disc 2).cue": "two" });
+    await createButton();
+    await waitFor(() =>
+      expect(planBrowserPlaylist).toHaveBeenCalledWith(expect.objectContaining({ name: "Zelda: A" })),
+    );
+    expect(screen.queryByText(/A game name cannot contain/)).toBeNull();
+
+    choose("Output format", "folder");
+    await screen.findByText(/A game name cannot contain/);
+  });
+
+  it("plans again when the file name choices change", async () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    render(<PlaylistForm onSessionChange={vi.fn()} />);
+    await dropDiscs();
+    await createButton();
+    const planned = vi.mocked(planBrowserPlaylist).mock.calls.length;
+    act(() => setFileNameSettings({ keepNames: false, replaceChar: "_" }));
+    await waitFor(() => expect(vi.mocked(planBrowserPlaylist).mock.calls.length).toBeGreaterThan(planned));
   });
 
   it("renames the discs where they are by default once in folder is chosen, and saves only the playlist when Rename is off", async () => {

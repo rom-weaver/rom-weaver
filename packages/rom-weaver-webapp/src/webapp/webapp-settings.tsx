@@ -74,8 +74,12 @@ const getDefaultValueString = (fieldKey: SettingsFieldKey): string => {
   return defaultValue === undefined || defaultValue === null ? "" : String(defaultValue);
 };
 
+/** Fields where empty is a choice of its own, so a server's default shows as an editable value. */
+const EMPTY_IS_A_CHOICE: ReadonlySet<SettingsFieldKey> = new Set<SettingsFieldKey>(["fileNameReplaceChar"]);
 const shouldRenderDefaultAsPlaceholder = (fieldKey: SettingsFieldKey): boolean =>
-  DEFAULT_PLACEHOLDER_KINDS.has(SETTINGS_FIELD_METADATA[fieldKey].kind) && getDefaultValueString(fieldKey) !== "";
+  DEFAULT_PLACEHOLDER_KINDS.has(SETTINGS_FIELD_METADATA[fieldKey].kind) &&
+  !EMPTY_IS_A_CHOICE.has(fieldKey) &&
+  getDefaultValueString(fieldKey) !== "";
 
 const cleanDefaultOptionLabel = (label: string): string => label.replace(/\s*\([^)]*default[^)]*\)\s*/i, "").trim();
 const formatDefaultLabel = (label: string, localizer: Localizer): string =>

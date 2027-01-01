@@ -14,18 +14,22 @@ type GameNameProblem = "characters" | "dot" | "length" | "separators" | "windows
 /** What no game name can hold, even when the user keeps names as they are. */
 const SEPARATOR_OR_CONTROL = /[/\\\p{Cc}]/u;
 
-const checkCharacters = (name: string): GameNameProblem | null => {
-  if (getFileNameSettings().keepNames) return SEPARATOR_OR_CONTROL.test(name) ? "separators" : null;
+const checkCharacters = (name: string, allowsRefused: boolean): GameNameProblem | null => {
+  if (allowsRefused) return SEPARATOR_OR_CONTROL.test(name) ? "separators" : null;
   if (REFUSED_CHARACTER.test(name)) return "characters";
   if (DEVICE_NAME.test(name)) return "windows";
   return name.endsWith(".") ? "dot" : null;
 };
 
-/** Why a game name cannot name its playlist and renamed discs; null when it can. */
-const checkGameName = (name: string): GameNameProblem | null => {
+/**
+ * Why a game name cannot name its playlist and renamed discs; null when it can.
+ * Chrome refuses to write some names into a picked folder on every system, so `inFolder` checks
+ * them even when the user keeps names as they are.
+ */
+const checkGameName = (name: string, { inFolder = false } = {}): GameNameProblem | null => {
   const trimmed = name.trim();
   if (!trimmed) return null;
-  const problem = checkCharacters(trimmed);
+  const problem = checkCharacters(trimmed, getFileNameSettings().keepNames && !inFolder);
   if (problem) return problem;
   if (textEncoder.encode(`${trimmed}${LONGEST_RENAMED_FILE_SUFFIX}`).length > FILE_NAME_BYTE_LIMIT) return "length";
   return null;

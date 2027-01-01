@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getDefaultSettings } from "../../../src/webapp/settings/settings-schema.ts";
+import { cleanFileName, setFileNameSettings } from "../../../src/lib/file-name-rule.ts";
 import { setThemePreference } from "../../../src/webapp/theme.ts";
 import { ALPHA_WORKFLOW_VIEWS, matchAppRoute } from "../../../src/webapp/app-routes.ts";
 import { createWebappRootController } from "../../../src/webapp/webapp-controller.ts";
@@ -110,6 +111,19 @@ describe("createWebappRootController over the vanilla store", () => {
     (ALPHA_WORKFLOW_VIEWS as Set<string>).add("save-editor");
     onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
   };
+
+  it("applies saved and changed file name settings", () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    const storage = createStorage();
+    createController(storage).updateDraftSetting("fileNameReplaceChar", "_");
+    expect(cleanFileName("A: B")).toBe("A_ B");
+
+    setFileNameSettings({ keepNames: false, replaceChar: "" });
+    const reloaded = createController(storage);
+    expect(cleanFileName("A: B")).toBe("A_ B");
+    reloaded.updateDraftSetting("keepFileNames", true);
+    expect(cleanFileName("A: B")).toBe("A: B");
+  });
 
   it("keeps Identify available while gating alpha workflows", () => {
     gateSaveEditorAsAlpha();
