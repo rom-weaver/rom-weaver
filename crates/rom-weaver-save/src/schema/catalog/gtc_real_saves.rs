@@ -208,10 +208,10 @@ const SELECTION_ONLY: &[&str] = &[
     "dragon-ball-z-budokai-tenkaichi-2-wii-europe-japan",
 ];
 
-fn input(bytes: &[u8], game: &str) -> SaveDetectionInput {
+pub(super) fn input(bytes: &[u8], game: Option<&str>) -> SaveDetectionInput {
     SaveDetectionInput {
         bytes: bytes.to_vec(),
-        selected_game: Some(game.into()),
+        selected_game: game.map(String::from),
         rom_sha1: None,
     }
 }
@@ -226,19 +226,50 @@ struct Subject<'a> {
     identity: SaveGameIdentity,
 }
 
-/// The value an edit writes: the maximum (or minimum) for a number, the opposite for a flag.
-fn wanted_value(field: &SaveField) -> Option<SaveValue> {
+/// A value the field does not hold now: its maximum or minimum, the other flag, another choice.
+pub(super) fn another_value(field: &SaveField) -> Option<SaveValue> {
+    let number = |current: i64| match field.constraints.max {
+        Some(max) if max != current => max,
+        _ => field.constraints.min.unwrap_or(0),
+    };
     match &field.value {
         SaveValue::U32(current) => {
-            let target = match field.constraints.max {
-                Some(max) if max != i64::from(*current) => max,
-                _ => field.constraints.min.unwrap_or(0),
-            };
-            Some(SaveValue::U32(target as u32))
+            Some(SaveValue::U32(number(i64::from(*current)).try_into().ok()?))
+        }
+        SaveValue::I32(current) => {
+            Some(SaveValue::I32(number(i64::from(*current)).try_into().ok()?))
         }
         SaveValue::Bool(current) => Some(SaveValue::Bool(!current)),
+        SaveValue::Enum(current) => field
+            .constraints
+            .choices
+            .iter()
+            .find(|choice| *choice != current)
+            .map(|choice| SaveValue::Enum(choice.clone())),
         _ => None,
     }
+}
+
+/// Applies one edit to `bytes`, then reparses the output; returns the output and the value the
+/// field holds in it.
+pub(super) fn apply_one(
+    registry: &SaveGameRegistry,
+    game: &SaveGameIdentity,
+    bytes: &[u8],
+    edit: SaveEdit,
+) -> rom_weaver_core::Result<(Vec<u8>, Option<SaveValue>)> {
+    let field = edit.field.clone();
+    let result = registry.apply(&input(bytes, Some(&game.id)), game, &[edit], false)?;
+    let out = result
+        .bytes
+        .ok_or_else(|| rom_weaver_core::RomWeaverError::Validation("no output".into()))?;
+    let reparsed = registry.parse(&input(&out, Some(&game.id)), game)?;
+    let value = reparsed
+        .fields
+        .into_iter()
+        .find(|other| other.id == field)
+        .map(|other| other.value);
+    Ok((out, value))
 }
 
 fn is_editable_scalar(field: &SaveField) -> bool {
@@ -250,39 +281,16 @@ fn is_editable_scalar(field: &SaveField) -> bool {
 }
 
 impl Subject<'_> {
-    /// Applies one edit, then reparses the output; returns the output and the reparsed field value.
-    fn edit(
-        &self,
-        field: &SaveField,
-        wanted: &SaveValue,
-    ) -> rom_weaver_core::Result<(Vec<u8>, Option<SaveValue>)> {
+    fn check_edit(&self, field: &SaveField, failures: &mut Vec<String>) {
+        let path = self.path;
+        let Some(wanted) = another_value(field) else {
+            return;
+        };
         let edit = SaveEdit {
             field: field.id.clone(),
             value: wanted.clone(),
         };
-        let result = self
-            .registry
-            .apply(&self.selected, &self.identity, &[edit], false)?;
-        let out = result
-            .bytes
-            .ok_or_else(|| rom_weaver_core::RomWeaverError::Validation("no output".into()))?;
-        let reparsed = self
-            .registry
-            .parse(&input(&out, self.game), &self.identity)?;
-        let value = reparsed
-            .fields
-            .iter()
-            .find(|f| f.id == field.id)
-            .map(|f| f.value.clone());
-        Ok((out, value))
-    }
-
-    fn check_edit(&self, field: &SaveField, failures: &mut Vec<String>) {
-        let path = self.path;
-        let Some(wanted) = wanted_value(field) else {
-            return;
-        };
-        match self.edit(field, &wanted) {
+        match apply_one(self.registry, &self.identity, self.bytes, edit) {
             Ok((out, value)) => {
                 if value.as_ref() != Some(&wanted) {
                     failures.push(format!(
@@ -299,10 +307,7 @@ impl Subject<'_> {
     }
 
     fn check_detection(&self, failures: &mut Vec<String>) {
-        let unselected = SaveDetectionInput {
-            selected_game: None,
-            ..input(self.bytes, self.game)
-        };
+        let unselected = input(self.bytes, None);
         let detected = format!("{:?}", self.registry.detect(&unselected).outcome);
         if !SELECTION_ONLY.contains(&self.game) && !detected.contains(self.game) {
             failures.push(format!(
@@ -365,7 +370,7 @@ fn real_saves_load_round_trip_and_repair() {
             game,
             path,
             bytes: &bytes,
-            selected: input(&bytes, game),
+            selected: input(&bytes, Some(game)),
             identity,
         }
         .check(&mut failures);

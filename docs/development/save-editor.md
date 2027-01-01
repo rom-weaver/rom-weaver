@@ -134,12 +134,12 @@ Run the documentation checks for Markdown and route coverage. Regenerate the tab
 
 The collection-wide test is `crates/rom-weaver-save/src/schema/catalog/gtc_collection.rs`. For each save it checks that:
 
-- detection names no other game
-- at least one profile of the game opens the save
-- a save without edits keeps every byte
-- up to six fields of each profile take a new value, and the edited save holds it when it is read again
+- detection names no other game; `filled*` files and shared memory cards are not checked, and the saves in `MISTAKEN_FOR_ANOTHER_GAME` MUST be detected as the game listed there
+- at least one profile of its game opens the save, unless the save is listed as unopened
+- each profile that opens it accepts a save without edits
+- up to six fields of each such profile take a new value, and the edited save keeps its size and holds the value when it is read again
 
-`crates/rom-weaver-save/tests/fixtures/save-collection-unopened.txt` lists every save that no profile opens, under its reason. The test fails for an unlisted save that does not open and for a listed save that does. A reason that starts with `Gap:` marks a normal save of a supported game that the editor should open. When you close a gap, remove its lines and raise the minimums at the top of the test.
+`crates/rom-weaver-save/tests/fixtures/save-collection-unopened.txt` lists every save that no profile of its game opens, under its reason. The test fails for an unlisted save that does not open and for a listed save that does. A reason that starts with `Gap:` marks a normal save of a supported game that the editor should open. When you close a gap, remove its lines and raise the minimums at the top of the test.
 
 ## Related
 

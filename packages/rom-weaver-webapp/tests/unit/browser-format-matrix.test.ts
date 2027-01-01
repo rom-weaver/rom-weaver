@@ -357,6 +357,85 @@ describe("runBrowserFullFormatMatrix", () => {
   describe("fast matrix core", () => {
     type PatchStub = { applyFailure?: string; appliedBytes?: Uint8Array; createFailure?: string };
 
+    const containerCompressFailure = (format: string) => {
+      const specialFailures: Record<string, string> = {
+        pbp: "PlayStation 1 Mode 2/2352 CD images",
+        rvz: "not a GameCube or Wii disc image",
+        wbfs: "not a Wii disc image",
+        xiso: "not an Xbox XDVDFS image",
+      };
+      return specialFailures[format] ?? "extract-only format";
+    };
+
+    const extractFailure = (inputPath: string) => {
+      const specialExtractFormat = ["gcz", "wbfs", "wia", "tgc", "nfs", "rvz"].find((name) =>
+        inputPath.includes(`extract-${name}.`),
+      );
+      if (specialExtractFormat) return `failed to open ${specialExtractFormat} source`;
+      if (inputPath.includes("extract-pbp.")) return "too small to be a pbp container";
+      if (inputPath.includes("extract-xiso.")) return "not an Xbox XDVDFS image";
+      return "archive is invalid";
+    };
+
+    const patchCreateFailure = (format: string, stubs: Record<string, PatchStub>) => {
+      const unsupported: Record<string, string> = {
+        bsp: "creation is not implemented",
+        hdiffpatch: "creation is disabled",
+        ninja1: "not currently supported",
+      };
+      return unsupported[format] ?? stubs[format]?.createFailure;
+    };
+
+    type CannedCommand = { args: { input?: unknown; patches?: unknown[] }; commandName: string; format: string };
+
+    /** The failure the canned worker reports for a command, or `undefined` when it succeeds. */
+    const cannedFailure = (
+      { commandName, args, format }: CannedCommand,
+      { containerFailures, stubs }: { containerFailures: Set<string>; stubs: Record<string, PatchStub> },
+    ) => {
+      if (commandName === "compress" && containerFailures.has(format)) return containerCompressFailure(format);
+      const inputPath = String(args.input || "");
+      if (commandName === "ingest" && inputPath.includes("extract-")) return extractFailure(inputPath);
+      if (commandName === "patch-create") return patchCreateFailure(format, stubs);
+      if (commandName !== "patch-apply") return undefined;
+      const patchPath = String(args.patches?.[0] || "");
+      return stubs[/patch-(.+)-1\.[a-z0-9]+$/.exec(patchPath)?.[1] ?? ""]?.applyFailure;
+    };
+
+    /** The progress event and the final result the canned worker gives for one command. */
+    const cannedResult = ({
+      commandName,
+      failureLabel,
+      format,
+    }: {
+      commandName: string;
+      failureLabel: string | undefined;
+      format: string;
+    }) => {
+      const isApply = commandName === "patch-apply";
+      const progress = {
+        command: commandName,
+        label: failureLabel || `running ${commandName}`,
+        percent: isApply ? 50 : undefined,
+        stage: isApply ? "apply" : undefined,
+        format: isApply ? "xdelta" : undefined,
+        status: "running",
+      };
+      const status = failureLabel ? "failed" : "succeeded";
+      const terminal = {
+        command: commandName,
+        label: failureLabel || "done",
+        status: ["hdiffpatch", "ninja1", "bsp"].includes(format) ? "unsupported" : status,
+      };
+      const result = {
+        events: failureLabel ? [terminal] : [progress, terminal],
+        exitCode: failureLabel ? 1 : 0,
+        ok: !failureLabel,
+        stderr: failureLabel || "",
+      };
+      return { progress, result };
+    };
+
     /** Runs the matrix against canned results. Applied patches read back as the modified file unless a stub differs. */
     const runCore = async (stubs: Record<string, PatchStub> = {}) => {
       const steps: BrowserFormatMatrixStep[] = [];
@@ -384,60 +463,14 @@ describe("runBrowserFullFormatMatrix", () => {
         const commandName = getRomWeaverCommandLabel(command);
         const args = command.type === "patch" ? command.args.args : command.args;
         const format = String((args as { format?: unknown }).format || "");
-        const inputPath = String((args as { input?: unknown }).input || "");
-        let failureLabel: string | undefined;
-        if (commandName === "compress" && containerFailures.has(format)) {
-          const specialFailures: Record<string, string> = {
-            pbp: "PlayStation 1 Mode 2/2352 CD images",
-            rvz: "not a GameCube or Wii disc image",
-            wbfs: "not a Wii disc image",
-            xiso: "not an Xbox XDVDFS image",
-          };
-          failureLabel = specialFailures[format] ?? "extract-only format";
-        } else if (commandName === "ingest" && inputPath.includes("extract-")) {
-          const specialExtractFormat = ["gcz", "wbfs", "wia", "tgc", "nfs", "rvz"].find((name) =>
-            inputPath.includes(`extract-${name}.`),
-          );
-          if (specialExtractFormat) {
-            failureLabel = `failed to open ${specialExtractFormat} source`;
-          } else if (inputPath.includes("extract-pbp.")) {
-            failureLabel = "too small to be a pbp container";
-          } else if (inputPath.includes("extract-xiso.")) {
-            failureLabel = "not an Xbox XDVDFS image";
-          } else {
-            failureLabel = "archive is invalid";
-          }
-        } else if (commandName === "patch-create") {
-          if (format === "hdiffpatch") failureLabel = "creation is disabled";
-          if (format === "ninja1") failureLabel = "not currently supported";
-          if (format === "bsp") failureLabel = "creation is not implemented";
-          failureLabel ??= stubs[format]?.createFailure;
-        } else if (commandName === "patch-apply") {
-          const patchPath = String((args as { patches?: unknown[] }).patches?.[0] || "");
-          failureLabel = stubs[/patch-(.+)-1\.[a-z0-9]+$/.exec(patchPath)?.[1] ?? ""]?.applyFailure;
-        }
+        const failureLabel = cannedFailure(
+          { args: args as CannedCommand["args"], commandName, format },
+          { containerFailures, stubs },
+        );
         if (failureLabel) expectedFailures += 1;
-        const status = failureLabel ? "failed" : "succeeded";
-        const event = {
-          command: commandName,
-          label: failureLabel || `running ${commandName}`,
-          percent: commandName === "patch-apply" ? 50 : undefined,
-          stage: commandName === "patch-apply" ? "apply" : undefined,
-          format: commandName === "patch-apply" ? "xdelta" : undefined,
-          status: "running",
-        };
-        options?.onEvent?.(event);
-        const terminal = {
-          command: commandName,
-          label: failureLabel || "done",
-          status: ["hdiffpatch", "ninja1", "bsp"].includes(format) ? "unsupported" : status,
-        };
-        return {
-          events: failureLabel ? [terminal] : [event, terminal],
-          exitCode: failureLabel ? 1 : 0,
-          ok: !failureLabel,
-          stderr: failureLabel || "",
-        };
+        const { progress, result } = cannedResult({ commandName, failureLabel, format });
+        options?.onEvent?.(progress);
+        return result;
       });
 
       const run = runBrowserFullFormatMatrixCore({

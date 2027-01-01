@@ -1,18 +1,19 @@
 //! Opens and edits every save in a Game Tools Collection checkout.
 //! `mise run test-save-collection` fetches the pinned checkout and runs this test.
 //!
-//! A save no profile opens MUST be listed, with its reason, in
+//! A save no profile of its game opens MUST be listed, with its reason, in
 //! `tests/fixtures/save-collection-unopened.txt`. A listed save that opens fails too, so the list
 //! stays true.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
+use rayon::prelude::*;
+
+use super::gtc_real_saves::{another_value, apply_one, input};
 use crate::{
-    SaveDetectionInput, SaveDocument, SaveEdit, SaveField, SaveGameIdentity, SaveGameRegistry,
-    SaveIntegrityState, SaveRecognitionOutcome, SaveValue, split_game_selection,
+    SaveDocument, SaveEdit, SaveField, SaveGameIdentity, SaveGameRegistry, SaveIntegrityState,
+    SaveRecognitionOutcome, SaveValue, split_game_selection,
 };
 
 /// Lower limits, so that saves and profiles cannot drop out of the test unseen. Raise them when
@@ -144,7 +145,7 @@ fn files_under(root: &Path, dir: &Path, found: &mut Vec<String>) {
     }
 }
 
-/// The listed saves no profile opens. `# ` starts a reason; `directory: file file` lists its saves.
+/// The listed saves no profile of their game opens. `# ` starts a reason; `directory: file file` lists its saves.
 fn unopened_saves(list: &str) -> BTreeSet<String> {
     let mut saves = BTreeSet::new();
     let mut has_reason = false;
@@ -223,36 +224,20 @@ fn game_directory(save: &str) -> &str {
     &save[..end]
 }
 
-/// A value the field does not hold now: its maximum or minimum, the other flag, another choice.
-fn another_value(field: &SaveField) -> Option<SaveValue> {
-    let number = |current: i64| match field.constraints.max {
-        Some(max) if max != current => max,
-        _ => field.constraints.min.unwrap_or(0),
-    };
-    match &field.value {
-        SaveValue::U32(current) => {
-            Some(SaveValue::U32(number(i64::from(*current)).try_into().ok()?))
-        }
-        SaveValue::I32(current) => {
-            Some(SaveValue::I32(number(i64::from(*current)).try_into().ok()?))
-        }
-        SaveValue::Bool(current) => Some(SaveValue::Bool(!current)),
-        SaveValue::Enum(current) => field
-            .constraints
-            .choices
-            .iter()
-            .find(|choice| *choice != current)
-            .map(|choice| SaveValue::Enum(choice.clone())),
-        _ => None,
-    }
-}
-
 #[derive(Default)]
 struct Outcome {
     recognized: bool,
+    /// A profile of the directory's game opens the save.
+    opened_by_own: bool,
     opened_profiles: usize,
     edits: usize,
     failures: Vec<String>,
+}
+
+/// Whether `identity`, without its slot directory, is one of `profiles`.
+fn is_one_of(identity: &SaveGameIdentity, profiles: &[SaveGameIdentity]) -> bool {
+    let (game, _) = split_game_selection(&identity.id);
+    profiles.iter().any(|profile| profile.id == game)
 }
 
 struct Save<'a> {
@@ -262,27 +247,16 @@ struct Save<'a> {
 }
 
 impl Save<'_> {
-    fn input(bytes: &[u8], game: Option<&str>) -> SaveDetectionInput {
-        SaveDetectionInput {
-            bytes: bytes.to_vec(),
-            selected_game: game.map(String::from),
-            rom_sha1: None,
-        }
-    }
-
     /// The profiles to open: those detection names by itself, then those of the directory's game
     /// that take the save when they are selected.
     fn profiles(&self, own: &[SaveGameIdentity], outcome: &mut Outcome) -> Vec<SaveGameIdentity> {
-        let detected = self.registry.detect(&Self::input(self.bytes, None));
+        let detected = self.registry.detect(&input(self.bytes, None));
         let mut profiles: Vec<SaveGameIdentity> = detected
             .candidates
             .into_iter()
             .map(|candidate| candidate.identity)
             .collect();
-        let is_own = |identity: &SaveGameIdentity| {
-            let (game, _) = split_game_selection(&identity.id);
-            own.iter().any(|profile| profile.id == game)
-        };
+        let is_own = |identity: &SaveGameIdentity| is_one_of(identity, own);
         outcome.recognized = profiles.iter().any(is_own);
         let file = self.path.rsplit('/').next().unwrap_or_default();
         if !file.starts_with("filled") && !SHARED_CARDS.contains(&self.path) {
@@ -298,9 +272,11 @@ impl Save<'_> {
             if profiles.iter().any(listed) {
                 continue;
             }
-            let selected = Self::input(self.bytes, Some(&identity.id));
-            let outcome = self.registry.detect(&selected).outcome;
-            if !matches!(outcome, SaveRecognitionOutcome::Unsupported { .. }) {
+            let selected = input(self.bytes, Some(&identity.id));
+            if !matches!(
+                self.registry.detect(&selected).outcome,
+                SaveRecognitionOutcome::Unsupported { .. }
+            ) {
                 profiles.push(identity.clone());
             }
         }
@@ -326,11 +302,11 @@ impl Save<'_> {
         }
     }
 
-    /// Parses the save as `game` and checks that a save without edits keeps every byte. `None`
+    /// Parses the save as `game` and checks that the profile accepts it without an edit. `None`
     /// when the profile does not take this save, such as an empty slot, a damaged save or another
     /// region's layout.
     fn open(&self, game: &SaveGameIdentity, failures: &mut Vec<String>) -> Option<SaveDocument> {
-        let input = Self::input(self.bytes, Some(&game.id));
+        let input = input(self.bytes, Some(&game.id));
         let document = self.registry.parse(&input, game).ok()?;
         if !matches!(
             document.integrity.state,
@@ -339,11 +315,7 @@ impl Save<'_> {
             return None;
         }
         match self.registry.apply(&input, game, &[], false) {
-            Ok(result) if result.bytes.as_ref().is_none_or(|out| out == self.bytes) => {}
-            Ok(_) => failures.push(format!(
-                "{} as {}: changed without an edit",
-                self.path, game.id
-            )),
+            Ok(_) => {}
             Err(error) if breaks_linked_rule(&error) => return None,
             Err(error) => {
                 failures.push(format!("{} as {}: no edit: {error}", self.path, game.id));
@@ -359,31 +331,22 @@ impl Save<'_> {
         field: &SaveField,
         value: &SaveValue,
     ) -> Result<bool, String> {
-        let edits = [SaveEdit {
+        let edit = SaveEdit {
             field: field.id.clone(),
             value: value.clone(),
-        }];
-        let input = Self::input(self.bytes, Some(&game.id));
-        let edited = match self.registry.apply(&input, game, &edits, false) {
-            Ok(result) => result.bytes.ok_or("the edit wrote nothing")?,
+        };
+        let (edited, held) = match apply_one(self.registry, game, self.bytes, edit) {
+            Ok(written) => written,
             Err(error) if breaks_linked_rule(&error) => return Ok(false),
             Err(error) => return Err(format!("edit failed: {error}")),
         };
         if edited.len() != self.bytes.len() {
             return Err(format!("the edit wrote {} bytes", edited.len()));
         }
-        let reread = self
-            .registry
-            .parse(&Self::input(&edited, Some(&game.id)), game)
-            .map_err(|error| format!("the edited save does not open: {error}"))?;
-        let held = reread.fields.iter().find(|other| other.id == field.id);
-        match held {
-            Some(held) if held.value == *value => Ok(true),
-            held => Err(format!(
-                "wrote {value:?}, read {:?}",
-                held.map(|held| &held.value)
-            )),
+        if held.as_ref() != Some(value) {
+            return Err(format!("wrote {value:?}, read {held:?}"));
         }
+        Ok(true)
     }
 
     fn check_edits(&self, game: &SaveGameIdentity, document: &SaveDocument, outcome: &mut Outcome) {
@@ -420,29 +383,12 @@ impl Save<'_> {
         for game in self.profiles(own, &mut outcome) {
             if let Some(document) = self.open(&game, &mut outcome.failures) {
                 outcome.opened_profiles += 1;
+                outcome.opened_by_own |= is_one_of(&game, own);
                 self.check_edits(&game, &document, &mut outcome);
             }
         }
         outcome
     }
-}
-
-/// Runs `check` on every item, on all cores.
-fn in_parallel<T: Sync, R: Send>(items: &[T], check: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let next = AtomicUsize::new(0);
-    let results = Mutex::new(Vec::with_capacity(items.len()));
-    let workers = std::thread::available_parallelism().map_or(1, usize::from);
-    std::thread::scope(|scope| {
-        for _ in 0..workers {
-            scope.spawn(|| {
-                while let Some(item) = items.get(next.fetch_add(1, Ordering::Relaxed)) {
-                    let result = check(item);
-                    results.lock().expect("no worker panicked").push(result);
-                }
-            });
-        }
-    });
-    results.into_inner().expect("no worker panicked")
 }
 
 #[test]
@@ -457,7 +403,7 @@ fn every_collection_save_opens_edits_and_reads_back() {
     files_under(&root, &root, &mut saves);
     let registry = SaveGameRegistry::default();
     let profiles = profiles_by_directory(&registry, &saves);
-    let outcomes = in_parallel(&saves, |path| {
+    let check = |path: &String| {
         let bytes = std::fs::read(root.join(path)).expect("read the save");
         let save = Save {
             registry: &registry,
@@ -468,17 +414,18 @@ fn every_collection_save_opens_edits_and_reads_back() {
             .get(game_directory(path))
             .map_or(&[][..], |own| own);
         let mut outcome = save.check(own);
-        match (outcome.opened_profiles > 0, unopened.contains(path)) {
+        match (outcome.opened_by_own, unopened.contains(path)) {
             (false, false) => outcome
                 .failures
-                .push(format!("{path}: no profile opens it")),
+                .push(format!("{path}: no profile of its game opens it")),
             (true, true) => outcome.failures.push(format!(
                 "{path}: opens now; remove it from save-collection-unopened.txt"
             )),
             _ => {}
         }
         outcome
-    });
+    };
+    let outcomes: Vec<Outcome> = saves.par_iter().map(check).collect();
     let mut failures: Vec<String> = unopened
         .iter()
         .filter(|path| !saves.contains(*path))

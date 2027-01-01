@@ -371,7 +371,7 @@ description = "Verify native extraction against frozen pinned reference bytes"
 run = "node {{ config_root }}/scripts/quality-reference.mjs"
 
 # The saves are not redistributable, so they are fetched at a pinned commit and kept in the cache.
-# Only `tests/saves` is checked out. The first `--skip` needs a save the collection does not have.
+# Only `tests/saves` is checked out. The `--skip` test needs a save the collection does not have.
 # A new commit can add, move, or remove saves: update `save-collection-unopened.txt` and the
 # minimums in `gtc_collection.rs` with it.
 [tasks.test-save-collection]

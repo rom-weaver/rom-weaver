@@ -27,6 +27,7 @@ castlevania/nintendo-64: deleted.mpk empty.mpk
 chrono-cross/playstation: deleted.mcr
 chrono-trigger/super-nintendo: deleted.sav empty.sav
 crash-bandicoot/playstation: deleted.mcr
+dead-or-alive-2/playstation-2: deleted.ps2
 donkey-kong-64/nintendo-64: deleted.eep empty.eep
 donkey-kong-country/super-nintendo: deleted.sav empty.sav
 dragon-ball-z-budokai-tenkaichi-2/playstation-2: deleted.ps2
