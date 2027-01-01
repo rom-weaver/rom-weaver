@@ -1345,7 +1345,7 @@
   opacity: 0.55;
 }
 /* Visually clip inputs while preserving keyboard and screen-reader behavior. */
-.rw-app .pick-row .pick-input {
+.rw-app :is(.pick-row, .pick-group) .pick-input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1355,7 +1355,7 @@
   border: 0;
   clip-path: inset(50%);
 }
-.rw-app .pick-row:has(.pick-input:focus-visible) {
+.rw-app :is(.pick-row, .pick-group):has(.pick-input:focus-visible) {
   outline: 2px solid var(--thread-text);
   outline-offset: 2px;
 }
@@ -1397,21 +1397,19 @@
   min-width: 0;
 }
 /* Preserve paths that distinguish duplicate filenames. */
+/* A quiet line like the rows below it. Only the indent and the muted name set it apart. */
 .rw-app .selcheckwrap .pick-group {
+  position: relative;
   display: flex;
-  gap: var(--sp-s);
+  gap: var(--sp-m);
   align-items: center;
-  padding: var(--sp-s) var(--sp-m);
-  margin-block-start: var(--sp-m);
-  background: var(--plate-2);
-  border-inline-start: 4px solid var(--thread);
-  border-radius: var(--r-s);
+  min-block-size: 44px;
+  cursor: pointer;
+  border-block-end: 1px solid var(--seam-soft);
 }
-.rw-app .pick-group svg {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  color: var(--thread-text);
+.rw-app .selcheckwrap .pick-group.skip {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .rw-app .pick-group-main {
   display: flex;
@@ -1421,8 +1419,9 @@
   overflow-wrap: anywhere;
 }
 .rw-app .pick-group-name {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 .rw-app .pick-group-parent,
 .rw-app .pick-group-count {
@@ -1436,7 +1435,7 @@
   display: contents;
 }
 .rw-app .pick-group-rows {
-  margin-inline-start: var(--sp-l);
+  margin-inline-start: calc(20px + var(--sp-m));
 }
 .rw-app .pick-row .pick-crumb {
   font-size: 0.68rem;

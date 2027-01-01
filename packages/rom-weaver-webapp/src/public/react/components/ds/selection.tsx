@@ -1,4 +1,4 @@
-import { Archive, Check, Minus } from "lucide-react";
+import { Check, Minus } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { join } from "./cx.ts";
@@ -71,6 +71,45 @@ const groupItems = (items: SelectionItem[]) => {
 const getAllState = (selected: number, total: number) => {
   if (!selected) return "none";
   return selected === total ? "all" : "some";
+};
+
+/** Names an archive above its rows. Its checkbox picks or clears only those rows. */
+const GroupHeading = ({
+  disabled,
+  group,
+  onToggle,
+  rows,
+  selected,
+}: {
+  disabled: boolean;
+  group: NonNullable<SelectionItem["group"]>;
+  onToggle: (ids: string[], select: boolean) => void;
+  rows: SelectionItem[];
+  selected: Set<string>;
+}) => {
+  const localizer = useUiLocalizer();
+  const ids = rows.filter((item) => item.selectable).map((item) => item.id);
+  const state = getAllState(ids.filter((id) => selected.has(id)).length, ids.length);
+  return (
+    <label className={join("pick-group", (disabled || !ids.length) && "skip")}>
+      <input
+        checked={state === "all"}
+        className="pick-input"
+        disabled={disabled || !ids.length}
+        onChange={() => onToggle(ids, state !== "all")}
+        ref={(input) => {
+          if (input) input.indeterminate = state === "some";
+        }}
+        type="checkbox"
+      />
+      <PickBox state={state} />
+      <span className="pick-group-main mono">
+        <span className="pick-group-name">{group.name}</span>
+        {group.parent ? <span className="pick-group-parent">{group.parent}</span> : null}
+      </span>
+      <span className="pick-group-count">{localizer.message("ui.patch.fileCount", { count: rows.length })}</span>
+    </label>
+  );
 };
 
 const SelectionTree = ({ items, onSelect }: { items: SelectionItem[]; onSelect: (id: string) => void }) => (
@@ -150,6 +189,14 @@ const SelectionCheckList = ({
   };
   const toggle = (id: string) =>
     setSelectedIds(selected.has(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
+  const toggleGroup = (ids: string[], select: boolean) => {
+    const group = new Set(ids);
+    setSelectedIds(
+      select
+        ? [...selectedIds, ...ids.filter((id) => !selected.has(id))]
+        : selectedIds.filter((value) => !group.has(value)),
+    );
+  };
   const toggleAll = () => setSelectedIds(allSelected ? [] : selectableIds);
   const submit = (
     <button
@@ -182,16 +229,7 @@ const SelectionCheckList = ({
           return (
             <Fragment key={key}>
               {group ? (
-                <div className="pick-group">
-                  <Archive aria-hidden="true" />
-                  <span className="pick-group-main mono">
-                    <span className="pick-group-name">{group.name}</span>
-                    {group.parent ? <span className="pick-group-parent">{group.parent}</span> : null}
-                  </span>
-                  <span className="pick-group-count">
-                    {localizer.message("ui.patch.fileCount", { count: rows.length })}
-                  </span>
-                </div>
+                <GroupHeading disabled={keeping} group={group} onToggle={toggleGroup} rows={rows} selected={selected} />
               ) : null}
               <div className={group ? "pick-group-rows" : "pick-rows"}>
                 {rows.map((item) =>
