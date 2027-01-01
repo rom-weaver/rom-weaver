@@ -74,6 +74,6 @@ it("lets a game that loads start as before", async () => {
   expect(pauseMainLoop).not.toHaveBeenCalled();
 });
 
-it.each(["3ds", "dolphin", "gba", "psx", PS2_CORE])("leaves %s, whose empty core does not crash, as it was", (core) => {
+it.each(["3ds", "dolphin", PS2_CORE])("leaves %s to its own report", (core) => {
   expect(createRefusedGameScript(core)).toBe("");
 });
