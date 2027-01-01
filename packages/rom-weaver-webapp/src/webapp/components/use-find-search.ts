@@ -49,7 +49,10 @@ const useFindQuery = (localizer: Localizer, open: boolean, request: FindSearchRe
   const [query, setQuery] = useState("");
   const [scope, setScopeState] = useState<FindScope | null>(null);
   const [shown, setShown] = useState(SCOPED_GAME_PAGE);
-  const lookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer), { includeHackLinks: true });
+  const lookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer), {
+    includeHackLinks: true,
+    titleLimit: scope ? Infinity : UNSCOPED_GAME_LIMIT,
+  });
 
   const search = (text: string, composing = false) => {
     setQuery(text);

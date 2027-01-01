@@ -410,6 +410,8 @@ describe("Find", () => {
     expect(input.hasAttribute("aria-activedescendant")).toBe(false);
     expect(input.hasAttribute("aria-controls")).toBe(false);
     expect(embedded.querySelector('[role="status"]')?.textContent).toBe("");
+    // The sheet closes the box, so an empty one offers no close button of its own.
+    expect(embedded.querySelector(".find-close")).toBeNull();
     // Whitespace is not a query, so the nav stays.
     fireEvent.change(input, { target: { value: "  " } });
     expect(embedded.hasAttribute("data-has-query")).toBe(false);
@@ -669,4 +671,80 @@ describe("Find with a page chip", () => {
     expect(document.querySelector(".find-modal")).toBeNull();
     host.remove();
   });
+
+  it("asks for only the four games it lists without a chip, and for all of them with one", async () => {
+    identifyMocks.searchExpectedRomTitles.mockImplementation(async (_query: string, { limit }: { limit: number }) =>
+      titles(Math.min(25, limit)),
+    );
+    const container = openFind();
+    const askedLimit = () => identifyMocks.searchExpectedRomTitles.mock.lastCall?.[1].limit;
+    await typeQuery(container, "super game");
+    expect(askedLimit()).toBe(4);
+    expect(games(container)).toHaveLength(4);
+
+    await typeQuery(container, "apply:super game");
+    expect(askedLimit()).toBe(Number.POSITIVE_INFINITY);
+    expect(games(container)).toHaveLength(10);
+    expect(showMore(container)).not.toBeNull();
+
+    await act(async () => fireEvent.click(chip(container) as HTMLButtonElement));
+    expect(games(container)).toHaveLength(4);
+    expect(showMore(container)).toBeNull();
+  });
+
+  it("does not report a missing game while an input method is still composing", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
+    const container = openFind();
+    await typeQuery(container, "apply:");
+    fireEvent.input(findInput(container), { isComposing: true, target: { value: "zelda" } });
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(identifyMocks.searchExpectedRomTitles).not.toHaveBeenCalled();
+    const heard = () => container.querySelector('.find-palette [role="status"]')?.textContent;
+    expect(container.querySelector(".find-empty")?.textContent).toBe("Searching…");
+    expect(heard()).toBe("Searching…");
+
+    fireEvent.compositionEnd(findInput(container));
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(identifyMocks.searchExpectedRomTitles).toHaveBeenCalledOnce();
+    expect(heard()).not.toBe("Searching…");
+  });
+
+  it("keeps a title's loading releases when Enter is pressed", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(2));
+    identifyMocks.searchExpectedRomByName.mockReturnValue(new Promise(() => undefined));
+    const container = openFind();
+    await typeQuery(container, "apply:super game");
+    await act(async () => fireEvent.click(gameOption(container, "Super Game 1")));
+    await act(async () => fireEvent.keyDown(findInput(container), { key: "Enter" }));
+
+    expect(identifyMocks.searchExpectedRomTitles).toHaveBeenCalledOnce();
+    expect(container.querySelector(".find-head")?.textContent).toContain("Super Game 1");
+  });
+
+  it("names a dialog's Find and keeps its close button once the chip and text are gone", async () => {
+    const { host } = await askFromPage("cheats", { dialog: true });
+    const modal = document.querySelector(".find-modal") as HTMLElement;
+    const named = modal.closest("[aria-labelledby]") ?? modal.querySelector("[aria-labelledby]");
+    expect(document.getElementById(named?.getAttribute("aria-labelledby") ?? "")?.textContent).toBe("Find");
+
+    fireEvent.click(modal.querySelector(".find-chip") as HTMLButtonElement);
+    fireEvent.click(modal.querySelector(".find-close") as HTMLButtonElement);
+    expect(document.querySelector(".find-modal")).toBeNull();
+    host.remove();
+  });
+
+  it.each(["apply", "cheats"] as const)(
+    "sends a pick for an %s field that has left the page to Apply, which confirms before a reset",
+    async (scope) => {
+      identifyMocks.lookupExpectedRom.mockResolvedValue({ matches: [release("Game (USA)")], status: "matched" });
+      const { container, deliver, onApplyQuery, trigger } = await askFromPage(scope);
+      // A ROM dropped on the page while Find is open takes the search field away.
+      trigger.remove();
+      await typeQuery(container, "3337ec46");
+      await act(async () => fireEvent.click(gameOption(container, "Game (USA)")));
+
+      expect(deliver).not.toHaveBeenCalled();
+      expect(onApplyQuery).toHaveBeenCalledWith(expect.anything(), scope, expect.any(Function));
+    },
+  );
 });

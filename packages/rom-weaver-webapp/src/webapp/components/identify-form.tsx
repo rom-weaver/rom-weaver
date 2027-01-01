@@ -464,13 +464,11 @@ const ExpectedRomStep = ({
   expectation,
   lookup,
   result,
-  searchKey,
 }: {
   containerId: string;
   expectation: RomExpectation;
   lookup: ReturnType<typeof useRomLookup>;
   result: ReactNode;
-  searchKey: number | undefined;
 }) => {
   const localizer = useUiLocalizer();
   return (
@@ -490,7 +488,6 @@ const ExpectedRomStep = ({
           </RomExpectationCard>
           {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
           <RomSearchField
-            key={searchKey}
             idPrefix={containerId}
             localizer={localizer}
             lookup={lookup}
@@ -812,7 +809,6 @@ const IdentifyForm = ({
         afterDropZone={
           heroShown ? (
             <RomSearchField
-              key={lookupRequest?.id}
               idPrefix={containerId}
               localizer={localizer}
               lookup={romLookup}
@@ -839,13 +835,7 @@ const IdentifyForm = ({
           verdict={expectationVerdict}
         />
       ) : expectation ? (
-        <ExpectedRomStep
-          containerId={containerId}
-          expectation={expectation}
-          lookup={romLookup}
-          result={resultCard}
-          searchKey={lookupRequest?.id}
-        />
+        <ExpectedRomStep containerId={containerId} expectation={expectation} lookup={romLookup} result={resultCard} />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}

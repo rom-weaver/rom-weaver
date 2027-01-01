@@ -3642,12 +3642,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.identify.nameUnavailable",
     message: "The identification data is not available on this device, so names cannot be searched.",
   }),
-  "ui.identify.titleResults": msg({ id: "ui.identify.titleResults", message: "Choose the game you need" }),
   "ui.identify.versionResults": msg({
     id: "ui.identify.versionResults",
     message: "Choose the version of {title} for {platform}",
   }),
-  "ui.identify.versionResultsList": msg({ id: "ui.identify.versionResultsList", message: "Versions" }),
   "ui.identify.headeredRom": msg({ id: "ui.identify.headeredRom", message: "Headered ROM" }),
   "ui.identify.unheaderedRom": msg({ id: "ui.identify.unheaderedRom", message: "Unheadered ROM" }),
   "ui.identify.versionsBack": msg({ id: "ui.identify.versionsBack", message: "Other games" }),
@@ -3938,7 +3936,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tools.githubShort": msg({ id: "ui.tools.githubShort", message: "GitHub" }),
   "ui.tools.log": msg({ id: "ui.tools.log", message: "Log" }),
   "ui.tools.menu": msg({ id: "ui.tools.menu", message: "Menu" }),
-  "ui.tools.more": msg({ id: "ui.tools.more", message: "More" }),
   "ui.tools.project": msg({ id: "ui.tools.project", message: "Project" }),
   "ui.tools.theme": msg({ id: "ui.tools.theme", message: "Theme" }),
   "ui.update.newSinceLastVisit": msg({

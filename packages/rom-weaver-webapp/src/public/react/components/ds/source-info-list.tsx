@@ -8,6 +8,7 @@ import type { ChecksumVariant, ExtractTiming } from "../../../../types/checksum.
 import { useUiLocalizer } from "../../settings-context.tsx";
 import { ChecksumList, type ChecksumPendingGroup, ChecksumRow, PendingChecks } from "./checksum-list.tsx";
 import { FileProgress } from "./feedback.tsx";
+import { CHECKSUM_LABELS } from "./rom-search-result-summary.tsx";
 
 type TrimFixDetails = {
   detected?: boolean;
@@ -89,12 +90,10 @@ type SourceInfoExpectedChecks = {
   databaseChecksums?: Record<string, string>;
 };
 
-const EXPECTED_CHECK_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1" };
-
 /** The checksums a drawer holds, by name, such as "CRC32 · MD5 · SHA-1". The closed header shows them, and each dot
  * stays with the name after it, so a name that wraps out of sight takes its dot along. */
 const checksumNames = (has: (algorithm: string, label: string) => boolean): string | undefined =>
-  Object.entries(EXPECTED_CHECK_LABELS)
+  Object.entries(CHECKSUM_LABELS)
     .filter(([algorithm, label]) => has(algorithm, label))
     .map(([, label]) => label)
     .join(" ·\u00a0") || undefined;
@@ -261,7 +260,7 @@ const DatabaseCheckRows = ({ checksums }: { checksums?: Record<string, string> }
       {algorithms.map((algorithm) => (
         <ChecksumRow
           key={algorithm}
-          label={`${EXPECTED_CHECK_LABELS[algorithm] || algorithm.toUpperCase()} (${localizer.message("ui.sourceInfo.database")})`}
+          label={`${CHECKSUM_LABELS[algorithm] || algorithm.toUpperCase()} (${localizer.message("ui.sourceInfo.database")})`}
           value={checksums?.[algorithm] || ""}
         />
       ))}
@@ -312,7 +311,7 @@ const ExpectedChecksGroup = ({
       {orderedAlgorithms.map((algorithm) => (
         <Fragment key={algorithm}>
           <ChecksumRow
-            label={EXPECTED_CHECK_LABELS[algorithm] || algorithm.toUpperCase()}
+            label={CHECKSUM_LABELS[algorithm] || algorithm.toUpperCase()}
             mark={expectedRowMark(
               expectedChecksums[algorithm] || "",
               checksums?.[algorithm as keyof SourceInfoChecksums],

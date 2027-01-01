@@ -765,6 +765,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.titleResults"
+#~ msgstr "Elige el juego que necesitas"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.more"
+#~ msgstr "Más"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.versionResultsList"
+#~ msgstr "Versiones"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato añade la extensión; elimínala para evitar un nombre duplicado."
 
@@ -3142,11 +3157,6 @@ msgstr "Elige el tipo de archivo. Las partidas sin procesar también necesitan e
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormat"
 msgstr "Elige el formato del juego"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.titleResults"
-msgstr "Elige el juego que necesitas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6681,11 +6691,6 @@ msgstr "ROM modificada"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
-msgstr "Más"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.more"
 msgstr "Más"
 
 #. js-lingui-explicit-id
@@ -11872,11 +11877,6 @@ msgstr "Versión"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.version"
 msgstr "Versión"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.versionResultsList"
-msgstr "Versiones"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -765,6 +765,21 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.titleResults"
+#~ msgstr "Choose the game you need"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.more"
+#~ msgstr "More"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.versionResultsList"
+#~ msgstr "Versions"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -3142,11 +3157,6 @@ msgstr "Choose the file type. Raw saves also need the ROM SHA-1."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.chooseFormat"
 msgstr "Choose the game format"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.titleResults"
-msgstr "Choose the game you need"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6681,11 +6691,6 @@ msgstr "Modified ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
-msgstr "More"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.more"
 msgstr "More"
 
 #. js-lingui-explicit-id
@@ -11872,11 +11877,6 @@ msgstr "Version"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.version"
 msgstr "Version"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.versionResultsList"
-msgstr "Versions"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

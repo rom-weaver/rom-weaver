@@ -393,7 +393,6 @@ const activateResult = ({ entry }: FindResult, context: ActivationContext) => {
 /** The search input with its chip and clear button. */
 const FindBox = ({
   activeIndex,
-  embedded,
   find,
   inputId,
   inputRef,
@@ -401,10 +400,10 @@ const FindBox = ({
   localizer,
   onDismiss,
   setActiveEntryId,
+  showClose,
   statusId,
 }: {
   activeIndex: number;
-  embedded: boolean;
   find: FindSearch;
   inputId: string;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -412,6 +411,8 @@ const FindBox = ({
   localizer: Localizer;
   onDismiss: () => void;
   setActiveEntryId: (id: string | null) => void;
+  /** Keeps the close button while the box has neither text nor chip. */
+  showClose: boolean;
   statusId: string;
 }) => {
   const { hasQuery, lookup, query, results, scope } = find;
@@ -449,7 +450,7 @@ const FindBox = ({
     }
     if (results.length) onResultKey(event);
     // Enter retries a game search that failed.
-    else if (event.key === "Enter" && scope) void lookup.search();
+    else if (event.key === "Enter" && scope && !lookup.busy) void lookup.search();
   };
   return (
     <div className="find-box">
@@ -482,7 +483,7 @@ const FindBox = ({
       <span aria-hidden="true" className="find-key">
         {FIND_SHORTCUT_HINT}
       </span>
-      {!embedded || hasQuery || scope ? (
+      {showClose || hasQuery || scope ? (
         <button
           aria-label={localizer.message("ui.find.clearOrClose")}
           className="find-close"
@@ -553,6 +554,7 @@ const FindPalette = ({
   onPick,
   open,
   request,
+  showClose = !embedded,
   sources,
   triggerRef,
 }: {
@@ -567,6 +569,8 @@ const FindPalette = ({
   open: boolean;
   /** A page's search field asking for its chip, and maybe a filled box. */
   request?: FindSearchRequest | undefined;
+  /** A container with no close control of its own MUST set this. */
+  showClose?: boolean;
   sources: Omit<FindSources, "localizer">;
   triggerRef: RefObject<HTMLElement | null>;
 }) => {
@@ -617,7 +621,6 @@ const FindPalette = ({
     >
       <FindBox
         activeIndex={activeIndex}
-        embedded={embedded}
         find={find}
         inputId={inputId}
         inputRef={inputRef}
@@ -625,6 +628,7 @@ const FindPalette = ({
         localizer={localizer}
         onDismiss={close}
         setActiveEntryId={setActiveEntryId}
+        showClose={showClose}
         statusId={statusId}
       />
       <p aria-live="polite" className="sr-only" id={statusId} role="status">

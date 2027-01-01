@@ -79,7 +79,7 @@ type RomLookupState = {
   busy: boolean;
   checksum: ParsedWeaveChecks | undefined;
   error: string;
-  /** A typed query is waiting out the pause before it searches. */
+  /** A typed query is waiting out the pause, or its IME composition, before it searches. */
   pending: boolean;
   result: RomLookupResult | undefined;
   stage: string;
@@ -159,8 +159,14 @@ const describeError = (error: unknown, fallback: string) => (error instanceof Er
  * expected-ROM result. Typing waits for a pause before searching. Releases
  * MUST remain choices until the user selects their expected checksums.
  */
-const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { includeHackLinks?: boolean } = {}) => {
+const useRomLookup = (
+  messages: RomLookupMessages,
+  { includeHackLinks, titleLimit = Infinity }: { includeHackLinks?: boolean; titleLimit?: number } = {},
+) => {
   const [state, setState] = useState<RomLookupState>(IDLE);
+  // Read when the search runs: the typing that changes the limit also starts the pause before it.
+  const titleLimitRef = useRef(titleLimit);
+  titleLimitRef.current = titleLimit;
   const abortRef = useRef<AbortController | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // A late answer from a superseded lookup must not overwrite a newer one.
@@ -261,7 +267,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
       const { controller, run } = begin();
       try {
         const found = await searchExpectedRomTitles(query, {
-          limit: Infinity,
+          limit: titleLimitRef.current,
           onProgress: onProgress(run),
           signal: controller.signal,
         });
@@ -306,15 +312,14 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
         titles: [],
         versions: [],
       }));
-      if (composing) return;
       const query = text.trim();
       if (query.length < MIN_QUERY_LENGTH) return;
       const hex = query.toLowerCase();
-      if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) {
-        if (!identifyHashAlgorithm(hex)) return;
-        timerRef.current = setTimeout(() => void searchHash(hex), SEARCH_DELAY_MS);
-      } else {
-        timerRef.current = setTimeout(() => void searchName(query), SEARCH_DELAY_MS);
+      const isHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH;
+      if (isHash && !identifyHashAlgorithm(hex)) return;
+      // Composing text stays pending with no timer: nothing has searched it, so nothing failed to match.
+      if (!composing) {
+        timerRef.current = setTimeout(() => void (isHash ? searchHash(hex) : searchName(query)), SEARCH_DELAY_MS);
       }
       setState((current) => ({ ...current, pending: true }));
     },

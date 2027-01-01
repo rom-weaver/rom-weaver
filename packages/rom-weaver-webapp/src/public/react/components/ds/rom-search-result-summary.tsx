@@ -16,7 +16,7 @@ const releaseComponentName = (component: ParsedIdentifyExpectedComponent) => {
   return `Component ${component.ordinal + 1}`;
 };
 
-const CHECKSUM_LABELS = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1", sha256: "SHA-256" };
+const CHECKSUM_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1", sha256: "SHA-256" };
 
 /** A checksum somebody searched for, shown on the release it found. */
 type SearchedChecksum = { algorithm: (typeof EXPECTED_ROM_CHECK_ORDER)[number]; value: string };
@@ -152,5 +152,5 @@ const RomSearchResultSummary = (
   return <VersionSummary {...props} query={query} />;
 };
 
-export { EXPECTED_ROM_CHECK_ORDER, releaseComponentName, RomSearchResultSummary };
+export { CHECKSUM_LABELS, EXPECTED_ROM_CHECK_ORDER, releaseComponentName, RomSearchResultSummary };
 export type { SearchedChecksum };

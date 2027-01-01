@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { ModalShell } from "../../public/react/components/ds/modal.tsx";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import type { FindAction, FindEntry, FindSources } from "../find-index.ts";
@@ -16,9 +17,13 @@ const FindDialog = ({
   onAction: (action: FindAction, entry: FindEntry) => void;
   sources: Omit<FindSources, "localizer">;
 }) => {
+  const titleId = useId();
   if (!find.dialogRequest) return null;
   return (
-    <ModalShell onBackdrop={find.clear} open variant="find-modal">
+    <ModalShell labelledBy={titleId} onBackdrop={find.clear} open variant="find-modal">
+      <span hidden id={titleId}>
+        {localizer.message("ui.find.label")}
+      </span>
       <FindPalette
         embedded
         localizer={localizer}
@@ -28,6 +33,7 @@ const FindDialog = ({
         onPick={find.pickGame}
         open
         request={find.dialogRequest}
+        showClose
         sources={sources}
         triggerRef={find.triggerRef}
       />

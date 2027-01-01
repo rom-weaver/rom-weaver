@@ -70,7 +70,10 @@ const useScopedFind = ({
   };
   /** Delivers a picked game to the chip's page; the field that asked keeps the reader where they are. */
   const pickGame = (scope: FindScope | null, result: RomLookupResult) => {
-    if (request && request.scope === scope) {
+    // Apply's own field leaves the page once it holds a ROM or a declared check. That pick takes the
+    // Apply route below, which asks before it resets the page.
+    const fieldTakesPick = scope === "identify" || request?.trigger.isConnected;
+    if (request && request.scope === scope && fieldTakesPick) {
       request.deliver(result);
       // A dialog hands focus back itself as it closes.
       if (!dialogRequest) focusMainLanding();
