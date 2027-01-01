@@ -214,6 +214,30 @@ describe("useWeaveExport", () => {
     log.stop();
   });
 
+  it.each([
+    ["My Hack", "My-Hack.zip"],
+    ["Zelda: Two?", "Zelda-Two.zip"],
+    ["a / b - c", "a-b-c.zip"],
+    ["CON", "CON_.zip"],
+    ["??", "rw-weave.zip"],
+    [undefined, "rw-weave.zip"],
+    ["n".repeat(300), `${"n".repeat(251)}.zip`],
+  ])("names the weave of %j", async (name, expected) => {
+    const { result } = renderHook(() =>
+      useWeaveExport(
+        hookOptions({
+          getName: name === undefined ? undefined : () => name,
+          initialFormat: "zip",
+          patchBasis: "previous",
+        }),
+      ),
+    );
+
+    await act(async () => result.current.runExport());
+
+    expect(weaveCreate.mock.calls[0]?.[0]).toMatchObject({ weaveFileName: expected });
+  });
+
   it("builds, downloads, and then invalidates an export when its options change", async () => {
     const onComplete = vi.fn();
     const { result } = renderHook(() =>

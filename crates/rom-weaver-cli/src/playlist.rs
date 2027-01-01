@@ -13,7 +13,9 @@ use unicode_normalization::UnicodeNormalization;
 use super::relocate::{self, FileOp, OpContent};
 use super::weave_apply;
 use super::*;
-use rom_weaver_core::{IoOp, IoResultExt, natural_cmp_ignore_case as natural_cmp};
+use rom_weaver_core::{
+    FileNameRule, IoOp, IoResultExt, natural_cmp_ignore_case as natural_cmp, shorten_file_stem,
+};
 
 const PLAYLIST_FORMAT: &str = "m3u";
 
@@ -124,16 +126,42 @@ pub(super) fn opens_a_stream(name: &str) -> bool {
     cfg!(windows) && name.contains(':')
 }
 
-/// `name` when it can name a file and folder of its own, trimmed. A sheet quotes its file
-/// names, so a game name MUST NOT contain `"`.
-fn checked_game_name(name: &str) -> Option<String> {
-    let name = name.trim();
-    let valid = !matches!(name, "" | "." | "..")
-        && !name
-            .chars()
-            .any(|c| c.is_control() || matches!(c, '/' | '\\' | '"'))
-        && !opens_a_stream(name);
-    valid.then(|| name.to_string())
+/// `name` as a file and folder name that every filesystem accepts, or `None` when nothing usable is
+/// left. A folder separator is a path in the wrong place, so it is refused and not replaced.
+fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
+    if name.contains(['/', '\\']) {
+        return None;
+    }
+    Some(rule.clean(name.trim())).filter(|name| !name.is_empty())
+}
+
+/// `game`, cut so every file name composed from it fits the length limit.
+/// Those are the playlist's name and, under a rename, each disc's and track's.
+fn fit_game_name(game: &str, discs: &[PlannedDisc], rename: bool) -> String {
+    let reserved = discs
+        .iter()
+        .filter(|_| rename)
+        .map(renamed_suffix_bytes)
+        .fold(".m3u".len(), usize::max);
+    shorten_file_stem(game, reserved).to_string()
+}
+
+/// Bytes of the longest text a rename of `disc` puts after the game name.
+fn renamed_suffix_bytes(disc: &PlannedDisc) -> usize {
+    const NUMBER: &str = " (Disc 99)";
+    let name = file_name_of(&disc.path);
+    // A compressed disc's extension is four bytes.
+    let extension = (name.len() - stem_of(&name).len()).max(".chd".len());
+    renamed_companions(disc, NUMBER)
+        .iter()
+        .map(String::len)
+        .fold(NUMBER.len() + extension, usize::max)
+}
+
+pub(super) fn unusable_name_error(name: &str) -> RomWeaverError {
+    RomWeaverError::usage(format!(
+        "`{name}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
+    ))
 }
 
 /// Whether `name` has a drive prefix, a root, or a `..` part. Both `/` and `\` separate, and the
@@ -451,58 +479,10 @@ fn plan_playlist(
     bundle: bool,
     staged_paths: &BTreeMap<PathBuf, PathBuf>,
 ) -> Result<Vec<PlannedDisc>> {
-    let mut found: Vec<Vec<Companion>> = Vec::with_capacity(inputs.len());
-    for input in inputs {
-        let mut companions = image_companions(input);
-        if detect_disc_sheet(input).is_some() {
-            let refs = enumerate_disc_sheet_refs(input)?;
-            let sheet_dir = input.parent().unwrap_or_else(|| Path::new(""));
-            if bundle {
-                // The parser keeps one of two names that differ only by case, so a copied sheet
-                // could name a track the bundle lacks on a case-sensitive filesystem.
-                let mut written = Vec::new();
-                super::patch_apply_disc::rewrite_sheet(input, |reference| {
-                    written.push(reference.to_string());
-                    Ok(reference.to_string())
-                })?;
-                if let Some(variant) = written
-                    .iter()
-                    .find(|name| !refs.referenced_files.contains(*name))
-                {
-                    let kept = refs
-                        .referenced_files
-                        .iter()
-                        .find(|name| name.eq_ignore_ascii_case(variant))
-                        .map_or("", String::as_str);
-                    return Err(RomWeaverError::Validation(format!(
-                        "`{}` names both `{kept}` and `{variant}`; use one spelling so the copied sheet finds its tracks",
-                        input.display()
-                    )));
-                }
-            }
-            for reference in refs.referenced_files {
-                let archive_name = reference.replace('\\', "/");
-                if bundle {
-                    refuse_reference_outside_folder(input, &reference)?;
-                }
-                let Some(source) = sheet_track_path(sheet_dir, &archive_name, staged_paths) else {
-                    if bundle {
-                        return Err(RomWeaverError::Validation(format!(
-                            "`{reference}` is missing; disc sheet `{}` names it",
-                            input.display()
-                        )));
-                    }
-                    continue;
-                };
-                companions.push(Companion {
-                    source,
-                    name: archive_name,
-                    reference: Some(reference),
-                });
-            }
-        }
-        found.push(companions);
-    }
+    let found = inputs
+        .iter()
+        .map(|input| disc_companions(input, bundle, staged_paths))
+        .collect::<Result<Vec<_>>>()?;
     let named: Vec<PathBuf> = found
         .iter()
         .flatten()
@@ -540,6 +520,77 @@ fn plan_playlist(
         discs = sorted;
     }
     Ok(discs)
+}
+
+/// The files `input` needs beside it.
+fn disc_companions(
+    input: &Path,
+    bundle: bool,
+    staged_paths: &BTreeMap<PathBuf, PathBuf>,
+) -> Result<Vec<Companion>> {
+    let mut companions = image_companions(input);
+    if detect_disc_sheet(input).is_some() {
+        companions.extend(sheet_companions(input, bundle, staged_paths)?);
+    }
+    Ok(companions)
+}
+
+/// The track files the disc sheet `input` names.
+/// A bundle copies them, so it refuses missing names and names outside the sheet's folder.
+fn sheet_companions(
+    input: &Path,
+    bundle: bool,
+    staged_paths: &BTreeMap<PathBuf, PathBuf>,
+) -> Result<Vec<Companion>> {
+    let referenced_files = enumerate_disc_sheet_refs(input)?.referenced_files;
+    let sheet_dir = input.parent().unwrap_or_else(|| Path::new(""));
+    if bundle {
+        check_one_spelling(input, &referenced_files)?;
+    }
+    let mut companions = Vec::new();
+    for reference in referenced_files {
+        let archive_name = reference.replace('\\', "/");
+        if bundle {
+            refuse_reference_outside_folder(input, &reference)?;
+        }
+        if let Some(source) = sheet_track_path(sheet_dir, &archive_name, staged_paths) {
+            companions.push(Companion {
+                source,
+                name: archive_name,
+                reference: Some(reference),
+            });
+        } else if bundle {
+            return Err(RomWeaverError::Validation(format!(
+                "`{reference}` is missing; disc sheet `{}` names it",
+                input.display()
+            )));
+        }
+    }
+    Ok(companions)
+}
+
+/// The parser keeps one of two names that differ only by case.
+/// A copied sheet could then name a track the bundle lacks on a case-sensitive filesystem.
+fn check_one_spelling(input: &Path, referenced_files: &[String]) -> Result<()> {
+    let mut written = Vec::new();
+    super::patch_apply_disc::rewrite_sheet(input, |reference| {
+        written.push(reference.to_string());
+        Ok(reference.to_string())
+    })?;
+    let Some(variant) = written
+        .iter()
+        .find(|name| !referenced_files.contains(*name))
+    else {
+        return Ok(());
+    };
+    let kept = referenced_files
+        .iter()
+        .find(|name| name.eq_ignore_ascii_case(variant))
+        .map_or("", String::as_str);
+    Err(RomWeaverError::Validation(format!(
+        "`{}` names both `{kept}` and `{variant}`; use one spelling so the copied sheet finds its tracks",
+        input.display()
+    )))
 }
 
 /// A disc or ROM and the files it needs beside it. Each is (source, name beside the disc).
@@ -1114,10 +1165,11 @@ fn resolve_game_name(
     kind: PlaylistOutput,
     discs: &[PlannedDisc],
 ) -> Result<String> {
+    let rule = args.file_names.rule();
     match (&args.name, &args.output) {
-        (Some(name), _) => checked_game_name(name).ok_or_else(|| {
+        (Some(name), _) => checked_game_name(name, rule).ok_or_else(|| {
             RomWeaverError::usage(format!(
-                "--name `{name}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
+                "--name `{name}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
             ))
         }),
         (None, Some(output)) if kind != PlaylistOutput::Folder => {
@@ -1130,11 +1182,11 @@ fn resolve_game_name(
                     "output name `{name}` cannot name a file on Windows; leave out `:`"
                 )));
             }
-            Ok(name)
+            Ok(rule.clean_or_placeholder(&name))
         }
         _ => {
             let first = file_name_of(&discs[0].path);
-            checked_game_name(&game_name(&first)).ok_or_else(|| {
+            checked_game_name(&game_name(&first), rule).ok_or_else(|| {
                 RomWeaverError::Validation(format!(
                     "cannot name the game from `{first}`; pass --name"
                 ))
@@ -1163,7 +1215,11 @@ fn plan_rename_in_place(args: &PlaylistCommand) -> Result<PlaylistJob> {
         .unwrap_or_else(|| Path::new(""))
         .to_path_buf();
     check_discs_share_folder(&discs, &folder)?;
-    let game = resolve_game_name(args, PlaylistOutput::M3u, &discs)?;
+    let game = fit_game_name(
+        &resolve_game_name(args, PlaylistOutput::M3u, &discs)?,
+        &discs,
+        true,
+    );
     // After naming the game, which comes from the first disc by its current number.
     let discs = order_by_new_number(discs, !args.no_sort)?;
     let options = BundleOptions {
@@ -1378,7 +1434,7 @@ pub(super) fn plan_job(
         kind != PlaylistOutput::M3u || renames_in_place,
         &args.staged_paths,
     )?;
-    let game = resolve_game_name(args, kind, &discs)?;
+    let game = fit_game_name(&resolve_game_name(args, kind, &discs)?, &discs, args.rename);
     // After naming the game, which comes from the first disc by its current number.
     let discs = order_by_new_number(discs, args.sorts_by_new_number())?;
     if renames_in_place {
@@ -1544,17 +1600,16 @@ pub(super) fn plan_rename_command(
     game: &str,
     mode: TransferMode,
 ) -> Result<PlaylistJob> {
-    let game = checked_game_name(game).ok_or_else(|| {
-        RomWeaverError::usage(format!(
-            "`{game}` cannot name a file; leave out `/`, `\\`, `\"`, and on Windows `:`"
-        ))
-    })?;
+    let game =
+        checked_game_name(game, args.file_names.rule()).ok_or_else(|| unusable_name_error(game))?;
     check_inputs_are_files("rename", &args.input)?;
+    let discs = order_by_new_number(
+        plan_playlist(&args.input, true, true, &BTreeMap::new())?,
+        true,
+    )?;
+    let game = fit_game_name(&game, &discs, true);
     plan_disc_rename(DiscRename {
-        discs: order_by_new_number(
-            plan_playlist(&args.input, true, true, &BTreeMap::new())?,
-            true,
-        )?,
+        discs,
         game: &game,
         destination: args.output.clone(),
         playlist: if args.playlist {

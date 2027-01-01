@@ -1083,7 +1083,7 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText(/does not match/)).toBeNull();
   });
 
-  it("names the game once, on the game card, and copies the SHA-1 from its Checks", async () => {
+  it("names the game once, on the game card, and copies the SHA-1 from its Properties", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1097,7 +1097,7 @@ describe("EmulatorTestView", () => {
     expect(gameNames("hello-world")).toHaveLength(1);
     expect(gameNames("hello-world")[0]?.getAttribute("title")).toBe("hello-world.nes");
     expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /^Checks/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Properties/ }));
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
@@ -1810,7 +1810,7 @@ describe("work an app update must not interrupt", () => {
     pendingSaveMocks.readPendingTestSave.mockResolvedValue({ ...held, memoryOnly: true });
     render(withSettings(<EmulatorTestView />));
     await screen.findByText("game.sav");
-    expect(getWorkbenchActivity().state).toBe("ready");
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("ready"));
     pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Discard save" }));
     await waitFor(() => expect(getWorkbenchActivity().state).toBe("idle"));

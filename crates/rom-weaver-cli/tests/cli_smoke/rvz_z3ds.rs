@@ -1379,6 +1379,8 @@ fn concurrent_extract_keeps_wii_wia_hash_warnings_with_their_source() {
             checksum: Vec::new(),
             checksum_rom: Vec::new(),
             probe: false,
+            file_names: Default::default(),
+            clean_names: false,
             threading: ThreadArgs {
                 threads: ThreadBudget::Fixed(1),
             },

@@ -130,7 +130,7 @@ describe("getCheatCodesPatchName", () => {
   // Created patch names need the same filename sanitization as applied outputs.
   it("replaces characters a file name cannot carry", () => {
     expect(getCheatCodesPatchName("Zelda.nes", [entry({ description: "Lives: 9/9 <max>" })], "ips")).toBe(
-      "Zelda - Lives- 9-9 -max-.ips",
+      "Zelda - Lives - 9 9 max.ips",
     );
   });
 

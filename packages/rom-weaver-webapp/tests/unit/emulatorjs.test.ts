@@ -1192,7 +1192,10 @@ describe("createEmulatorDocument", () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
     // The 3DS controls script also hooks the player. It needs a page to draw on and takes no part in the core log.
     const scripts = pageScripts(document).filter(
-      (body) => body.includes("Object.defineProperty(window, 'EJS_emulator'") && !body.includes("const buttonNames"),
+      (body) =>
+        body.includes("Object.defineProperty(window, 'EJS_emulator'") &&
+        !body.includes("const buttonNames") &&
+        !body.includes("player-running"),
     );
     const posted: unknown[] = [];
     const logged: string[] = [];
@@ -1228,6 +1231,12 @@ describe("createEmulatorDocument", () => {
     expect(emulator.startGame()).toBe("started");
     expect(emulator.debugAtStart).toBe(true);
     fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
+    // The core goes on after this one, so it does not end the game.
+    const checkCrash = vi.fn();
+    Object.assign(window, { __romWeaverCheckCrash: checkCrash });
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Azahar was unable to locate a 3DS system archive: Font");
+    expect(posted).toEqual([]);
+    expect(checkCrash).toHaveBeenCalledOnce();
     fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!");
     fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!");
     expect(posted).toEqual([
@@ -1239,6 +1248,7 @@ describe("createEmulatorDocument", () => {
       },
     ]);
     expect(logged).toEqual([
+      "[INFO] [Environ]: SET_MESSAGE: Azahar was unable to locate a 3DS system archive: Font",
       "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",
       "[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!",
     ]);

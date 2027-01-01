@@ -20,6 +20,7 @@ describe("checkGameName", () => {
   it("refuses reserved characters, Windows device names, and a trailing dot", () => {
     expect(checkGameName("A/B")).toBe("characters");
     expect(checkGameName("CON")).toBe("windows");
+    for (const device of ["CONIN$", "clock$", "COM\u00b9", "aux .v2"]) expect(checkGameName(device)).toBe("windows");
     expect(checkGameName("Game.")).toBe("dot");
     expect(checkGameName("  ")).toBeNull();
   });
@@ -35,12 +36,13 @@ describe("gameNameFromTitle", () => {
     ["Final Fantasy VII (USA) (Disc 3 of 3)", "Final Fantasy VII (USA)"],
     ["Final Fantasy VII (USA) (Disc 2) (Rev 1)", "Final Fantasy VII (USA) (Rev 1)"],
     ["Crash Bandicoot (Europe)", "Crash Bandicoot (Europe)"],
+    ["Game: The Sequel (Disc 1)", "Game - The Sequel"],
   ])("names the game of %s", (title, name) => {
     expect(gameNameFromTitle(title)).toBe(name);
   });
 
   it("gives no name when the title cannot name a file", () => {
-    expect(gameNameFromTitle("Game: The Sequel (Disc 1)")).toBe("");
+    expect(gameNameFromTitle("??? (Disc 1)")).toBe("");
     expect(gameNameFromTitle("(Disc 1)")).toBe("");
   });
 });

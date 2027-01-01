@@ -201,9 +201,11 @@ impl ContainerHandlerOperations for XisoContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(vec![self.output_name(&request.source)])
+        Ok(vec![
+            context.output_file_name(self.output_name(&request.source)),
+        ])
     }
 
     fn extract(
@@ -213,7 +215,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
     ) -> Result<OperationReport> {
         fs::create_dir_all(&request.out_dir)?;
 
-        let output_name = self.output_name(&request.source);
+        let output_name = context.output_file_name(self.output_name(&request.source));
         request.ensure_single_output_selected(&output_name)?;
 
         let execution = context.plan_threads(ThreadCapability::single_threaded());
@@ -288,9 +290,9 @@ impl ContainerHandlerOperations for XisoContainerHandler {
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
-        let output_name = self.output_name(&request.source);
+        let output_name = context.output_file_name(self.output_name(&request.source));
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(output_name);
         request.check_output(&output_path)
@@ -361,7 +363,7 @@ impl ContainerHandlerOperations for XisoContainerHandler {
             Some(100.0),
             Some(execution),
         );
-        attach_integrity_warnings(&mut report, vec![XISO_REBUILD_WARNING.to_string()]);
+        attach_report_warnings(&mut report, vec![XISO_REBUILD_WARNING.to_string()]);
         Ok(report)
     }
 }

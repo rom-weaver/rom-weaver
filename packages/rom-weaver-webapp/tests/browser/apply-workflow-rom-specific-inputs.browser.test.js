@@ -380,7 +380,7 @@ test.each(["default", "custom", "cue extension", "reserved characters", "dotted 
       naming === "default"
         ? `${inputStem} [change]`
         : naming === "reserved characters"
-          ? `Zelda Hack ${runId}`
+          ? `Zelda - Hack ${runId}`
           : naming === "dotted version"
             ? dottedStem
             : outputStem;

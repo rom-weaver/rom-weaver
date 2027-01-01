@@ -18,11 +18,15 @@ const readShownText = (node: Node): string => {
   return node instanceof Element && node.matches(BLOCK_ELEMENTS) ? `\n${text}\n` : text;
 };
 
-/** Copies the error that its notice shows, with the app, the device and the newest log lines, for a bug report. */
-const CopyDetailsButton = () => {
+/**
+ * Copies an error with the app, the device and the newest log lines, for a bug report. The error is `text`, or what the
+ * button's own notice shows.
+ */
+const CopyDetailsButton = ({ text }: { text?: string }) => {
   const localizer = useUiLocalizer();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const { copied, copy } = useClipboardCopy(() => {
+    if (text) return formatErrorReport(text);
     const shown = buttonRef.current?.closest(".notice")?.querySelector(".notice-copy");
     const lines = shown ? readShownText(shown).split("\n") : [];
     return formatErrorReport(

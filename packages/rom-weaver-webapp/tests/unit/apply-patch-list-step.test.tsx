@@ -25,7 +25,7 @@ const item = (index: number, overrides: Partial<PatchStackItemState> = {}): Patc
     validationState: "valid",
     sourceChecksumState: "valid",
     validationValues: ["in crc32=1234abcd", "in size=2048", "out sha1=0123456789abcdef0123456789abcdef01234567"],
-    validationLabel: "Checks",
+    validationLabel: "Properties",
     validationMessage: "",
     validationActualValue: "",
     targetOptions: [
@@ -350,7 +350,7 @@ describe("ApplyPatchListStep", () => {
     ["a compared checksum", { checksumCompared: true }, undefined],
     ["a patch that may hold a checksum", { noChecksum: false }, undefined],
   ] as [string, Partial<PatchStackItemState>, string | undefined][])(
-    "explains a missing checksum in the Checks header only for %s",
+    "explains a missing checksum in the Properties header only for %s",
     (_name, overrides, expected) => {
       const { container } = renderList({ patches: [item(0, { noChecksum: true, ...overrides })] });
       expect(container.querySelector("#rom-weaver-patch-no-checksum-0")?.textContent).toBe(expected);

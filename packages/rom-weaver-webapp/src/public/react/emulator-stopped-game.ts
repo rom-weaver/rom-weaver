@@ -210,6 +210,7 @@ const useStoppedGame = ({
   core,
   storageEnabled,
   busy,
+  crashed,
   onUnload,
   onStopped,
   onStopFailed,
@@ -225,6 +226,8 @@ const useStoppedGame = ({
   storageEnabled: boolean;
   /** A ROM is loading, which Stop cancels. */
   busy: boolean;
+  /** The game ran and then ended by itself. */
+  crashed: boolean;
   onUnload: () => void;
   /** The player MUST be replaced. It is stopped, and EmulatorJS revoked the game URL it read. */
   onStopped: () => void;
@@ -271,6 +274,12 @@ const useStoppedGame = ({
   const unstoredRef = useRef<string>(undefined);
   // The stopped view that was left last. Its game can be stopped again before it is back at its place.
   const leftRef = useRef<StoppedGame>(undefined);
+  // The game ran on from the stopped view that was left, and can have saved since.
+  useEffect(() => {
+    if (!crashed) return;
+    leftRef.current = undefined;
+    if (storageEnabled && stopKey) void retireStoredPlace(stopKey, Date.now());
+  }, [crashed, stopKey, storageEnabled]);
   const takeLeft = () => {
     const left = leftRef.current;
     leftRef.current = undefined;
@@ -358,4 +367,4 @@ const useStoppedGame = ({
 };
 
 export type { StoppedGame };
-export { takePlayerState, useStoppedGame };
+export { readHasInGameSave, takePlayerState, useStoppedGame };

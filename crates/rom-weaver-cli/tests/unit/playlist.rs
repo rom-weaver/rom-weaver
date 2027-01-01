@@ -6,7 +6,7 @@ use std::{
 };
 
 use super::{
-    BundleOptions, BundleSource, CliApp, Companion, ContainerRegistry, PlannedDisc,
+    BundleOptions, BundleSource, CliApp, Companion, ContainerRegistry, FileNameRule, PlannedDisc,
     PlaylistCommand, PlaylistLayout, checked_game_name, disc_number, game_name, natural_cmp,
     order_discs, plan_bundle, plan_job, relative_playlist_path, renamed_companions, render_m3u,
     sheet_track_path, track_set_name,
@@ -237,12 +237,22 @@ fn game_name_drops_the_extension_and_disc_marker() {
 
 #[test]
 fn game_names_must_be_one_path_component() {
-    assert_eq!(
-        checked_game_name("  Game (USA) "),
-        Some("Game (USA)".to_string())
-    );
-    for bad in ["", " ", ".", "..", "a/b", "a\\b", "say \"hi\"", "tab\there"] {
-        assert_eq!(checked_game_name(bad), None, "{bad:?}");
+    let rule = FileNameRule::default();
+    for (name, expected) in [
+        ("  Game (USA) ", "Game (USA)"),
+        ("say \"hi\"", "say hi"),
+        ("tab\there", "tabhere"),
+        ("Game: The Sequel", "Game - The Sequel"),
+        ("CON", "CON_"),
+    ] {
+        assert_eq!(
+            checked_game_name(name, rule).as_deref(),
+            Some(expected),
+            "{name:?}"
+        );
+    }
+    for bad in ["", " ", ".", "..", "a/b", "a\\b", "?", ": /"] {
+        assert_eq!(checked_game_name(bad, rule), None, "{bad:?}");
     }
 }
 
@@ -433,6 +443,7 @@ fn in_place_args(dir: &Path, inputs: &[&str], name: Option<&str>) -> PlaylistCom
         compress: false,
         no_sort: false,
         flat: false,
+        file_names: Default::default(),
         force: false,
         codec: None,
         rename_in_place: true,

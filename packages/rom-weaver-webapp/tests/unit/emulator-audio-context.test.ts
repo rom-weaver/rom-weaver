@@ -13,6 +13,7 @@ type TestAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
   resume: (context: AudioContext) => void;
+  startsUntapped: () => boolean;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 
@@ -139,6 +140,20 @@ describe("emulator audio context", () => {
     expect(bridge().hasPrepared("game-a")).toBe(true);
     expect(contexts).toHaveLength(1);
     expect(bridge().takePrepared("game-a")).toBe(contexts[0]);
+  });
+
+  it("starts a game without a tap after any tap on the page, but not on an iPhone", () => {
+    const userActivation = { hasBeenActive: false };
+    Object.defineProperty(window.navigator, "userActivation", { configurable: true, value: userActivation });
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 16) Chrome/150");
+    vi.spyOn(window.navigator, "platform", "get").mockReturnValue("Linux armv81");
+    expect(bridge().startsUntapped()).toBe(false);
+    userActivation.hasBeenActive = true;
+    expect(bridge().startsUntapped()).toBe(true);
+
+    vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone) AppleWebKit Safari");
+    vi.spyOn(window.navigator, "platform", "get").mockReturnValue("iPhone");
+    expect(bridge().startsUntapped()).toBe(false);
   });
 
   it("hands the audio to the next player of the same game", () => {

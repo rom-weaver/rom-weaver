@@ -151,9 +151,10 @@ impl DiscSheetHandler {
         &self,
         disc: &SheetDisc,
         request: &ContainerExtractRequest,
+        context: &OperationContext,
     ) -> Result<Vec<PathBuf>> {
         let chd = ChdContainerHandler;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let (outputs, selection_requested) = if self.writes_gdi(request) {
             let plan = chd.plan_gd_selection(&disc.layout, request, stem)?;
             (
@@ -193,7 +194,7 @@ impl DiscSheetHandler {
     ) -> Result<SheetOutputs> {
         let chd = ChdContainerHandler;
         let disc = self.load(&request.source)?;
-        self.planned_outputs(&disc, request)?;
+        self.planned_outputs(&disc, request, context)?;
         let logical_bytes = disc.layout.logical_bytes()?;
         debug!(
             source = %request.source.display(),
@@ -203,7 +204,7 @@ impl DiscSheetHandler {
             "disc sheet extract start"
         );
         fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let extract_progress = chd.progress_bytes_callback(
             context,
             execution,
@@ -309,16 +310,11 @@ impl ContainerHandlerOperations for DiscSheetHandler {
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
         let disc = self.load(&request.source)?;
         let chd = ChdContainerHandler;
-        let stem = request
-            .source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
+        let stem = &context.output_stem(&request.source);
         let sheet_extension = if self.kind == DiscSheetKind::Gdi && request.split_bin {
             "gdi"
         } else {
@@ -350,10 +346,10 @@ impl ContainerHandlerOperations for DiscSheetHandler {
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
         let disc = self.load(&request.source)?;
-        self.planned_outputs(&disc, request)?
+        self.planned_outputs(&disc, request, context)?
             .iter()
             .try_for_each(|output| request.check_output(output))
     }

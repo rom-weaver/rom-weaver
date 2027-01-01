@@ -483,8 +483,8 @@ impl NodHandlerCore {
         self.probe_details_with(request, context, |source| self.open_disc_for_probe(source))
     }
 
-    pub(crate) fn list_entries(&self, source: &Path) -> Vec<String> {
-        vec![self.extract_name(source)]
+    pub(crate) fn list_entries(&self, source: &Path, context: &OperationContext) -> Vec<String> {
+        vec![self.extract_name(source, context)]
     }
 
     /// Enumerate the single decompressed output and its disc size using only the disc metadata
@@ -492,23 +492,19 @@ impl NodHandlerCore {
     pub(crate) fn list_entry_records_for_probe(
         &self,
         source: &Path,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
         let disc = self.open_disc_for_probe(source)?;
         let meta = self.validate_meta(source, &disc)?;
         let disc_size = meta.disc_size.unwrap_or_else(|| disc.disc_size());
         Ok(vec![ContainerListEntry {
-            path: self.extract_name(source),
+            path: self.extract_name(source, context),
             size: Some(disc_size),
         }])
     }
 
-    fn extract_name(&self, source: &Path) -> String {
-        let stem = source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
-        format!("{stem}.iso")
+    fn extract_name(&self, source: &Path, context: &OperationContext) -> String {
+        format!("{}.iso", context.output_stem(source))
     }
 
     pub(crate) fn prepare_extract_with(
@@ -517,7 +513,7 @@ impl NodHandlerCore {
         context: &OperationContext,
         open_disc: impl FnOnce(&Path, usize) -> Result<NodDiscReader>,
     ) -> Result<NodExtractPlan> {
-        let output_name = self.extract_name(&request.source);
+        let output_name = self.extract_name(&request.source, context);
         request.ensure_single_output_selected(&output_name)?;
 
         let execution = context.plan_threads(ThreadCapability::parallel(None));
@@ -655,7 +651,7 @@ impl NodHandlerCore {
             &plan.compression_label,
             plan.execution,
         );
-        attach_integrity_warnings(&mut report, warnings);
+        attach_report_warnings(&mut report, warnings);
         Ok(attach_extract_checksum_details(
             report,
             checksum.into_iter().collect(),
@@ -939,9 +935,9 @@ macro_rules! nod_extract_only_handler {
             fn list_entries(
                 &self,
                 request: &ContainerProbeRequest,
-                _context: &OperationContext,
+                context: &OperationContext,
             ) -> Result<Vec<String>> {
-                Ok($core.list_entries(&request.source))
+                Ok($core.list_entries(&request.source, context))
             }
 
             fn extract(
@@ -1508,19 +1504,5 @@ impl NodHandlerCore {
             &output_name,
             context,
         )
-    }
-}
-
-pub(crate) fn attach_integrity_warnings(report: &mut OperationReport, warnings: Vec<String>) {
-    if warnings.is_empty() {
-        return;
-    }
-    for warning in &warnings {
-        report.label.push_str("; warning=");
-        report.label.push_str(warning);
-    }
-    let details = report.details.get_or_insert_with(|| serde_json::json!({}));
-    if let Some(details) = details.as_object_mut() {
-        details.insert("warnings".to_string(), serde_json::json!(warnings));
     }
 }

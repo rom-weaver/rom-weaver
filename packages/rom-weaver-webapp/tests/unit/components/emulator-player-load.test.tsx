@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /** EmulatorJS itself failing to load. Covers the real frame script and what the Emulator page says about it. */
 import { runInNewContext } from "node:vm";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { configureLogger } from "../../../src/lib/logging.ts";
 import { createEmulatorDocument } from "../../../src/public/react/components/emulator-document.ts";
@@ -164,6 +164,12 @@ describe("the Emulator page", () => {
     await load("one");
     await tell("one", "player-load-failed", window);
     expect(screen.queryByText(FAILED)).toBeNull();
+    // The page starts it twice more by itself before it gives up.
+    for (let retry = 1; retry <= 2; retry += 1) {
+      const failed = await tell("one", "player-load-failed");
+      expect(screen.queryByText(FAILED)).toBeNull();
+      await waitFor(() => expect(failed.isConnected).toBe(false));
+    }
     await tell("one", "player-load-failed");
     expect(screen.getByText(FAILED)).toBeTruthy();
     await load("two");

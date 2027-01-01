@@ -11,7 +11,7 @@ const createStartupWatchScript = (saveId: string) => `
         let lastText = null;
         let stalledMs = 0;
         const timer = setInterval(() => {
-          if (window.__romWeaverGameStarted) return clearInterval(timer);
+          if (window.__romWeaverGameStarted || window.__romWeaverPlayerEnd) return clearInterval(timer);
           const element = document.querySelector(".ejs_loading_text");
           // No loading text exists while EmulatorJS loads, or while touch devices await Start.
           if (!element && lastText === null) return;

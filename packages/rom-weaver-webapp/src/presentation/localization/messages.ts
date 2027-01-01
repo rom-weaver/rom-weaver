@@ -480,7 +480,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.basisLabel": msg({ id: "ui.patch.basisLabel", message: "These checks are for" }),
   "ui.patch.bulkEdit": msg({ id: "ui.patch.bulkEdit", message: "Bulk edit" }),
   "ui.patch.bulkEditHelp": msg({ id: "ui.patch.bulkEditHelp", message: "Set metadata values for every patch." }),
-  "ui.patch.checks": msg({ id: "ui.patch.checks", message: "Checks" }),
+  "ui.patch.checks": msg({ id: "ui.patch.checks", message: "Properties" }),
   "ui.patch.disabledCount": msg({
     id: "ui.patch.disabledCount",
     message: "{count, plural, one {# off} other {# off}}",
@@ -979,6 +979,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "The in-game save could not be stored.",
   }),
   "ui.player.stopped.startOver": msg({ id: "ui.player.stopped.startOver", message: "Start from the beginning" }),
+  "ui.player.crashed.title": msg({ id: "ui.player.crashed.title", message: "The game stopped working" }),
+  "ui.player.crashed.saved": msg({ id: "ui.player.crashed.saved", message: "Your last in-game save is kept." }),
+  "ui.player.crashed.startAgain": msg({ id: "ui.player.crashed.startAgain", message: "Start again" }),
+  "ui.player.failed.title": msg({ id: "ui.player.failed.title", message: "This game didn't start" }),
+  "ui.player.failed.game": msg({
+    id: "ui.player.failed.game",
+    message: "The {system} emulator can't read {fileName}. The file may be damaged, or for another system.",
+  }),
+  "ui.player.failed.core": msg({ id: "ui.player.failed.core", message: "The emulator could not start this game." }),
+  "ui.player.failed.download": msg({ id: "ui.player.failed.download", message: "The emulator didn't download" }),
+  "ui.player.failed.start": msg({
+    id: "ui.player.failed.start",
+    message: "The emulator ran into a problem while it was starting.",
+  }),
+  "ui.player.loading.download": msg({ id: "ui.player.loading.download", message: "Downloading the {system} emulator" }),
+  "ui.player.loading.start": msg({ id: "ui.player.loading.start", message: "Starting the game" }),
+  "ui.player.loading.unpack": msg({ id: "ui.player.loading.unpack", message: "Unpacking the {system} emulator" }),
   "ui.player.stopFailed.summary": msg({ id: "ui.player.stopFailed.summary", message: "The game is still running." }),
   "ui.player.stopFailed.detail": msg({
     id: "ui.player.stopFailed.detail",
@@ -1197,7 +1214,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.test.playerFailed.detail": msg({
     id: "ui.test.playerFailed.detail",
-    message: "Check your connection, then select Stop and load the game again.",
+    message: "Check your connection, then try again.",
   }),
   "ui.test.playerSlow.summary": msg({
     id: "ui.test.playerSlow.summary",
@@ -1368,7 +1385,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.addFiles.title": msg({ id: "ui.apply.tutorial.addFiles.title", message: "Add your files" }),
   "ui.apply.tutorial.applyDownload": msg({ id: "ui.apply.tutorial.applyDownload", message: "Apply & download" }),
   "ui.apply.tutorial.browse": msg({ id: "ui.apply.tutorial.browse", message: "Add files" }),
-  "ui.apply.tutorial.checks": msg({ id: "ui.apply.tutorial.checks", message: "Checks" }),
+  "ui.apply.tutorial.checks": msg({ id: "ui.apply.tutorial.checks", message: "Properties" }),
   "ui.apply.tutorial.createWeave": msg({ id: "ui.apply.tutorial.createWeave", message: "Start a practice weave" }),
   "ui.apply.tutorial.downloadTestWeave": msg({
     id: "ui.apply.tutorial.downloadTestWeave",
@@ -1428,7 +1445,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.toggle": msg({ id: "ui.apply.tutorial.toggle", message: "On / Off" }),
   "ui.apply.tutorial.rom.tryIt": msg({
     id: "ui.apply.tutorial.rom.tryIt",
-    message: "Open Checks to see the CRC32, MD5 and SHA-1.",
+    message: "Open Properties to see the CRC32, MD5 and SHA-1.",
   }),
   "ui.apply.tutorial.patches.tryIt": msg({
     id: "ui.apply.tutorial.patches.tryIt",
@@ -1461,7 +1478,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.create.tutorial.original.tryIt": msg({
     id: "ui.create.tutorial.original.tryIt",
-    message: "Open Checks to see its checksums.",
+    message: "Open Properties to see its checksums.",
   }),
   "ui.create.tutorial.modified.title": msg({ id: "ui.create.tutorial.modified.title", message: "Add the changed ROM" }),
   "ui.create.tutorial.modified.body": msg({
@@ -1652,7 +1669,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.checks.matchesRom": msg({ id: "ui.checks.matchesRom", message: "Matches the ROM" }),
   "ui.checks.mismatch": msg({ id: "ui.checks.mismatch", message: "mismatch" }),
   "ui.checks.mismatchesRom": msg({ id: "ui.checks.mismatchesRom", message: "Does not match the ROM" }),
-  "ui.checks.title": msg({ id: "ui.checks.title", message: "Checks" }),
+  "ui.checks.title": msg({ id: "ui.checks.title", message: "Properties" }),
   "ui.checks.value": msg({ id: "ui.checks.value", message: "value" }),
   "ui.common.cancelOperation": msg({ id: "ui.common.cancelOperation", message: "Cancel operation" }),
   "ui.common.download": msg({ id: "ui.common.download", message: "Download" }),
@@ -2175,7 +2192,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.view.title": msg({ id: "ui.tutorial.view.title", message: "Choose how much to see" }),
   "ui.tutorial.view.simpleBody": msg({
     id: "ui.tutorial.view.simpleBody",
-    message: "You're in Simple view: one Checks drawer per file.",
+    message: "You're in Simple view: one Properties drawer per file.",
   }),
   "ui.tutorial.view.detailedBody": msg({
     id: "ui.tutorial.view.detailedBody",
@@ -2192,7 +2209,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.view.simple": msg({ id: "ui.tutorial.view.simple", message: "Simple" }),
   "ui.tutorial.view.simpleSummary": msg({
     id: "ui.tutorial.view.simpleSummary",
-    message: "One Checks drawer per file: console, identified or not, checksums.",
+    message: "One Properties drawer per file: console, identified or not, checksums.",
   }),
   "ui.tutorial.view.detailedSummary": msg({
     id: "ui.tutorial.view.detailedSummary",
@@ -3353,7 +3370,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.applyBody2": msg({
     id: "ui.about.applyBody2",
     message:
-      "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Checks shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched.",
+      "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Properties shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched.",
   }),
   "ui.about.applyBody3": msg({
     id: "ui.about.applyBody3",

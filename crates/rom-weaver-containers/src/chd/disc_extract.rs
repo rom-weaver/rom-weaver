@@ -1363,7 +1363,7 @@ impl ChdContainerHandler {
             "chd extract cd start"
         );
         fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let cue_path = request.out_dir.join(format!("{stem}.cue"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
@@ -1518,9 +1518,10 @@ impl ChdContainerHandler {
         &self,
         chd: &ChdReadSession,
         request: &ContainerExtractRequest,
+        context: &OperationContext,
     ) -> Result<Vec<PathBuf>> {
         let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
         let outputs = cd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
@@ -1532,9 +1533,10 @@ impl ChdContainerHandler {
         &self,
         chd: &ChdReadSession,
         request: &ContainerExtractRequest,
+        context: &OperationContext,
     ) -> Result<Vec<PathBuf>> {
         let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
         let outputs = gd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
@@ -1937,7 +1939,7 @@ impl ChdContainerHandler {
             "chd extract gd start"
         );
         fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let gdi_path = request.out_dir.join(format!("{stem}.gdi"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
@@ -2327,16 +2329,6 @@ fn ensure_router_finished(
         )));
     }
     Ok(())
-}
-
-/// Output file stem taken from the source name, or `output` when it has none.
-fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
-    request
-        .source
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .filter(|value| !value.is_empty())
-        .unwrap_or("output")
 }
 
 /// The files a CD extract writes for `plan`.

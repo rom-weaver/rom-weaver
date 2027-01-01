@@ -392,7 +392,7 @@ async function checkBrowser(origins) {
       await page
         .locator("#rom-weaver-list-input-stack")
         .getByText(/^758d6336$/i)
-        // The simple view keeps the Checks drawer that holds the checksum closed.
+        // The simple view keeps the Properties drawer that holds the checksum closed.
         .waitFor({ state: "attached", timeout: 60_000 });
       await page
         // A passed preflight shows the "Ready to apply" check mark and no chip.

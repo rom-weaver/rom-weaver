@@ -37,7 +37,7 @@ Your ROM's contents do not match what the patch expects. Make sure you compare t
 A BPS or UPS patch records the CRC32 of the ROM it was made from. Look that value up to learn which release you need.
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches) and add your ROM and the patch.
-2. Open **Checks** on the ROM card, or **Input** under **Checks** on the patch card. Compare the **Expected** CRC32 with your ROM's **Computed** CRC32.
+2. Open **Properties** on the ROM card, or **Input** under **Properties** on the patch card. Compare the **Expected** CRC32 with your ROM's **Computed** CRC32.
 3. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
 4. Paste the expected CRC32 into **Identify by checksum or game name**, then select the release.
 5. Return to [Apply](https://rom-weaver.com/apply-rom-patches), tap **Choose another ROM** on the patch card, and pick your own copy of that release. It replaces the wrong ROM.
@@ -50,7 +50,7 @@ For IPS, xdelta, and other formats, take the expected checksum from the author's
 
 ## Which warnings can you ignore?
 
-Open **Checks** on the ROM and patch cards. You can ignore a filename mismatch if the file size and checksums match. A size or checksum mismatch means the file itself is different.
+Open **Properties** on the ROM and patch cards. You can ignore a filename mismatch if the file size and checksums match. A size or checksum mismatch means the file itself is different.
 
 Apply stops on a mismatch while **Only patch ROMs whose checksum matches** is on in **Settings** (it is on by default). To patch once anyway, select **Patch it anyway** on the card and confirm. Turn on **Always patch anyway, for every patch. You can change this in Settings.** in that dialog to turn the setting off.
 
@@ -79,7 +79,7 @@ A copier header (an extra 512 bytes added at the start by old cartridge backup d
 
 ## Wrong patch order
 
-The first patch may pass while the next fails. Then check **Applies to** and **Checks** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
+The first patch may pass while the next fails. Then check **Applies to** and **Properties** on each patch. A dependent patch must follow the result it expects; **Original ROM** reads the clean source. Restore the author's order and required switches. Use only tested optional combinations.
 
 ## Already modified files
 

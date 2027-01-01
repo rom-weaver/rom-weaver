@@ -27,16 +27,17 @@ use crate::libarchive::{
 use rayon::prelude::*;
 use rom_weaver_core::{
     ArchiveEntryKindFilter, CancellationToken, ContainerByteProgress, ContainerCreateRequest,
-    ContainerExtractRequest, ContainerListEntry, KindFilterNameMatch, OperationContext,
-    OperationFamily, OperationReport, ProbeConfidence, Result, RomWeaverError, SelectionMatcher,
-    SharedThreadPool, ThreadCapability, ThreadExecution, bounded_items_for_threads,
-    check_output_available, create_extract_output_file, decode_memory_budget_bytes,
-    emit_container_running_progress, maybe_emit_container_byte_progress, normalize_archive_name,
-    select_kind_filter_matches, should_ignore_common_container_file, with_output_creation,
-    worker_builder,
+    ContainerExtractRequest, ContainerListEntry, FileNameRule, KindFilterNameMatch,
+    OperationContext, OperationFamily, OperationReport, ProbeConfidence, Result, RomWeaverError,
+    SelectionMatcher, SharedThreadPool, ThreadCapability, ThreadExecution,
+    bounded_items_for_threads, check_output_available, create_extract_output_file,
+    decode_memory_budget_bytes, emit_container_running_progress,
+    maybe_emit_container_byte_progress, normalize_archive_name, select_kind_filter_matches,
+    should_ignore_common_container_file, with_output_creation, worker_builder,
 };
 use tracing::{debug, trace};
 
+mod clean_names;
 mod transaction;
 
 use transaction::{LibarchiveExtractTransaction, ensure_extract_path_has_no_links};
@@ -56,8 +57,9 @@ use crate::{
     },
     extract_support::{
         ContainerProgressContext, ExtractChecksumTiming, ExtractHasher, ExtractTiming,
-        ExtractedFileChecksum, attach_extract_checksum_details, emit_container_step_progress,
-        emit_extract_identity, emit_variant_plan, ensure_extract_output_available,
+        ExtractedFileChecksum, attach_extract_checksum_details, attach_report_warnings,
+        emit_container_step_progress, emit_extract_identity, emit_variant_plan,
+        ensure_extract_output_available,
     },
 };
 
@@ -811,6 +813,8 @@ pub(crate) fn read_nested_regular_archive_entry_prefixes_with_libarchive(
 struct LibarchiveExtractTask {
     index: usize,
     archive_name: String,
+    /// The entry's `/`-separated path as stored, before surrounding spaces are trimmed.
+    entry_path: String,
     relative_path: PathBuf,
     output_path: PathBuf,
     write_path: PathBuf,
@@ -1033,9 +1037,16 @@ struct LibarchiveOpenExtractOutput {
     writer: BufWriter<File>,
 }
 
+/// Where an extract writes, and the rule for the names it writes there.
+#[derive(Clone, Copy)]
+struct ExtractDestination<'a> {
+    out_dir: &'a Path,
+    rule: Option<FileNameRule>,
+}
+
 fn build_libarchive_extract_tasks(
     source: &Path,
-    out_dir: &Path,
+    destination: ExtractDestination<'_>,
     selections: &[String],
     kind_filter: ArchiveEntryKindFilter,
     ignore_common_files: bool,
@@ -1063,12 +1074,13 @@ fn build_libarchive_extract_tasks(
             ignored_count = ignored_count.saturating_add(1);
             continue;
         }
-        let relative = sanitize_archive_relative_path_from_str(&entry_path)?;
+        let relative = sanitize_archive_relative_path_from_str(&entry_path, destination.rule)?;
         let is_dir = entry.is_dir;
-        let output_path = out_dir.join(&relative);
+        let output_path = destination.out_dir.join(&relative);
         let task = LibarchiveExtractTask {
             index: entry.index,
             archive_name: archive_name.clone(),
+            entry_path: entry_path.replace('\\', "/"),
             relative_path: relative,
             write_path: output_path.clone(),
             output_path,
@@ -2016,17 +2028,25 @@ fn libarchive_extract_report(
 /// The entries `request` selects, with their destinations.
 fn plan_libarchive_extract(
     request: &ContainerExtractRequest,
+    context: &OperationContext,
     format_name: &str,
 ) -> Result<Vec<LibarchiveExtractTask>> {
-    build_libarchive_extract_tasks(
+    let mut tasks = build_libarchive_extract_tasks(
         &request.source,
-        &request.out_dir,
+        ExtractDestination {
+            out_dir: &request.out_dir,
+            rule: context.file_name_rule(),
+        },
         &request.selections,
         request.kind_filter,
         request.ignore_common_files,
         request.containing_archive.is_some() || request.kind_filter.include_containers,
         format_name,
-    )
+    )?;
+    if let Some(rule) = context.file_name_rule() {
+        clean_names::separate_task_names(&mut tasks, &request.out_dir, rule);
+    }
+    Ok(tasks)
 }
 
 /// Refuse destinations behind an existing link or already occupied. `check_output` is
@@ -2049,9 +2069,10 @@ fn check_libarchive_destinations(
 
 pub(crate) fn validate_regular_archive_extract_with_libarchive(
     request: &ContainerExtractRequest,
+    context: &OperationContext,
     format_name: &'static str,
 ) -> Result<()> {
-    let tasks = plan_libarchive_extract(request, format_name)?;
+    let tasks = plan_libarchive_extract(request, context, format_name)?;
     debug!(
         format = format_name,
         tasks = tasks.len(),
@@ -2067,7 +2088,7 @@ pub(crate) fn extract_regular_archive_with_libarchive(
     format_name: &'static str,
 ) -> Result<OperationReport> {
     fs::create_dir_all(&request.out_dir)?;
-    let destination_tasks = plan_libarchive_extract(request, format_name)?;
+    let destination_tasks = plan_libarchive_extract(request, context, format_name)?;
     let total_tasks = destination_tasks.len();
     let total_file_bytes =
         libarchive_extract_total_file_bytes(&destination_tasks).filter(|total| *total > 0);
@@ -2085,7 +2106,7 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         LibarchiveExtractTransaction::new(&request.out_dir, request.overwrite, format_name)?;
     let tasks = transaction.stage_tasks(&destination_tasks)?;
 
-    let (execution, written_bytes, output_checksums) = run_libarchive_extract(
+    let (execution, written_bytes, mut output_checksums) = run_libarchive_extract(
         request,
         &tasks,
         context,
@@ -2094,16 +2115,29 @@ pub(crate) fn extract_regular_archive_with_libarchive(
         total_tasks,
     )?;
 
+    let mut warnings = Vec::new();
+    if let Some(rule) = context.file_name_rule() {
+        warnings.extend(clean_names::renamed_files_warning(&tasks, rule));
+        warnings.extend(clean_names::update_sheets(
+            &tasks,
+            rule,
+            context,
+            &mut output_checksums,
+        )?);
+    }
+
     transaction.commit(&tasks)?;
 
-    Ok(libarchive_extract_report(
+    let mut report = libarchive_extract_report(
         request,
         &destination_tasks,
         format_name,
         execution,
         written_bytes,
         output_checksums,
-    ))
+    );
+    attach_report_warnings(&mut report, warnings);
+    Ok(report)
 }
 
 #[cfg(test)]
@@ -2208,6 +2242,7 @@ mod tests {
         LibarchiveExtractTask {
             index,
             archive_name: relative_path.to_string_lossy().into_owned(),
+            entry_path: relative_path.to_string_lossy().into_owned(),
             relative_path,
             write_path: output_path.clone(),
             output_path,
@@ -2530,6 +2565,7 @@ mod tests {
         LibarchiveExtractTask {
             index,
             archive_name: relative_path.to_string_lossy().into_owned(),
+            entry_path: relative_path.to_string_lossy().into_owned(),
             output_path: relative_path.clone(),
             write_path: relative_path.clone(),
             relative_path,
@@ -2984,6 +3020,13 @@ mod tests {
         }
     }
 
+    fn kept_names(out_dir: &Path) -> ExtractDestination<'_> {
+        ExtractDestination {
+            out_dir,
+            rule: None,
+        }
+    }
+
     fn task_names(tasks: &[LibarchiveExtractTask]) -> Vec<String> {
         tasks.iter().map(|task| task.archive_name.clone()).collect()
     }
@@ -3169,7 +3212,7 @@ mod tests {
 
         let payload_only = build_libarchive_extract_tasks(
             &archive,
-            &out_dir,
+            kept_names(&out_dir),
             &[],
             rom_filter,
             false,
@@ -3179,9 +3222,16 @@ mod tests {
         .expect("plan a rom-filtered extract");
         assert_eq!(task_names(&payload_only), vec!["game.bin".to_string()]);
 
-        let nested =
-            build_libarchive_extract_tasks(&archive, &out_dir, &[], rom_filter, false, true, "zip")
-                .expect("plan a nested rom-filtered extract");
+        let nested = build_libarchive_extract_tasks(
+            &archive,
+            kept_names(&out_dir),
+            &[],
+            rom_filter,
+            false,
+            true,
+            "zip",
+        )
+        .expect("plan a nested rom-filtered extract");
         assert_eq!(
             task_names(&nested),
             vec!["game.bin".to_string(), "nested.zip".to_string()]
@@ -3189,7 +3239,7 @@ mod tests {
 
         let fallback = build_libarchive_extract_tasks(
             &archive,
-            &out_dir,
+            kept_names(&out_dir),
             &[],
             patch_filter,
             false,
@@ -3227,7 +3277,7 @@ mod tests {
         ] {
             let tasks = build_libarchive_extract_tasks(
                 &archive,
-                &out_dir,
+                kept_names(&out_dir),
                 &[],
                 filter,
                 false,
@@ -3242,7 +3292,7 @@ mod tests {
             );
             let tasks = build_libarchive_extract_tasks(
                 &unnamed_only,
-                &out_dir,
+                kept_names(&out_dir),
                 &[],
                 filter,
                 false,
@@ -3266,7 +3316,7 @@ mod tests {
 
         let error = build_libarchive_extract_tasks(
             &archive,
-            &dir.join("out"),
+            kept_names(&dir.join("out")),
             &[],
             ArchiveEntryKindFilter::new(false, true),
             false,
@@ -3289,7 +3339,7 @@ mod tests {
 
         let error = build_libarchive_extract_tasks(
             &archive,
-            &dir.join("out"),
+            kept_names(&dir.join("out")),
             &[],
             ArchiveEntryKindFilter::default(),
             true,

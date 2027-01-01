@@ -313,17 +313,17 @@ impl ContainerHandlerOperations for RvzContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(RVZ_NOD_CORE.list_entries(&request.source))
+        Ok(RVZ_NOD_CORE.list_entries(&request.source, context))
     }
 
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
-        RVZ_NOD_CORE.list_entry_records_for_probe(&request.source)
+        RVZ_NOD_CORE.list_entry_records_for_probe(&request.source, context)
     }
 
     fn extract(
@@ -385,7 +385,7 @@ impl ContainerHandlerOperations for RvzContainerHandler {
             &plan.compression_label,
             plan.execution,
         );
-        crate::nod_shared::attach_integrity_warnings(&mut report, warnings);
+        attach_report_warnings(&mut report, warnings);
         Ok(match checksums {
             Some(values) => attach_extract_checksum_details(
                 report,

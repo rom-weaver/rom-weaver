@@ -83,6 +83,7 @@ fn collect_pages(
 pub fn generated_man_pages() -> BTreeMap<String, Vec<u8>> {
     let mut command = crate::cli::cli_command();
     command.build();
+    crate::cli_inputs::mark_required_save_values(&mut command);
     let root = command.get_name().to_string();
     assert_documented(&command, std::slice::from_ref(&root));
     let mut pages = BTreeMap::new();

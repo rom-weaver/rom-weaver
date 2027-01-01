@@ -105,6 +105,8 @@ impl CliApp {
             checksum,
             checksum_rom,
             probe,
+            file_names,
+            clean_names,
             threading: ThreadArgs { threads },
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);
@@ -132,7 +134,7 @@ impl CliApp {
             );
         }
         let context = self
-            .context(threads)
+            .extract_context(threads, file_names, clean_names)
             .with_extract_checksum_algorithms(checksum_algorithms)
             .with_extract_checksum_rom_only(checksum_rom_only);
         let created_dirs = register_missing_dirs(&out_dir);
@@ -194,6 +196,22 @@ impl CliApp {
                 .attach_extract_probe_identity(report, handler.is_single_payload_codec_container());
         }
         self.finish("extract", report)
+    }
+
+    /// The context of an `extract`. The command line always writes clean names.
+    /// In the browser, names stay as the archive spells them unless `clean_names` is set.
+    pub(super) fn extract_context(
+        &self,
+        threads: ThreadBudget,
+        file_names: FileNameArgs,
+        clean_names: bool,
+    ) -> OperationContext {
+        let context = self.context(threads);
+        if clean_names || cfg!(not(target_arch = "wasm32")) {
+            context.with_file_name_rule(file_names.rule())
+        } else {
+            context
+        }
     }
 
     /// Whether `--split-bin` changes what `handler` writes.

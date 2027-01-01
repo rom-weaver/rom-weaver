@@ -35,7 +35,7 @@ Für Dreamcast oder Sega CD brauchst du einen Emulator für diese Konsole. PlayS
 
 1. Öffne den [ROM-Emulator](https://rom-weaver.com/rom-emulator).
 2. Lege deine ROM auf **Load a game** ab oder wähle den Bereich aus, um eine Datei zu wählen. Ein ZIP- oder 7z-Archiv funktioniert auch – enthält es mehrere Spiele, wähle eines aus. Eine `.cue`-Datei und ihre `.bin`-Track-Dateien zählen als eine Auswahl.
-3. Wenn der Player **START GAME** zeigt, wähle es aus.
+3. Wenn der Player **Spielen** zeigt, wähle es aus.
 4. Nutze die Steuerleiste neben dem Spiel zum Sichern, Laden oder Öffnen von **Menü**. **Menü** pausiert das Spiel; wähle **Weiter**, um zurückzukehren.
 
 Das Menü enthält die Bereiche **Spielen**, **Speicherstände**, **Spielstand**, **Bild**, **Aufnahme**, **Steuerung**, **Cheats** und **Core-Optionen**. **Suchen** durchsucht alle Bereiche.
@@ -74,7 +74,7 @@ Der Spielstand des Spiels (SRAM) wird beim Spielen gespeichert. Unter **Spielsta
 
 Speicherstände und SRAM bleiben in diesem Browser. Jeder Spielstand nutzt die SHA-1-Prüfsumme der ROM als Kennung; deshalb findet dieselbe ROM ihren Spielstand auch nach dem Umbenennen der Datei. Auch eine PlayStation-, Saturn- oder GameCube-Disc findet ihren Spielstand nach dem Komprimieren oder Extrahieren, etwa von BIN zu CHD oder von ISO zu RVZ. Die [Browser-Speicher-IDs](../../reference/formats.md#browser-save-ids) (auf Englisch) listen die Formate auf, die sich einen Spielstand teilen.
 
-Die Karte über dem Spielbildschirm zeigt den Titel des Spiels, sonst den Dateinamen. Öffne darauf **Prüfungen** für den vollständigen SHA-1 oder die Spielstand-ID einer Disc. **Spielstände & Speicher** zeigt denselben Wert als ROM-Fingerabdruck. Diese Werte brauchst du nur, wenn du ein Spielstandproblem untersuchst.
+Die Karte über dem Spielbildschirm zeigt den Titel des Spiels, sonst den Dateinamen. Öffne darauf **Eigenschaften** für den vollständigen SHA-1 oder die Spielstand-ID einer Disc. **Spielstände & Speicher** zeigt denselben Wert als ROM-Fingerabdruck. Diese Werte brauchst du nur, wenn du ein Spielstandproblem untersuchst.
 
 ## Spielstände exportieren und wiederherstellen
 

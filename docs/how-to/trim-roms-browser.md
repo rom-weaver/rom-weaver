@@ -26,7 +26,7 @@ Once the ROM is ready, the output step states what the run will do for that file
 
 ## Save a trimmed copy
 
-1. Check the selected file. Open **Checks** to copy its original digital fingerprint (checksum) in case you need to verify it later for patching.
+1. Check the selected file. Open **Properties** to copy its original digital fingerprint (checksum) in case you need to verify it later for patching.
 2. Choose an output name and format.
 3. Select **Trim & download**. The run starts at once, or waits in the queue while the ROM is still being read.
 4. Read the warning dialog that opens, then select **Got it**. The dialog is informational: closing it, by button, Esc, or clicking outside, never cancels or changes the run.

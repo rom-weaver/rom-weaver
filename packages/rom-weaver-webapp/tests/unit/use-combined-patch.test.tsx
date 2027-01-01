@@ -71,7 +71,7 @@ describe("useCombinedPatch", () => {
     await act(async () => {
       void result.current.run();
     });
-    expect(run.mock.calls[0][0].settings).toMatchObject({ output: { outputName: "Zelda Hack-combined.bps" } });
+    expect(run.mock.calls[0][0].settings).toMatchObject({ output: { outputName: "Zelda - Hack-combined.bps" } });
     rerender({ name: ":", revision: "patch-b" });
     await act(async () => {
       void result.current.run();

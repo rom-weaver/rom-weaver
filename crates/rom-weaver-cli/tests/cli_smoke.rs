@@ -7,6 +7,9 @@ mod trim_batch;
 #[path = "cli_smoke/probe_extract.rs"]
 mod probe_extract;
 
+#[path = "cli_smoke/file_names.rs"]
+mod file_names;
+
 #[path = "cli_smoke/checksum.rs"]
 mod checksum;
 

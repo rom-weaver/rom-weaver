@@ -11,6 +11,7 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Alternate names](#alternate-names)
 - [Binary pipelines](#binary-pipelines)
 - [Reaching inside archives](#reaching-inside-archives)
+- [File names](#file-names)
 - [Convert](#convert)
 - [Trim](#trim)
   - [Trim a folder](#trim-a-folder)
@@ -115,8 +116,11 @@ These commands accept one positional `FILE` instead of `-i`/`--input`:
 - `weave parse`
 - `cheat list`
 - the `header` commands
+- `save identify`, `save inspect`, `save get`, `save set`, and `save export-schema`
 
-Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`.
+Patches stay on `--patch`. Supplying both forms is an error.
+
+`compress`, `trim`, `rename`, `save convert`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. `save get` and `save set` read a positional file before the field. `save get game.sav trainer.money` and `save get -i game.sav trainer.money` are the same.
 
 `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
 
@@ -313,6 +317,30 @@ Joined archives extract normally, including complete archives with volume-like n
 The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent.
 
 Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
+
+## File names
+
+`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed. `playlist` without `--rename` keeps the disc files' names.
+
+| In the name | Written as |
+| --- | --- |
+| `:` | ` - `, so `Zelda: Majora's Mask` becomes `Zelda - Majora's Mask`. A space when a `-` is already beside it. |
+| `<`, `>`, `"`, `/`, `\`, `\|`, `?`, `*` | One space for each run. |
+| Any of these at the start or end, or before the extension | Nothing. |
+| A stem made only of these, as in `?.bin` | `_` as the stem, as in `_.bin`. |
+| Control characters | Nothing. |
+| Dots and spaces at the end | Nothing. |
+| A Windows device name, such as `CON` or `COM1`, with or without an extension | The name with `_`, or the `--replace-char` character, after it, as in `CON_.bin`. |
+| More than 255 bytes of UTF-8 | A shorter name with the same extension. |
+| `:` in a checksum or size token, such as `[crc32:1a2b3c4d]` | `=`, which the patch commands also read. |
+
+`--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. A `:` in a checksum or size token still becomes `=`. `CHAR` cannot be one of those characters or a control character.
+
+A change can give two extracted files one name. The later one then gets ` (2)`, ` (3)`, and so on. So does a changed folder name that a file already has. An extracted `.cue`, `.gdi`, or `.m3u` is updated to name the renamed files. Its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
+
+`probe` lists names as the input spells them. `extract --select` and `checksum --select` take those names.
+
+An MSU-1 (SNES audio add-on) pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
 
 ## Convert
 
@@ -581,7 +609,7 @@ The command fails, with exit code 1, when a hunk cannot be read or decoded; the 
 
 ## Save Editor
 
-`save identify`, `inspect`, `get`, `set`, and `export-schema` take a save path. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
+`save identify`, `inspect`, `get`, `set`, and `export-schema` take one save: a positional path, or `-i` or `--input`. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
 
 `save export-schema` requires a save path, including when `--game` selects the handler. A missing path is a usage error with exit code 2.
 
@@ -599,7 +627,7 @@ Without `-o` or `--output`, `save set` writes a free sibling name such as `game-
 
 Text-mode `save set` and `save create` print each save warning as a `warning:` line on stderr. Human dry-run output shows field changes and a no-write notice. [Create saves with the CLI](../how-to/create-game-saves-cli.md) gives the procedures.
 
-`save convert` takes one or more save paths and a required `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
+`save convert` takes one or more saves, as positional paths or repeated `-i` or `--input`. It also requires `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
 
 Without `-o` or `--output`, it writes beside the first source, under the same name with the target's extension. It adds `-converted` when that name is the source or already exists. With `n64-files`, or when a memory card holds several saves, `--output` names a folder, and the default is the first source's folder. An explicit output path must not exist unless `--force` is present. It must not name a source, template, or ROM.
 
@@ -959,7 +987,8 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | --- | --- |
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
-| `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
+| `--name NAME` | The new name. Overrides the `--rom` name. It cannot contain `/` or `\`. Other characters follow [File names](#file-names). |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces. |
 | `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
 | `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
@@ -995,6 +1024,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 | `-i`, `--input DISC` | A disc file (`.cue`, `.gdi`, `.chd`, `.iso`, `.pbp`, and so on). Repeat for each disc. |
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces in the game's name. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
 | `--mode MODE` | `copy`, `move`, or `hardlink`. The default is `copy` for a folder output and `move` when `--rename` renames the discs in place. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
@@ -1007,7 +1037,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 
 Disc numbers come from `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, and `.disc02` in the file name, compared as numbers (`Disc 2` before `Disc 10`). Files without a number follow the numbered ones, in name order. Files that a given `.cue` or `.gdi` names are track files, not discs, and are not listed. An `.sbi` input beside a disc input of the same name is that disc's companion and is not listed either. The playlist uses UTF-8, one `/`-separated path per line, LF line endings, and no `#EXTM3U` header.
 
-The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/`, `\`, or `"` is rejected, and on Windows one with `:`.
+The game name drops the disc marker with its brackets, a count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/` or `\` is rejected. Other characters follow [File names](#file-names).
 
 A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file name, and the files each disc needs: the files its `.cue` or `.gdi` names, at their relative paths, the `.img`, `.sub`, or `.mdf` stored with a `.ccd` or `.mds`, and the LibCrypt `.sbi` that shares the disc's name, such as `Game (Disc 1).sbi` beside `Game (Disc 1).cue`. Two different files that would share a path are rejected, and so is a sheet that names two files whose names differ only in case. Each layout places them like this:
 

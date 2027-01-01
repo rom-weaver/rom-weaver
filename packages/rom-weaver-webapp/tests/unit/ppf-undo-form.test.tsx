@@ -285,7 +285,7 @@ describe("PPF Undo input replacement", () => {
         ? { assets: [], patches: [{ fileName, format: "ppf", isValidPatch: true }] }
         : { assets: [{ fileName }], patches: [] },
     }));
-    const output = { fileName: "a b-restored.bin", saveAs: vi.fn(), dispose: vi.fn(), size: 3 };
+    const output = { fileName: "a - b-restored.bin", saveAs: vi.fn(), dispose: vi.fn(), size: 3 };
     mocks.undo.mockResolvedValue(output);
     const view = render(
       <RomWeaverSettingsProvider settings={{ defaultCompression: "none" }}>
@@ -300,7 +300,7 @@ describe("PPF Undo input replacement", () => {
     await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(button);
     await waitFor(() => expect(output.saveAs).toHaveBeenCalledOnce());
-    expect(mocks.undo).toHaveBeenCalledWith(expect.objectContaining({ outputName: "a b-restored.bin" }));
+    expect(mocks.undo).toHaveBeenCalledWith(expect.objectContaining({ outputName: "a - b-restored.bin" }));
   });
 
   it("keeps the shared compression default as saved instead of the bare Apply/Create mapping", async () => {

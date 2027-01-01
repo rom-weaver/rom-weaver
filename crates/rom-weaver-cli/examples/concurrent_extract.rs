@@ -70,6 +70,8 @@ fn main() {
                 checksum: Vec::new(),
                 checksum_rom: Vec::new(),
                 probe: false,
+                file_names: Default::default(),
+                clean_names: false,
                 // Overwritten per job by the executor's fair thread allotment.
                 threading: ThreadArgs { threads },
             }

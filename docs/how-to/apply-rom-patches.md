@@ -43,7 +43,7 @@ Read the author's notes before you start. Look for a checksum (a file's digital 
 ## Patch a ROM in four steps
 
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches) and drop both files into **Inputs**, or choose **Add files**. A folder, ZIP, 7z, or RAR works too. If asked, choose the file the author named.
-2. Wait for **Checks** on the patch card:
+2. Wait for **Properties** on the patch card:
    - **A check mark:** select the check mark to see what matched. If it says “The input matches what this patch produces,” the patch will undo it. To patch the game, start with the clean ROM.
    - **Ready, not checked:** this patch cannot tell. [Compare the author's checksum](checksum-roms-browser.md) yourself.
    - **This patch needs a different ROM:** [fix the mismatch](fix-checksum-errors.md) first.
@@ -81,7 +81,7 @@ Once checks run, **Automatic** shows what they detected, such as **Original ROM 
 
 Drag a numbered handle to reorder; keyboard users can focus it and follow its announced controls. Switch optional patches **On** or **Off** only in tested combinations. Skipping a required base can break dependent patches.
 
-Recheck **Checks** after changing order, inputs, or switches. Input checks show what a patch expects before it runs. Built-in output checks show what one patch produces on its own, not necessarily the final result after several patches run together.
+Recheck **Properties** after changing order, inputs, or switches. Input checks show what a patch expects before it runs. Built-in output checks show what one patch produces on its own, not necessarily the final result after several patches run together.
 
 For a worked multi-patch example, see [Patch the supplied compressed disc](../tutorials/patch-compressed-disc.md).
 
@@ -124,7 +124,7 @@ Open **Options** for compression settings, **Output Header**, or what happens af
 
 ### Output details
 
-- **Filenames:** characters Windows rejects (`< > : " / \ | ? *`) become spaces, and control characters are removed. This applies to the saved file, archive entries, and cue sheet references. The field keeps what you typed. A name with nothing usable left gets the automatic name.
+- **Filenames:** `:` becomes ` - `, or a space beside a `-`. The other characters Windows rejects (`< > " / \ | ? *`) become spaces. The characters are removed at a name's start or end, or before its extension. That includes `:`. This applies to the saved file, archive entries, and cue sheet references. The field keeps what you typed. A name with nothing usable left gets the automatic name.
 - **`.bin` files:** the format starts on **.chd** only when the contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names the file. A cartridge `.bin` stays on **.bin**.
 - **Disc files:** with one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 
@@ -180,7 +180,7 @@ Some HDiffPatch files are recognized but unsupported: folder patches, windowed p
 
 ## Read the ROM and patch cards
 
-The ROM card shows filename, size, system, and checksums. A filename mismatch is just a heads-up if the size and checksums match. A size or checksum mismatch stops patching. Open **Checks** for details.
+The ROM card shows filename, size, system, and checksums. A filename mismatch is just a heads-up if the size and checksums match. A size or checksum mismatch stops patching. Open **Properties** for details.
 
 Patch cards show format, position, and input/output checks. The three-dot **Patch actions** menu edits details, replaces the file, or removes it. **ROM header** controls appear for cartridge systems that use copier headers.
 

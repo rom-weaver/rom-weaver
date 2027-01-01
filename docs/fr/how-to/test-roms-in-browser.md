@@ -35,7 +35,7 @@ Les jeux PlayStation 2 et Saturn utilisent des micrologiciels de démarrage int�
 
 1. Ouvrez l'[Émulateur ROM](https://rom-weaver.com/rom-emulator).
 2. Déposez une ROM sur **Load a game**, ou sélectionnez cette zone pour choisir un fichier. Une archive ZIP ou 7z fonctionne aussi ; si elle contient plusieurs jeux, choisissez-en un. Une feuille `.cue` et ses fichiers de pistes `.bin` comptent comme un seul choix.
-3. Si le lecteur affiche **START GAME**, sélectionnez-le. Sur les appareils tactiles, un appui peut être nécessaire avant la lecture.
+3. Si le lecteur affiche **Play**, sélectionnez-le. Sur les appareils tactiles, un appui peut être nécessaire avant la lecture.
 4. Utilisez la barre de contrôle à côté du jeu pour sauvegarder, charger ou ouvrir **Menu**. **Menu** met le jeu en pause. Sélectionnez **Resume**, ou **Menu** à nouveau, pour revenir.
 
 **Menu** contient les sections **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats** et **Core options**. **Find a setting** parcourt toutes ces sections.
@@ -74,7 +74,7 @@ La sauvegarde du jeu (SRAM) est enregistrée pendant que vous jouez. Sous **In-g
 
 Les états de sauvegarde et la SRAM restent dans ce navigateur. Chaque sauvegarde utilise la somme SHA-1 de la ROM comme identifiant ; la même ROM retrouve donc sa sauvegarde même après renommage du fichier.
 
-Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/formats.md#browser-save-ids) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Vérifications** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
+Un disque PlayStation, Saturn ou GameCube retrouve aussi sa sauvegarde après compression ou extraction, par exemple de BIN vers CHD ou d'ISO vers RVZ. Les [identifiants de sauvegarde navigateur](../../reference/formats.md#browser-save-ids) listent les formats qui partagent une sauvegarde. La carte au-dessus du lecteur affiche le titre du jeu, ou le nom de fichier s'il n'est pas identifié. Ouvrez-y **Propriétés** pour voir le SHA-1 complet, ou l'identifiant de sauvegarde d'un disque.
 
 ## Exporter et restaurer une sauvegarde
 

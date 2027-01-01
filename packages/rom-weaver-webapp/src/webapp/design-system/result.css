@@ -360,13 +360,39 @@
 .rw-app .emulator-stopped-card p {
   color: var(--ink-2);
 }
+.rw-app .emulator-stopped-card > .x {
+  position: absolute;
+  inset-block-start: var(--sp-s);
+  inset-inline-end: var(--sp-s);
+  padding: 0;
+}
+/* Keeps the title clear of the button in the corner. */
+.rw-app .emulator-stopped-card:has(> .x) > h3 {
+  padding-inline-end: var(--ctrl-h);
+}
 .rw-app .emulator-stopped-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-s);
 }
-.rw-app .emulator-stopped-actions .btn {
+.rw-app .emulator-stopped-actions .btn,
+.rw-app .emulator-status > .btn {
   min-block-size: 44px;
+}
+/* Covers the player until there is a game to see, so nothing of EmulatorJS's own screens shows. */
+.rw-app .emulator-status {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-m);
+  background: #000;
+}
+/* The last picture stays behind the card. */
+.rw-app .emulator-status.is-crashed {
+  background: rgb(0 0 0 / 65%);
+}
+.rw-app .emulator-status > .fileprog {
+  inline-size: min(100%, 22rem);
 }
 .rw-app .emulator-player-frame {
   position: relative;

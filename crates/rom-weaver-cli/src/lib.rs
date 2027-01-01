@@ -83,7 +83,7 @@ use rom_weaver_core::{
     discard_in_progress_output, emit_variant_plan, ensure_output_available,
     enumerate_disc_sheet_refs, env_u64, is_container_filter_passthrough_candidate_name,
     is_dcp_patch_name, is_patch_filter_candidate_name, is_rom_filter_candidate_name,
-    normalize_archive_name, operation_report_details, overwrite_refusal,
+    literal_selection, normalize_archive_name, operation_report_details, overwrite_refusal,
     process_cancellation_token, should_ignore_common_container_file, sibling_gdi_path,
 };
 use rom_weaver_save::{SaveLayout, SaveSystem};
@@ -151,6 +151,9 @@ Archives found inside the input are unpacked too, up to eight levels deep. Pass
 --no-nested-extract to stop after the first layer.
 
 A decrypted Nintendo 3DS .cia file becomes a .cci cartridge image.
+
+A file name that Windows or an SD card would refuse is written with a name they
+accept, and the .cue, .gdi, or .m3u that uses it is changed to match.
 
 Existing files are never overwritten: if any output file is already there, the
 whole extraction stops before writing. Pass --force to overwrite instead."
@@ -2211,17 +2214,17 @@ pub use command_args::ConvertCommand;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
     CheatSelectionArgs, CheatSubcommand, ChecksumCommand, CompressCommand, ExtractCommand,
-    HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand, IdentifyCommand,
-    IdentifyDatabaseCommands, IdentifyDatabaseDirCommand, IdentifyDatabaseInstallCommand,
-    IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand, IdentifySubcommands,
-    IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand, PATCH_APPLY_ABOUT,
-    PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP, PATCH_APPLY_HELP_TEMPLATE,
-    PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand, PatchValidateCommand,
-    PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand, RecipeRom,
-    RecipeRomChecks, RenameCommand, SaveConvertCommand, SaveCreateCommand, SaveDetectionArgs,
-    SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand, SaveInspectCommand,
-    SaveListGamesCommand, SaveSetCommand, SetupCommand, ThreadArgs, TransferMode, TrimCommand,
-    WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
+    FileNameArgs, HeaderAddCommand, HeaderCommonArgs, HeaderRemoveCommand, HeaderRepairCommand,
+    IdentifyCommand, IdentifyDatabaseCommands, IdentifyDatabaseDirCommand,
+    IdentifyDatabaseInstallCommand, IdentifyDatabaseSystemCommand, IdentifyDatabaseUpdateCommand,
+    IdentifySubcommands, IngestCommand, LplCommand, LplOptions, Msu1Command, N64ByteOrderCommand,
+    PATCH_APPLY_ABOUT, PATCH_APPLY_AFTER_HELP, PATCH_APPLY_AFTER_LONG_HELP,
+    PATCH_APPLY_HELP_TEMPLATE, PATCH_APPLY_LONG_ABOUT, PatchApplyCommand, PatchCreateCommand,
+    PatchValidateCommand, PlanExtractBatchCommand, PlaylistCommand, PpfUndoCommand, ProbeCommand,
+    RecipeRom, RecipeRomChecks, RenameCommand, SaveConvertCommand, SaveCreateCommand,
+    SaveDetectionArgs, SaveExportSchemaCommand, SaveGetCommand, SaveIdentifyCommand,
+    SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, ThreadArgs,
+    TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
 
 mod expect_tokens;

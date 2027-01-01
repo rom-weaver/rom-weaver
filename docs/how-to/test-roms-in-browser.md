@@ -43,7 +43,7 @@ If you need a practice file, open [guided ROM Emulator](https://rom-weaver.com/r
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop your ROM onto **Load a game**, or select that area to choose a file. A ZIP or 7z works too—if it holds several games, choose one. A `.cue` sheet and its `.bin` track files count as one choice.
-3. If the player shows **START GAME**, select it.
+3. If the player shows **Play**, select it.
 4. Use the control bar beside the game to save, load, or open **Menu**. Menu pauses the game. Select **Resume** to go back.
 
 The game pauses when you switch away or lock the screen, and carries on when you return. If Safari stays silent after that, tap once. On iPhone and iPad, the game keeps its sound in silent mode.
@@ -230,7 +230,7 @@ Two warnings can appear under **MSU-1 pack attached**:
 
 ## Fix a game that does not start
 
-- **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, copy the app log into a bug report. Do not clear the site data, which deletes your saves.
+- **A game stops while loading:** the player retries by itself. It first downloads the emulator again if the server is reachable. It then uses default settings. Your saves and settings are kept. If it still does not start, select **Copy details** on the message. Add the details to a bug report. Do not clear the site data, which deletes your saves.
 - **No emulator core for this system:** check [browser emulator support](../reference/formats.md#browser-emulator-support) to see if that console is supported.
 - **WebGL 2 is required:** enable hardware acceleration in your browser settings, or use a browser that supports 3D graphics (WebGL 2).
 - **An archive does not load:** extract it yourself, then add the ROM file. See [This archive is damaged or unsupported](browser-settings.md#this-archive-is-damaged-or-unsupported).
