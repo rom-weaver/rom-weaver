@@ -1,6 +1,6 @@
 use super::*;
 use crate::patch_apply::WeaveCheck;
-use crate::weave_load::is_weave_archive_format_name;
+use crate::selection_resolution::MEMBER_ARCHIVE_FORMATS;
 
 /// Runs under `patch validate`, so the apply's progress carries that name.
 struct ValidateProgressSink(Arc<dyn ProgressSink>);
@@ -125,7 +125,7 @@ impl CliApp {
         let is_archive = self
             .containers
             .probe(input)
-            .is_some_and(|handler| is_weave_archive_format_name(handler.descriptor().name));
+            .is_some_and(|handler| MEMBER_ARCHIVE_FORMATS.contains(&handler.descriptor().name));
         if !is_archive {
             return Ok(());
         }

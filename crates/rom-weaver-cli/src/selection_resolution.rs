@@ -47,7 +47,7 @@ pub(super) struct DiscSelectionGroup {
 }
 
 /// The containers that hold named members of any kind.
-const MEMBER_ARCHIVE_FORMATS: [&str; 8] = [
+pub(super) const MEMBER_ARCHIVE_FORMATS: [&str; 8] = [
     "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz",
 ];
 /// The containers that compress one file.

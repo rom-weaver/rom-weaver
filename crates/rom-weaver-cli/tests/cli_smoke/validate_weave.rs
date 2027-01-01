@@ -276,26 +276,16 @@ fn weave_validation_asks_for_a_patch_when_the_input_is_a_disc_image() {
 fn weave_validation_reports_an_inferred_header_basis() {
     let temp = setup_temp_dir();
     let base = vec![0xA5_u8; 32768];
-    let mut modified = base.clone();
-    modified[0] = b'Z';
-    fs::write(temp.path().join("base.sfc"), &base).expect("base");
-    fs::write(temp.path().join("modified.sfc"), &modified).expect("modified");
     fs::write(temp.path().join("input.smc"), with_header(&base)).expect("input");
-    let create = [
-        "patch",
-        "create",
-        "--original",
-        "base.sfc",
-        "--format",
-        "ips",
-    ];
-    Command::cargo_bin("rom-weaver")
-        .expect("binary")
-        .current_dir(temp.path())
-        .args(create)
-        .args(["--modified", "modified.sfc", "--output", "update.ips"])
-        .assert()
-        .success();
+    let record = TestIpsRecord::Literal {
+        offset: 0,
+        data: vec![b'Z'],
+    };
+    fs::write(
+        temp.path().join("update.ips"),
+        build_ips_patch(vec![record], None),
+    )
+    .expect("patch");
     let spec = json!({
         "version": 1,
         "rom": { "path": "input.smc" },
