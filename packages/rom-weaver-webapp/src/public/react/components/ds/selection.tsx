@@ -187,14 +187,12 @@ const SelectionCheckList = ({
     setSelection({ ids, key: candidateKey });
     onSelectionChange?.(ids);
   };
-  const toggle = (id: string) =>
-    setSelectedIds(selected.has(id) ? selectedIds.filter((value) => value !== id) : [...selectedIds, id]);
-  const toggleGroup = (ids: string[], select: boolean) => {
-    const group = new Set(ids);
+  const setRowsSelected = (ids: string[], select: boolean) => {
+    const rows = new Set(ids);
     setSelectedIds(
       select
         ? [...selectedIds, ...ids.filter((id) => !selected.has(id))]
-        : selectedIds.filter((value) => !group.has(value)),
+        : selectedIds.filter((value) => !rows.has(value)),
     );
   };
   const toggleAll = () => setSelectedIds(allSelected ? [] : selectableIds);
@@ -229,7 +227,13 @@ const SelectionCheckList = ({
           return (
             <Fragment key={key}>
               {group ? (
-                <GroupHeading disabled={keeping} group={group} onToggle={toggleGroup} rows={rows} selected={selected} />
+                <GroupHeading
+                  disabled={keeping}
+                  group={group}
+                  onToggle={setRowsSelected}
+                  rows={rows}
+                  selected={selected}
+                />
               ) : null}
               <div className={group ? "pick-group-rows" : "pick-rows"}>
                 {rows.map((item) =>
@@ -244,7 +248,7 @@ const SelectionCheckList = ({
                         checked={selected.has(item.id)}
                         className="pick-input"
                         disabled={keeping}
-                        onChange={() => toggle(item.id)}
+                        onChange={() => setRowsSelected([item.id], !selected.has(item.id))}
                         type="checkbox"
                       />
                       <PickBox state={selected.has(item.id) ? "all" : "none"} />

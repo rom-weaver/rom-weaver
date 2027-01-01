@@ -190,17 +190,18 @@ describe("CandidateSelectionDialog", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
     const heading = screen.getByRole<HTMLInputElement>("checkbox", { name: /^inner\.zip/ });
+    const outer = screen.getByRole<HTMLInputElement>("checkbox", { name: /update\.ips/ });
     fireEvent.click(screen.getByRole("checkbox", { name: /a\.ips/ }));
     expect([heading.checked, heading.indeterminate]).toEqual([false, true]);
     fireEvent.click(heading);
-    expect([heading.checked, heading.indeterminate]).toEqual([true, false]);
+    expect([heading.checked, heading.indeterminate, outer.checked]).toEqual([true, false, true]);
     fireEvent.click(heading);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Add 0 patches" }).disabled).toBe(true);
+    expect([heading.checked, outer.checked]).toEqual([false, true]);
+    expect(screen.getByRole("button", { name: /^Add 1 patch/ })).toBeTruthy();
     fireEvent.click(heading);
-    fireEvent.click(screen.getByRole("button", { name: "Add 2 patches" }));
-    expect(onSelectMany).toHaveBeenCalledWith(["inner-a", "inner-b"]);
+    fireEvent.click(screen.getByRole("button", { name: "Add 3 patches" }));
+    expect(onSelectMany).toHaveBeenCalledWith(["outer", "inner-a", "inner-b"]);
   });
 
   it("uses file wording without the patch match tag for a non-patch multi-select", () => {
