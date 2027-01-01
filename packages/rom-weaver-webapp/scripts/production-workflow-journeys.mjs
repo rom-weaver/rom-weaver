@@ -77,6 +77,8 @@ export const captureConsoleTail = (page) => {
   });
 };
 
+export const readConsoleTail = (page) => (consoleTails.get(page)?.lines || []).slice(-80).join("\n");
+
 // Raises the persisted app log level so trace records reach the console after the next navigation.
 const enableTraceLogging = (page) =>
   page.evaluate(() => {

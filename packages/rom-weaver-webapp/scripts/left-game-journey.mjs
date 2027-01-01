@@ -1,4 +1,4 @@
-import { captureConsoleTail, openWorkflow } from "./production-workflow-journeys.mjs";
+import { captureConsoleTail, openWorkflow, readConsoleTail } from "./production-workflow-journeys.mjs";
 
 const RAM_MARK = "RWPLACE!";
 
@@ -49,8 +49,9 @@ const waitUntil = async (read, isDone, label, timeoutMs = 60_000) => {
 export const runLeftGameJourney = async (createContext, baseUrl) => {
   const context = await createContext({ ignoreHTTPSErrors: true });
   const game = { buffer: makeFrameCounterRom(), mimeType: "application/octet-stream", name: "Frame counter.nes" };
+  let page;
   const openGame = async () => {
-    const page = await context.newPage();
+    page = await context.newPage();
     captureConsoleTail(page);
     page.setDefaultTimeout(60_000);
     page.on("dialog", (dialog) => dialog.accept());
@@ -79,6 +80,14 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
     const after = await countedFrames(second);
     if (after < before) throw new Error(`the game went back to frame ${after}, but it was left after ${before}`);
     process.stdout.write(`PASS a closed tab keeps the place of its game (frame ${before}, then ${after})\n`);
+  } catch (cause) {
+    const text = await page
+      ?.locator("main")
+      .innerText({ timeout: 5000 })
+      .catch((error) => `(no text: ${error.message})`);
+    throw new Error(`${cause.message}\nThe page shows:\n${text}\nConsole tail:\n${page ? readConsoleTail(page) : ""}`, {
+      cause,
+    });
   } finally {
     await context.close();
   }

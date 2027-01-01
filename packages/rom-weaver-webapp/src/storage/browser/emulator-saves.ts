@@ -1575,7 +1575,9 @@ const isOlderThanSave = ({ saves, stop }: LeftPlace, stored: Uint8Array | undefi
 /** What a leaving page wrote outside IndexedDB, when it is a place of this game. */
 const readLeftPlaceCopy = (gameId: string) => {
   const copy = readLeftCopy<{ blob: StoredStateBlob; place: LeftPlace }>();
-  return copy?.place?.gameId === gameId && copy.blob?.data && normalizeStop(copy.place.stop) ? copy : undefined;
+  return copy?.place?.gameId === gameId && copy.blob?.data instanceof Uint8Array && normalizeStop(copy.place.stop)
+    ? copy
+    : undefined;
 };
 
 /** Brings back a place that IndexedDB never got, because the browser dropped the closing page's write. */

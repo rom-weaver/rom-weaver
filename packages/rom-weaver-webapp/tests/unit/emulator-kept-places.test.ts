@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -127,6 +128,14 @@ describe("a place kept without a Stop", () => {
     });
     expect(Object.keys(localStorage)).toEqual([]);
     expect(await last()).toBe(1);
+  });
+
+  it("brings back a dropped one whose bytes came from the player's frame", async () => {
+    // A frame has its own Uint8Array, which is not an instance of the page's.
+    const data = runInNewContext("new Uint8Array([7, 8])") as Uint8Array;
+    expect(data instanceof Uint8Array).toBe(false);
+    await leaveUnstored(1, { data });
+    expect((await readEmulatorStopState(gameId))?.data).toEqual(bytes(7, 8));
   });
 
   it("leaves no second copy once IndexedDB has it, and none of a large state", async () => {

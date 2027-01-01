@@ -11,8 +11,11 @@ const bytesToBase64 = (bytes: Uint8Array): string => {
   return btoa(binary);
 };
 
-const packBytes = (_key: string, value: unknown) =>
-  value instanceof Uint8Array ? { base64: bytesToBase64(value) } : value;
+/** A state comes from the player's frame, whose Uint8Array is not this page's. */
+const isBytes = (value: unknown): value is Uint8Array =>
+  Object.prototype.toString.call(value) === "[object Uint8Array]";
+
+const packBytes = (_key: string, value: unknown) => (isBytes(value) ? { base64: bytesToBase64(value) } : value);
 
 const unpackBytes = (_key: string, value: unknown) => {
   const base64 = (value as { base64?: unknown } | null)?.base64;
