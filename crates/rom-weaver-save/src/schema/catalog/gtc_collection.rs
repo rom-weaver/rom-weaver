@@ -19,8 +19,8 @@ use crate::{
 /// Lower limits, so that saves and profiles cannot drop out of the test unseen. Raise them when
 /// support grows; lower one only when the collection's pinned commit changes.
 const MIN_RECOGNIZED_SAVES: usize = 530;
-const MIN_OPENED_PROFILES: usize = 2_146;
-const MIN_EDITS: usize = 10_180;
+const MIN_OPENED_PROFILES: usize = 2_186;
+const MIN_EDITS: usize = 10_328;
 
 /// Fields edited in each opened profile, spread from its first field to its last.
 const EDITS_PER_PROFILE: usize = 6;

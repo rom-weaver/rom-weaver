@@ -48,6 +48,29 @@ fn build(
         .collect()
 }
 
+/// Checks that `input` padded to `size` takes `edits` like `input`, and keeps the padding.
+#[cfg(test)]
+fn assert_padded_copy_edits_alike(
+    handler: &SchemaSaveHandler,
+    input: &SaveDetectionInput,
+    edits: &[SaveEdit],
+    size: usize,
+) {
+    let game = handler.definitions().remove(0).identity;
+    let edited = |input: &SaveDetectionInput| handler.apply(input, &game, edits, false).unwrap();
+    let pad = |bytes: &[u8]| {
+        let mut padded = bytes.to_vec();
+        padded.resize(size, 0xa7);
+        padded
+    };
+    let padded = SaveDetectionInput {
+        bytes: pad(&input.bytes),
+        ..input.clone()
+    };
+    let expected = edited(input).bytes.expect("the edits change the save");
+    assert_eq!(edited(&padded).bytes, Some(pad(&expected)));
+}
+
 /// Builds one profile per game. Games with the same key share one field list.
 ///
 /// `games` MUST have no fields. `fields` receives a game's index and returns its list. It runs once
@@ -176,6 +199,12 @@ fn file_layout(logical_length: usize, copies: layout::Copies) -> layout::Layout 
 
 /// SharkPort exports store the 32 KiB of GBA SRAM in a 64 KiB payload.
 const PADDED_GBA_SRAM_SIZE: usize = 0x10000;
+/// A whole GBA SRAM chip, for a game that uses only its first 8 KiB.
+const GBA_SRAM_SIZE: usize = 0x8000;
+/// A 64 KiB GBA flash save that an emulator stored as a 128 KiB chip.
+const PADDED_GBA_FLASH_SIZE: usize = 0x20000;
+/// A 512-byte N64 EEPROM save that an emulator stored as a 2 KiB chip.
+const PADDED_N64_EEPROM_SIZE: usize = 2048;
 
 /// Reads the first copy that `is_valid` accepts and writes edits to every copy. Fields use the
 /// offsets of `copies[0]`.
