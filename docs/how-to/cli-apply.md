@@ -194,7 +194,7 @@ By default, `rom-weaver` checks checksums automatically to decide which ROM each
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
 
-To check a weave before you share or apply it, pass the weave in place of the patches:
+Check a weave before you share or apply it. Pass the weave in place of the patches:
 
 ```bash
 rom-weaver patch validate --input original.sfc --weave rom-weaver-weave.json

@@ -177,7 +177,7 @@ impl CliApp {
             && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
-    /// Refuse a `--select` that no part of a weave run can use: without extraction no archive opens.
+    /// Refuse a `--select` that no part of a weave run can use. Without extraction no archive opens.
     fn plan_weave_select(&self, args: &PatchApplyCommand) -> Result<()> {
         if args.no_extract {
             self.plan_patch_apply_select(args)?;

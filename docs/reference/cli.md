@@ -756,14 +756,16 @@ The recipe is [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 
 `patch validate` parses and checks the patch chain without keeping an output ROM. It can write temporary files while applying patches. It verifies the checksums available in each format; formats without result checks cannot establish that the output matches the author's intent. When a chain of more than one patch fails, the error names the failing patch and its position. An example is ``patch 2/2 (`followup.bps`): ...``. `patch apply` uses the same form.
 
-`patch validate` also checks a [weave](#weaves). Pass the weave with `--weave`, or pass it as `--input` when it names or holds its own ROM. The command runs the weave as `patch apply` does, in a temporary folder, and discards the result. It gives the same verdict as `patch apply` for the ROM, the patches, the cheats, and the checksums that the weave records. It does not check the output name or its compression, so a weave needs no output name.
+`patch validate` also checks a [weave](#weaves). Pass the weave with `--weave`. A weave that names or holds its own ROM can be the `--input`. The command runs the weave as `patch apply` does, in a temporary folder, and discards the result.
+
+Its verdict matches `patch apply` for the ROM, patches, cheats, and recorded checksums. It does not check the output name or its compression, so a weave needs no output name.
 
 - `--with`, `--without`, and `--without-cheats` choose the parts of the weave to check, as on `patch apply`.
 - `--patch`, `--patch-select`, `--patch-basis`, `--patch-input-check`, `--patch-output-check`, `--independent`, and `--plan` cannot be used with a weave.
 - `--expect-in` accepts only checksums with a weave.
 - `patch validate` has no `--allow-cheat-conflicts`, `--msu1`, `--repair-checksum`, or `--target`. A weave that needs one of them on `patch apply` fails the check.
 
-With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and the patches or weave can be read, and `--select` has an archive to use. With a weave, `--select` is checked only together with `--no-extract`. It says that no patches were validated and exits `0`.
+With `--dry-run`, `patch validate` validates no patches. It checks that the ROM and the patches or weave can be read. It also checks that `--select` has an archive to use. With a weave, `--select` is checked only together with `--no-extract`. It says that no patches were validated and exits `0`.
 
 - `--expect-in` adds a check on the ROM itself, and accepts a checksum (`ALGO=HEX`), an exact size (`size=N`), or a minimum size (`min-size=N`).
 - `--patch-header` and `--n64-byte-order` put the ROM in the form the patches expect before checking; N64 byte order defaults to matching the patch's source CRC32.

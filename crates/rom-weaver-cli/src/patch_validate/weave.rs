@@ -2,7 +2,7 @@ use super::*;
 use crate::patch_apply::WeaveCheck;
 use crate::selection_resolution::MEMBER_ARCHIVE_FORMATS;
 
-/// Runs under `patch validate`, so the apply's progress carries that name.
+/// Renames `patch-apply` progress events to `patch-validate`.
 struct ValidateProgressSink(Arc<dyn ProgressSink>);
 
 impl ProgressSink for ValidateProgressSink {
@@ -22,8 +22,8 @@ impl CliApp {
         args.patches.is_empty() || crate::weave_apply::is_canonical_weave_input(&args.input)
     }
 
-    /// Checks the weave that `--weave` names or the input is, by running it into a folder that is
-    /// then discarded. It is the run `patch apply` makes, so both give the same verdict.
+    /// Checks the weave that `--weave` names or the input is. It makes the run that `patch apply`
+    /// makes, in a folder that is then discarded, so both give the same verdict.
     pub(super) fn run_weave_validate(&self, args: PatchValidateCommand) -> AppRunOutcome {
         let app = CliApp::new_with_dry_run(
             Arc::new(ValidateProgressSink(self.reporter.clone())),

@@ -1019,7 +1019,7 @@ struct RunPatchApplyLoopInputs<'a> {
 }
 
 impl CliApp {
-    /// Refuse a `--select` that a `.dcp` run leaves unused: only the lookup of a `.dcp` inside an
+    /// Refuse a `--select` that a `.dcp` run leaves unused. Only the lookup of a `.dcp` inside an
     /// archive reads it.
     fn refuse_unused_dcp_select(
         args: &PatchApplyCommand,
@@ -1167,8 +1167,7 @@ struct RunPatchApplyResolvedInputs<'a> {
     emit_checks: Option<&'a mut Result<EmitWeaveChecks>>,
     emit_steps: Option<&'a mut Vec<PatchApplyStepMetadata>>,
     applied_cheats: &'a mut Vec<WeaveCheatEntry>,
-    /// Set by `patch validate`: the run writes its plain ROM in this folder, whatever output its
-    /// weave names, for the caller to discard.
+    /// The folder where the run writes its plain ROM, whatever output its weave names.
     check_dir: Option<PathBuf>,
 }
 
