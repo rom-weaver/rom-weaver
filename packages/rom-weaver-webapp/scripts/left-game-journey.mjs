@@ -64,6 +64,55 @@ const leftPlaces = (page) =>
       }),
   );
 
+/** DIAGNOSTIC, to remove: why a Resume starts the game over. */
+const diagnose = async (page) => {
+  const iframe = await page.locator("iframe[title^='EmulatorJS test for']").elementHandle();
+  const frame = await iframe.contentFrame();
+  const report = await frame.evaluate(async (mark) => {
+    const wanted = [...mark].map((character) => character.charCodeAt(0));
+    const count = (state) => {
+      const start = state.findIndex((_, index) => wanted.every((byte, offset) => state[index + offset] === byte));
+      return start < 0 ? -1 : state[start + wanted.length] + state[start + wanted.length + 1] * 256;
+    };
+    const open = () =>
+      new Promise((resolve, reject) => {
+        const opening = indexedDB.open("rom-weaver-emulator-saves");
+        opening.onerror = () => reject(opening.error);
+        opening.onsuccess = () => resolve(opening.result);
+      });
+    const all = (database, store, method) =>
+      new Promise((resolve) => {
+        const request = database.transaction(store).objectStore(store)[method]();
+        request.onsuccess = () => resolve(request.result);
+      });
+    const database = await open();
+    const keys = await all(database, "state-slots", "getAllKeys");
+    const values = await all(database, "state-slots", "getAll");
+    const games = await all(database, "games", "getAll");
+    const manager = window.EJS_emulator.gameManager;
+    const places = values.map((value, index) => ({
+      count: value.data ? count(value.data) : undefined,
+      key: String(keys[index]),
+      size: value.data?.length,
+    }));
+    const now = manager.getState();
+    const loads = [];
+    for (const value of values) {
+      if (!value.data) continue;
+      manager.loadState(new Uint8Array(value.data));
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      loads.push(count(manager.getState()));
+    }
+    return {
+      games: games.map(({ stop, earlier, sram }) => ({ earlier, sram: sram?.length, stop })),
+      loads,
+      now: { count: count(now), frame: manager.getFrameNum(), size: now.length },
+      places,
+    };
+  }, RAM_MARK);
+  process.stdout.write(`DIAGNOSTIC ${JSON.stringify(report)}\n`);
+};
+
 /** Closes the tab of a running game, then opens the game again in a new one. */
 export const runLeftGameJourney = async (createContext, baseUrl) => {
   const context = await createContext({ ignoreHTTPSErrors: true });
@@ -71,6 +120,9 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
   const openGame = async () => {
     const page = await context.newPage();
     captureConsoleTail(page);
+    const lines = [];
+    page.on("console", (message) => lines.push(message.text().slice(0, 300)));
+    page.diagnosticLines = lines;
     page.setDefaultTimeout(60_000);
     page.on("dialog", (dialog) => dialog.accept());
     const picker = await openWorkflow(page, baseUrl, "rom-emulator", "emulator-test-file-input");
@@ -116,7 +168,11 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
       (count) => count >= before,
       `frames counted after the Resume of a game closed at ${before}`,
       10_000,
-    );
+    ).catch(async (error) => {
+      await diagnose(second);
+      process.stdout.write(`DIAGNOSTIC console ${second.diagnosticLines.slice(-60).join("\n  | ")}\n`);
+      throw error;
+    });
     process.stdout.write(
       `PASS a closed tab keeps the place of its game (frame ${before}, then ${after} in ${Date.now() - resumedAt} ms)\n`,
     );
