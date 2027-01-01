@@ -201,7 +201,6 @@ type TrimResult = {
 type PublicOutput = VfsOutputRef & {
   checksums?: Record<string, string>;
   checksumVariants?: ChecksumVariant[];
-  chdCuePath?: string;
   cleanup?: () => Promise<void> | void;
   romType?: RomTypeTag;
   timing?: RuntimeTiming | null;

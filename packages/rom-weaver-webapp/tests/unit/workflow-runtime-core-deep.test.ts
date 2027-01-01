@@ -402,53 +402,7 @@ describe("createSharedCompressionRuntime", () => {
     );
   });
 
-  it("extracts CHD outputs for cue/track selections and preserves retained ownership", async () => {
-    const cue = makeOutput("source.cue", 3);
-    const trackA = makeOutput("track01.bin", 4);
-    const trackB = makeOutput("track02.bin", 5);
-    const extractChd = vi.fn(async (input) => {
-      input.onProgress?.({ label: "Extracting", percent: 25 });
-      return {
-        outputs: [cue, trackA, trackB],
-        output: trackA,
-        entries: [],
-      };
-    });
-    const runtime = createSharedCompressionRuntime({}, { extractChd });
-    const progress = vi.fn();
-    const result = await runtime.extract?.({
-      entries: ["disc.cue", "track01.bin"],
-      format: "chd",
-      options: { chdSplitBin: true, logLevel: "trace", onProgress: progress, threads: 2 },
-      outputName: "out.bin",
-      source: { fileName: "disc.chd" },
-    } as never);
-    expect(result?.outputs.map((output: { fileName?: string }) => output.fileName)).toEqual([
-      "disc.cue",
-      "track01.bin",
-      "track02.bin",
-    ]);
-    expect(extractChd).toHaveBeenCalledWith(
-      expect.objectContaining({ mode: "cd", outputName: "track01.bin", splitBin: true }),
-    );
-    expect(progress).toHaveBeenCalledWith(
-      expect.objectContaining({ label: "Extracting", stage: "input", percent: 25 }),
-    );
-  });
-
-  it("handles single-output ROM-specific extraction and missing runtime capabilities", async () => {
-    const extractRvz = vi.fn(async () => makeOutput("game.bin", 9));
-    const runtime = createSharedCompressionRuntime({}, { extractRvz });
-    await expect(
-      runtime.extract?.({ entries: ["game.bin"], format: "rvz", source: { fileName: "game.rvz" } } as never),
-    ).resolves.toMatchObject({ outputs: [{ fileName: "game.bin" }] });
-    await expect(runtime.extract?.({ entries: ["one", "two"], format: "rvz", source: {} } as never)).rejects.toThrow(
-      "RVZ compression extraction requires exactly one synthetic output entry",
-    );
-    const unavailable = createSharedCompressionRuntime({}, {});
-    await expect(unavailable.extract?.({ entries: ["game.bin"], format: "rvz", source: {} } as never)).rejects.toThrow(
-      "RVZ compression extraction is unavailable",
-    );
+  it("leaves extract undefined when an optional archive runtime is missing", async () => {
     const optional = createSharedCompressionRuntime({}, {}, { archiveRuntimeOptional: true });
     expect(optional.extract).toBeUndefined();
     await expect(optional.create?.({ format: "made-up", source: {} } as never)).rejects.toThrow();

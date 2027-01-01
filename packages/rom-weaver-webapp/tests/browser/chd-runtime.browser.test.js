@@ -139,12 +139,12 @@ test("rom-weaver runtime extracts a CHD staged through browser OPFS", async () =
   let outputs = [];
   try {
     const result = await browserRuntime.compression.extract?.({
-      entries: ["game.bin", "game.cue"],
+      descendSinglePayload: true,
+      entries: [],
       format: "chd",
       options: {
         onProgress: (progress) => progressEvents.push(progress),
       },
-      outputName: "game.bin",
       source,
     });
 
@@ -154,13 +154,11 @@ test("rom-weaver runtime extracts a CHD staged through browser OPFS", async () =
     const binOutputs = outputs.filter((entry) => /\.bin$/i.test(entry.fileName || ""));
     expect(output?.fileName).toMatch(/\.(bin|iso)$/i);
     expect(output?.size).toBeGreaterThan(0);
-    expect(cueOutput?.fileName).toBe("game.cue");
+    expect(cueOutput?.fileName).toBe(`chd-runtime-${runId}.cue`);
     expect(cueOutput?.checksums).toBeUndefined();
-    expect(cueOutput?.chdCuePath).toBeUndefined();
     expect(binOutputs.length).toBeGreaterThanOrEqual(1);
     expect(output).toBe(binOutputs[0]);
     for (const binOutput of binOutputs) {
-      expect(binOutput.chdCuePath).toBe(cueOutput?.path);
       expect(binOutput.checksums?.crc32).toMatch(/^[0-9a-f]{8}$/i);
       expect(binOutput.checksums?.md5).toMatch(/^[0-9a-f]{32}$/i);
       expect(binOutput.checksums?.sha1).toMatch(/^[0-9a-f]{40}$/i);
@@ -194,7 +192,8 @@ test("rom-weaver runtime honors split-bin extraction for multi-track CD CHDs", a
     expect(chdSource.fileName).toBe(`${stem}.chd`);
 
     const singleResult = await browserRuntime.compression.extract?.({
-      entries: [`${stem}.cue`, `${stem}.bin`],
+      descendSinglePayload: true,
+      entries: [],
       format: "chd",
       options: {
         chdSplitBin: false,
@@ -213,7 +212,8 @@ test("rom-weaver runtime honors split-bin extraction for multi-track CD CHDs", a
     expectCueWithoutChecksumsAndBinsWithChecksums(singleOutputs);
 
     const splitResult = await browserRuntime.compression.extract?.({
-      entries: [`${stem}.cue`, `${stem}.bin`],
+      descendSinglePayload: true,
+      entries: [],
       format: "chd",
       options: {
         chdSplitBin: true,
@@ -365,7 +365,8 @@ test("rom-weaver runtime keeps original CHD basename for extracted output", asyn
   let outputs = [];
   try {
     const result = await browserRuntime.compression.extract?.({
-      entries: ["Crash Bandicoot (USA).bin", "Crash Bandicoot (USA).cue"],
+      descendSinglePayload: true,
+      entries: [],
       format: "chd",
       source: {
         fileName: sourceFileName,
@@ -400,7 +401,8 @@ test("rom-weaver runtime extracts a single-bin CD CHD from an OPFS path", async 
   let recompressed = null;
   try {
     const result = await browserRuntime.compression.extract?.({
-      entries: [outputFileName],
+      descendSinglePayload: true,
+      entries: [],
       format: "chd",
       source: {
         fileName: sourceFileName,
@@ -410,9 +412,10 @@ test("rom-weaver runtime extracts a single-bin CD CHD from an OPFS path", async 
 
     outputs = result?.outputs || [];
     const output = result?.output || null;
+    const cueOutput = outputs.find((entry) => /\.cue$/i.test(entry.fileName || ""));
     expect(output?.fileName).toBe(outputFileName);
     expect(output?.size).toBeGreaterThan(0);
-    expect(output?.chdCuePath).toMatch(/\.cue$/i);
+    expect(cueOutput?.path).toMatch(/\.cue$/i);
     expect(output?.chdCueText).toBeUndefined();
 
     const createResult = await browserRuntime.compression.create?.({
@@ -423,7 +426,7 @@ test("rom-weaver runtime extracts a single-bin CD CHD from an OPFS path", async 
       outputName: "recompressed-cue-path.chd",
       romSpecific: {
         chd: {
-          cueFilePath: output.chdCuePath,
+          cueFilePath: cueOutput.path,
         },
       },
       source: output,

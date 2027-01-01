@@ -46,13 +46,6 @@ type RomSpecificRuntimeCreateMethod =
   | "createRvz"
   | "createZ3ds"
   | "createZso";
-type RomSpecificRuntimeExtractMethod =
-  | "extractChd"
-  | "extractCso"
-  | "extractPbp"
-  | "extractRvz"
-  | "extractZ3ds"
-  | "extractZso";
 type RomSpecificRuntimeScope = Extract<RuntimeWorkerSourceScope, "chd" | "cso" | "pbp" | "rvz" | "z3ds" | "zso">;
 type GeneratedContainerDefaultOutput = NonNullable<(typeof ROM_WEAVER_CONTAINER_FORMATS)[number]["defaultOutput"]>;
 
@@ -71,14 +64,12 @@ type NoneCompressionFormatRegistration = CompressionFormatRegistrationBase<"none
 type RomSpecificCompressionFormatRegistration = CompressionFormatRegistrationBase<RomSpecificCompressionFormat> & {
   create: RomSpecificRuntimeCreateMethod;
   decompressionInputExtensions: readonly string[];
-  extract: RomSpecificRuntimeExtractMethod;
   extractedFileName: (source: ByteProbeableSource) => string;
   extensionRegex: RegExp;
   fallbackFileName: string;
   magicBytes: readonly number[];
   pathPrefix: {
     create: string;
-    extract: string;
     sidecar?: string;
   };
   scope: RomSpecificRuntimeScope;
@@ -86,12 +77,10 @@ type RomSpecificCompressionFormatRegistration = CompressionFormatRegistrationBas
 
 type RomSpecificRuntimeRegistration = {
   create: RomSpecificRuntimeCreateMethod;
-  extract: RomSpecificRuntimeExtractMethod;
   extractedFileName: (source: ByteProbeableSource) => string;
   fallbackFileName: string;
   pathPrefix: {
     create: string;
-    extract: string;
     sidecar?: string;
   };
   scope: RomSpecificRuntimeScope;
@@ -207,69 +196,57 @@ const createCompressionFormatRegistrationBase = <TFormat extends ContainerCompre
 const ROM_SPECIFIC_RUNTIME_REGISTRY = {
   chd: {
     create: "createChd",
-    extract: "extractChd",
     extractedFileName: getChdExtractedFileName,
     fallbackFileName: "input.chd",
     pathPrefix: {
       create: "chd-image",
-      extract: "chd-input",
       sidecar: "chd-track",
     },
     scope: "chd",
   },
   cso: {
     create: "createCso",
-    extract: "extractCso",
     extractedFileName: getCsoExtractedFileName,
     fallbackFileName: "input.cso",
     pathPrefix: {
       create: "cso-image",
-      extract: "cso-input",
     },
     scope: "cso",
   },
   zso: {
     create: "createZso",
-    extract: "extractZso",
     extractedFileName: getZsoExtractedFileName,
     fallbackFileName: "input.zso",
     pathPrefix: {
       create: "zso-image",
-      extract: "zso-input",
     },
     scope: "zso",
   },
   pbp: {
     create: "createPbp",
-    extract: "extractPbp",
     extractedFileName: getPbpExtractedFileName,
     fallbackFileName: "input.pbp",
     pathPrefix: {
       create: "pbp-image",
-      extract: "pbp-input",
       sidecar: "pbp-track",
     },
     scope: "pbp",
   },
   rvz: {
     create: "createRvz",
-    extract: "extractRvz",
     extractedFileName: getRvzExtractedFileName,
     fallbackFileName: "input.rvz",
     pathPrefix: {
       create: "rvz-image",
-      extract: "rvz-input",
     },
     scope: "rvz",
   },
   z3ds: {
     create: "createZ3ds",
-    extract: "extractZ3ds",
     extractedFileName: getZ3dsExtractedFileName,
     fallbackFileName: "input.z3ds",
     pathPrefix: {
       create: "z3ds-image",
-      extract: "z3ds-input",
     },
     scope: "z3ds",
   },
@@ -292,7 +269,6 @@ const createRomSpecificCompressionFormatRegistration = (
     create: runtime.create,
     decompressionInputExtensions: metadata.decompressionInputExtensions,
     extensionRegex: createRomSpecificExtensionRegex(metadata.decompressionInputExtensions),
-    extract: runtime.extract,
     extractedFileName: runtime.extractedFileName,
     fallbackFileName: runtime.fallbackFileName,
     magicBytes: getGeneratedContainerMagic(format),
