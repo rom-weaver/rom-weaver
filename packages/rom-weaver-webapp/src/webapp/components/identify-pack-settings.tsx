@@ -51,7 +51,7 @@ const IdentifyPackSettings = () => {
   return (
     <section className="status-group">
       <h3 className="dlg-section-title">{localizer.message("ui.settings.identifyPacks")}</h3>
-      <div className="settings-panel">
+      <div className="settings-panel settings-panel-wide">
         <p className="identify-pack-note">{localizer.message("ui.settings.identifyPacksNote")}</p>
         <div className="setchecks">
           {groups.map((group) => (
