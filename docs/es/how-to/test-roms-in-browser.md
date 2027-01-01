@@ -104,4 +104,4 @@ Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando 
 
 El emulador también admite paquetes de audio MSU-1 para juegos de Super Nintendo, ROMs de una carpeta local y de tu propio servidor, y guardado en servidores WebDAV. Estas funciones, los demás ajustes y cómo resolver un juego que no arranca se explican en la [guía completa](../../how-to/test-roms-in-browser.md) (en inglés).
 
-Si falta espacio o memoria, cierra otras pestañas pesadas, libera espacio en disco o desactiva **Guardar las partidas del emulador en este dispositivo** en **Ajustes**. Los estados y la SRAM nuevos no se guardarán; los existentes siguen en **Partidas y almacenamiento** hasta que los borres.
+Si falta espacio o memoria, cierra otras pestañas pesadas, libera espacio en disco o desactiva **Guardar las partidas del emulador en este dispositivo** en **Partidas y almacenamiento**. Los estados y la SRAM nuevos no se guardarán; los existentes siguen ahí hasta que los borres.
