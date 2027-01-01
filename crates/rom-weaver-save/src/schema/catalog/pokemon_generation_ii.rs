@@ -29,8 +29,9 @@ fn crystal_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
     dex_field(scope, "seen", 3584)
 }
 
-// Gold and Silver keep the options only at 0x2000. The Crystal mirror at 0x1200 is party data in
-// their backup copy, so these option fields MUST NOT have a copy there.
+// These option fields write only 0x2000, not the Gold and Silver backup at 0x7E30 (`sBackupOptions`
+// in https://github.com/pret/pokegold). They MUST NOT have a copy at 0x1200, where Crystal mirrors
+// its options: that is party data in the Gold and Silver backup copy.
 fn default() -> GameDefinition {
     {
         let mut fields = vec![
@@ -760,9 +761,9 @@ fn default() -> GameDefinition {
         GameDefinition {
             fields,
             description: concat!(
-                "English 32 KiB SRAM layout. This profile edits fixed fields in both ",
-                "save copies and repairs checksums. Use the full game profile ",
-                "for variable inventory."
+                "English 32 KiB SRAM layout. This profile edits fixed fields and repairs ",
+                "checksums. It writes options to the primary copy only and other fields ",
+                "to both save copies. Use the full game profile for variable inventory."
             )
             .into(),
             signatures: vec![

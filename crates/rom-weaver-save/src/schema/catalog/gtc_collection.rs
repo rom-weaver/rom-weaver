@@ -227,36 +227,51 @@ struct Outcome {
 }
 
 /// Whether `identity`, without its slot directory, is one of `profiles`.
-fn is_one_of(identity: &SaveGameIdentity, profiles: &[SaveGameIdentity]) -> bool {
+pub(super) fn is_one_of(identity: &SaveGameIdentity, profiles: &[SaveGameIdentity]) -> bool {
     let (game, _) = split_game_selection(&identity.id);
     profiles.iter().any(|profile| profile.id == game)
 }
 
-struct Save<'a> {
-    registry: &'a SaveGameRegistry,
-    path: &'a str,
-    bytes: &'a [u8],
+/// The editable fields to edit in one opened profile, each with another value for it.
+pub(super) fn sampled_edits(document: &SaveDocument) -> Vec<(&SaveField, SaveValue)> {
+    let candidates: Vec<(&SaveField, SaveValue)> = document
+        .fields
+        .iter()
+        .filter(|field| field.editable)
+        .filter_map(|field| another_value(field).map(|value| (field, value)))
+        .collect();
+    let count = EDITS_PER_PROFILE.min(candidates.len());
+    (0..count)
+        .map(|index| {
+            let spread = index * (candidates.len() - 1) / (count - 1).max(1);
+            candidates[spread].clone()
+        })
+        .collect()
+}
+
+pub(super) struct Save<'a> {
+    pub(super) registry: &'a SaveGameRegistry,
+    pub(super) path: &'a str,
+    pub(super) bytes: &'a [u8],
 }
 
 impl Save<'_> {
-    /// The profiles to open: those detection names by itself, then those of the directory's game
-    /// that take the save when they are selected.
-    fn profiles(&self, own: &[SaveGameIdentity], outcome: &mut Outcome) -> Vec<SaveGameIdentity> {
+    /// The profiles detection names without a selection.
+    pub(super) fn detected(&self) -> Vec<SaveGameIdentity> {
         let detected = self.registry.detect(&input(self.bytes, None));
-        let mut profiles: Vec<SaveGameIdentity> = detected
+        detected
             .candidates
             .into_iter()
             .map(|candidate| candidate.identity)
-            .collect();
-        let is_own = |identity: &SaveGameIdentity| is_one_of(identity, own);
-        outcome.recognized = profiles.iter().any(is_own);
-        let file = self.path.rsplit('/').next().unwrap_or_default();
-        if !file.starts_with("filled") && !SHARED_CARDS.contains(&self.path) {
-            self.check_detected(
-                profiles.iter().filter(|id| !is_own(id)),
-                &mut outcome.failures,
-            );
-        }
+            .collect()
+    }
+
+    /// Adds each of `own` that is not in `profiles` and takes the save when it is selected.
+    pub(super) fn add_selectable(
+        &self,
+        profiles: &mut Vec<SaveGameIdentity>,
+        own: &[SaveGameIdentity],
+    ) {
         for identity in own {
             let listed = |profile: &SaveGameIdentity| {
                 split_game_selection(&profile.id).0 == identity.id.as_str()
@@ -272,6 +287,36 @@ impl Save<'_> {
                 profiles.push(identity.clone());
             }
         }
+    }
+
+    /// Parses the save as `game`. `None` when the profile does not take this save, such as an empty
+    /// slot, a damaged save or another region's layout.
+    pub(super) fn parse_intact(&self, game: &SaveGameIdentity) -> Option<SaveDocument> {
+        let document = self
+            .registry
+            .parse(&input(self.bytes, Some(&game.id)), game)
+            .ok()?;
+        matches!(
+            document.integrity.state,
+            SaveIntegrityState::Valid | SaveIntegrityState::ValidWithWarnings
+        )
+        .then_some(document)
+    }
+
+    /// The profiles to open: those detection names by itself, then those of the directory's game
+    /// that take the save when they are selected.
+    fn profiles(&self, own: &[SaveGameIdentity], outcome: &mut Outcome) -> Vec<SaveGameIdentity> {
+        let mut profiles = self.detected();
+        let is_own = |identity: &SaveGameIdentity| is_one_of(identity, own);
+        outcome.recognized = profiles.iter().any(is_own);
+        let file = self.path.rsplit('/').next().unwrap_or_default();
+        if !file.starts_with("filled") && !SHARED_CARDS.contains(&self.path) {
+            self.check_detected(
+                profiles.iter().filter(|id| !is_own(id)),
+                &mut outcome.failures,
+            );
+        }
+        self.add_selectable(&mut profiles, own);
         profiles
     }
 
@@ -286,19 +331,13 @@ impl Save<'_> {
         }
     }
 
-    /// Parses the save as `game` and checks that the profile accepts it without an edit. `None`
-    /// when the profile does not take this save, such as an empty slot, a damaged save or another
-    /// region's layout.
+    /// Opens the save as `game` and checks that the profile accepts it without an edit.
     fn open(&self, game: &SaveGameIdentity, failures: &mut Vec<String>) -> Option<SaveDocument> {
-        let input = input(self.bytes, Some(&game.id));
-        let document = self.registry.parse(&input, game).ok()?;
-        if !matches!(
-            document.integrity.state,
-            SaveIntegrityState::Valid | SaveIntegrityState::ValidWithWarnings
-        ) {
-            return None;
-        }
-        match self.registry.apply(&input, game, &[], false) {
+        let document = self.parse_intact(game)?;
+        match self
+            .registry
+            .apply(&input(self.bytes, Some(&game.id)), game, &[], false)
+        {
             Ok(_) => {}
             Err(error) if breaks_linked_rule(&error) => return None,
             Err(error) => {
@@ -334,17 +373,9 @@ impl Save<'_> {
     }
 
     fn check_edits(&self, game: &SaveGameIdentity, document: &SaveDocument, outcome: &mut Outcome) {
-        let candidates: Vec<(&SaveField, SaveValue)> = document
-            .fields
-            .iter()
-            .filter(|field| field.editable)
-            .filter_map(|field| another_value(field).map(|value| (field, value)))
-            .collect();
-        let count = EDITS_PER_PROFILE.min(candidates.len());
+        let edits = sampled_edits(document);
         let mut accepted = 0;
-        for index in 0..count {
-            let spread = index * (candidates.len() - 1) / (count - 1).max(1);
-            let (field, value) = &candidates[spread];
+        for (field, value) in &edits {
             match self.edit(game, field, value) {
                 Ok(true) => accepted += 1,
                 Ok(false) => {}
@@ -354,7 +385,7 @@ impl Save<'_> {
                 )),
             }
         }
-        if count > 0 && accepted == 0 {
+        if !edits.is_empty() && accepted == 0 {
             outcome
                 .failures
                 .push(format!("{} as {}: took no edit", self.path, game.id));

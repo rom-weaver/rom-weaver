@@ -542,7 +542,7 @@ fn parse_shark_port(bytes: &[u8]) -> Option<SaveContainer> {
     if !has_checksum {
         warnings.push(format!(
             "the GameShark SP save has {} more bytes than its header states and no checksum; \
-             they are kept unchanged",
+             an edit keeps them, but a conversion drops them",
             bytes.len() - payload.end
         ));
     } else if stored_crc != computed_crc {
