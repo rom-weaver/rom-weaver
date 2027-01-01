@@ -3030,7 +3030,7 @@ msgstr "O Compactar grava {formats}. Os demais são só para extração."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "O Compactar não grava imagens XISO, mas o Cortar pode reconstruir esta imagem de disco de Xbox como XISO."
+msgstr "XISO não é um formato de saída aqui, mas o Cortar pode reconstruir esta imagem de disco de Xbox como XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4234,6 +4234,11 @@ msgstr "Solte aqui uma ROM e os patches: arquivos avulsos, uma pasta, um ZIP ou 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Escolher arquivos dentro"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Solte uma ROM ou uma imagem de disco para convertê-la"
 
@@ -4645,7 +4650,7 @@ msgstr "Todo resultado é um novo arquivo."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Tudo roda localmente no seu navegador, sem envios. Para compactar vários arquivos juntos ou escolher itens de um arquivo compactado, use o Compactar ou o Extrair. Para converter saves, escolha Saves acima da área de soltar."
+msgstr "Tudo roda localmente no seu navegador, sem envios. Para converter saves, escolha Saves acima da área de soltar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

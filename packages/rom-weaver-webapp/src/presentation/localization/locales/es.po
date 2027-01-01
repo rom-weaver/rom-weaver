@@ -3126,7 +3126,7 @@ msgstr "Comprimir puede escribir {formats}. El resto son solo de extracción."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Comprimir no puede escribir imágenes XISO, pero Recortar puede reconstruir esta imagen de disco de Xbox como XISO."
+msgstr "XISO no es un formato de salida aquí, pero Recortar puede reconstruir esta imagen de disco de Xbox como XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4330,6 +4330,11 @@ msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta, un ar
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Elegir archivos de dentro"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Suelta una ROM o una imagen de disco para convertirla"
 
@@ -4741,7 +4746,7 @@ msgstr "Cada resultado es un archivo nuevo."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para archivar varios archivos o filtrar entradas de archivo, usa Comprimir o Extraer. Para convertir partidas guardadas, elige Partidas encima de la zona de carga."
+msgstr "Todo se ejecuta localmente en tu navegador sin subidas. Para convertir partidas guardadas, elige Partidas encima de la zona de carga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

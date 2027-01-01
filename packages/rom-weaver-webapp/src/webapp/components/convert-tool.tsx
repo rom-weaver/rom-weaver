@@ -12,6 +12,8 @@ type ConvertToolProps = {
   onSessionChange?: (active: boolean) => void;
   /** Hands staged patches to Create, which can change their format. */
   onUseFilesInCreate?: (files: File[]) => void;
+  /** Hands the staged files to Trim, which can write an XISO. */
+  onUseFilesInTrim?: (files: File[]) => void;
   pageDrop?: PageFileDrop | null;
 };
 /** Files that one converter passed to the other. */
@@ -23,7 +25,13 @@ const MODES: readonly { labelId: MessageId; mode: ConvertMode }[] = [
 ];
 
 /** The Convert page: one converter for ROMs, disc images, and archives, and one for game saves. */
-const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pageDrop }: ConvertToolProps) => {
+const ConvertTool = ({
+  entry = "files",
+  onSessionChange,
+  onUseFilesInCreate,
+  onUseFilesInTrim,
+  pageDrop,
+}: ConvertToolProps) => {
   const localizer = useUiLocalizer();
   const [mode, setMode] = useState<ConvertMode>(entry);
   // Each converter mounts when first shown, and keeps its files while hidden.
@@ -104,6 +112,7 @@ const ConvertTool = ({ entry = "files", onSessionChange, onUseFilesInCreate, pag
           onHandOver={handOver}
           onSessionChange={setFilesActive}
           onUseFilesInCreate={onUseFilesInCreate}
+          onUseFilesInTrim={onUseFilesInTrim}
           pageDrop={dropFor("files")}
         />
       ) : null}

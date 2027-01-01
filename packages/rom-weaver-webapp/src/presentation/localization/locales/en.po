@@ -3126,7 +3126,7 @@ msgstr "Compress can write {formats}. The rest are extract-only."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO."
+msgstr "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4330,6 +4330,11 @@ msgstr "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z arc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Choose files inside"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "Drop a ROM or disc image to convert it"
 
@@ -4741,7 +4746,7 @@ msgstr "Every result is a new file."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
-msgstr "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area."
+msgstr "Everything runs locally in your browser with no uploads. To convert game saves, choose Saves above the drop area."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

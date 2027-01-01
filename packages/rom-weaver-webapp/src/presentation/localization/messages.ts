@@ -30,7 +30,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.compress.xisoTrimNotice": msg({
     id: "ui.compress.xisoTrimNotice",
-    message: "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO.",
+    message: "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO.",
   }),
   "ui.compress.xisoTrimAction": msg({ id: "ui.compress.xisoTrimAction", message: "Trim to XISO instead" }),
   "ui.compress.keepPacked": msg({ id: "ui.compress.keepPacked", message: "Keep packed" }),
@@ -96,6 +96,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.convert.modeLabel": msg({ id: "ui.convert.modeLabel", message: "What to convert" }),
   "ui.convert.modeFiles": msg({ id: "ui.convert.modeFiles", message: "ROMs and files" }),
   "ui.convert.modeSaves": msg({ id: "ui.convert.modeSaves", message: "Saves" }),
+  "ui.convert.chooseInside": msg({ id: "ui.convert.chooseInside", message: "Choose files inside" }),
   "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
   "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
   "ui.convert.local": msg({
@@ -3474,7 +3475,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertBody3": msg({
     id: "ui.about.convertBody3",
     message:
-      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area.",
+      "Everything runs locally in your browser with no uploads. To convert game saves, choose Saves above the drop area.",
   }),
   "ui.about.convertSaveTitle": msg({ id: "ui.about.convertSaveTitle", message: "About converting game saves" }),
   "ui.about.convertSaveBody1": msg({
