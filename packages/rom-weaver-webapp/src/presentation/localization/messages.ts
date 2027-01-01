@@ -165,7 +165,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.extract.openInConvert": msg({ id: "ui.extract.openInConvert", message: "Open in Convert" }),
   "ui.extract.ciaEncrypted": msg({
     id: "ui.extract.ciaEncrypted",
-    message: "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it.",
+    message: "{name} is encrypted, and ROM Weaver has no console keys. Decrypt it first, then convert it.",
   }),
   "ui.extract.ciaUnsupportedTitle": msg({
     id: "ui.extract.ciaUnsupportedTitle",
@@ -602,7 +602,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.reviewOutput": msg({ id: "ui.apply.reviewOutput", message: "Review output" }),
   "ui.apply.archive.info.apply": msg({
     id: "ui.apply.archive.info.apply",
-    message: "The weave supplies instructions and verification data; rom-weaver still applies the patches.",
+    message: "The weave supplies instructions and verification data; ROM Weaver still applies the patches.",
   }),
   "ui.apply.archive.info.contents": msg({
     id: "ui.apply.archive.info.contents",
@@ -617,11 +617,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.archive.info.recipe": msg({
     id: "ui.apply.archive.info.recipe",
     message:
-      "A rom-weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM.",
+      "A ROM Weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM.",
   }),
   "ui.apply.archive.summary": msg({
     id: "ui.apply.archive.summary",
-    message: "Exports this session as a portable rom-weaver weave defined by rom-weaver-weave.json.",
+    message: "Exports this session as a portable ROM Weaver weave defined by rom-weaver-weave.json.",
   }),
   "ui.apply.archive.title": msg({ id: "ui.apply.archive.title", message: "Archive" }),
   "ui.apply.archive.type": msg({ id: "ui.apply.archive.type", message: "Archive type" }),
@@ -705,7 +705,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.drop.info.weave": msg({
     id: "ui.apply.drop.info.weave",
     message:
-      "A rom-weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM.",
+      "A ROM Weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM.",
   }),
   "ui.apply.drop.info.compressed": msg({
     id: "ui.apply.drop.info.compressed",
@@ -789,7 +789,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.inputHandling.weaveIndex": msg({
     id: "ui.apply.inputHandling.weaveIndex",
     message:
-      "A rom-weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index.",
+      "A ROM Weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index.",
   }),
   "ui.apply.inputHandling.compressed": msg({
     id: "ui.apply.inputHandling.compressed",
@@ -806,7 +806,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.inputHandling.title": msg({ id: "ui.apply.inputHandling.title", message: "How files are opened" }),
   "ui.apply.itemCount": msg({ id: "ui.apply.itemCount", message: "{count, plural, one {# item} other {# items}}" }),
-  "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "rom-weaver didn't load. Reload the page." }),
+  "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "ROM Weaver didn't load. Reload the page." }),
   "ui.apply.needsPatches": msg({ id: "ui.apply.needsPatches", message: "Add your patch files" }),
   "ui.apply.needsPatchesOptional": msg({
     id: "ui.apply.needsPatchesOptional",
@@ -1319,7 +1319,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.romHeader.noHeader": msg({
     id: "ui.romHeader.noHeader",
-    message: "rom-weaver found no ROM header that it can read in {fileName}.",
+    message: "ROM Weaver found no ROM header that it can read in {fileName}.",
   }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
@@ -1375,7 +1375,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
-      "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. rom-weaver sorts each file onto the right card.",
+      "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. ROM Weaver sorts each file onto the right card.",
   }),
   "ui.apply.tutorial.addFiles.title": msg({ id: "ui.apply.tutorial.addFiles.title", message: "Add your files" }),
   "ui.apply.tutorial.applyDownload": msg({ id: "ui.apply.tutorial.applyDownload", message: "Apply & download" }),
@@ -1758,7 +1758,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.lede": msg({
     id: "ui.home.lede",
     message:
-      "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. rom-weaver opens the right tool.",
+      "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. ROM Weaver opens the right tool.",
   }),
   "ui.home.localFirstEyebrow": msg({ id: "ui.home.localFirstEyebrow", message: "Why local-first" }),
   "ui.home.localFirstTitle": msg({
@@ -1818,9 +1818,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.aboutBody": msg({
     id: "ui.home.aboutBody",
     message:
-      "rom-weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install.",
+      "ROM Weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install.",
   }),
-  "ui.home.aboutTitle": msg({ id: "ui.home.aboutTitle", message: "What is rom-weaver?" }),
+  "ui.home.aboutTitle": msg({ id: "ui.home.aboutTitle", message: "What is ROM Weaver?" }),
   "ui.home.checksumTypes": msg({ id: "ui.home.checksumTypes", message: "{count} checksum types" }),
   "ui.home.containerFormats": msg({ id: "ui.home.containerFormats", message: "{count} archive and disc formats" }),
   "ui.home.factNoTelemetry": msg({ id: "ui.home.factNoTelemetry", message: "No account, no telemetry" }),
@@ -1859,12 +1859,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.faqFreeAnswer",
     message: "Yes. It is free and open source under AGPL-3.0, and it needs no account.",
   }),
-  "ui.home.faqFreeQuestion": msg({ id: "ui.home.faqFreeQuestion", message: "Is rom-weaver free?" }),
+  "ui.home.faqFreeQuestion": msg({ id: "ui.home.faqFreeQuestion", message: "Is ROM Weaver free?" }),
   "ui.home.faqGamesAnswer": msg({
     id: "ui.home.faqGamesAnswer",
     message: "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made for them.",
   }),
-  "ui.home.faqGamesQuestion": msg({ id: "ui.home.faqGamesQuestion", message: "Does rom-weaver include games?" }),
+  "ui.home.faqGamesQuestion": msg({ id: "ui.home.faqGamesQuestion", message: "Does ROM Weaver include games?" }),
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
@@ -2002,9 +2002,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.home.routesDescription": msg({
     id: "ui.home.routesDescription",
-    message: "Pick a tool, or choose files above and rom-weaver opens the right one.",
+    message: "Pick a tool, or choose files above and ROM Weaver opens the right one.",
   }),
-  "ui.home.routesTitle": msg({ id: "ui.home.routesTitle", message: "What rom-weaver can do" }),
+  "ui.home.routesTitle": msg({ id: "ui.home.routesTitle", message: "What ROM Weaver can do" }),
   "ui.home.trustOriginals": msg({ id: "ui.home.trustOriginals", message: "Originals stay as they were" }),
   "ui.home.trustOriginalsBody": msg({ id: "ui.home.trustOriginalsBody", message: "Every result is a new file." }),
   "ui.home.trustTitle": msg({ id: "ui.home.trustTitle", message: "There is no server to send your files to" }),
@@ -2266,10 +2266,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Z3DS only stores Nintendo 3DS files, and the input is not one. Choose another output format.",
   }),
   "error.COMPRESSION_FAILED": msg({ id: "error.COMPRESSION_FAILED", message: "Compression failed." }),
-  "error.INVALID_INPUT": msg({ id: "error.INVALID_INPUT", message: "rom-weaver couldn't use the files you added." }),
+  "error.INVALID_INPUT": msg({ id: "error.INVALID_INPUT", message: "ROM Weaver couldn't use the files you added." }),
   "error.INVALID_SETTINGS": msg({
     id: "error.INVALID_SETTINGS",
-    message: "A setting has a value rom-weaver can't use. Check Settings, or press Reset.",
+    message: "A setting has a value ROM Weaver can't use. Check Settings, or press Reset.",
   }),
   "error.NO_COMPATIBLE_PATCH": msg({
     id: "error.NO_COMPATIBLE_PATCH",
@@ -2294,7 +2294,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "error.PATCH_CREATE_FAILED": msg({ id: "error.PATCH_CREATE_FAILED", message: "Couldn't create the patch." }),
   "error.PATCH_PARSE_FAILED": msg({
     id: "error.PATCH_PARSE_FAILED",
-    message: "This patch file is damaged or in a format rom-weaver doesn't support.",
+    message: "This patch file is damaged or in a format ROM Weaver doesn't support.",
   }),
   "error.PATCH_TARGET_MISMATCH": msg({
     id: "error.PATCH_TARGET_MISMATCH",
@@ -2310,7 +2310,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "error.SOURCE_UNSUPPORTED": msg({
     id: "error.SOURCE_UNSUPPORTED",
-    message: "rom-weaver can't open this kind of file.",
+    message: "ROM Weaver can't open this kind of file.",
   }),
   "error.STORAGE_FULL": msg({
     id: "error.STORAGE_FULL",
@@ -2322,7 +2322,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "error.UNSUPPORTED_FORMAT": msg({
     id: "error.UNSUPPORTED_FORMAT",
-    message: "rom-weaver doesn't support this file format.",
+    message: "ROM Weaver doesn't support this file format.",
   }),
   "error.WORKER_FAILED": msg({
     id: "error.WORKER_FAILED",
@@ -2449,7 +2449,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.localFolder.sync.writeConflict": msg({
     id: "ui.localFolder.sync.writeConflict",
-    message: "Existing disk save {fileName} changed outside rom-weaver; saved your copy as {conflictFileName}.",
+    message: "Existing disk save {fileName} changed outside ROM Weaver; saved your copy as {conflictFileName}.",
   }),
   "ui.localFolder.sync.writeFailed": msg({
     id: "ui.localFolder.sync.writeFailed",
@@ -2738,7 +2738,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "settings.onboardingHelp": msg({
     id: "settings.onboardingHelp",
     message:
-      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies.",
+      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that ROM Weaver supplies.",
   }),
   "settings.supportPromptHelp": msg({
     id: "settings.supportPromptHelp",
@@ -3056,8 +3056,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.footer.donate": msg({ id: "ui.footer.donate", message: "Support the project" }),
   "ui.footer.donateShort": msg({ id: "ui.footer.donateShort", message: "Support" }),
-  "ui.support.promptLabel": msg({ id: "ui.support.promptLabel", message: "Support rom-weaver" }),
-  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Did rom-weaver save you time?" }),
+  "ui.support.promptLabel": msg({ id: "ui.support.promptLabel", message: "Support ROM Weaver" }),
+  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Did ROM Weaver save you time?" }),
   "ui.support.promptDetail": msg({
     id: "ui.support.promptDetail",
     message: "I build it in my spare time.",
@@ -3071,7 +3071,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Coffee" }),
   "ui.support.dialogSubtitle": msg({
     id: "ui.support.dialogSubtitle",
-    message: "rom-weaver is free and maintained by one person. Each of these opens in a new tab.",
+    message: "ROM Weaver is free and maintained by one person. Each of these opens in a new tab.",
   }),
   "ui.support.kofiNote": msg({ id: "ui.support.kofiNote", message: "A one-time tip on Ko-fi. No account needed." }),
   "ui.support.sponsor": msg({ id: "ui.support.sponsor", message: "Sponsor monthly" }),
@@ -3081,7 +3081,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.support.starNote": msg({
     id: "ui.support.starNote",
-    message: "Free, and it helps other people find rom-weaver.",
+    message: "Free, and it helps other people find ROM Weaver.",
   }),
   "ui.support.never": msg({ id: "ui.support.never", message: "Don’t ask" }),
   "ui.footer.about": msg({ id: "ui.footer.about", message: "About" }),
@@ -3224,7 +3224,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.nav.groupPatches": msg({ id: "ui.nav.groupPatches", message: "Patches" }),
   "ui.nav.groupFiles": msg({ id: "ui.nav.groupFiles", message: "Files" }),
   "ui.nav.groupRoms": msg({ id: "ui.nav.groupRoms", message: "ROMs" }),
-  "ui.nav.home": msg({ id: "ui.nav.home", message: "rom-weaver home" }),
+  "ui.nav.home": msg({ id: "ui.nav.home", message: "ROM Weaver home" }),
   "ui.nav.homeShort": msg({ id: "ui.nav.homeShort", message: "Home" }),
   "ui.nav.primary": msg({ id: "ui.nav.primary", message: "Workflow" }),
   "ui.console.about": msg({ id: "ui.console.about", message: "About" }),
@@ -3239,11 +3239,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.console.advanced": msg({ id: "ui.console.advanced", message: "Advanced" }),
   "ui.console.advancedHint": msg({ id: "ui.console.advancedHint", message: "Codecs, threads, raw file lists" }),
   "ui.console.licenses": msg({ id: "ui.console.licenses", message: "Licenses" }),
-  "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What rom-weaver did in this tab." }),
+  "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What ROM Weaver did in this tab." }),
   "ui.console.offline": msg({ id: "ui.console.offline", message: "Offline app" }),
   "ui.console.offlineDescription": msg({
     id: "ui.console.offlineDescription",
-    message: "Keep rom-weaver working without a network.",
+    message: "Keep ROM Weaver working without a network.",
   }),
   "ui.console.reportIssue": msg({ id: "ui.console.reportIssue", message: "Report an issue" }),
   "ui.console.settingsDescription": msg({
@@ -3389,7 +3389,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.applyCheatsBody2": msg({
     id: "ui.about.applyCheatsBody2",
     message:
-      "Pick codes from the built-in list or enter your own. rom-weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code.",
+      "Pick codes from the built-in list or enter your own. ROM Weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code.",
   }),
   "ui.about.applyCheatsBody3": msg({
     id: "ui.about.applyCheatsBody3",
@@ -3526,7 +3526,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.identifyBody1": msg({
     id: "ui.about.identifyBody1",
     message:
-      "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and rom-weaver searches its local ROM database.",
+      "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and ROM Weaver searches its local ROM database.",
   }),
   "ui.about.identifyBody2": msg({
     id: "ui.about.identifyBody2",
@@ -4001,7 +4001,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.view.simple": msg({ id: "ui.view.simple", message: "Simple" }),
   "ui.view.detailed": msg({ id: "ui.view.detailed", message: "Detailed" }),
   "ui.settings.zipCodec": msg({ id: "ui.settings.zipCodec", message: "ZIP" }),
-  "ui.status.doneMsg": msg({ id: "ui.status.doneMsg", message: "rom-weaver finished in {t}" }),
+  "ui.status.doneMsg": msg({ id: "ui.status.doneMsg", message: "ROM Weaver finished in {t}" }),
   "ui.step.apply": msg({ id: "ui.step.apply", message: "Apply" }),
   "ui.step.weave": msg({ id: "ui.step.weave", message: "Weave" }),
   "ui.step.cheats": msg({ id: "ui.step.cheats", message: "Cheats as a Patch" }),
@@ -4022,22 +4022,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.runtime.headerUnsupported": msg({ id: "ui.runtime.headerUnsupported", message: "Unsupported" }),
   "ui.runtime.activeDesc": msg({
     id: "ui.runtime.activeDesc",
-    message: "The offline copy is ready. While you're online, rom-weaver may still use the network.",
+    message: "The offline copy is ready. While you're online, ROM Weaver may still use the network.",
   }),
   "ui.runtime.disabled": msg({ id: "ui.runtime.disabled", message: "Offline support off" }),
   "ui.runtime.disabledDesc": msg({
     id: "ui.runtime.disabledDesc",
     message:
-      "The offline copy is off, so rom-weaver needs the network on each visit. Patching still runs on this device.",
+      "The offline copy is off, so ROM Weaver needs the network on each visit. Patching still runs on this device.",
   }),
   "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Saving an offline copy" }),
   "ui.runtime.installingDesc": msg({
     id: "ui.runtime.installingDesc",
-    message: "rom-weaver is being saved in this browser. You can keep using it.",
+    message: "ROM Weaver is being saved in this browser. You can keep using it.",
   }),
   "ui.runtime.installingPercentDesc": msg({
     id: "ui.runtime.installingPercentDesc",
-    message: "{percent}% done. You can keep using rom-weaver.",
+    message: "{percent}% done. You can keep using ROM Weaver.",
   }),
   "ui.runtime.legend": msg({ id: "ui.runtime.legend", message: "What the offline icon can show" }),
   "ui.runtime.downloadDetails": msg({ id: "ui.runtime.downloadDetails", message: "Download details" }),
@@ -4096,7 +4096,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.runtime.ready": msg({ id: "ui.runtime.ready", message: "Offline ready" }),
   "ui.runtime.readyDesc": msg({
     id: "ui.runtime.readyDesc",
-    message: "rom-weaver is cached in this browser for offline use. When you are online, it can fetch newer content.",
+    message: "ROM Weaver is cached in this browser for offline use. When you are online, it can fetch newer content.",
   }),
   "ui.runtime.update": msg({ id: "ui.runtime.update", message: "Update available" }),
   "ui.runtime.updateDesc": msg({
@@ -4109,7 +4109,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.status.environment": msg({ id: "ui.status.environment", message: "Environment" }),
   "ui.status.envPwa": msg({ id: "ui.status.envPwa", message: "Installed app (PWA)" }),
   "ui.status.envWeb": msg({ id: "ui.status.envWeb", message: "Browser tab" }),
-  "ui.status.about": msg({ id: "ui.status.about", message: "About rom-weaver, its license, and privacy" }),
+  "ui.status.about": msg({ id: "ui.status.about", message: "About ROM Weaver, its license, and privacy" }),
   "ui.status.build": msg({ id: "ui.status.build", message: "This build" }),
   "ui.settings.identifyPacks": msg({ id: "ui.settings.identifyPacks", message: "Optional ROM databases" }),
   "ui.settings.identifyPacksNote": msg({
@@ -4324,7 +4324,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.loadFailed.title": msg({ id: "ui.loadFailed.title", message: "This page didn’t load" }),
   "ui.loadFailed.copy": msg({
     id: "ui.loadFailed.copy",
-    message: "rom-weaver may have been updated since you opened this tab. Reload to get the latest version.",
+    message: "ROM Weaver may have been updated since you opened this tab. Reload to get the latest version.",
   }),
   "ui.loadFailed.dialogTitle": msg({ id: "ui.loadFailed.dialogTitle", message: "This didn’t open" }),
   "ui.loadFailed.guide": msg({ id: "ui.loadFailed.guide", message: "This guide didn’t load." }),
@@ -4542,7 +4542,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Importing adds this save to {label}, last changed {date}, and replaces the same game's save there. Export the card first to keep it.",
   }),
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
-  "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
+  "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "ROM Weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
   "ui.saves.emulator.kindPs2Card": msg({ id: "ui.saves.emulator.kindPs2Card", message: "PS2 memory card" }),
   "ui.saves.emulator.romSha1": msg({ id: "ui.saves.emulator.romSha1", message: "ROM SHA-1" }),
@@ -4550,7 +4550,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),
   "ui.saves.emulator.emptyBody": msg({
     id: "ui.saves.emulator.emptyBody",
-    message: "Play a ROM in the Emulator, or import a rom-weaver save.",
+    message: "Play a ROM in the Emulator, or import a ROM Weaver save.",
   }),
   "ui.saves.emulator.fingerprint": msg({
     id: "ui.saves.emulator.fingerprint",
@@ -4739,7 +4739,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.slider": msg({ id: "ui.saves.editor.slider", message: "{label} slider" }),
   "ui.saves.editor.noDocument": msg({
     id: "ui.saves.editor.noDocument",
-    message: "rom-weaver couldn't read this save.",
+    message: "ROM Weaver couldn't read this save.",
   }),
   "ui.saves.editor.invalidInteger": msg({
     id: "ui.saves.editor.invalidInteger",

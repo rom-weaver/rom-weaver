@@ -1,6 +1,6 @@
 # Code of conduct
 
-rom-weaver is committed to a welcoming, respectful, and harassment-free community for everyone, regardless of experience, identity, background, or ability.
+ROM Weaver is committed to a welcoming, respectful, and harassment-free community for everyone, regardless of experience, identity, background, or ability.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -25,4 +25,4 @@ Email <brandonocasey@gmail.com> to report conduct concerns privately. Include li
 
 Project maintainers may edit or remove contributions, comments, issues, or other participation that violates this code. Depending on severity and history, enforcement may include a private warning, a temporary restriction, or a permanent ban. Retaliation against someone who reports a concern is also a violation.
 
-This code applies to all project-managed spaces and to public conduct when a person is representing rom-weaver.
+This code applies to all project-managed spaces and to public conduct when a person is representing ROM Weaver.

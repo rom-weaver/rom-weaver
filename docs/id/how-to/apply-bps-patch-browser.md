@@ -1,6 +1,6 @@
 # Terapkan patch BPS ke ROM online
 
-Terapkan patch BPS ke ROM online di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) rom-weaver yang memeriksa kecocokan ROM. Berkas tetap di perangkat Anda.
+Terapkan patch BPS ke ROM online di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) ROM Weaver yang memeriksa kecocokan ROM. Berkas tetap di perangkat Anda.
 
 <!-- START doctoc -->
 ## Table of contents

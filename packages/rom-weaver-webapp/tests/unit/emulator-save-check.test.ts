@@ -402,6 +402,24 @@ describe("a Resume", () => {
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
   });
 
+  it("of a place that the game saved after keeps what it saves apart", async () => {
+    const place = { data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" };
+    await importSave([1, 2]);
+    await saveEmulatorStopState(place);
+    const first = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await first.checks(2);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBeUndefined();
+    first.saveInGame([9, 8]);
+    await first.checks(2);
+    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+    const second = await play({ takeResumeState: () => new Uint8Array([1, 2]) });
+    await second.checks(2);
+    second.saveInGame([3, 4]);
+    await second.checks(2);
+    expect(await stored()).toEqual([9, 8]);
+    expect(await stored(`${SHA1}-conflict`)).toEqual([3, 4]);
+  });
+
   it("of a place older than the stored save keeps what it saves apart", async () => {
     await importSave([1, 2]);
     await saveEmulatorStopState({ data: new Uint8Array([1, 2]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });

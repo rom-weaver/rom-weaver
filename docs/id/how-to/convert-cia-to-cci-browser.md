@@ -2,7 +2,7 @@
 
 Ubah berkas Nintendo 3DS `.cia` yang sudah didekripsi menjadi citra kartrid `.cci` untuk dijalankan langsung di emulator. Berkas tetap di perangkat.
 
-Berkas `.cia` adalah paket 3DS yang dapat dipasang. rom-weaver hanya mengonversi `.cia` ke `.cci`, bukan sebaliknya (`.cci` ke `.cia`).
+Berkas `.cia` adalah paket 3DS yang dapat dipasang. ROM Weaver hanya mengonversi `.cia` ke `.cci`, bukan sebaliknya (`.cci` ke `.cia`).
 
 <!-- START doctoc -->
 ## Table of contents
@@ -40,7 +40,7 @@ Simpan [practice-package.cia](../../samples/practice-discs/practice-package.cia)
 
 | Yang Anda lihat | Yang perlu dilakukan |
 | --- | --- |
-| Berkas **terenkripsi** (`is encrypted`) | rom-weaver tidak memiliki kunci konsol. Dekripsi `.cia` terlebih dahulu dengan alat yang memakai kunci dari konsol 3DS Anda sendiri, lalu konversi salinan yang sudah didekripsi. |
+| Berkas **terenkripsi** (`is encrypted`) | ROM Weaver tidak memiliki kunci konsol. Dekripsi `.cia` terlebih dahulu dengan alat yang memakai kunci dari konsol 3DS Anda sendiri, lalu konversi salinan yang sudah didekripsi. |
 | Berkas **adalah pembaruan, konten unduhan, atau judul sistem** | Hanya gim, demo, dan homebrew yang dapat menjadi citra kartrid. Pasang pembaruan, DLC, atau judul sistem di emulator atau konsol Anda. |
 | Berkas terpotong (`cut short`) | Berkas tidak lengkap. Bandingkan ukurannya dengan sumbernya, lalu salin atau unduh ulang. |
 

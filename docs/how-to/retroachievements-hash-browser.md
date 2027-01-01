@@ -44,7 +44,7 @@ The [ROM checksum search](search-rom-checksums-browser.md) treats every 32-chara
 | --- | --- |
 | `ra was not computed: no RetroAchievements platform was detected for this input` | The file is not a detected console ROM or disc image. Make sure you added the game ROM itself, not a patch, save, text file, or an archive with **Auto extract** cleared. |
 | `ra was not computed: a streamed disc image cannot be hashed because disc hashing needs a seekable file` | Extract the disc image from a single-file wrapper (such as `.gz`, `.xz`, or `.zst`) or archive first, then add the extracted `.iso` or disc image. |
-| `ra was not computed: <platform> has no disc hash rule`, or `ra was not computed: <platform> has no cartridge hash rule and the file was not read as a disc image` | That console has no RetroAchievements hash rule in rom-weaver (for example, Wii discs). |
+| `ra was not computed: <platform> has no disc hash rule`, or `ra was not computed: <platform> has no cartridge hash rule and the file was not read as a disc image` | That console has no RetroAchievements hash rule in ROM Weaver (for example, Wii discs). |
 | `ra was not computed: the <platform> image did not match its RetroAchievements hash rule` | The file is damaged or not a valid image for that console. Try a clean, unmodified copy of the game. |
 | The compare field says **Calculate RA** | Select **RA** and calculate it before comparing a 32-character value. |
 | A pasted RA hash matches **MD5** with a **Header removed** variant | For NES and similar consoles, that variant covers the same bytes as the RA hash. Select and calculate **RA** to compare the **RA** row directly. |

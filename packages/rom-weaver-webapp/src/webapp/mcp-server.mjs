@@ -8,7 +8,7 @@ const capabilities = { tools: {}, resources: {} };
 const tools = [
   {
     name: "search_docs",
-    description: "Search rom-weaver documentation titles and return public documentation URLs.",
+    description: "Search ROM Weaver documentation titles and return public documentation URLs.",
     inputSchema: {
       type: "object",
       properties: { query: { type: "string", maxLength: 500 } },
@@ -36,7 +36,7 @@ export const createServerCard = (origin, legacy = false) => {
   const card = {
     $schema: "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
     ...serverInfo,
-    description: "Public rom-weaver documentation search and supported format metadata. ROM files stay local.",
+    description: "Public ROM Weaver documentation search and supported format metadata. ROM files stay local.",
     websiteUrl: "https://rom-weaver.com",
     remotes: [{ type: "streamable-http", url: endpoint, supportedProtocolVersions: PROTOCOL_VERSIONS }],
   };
@@ -56,12 +56,12 @@ export const discoveryResponse = (request, kind) => {
         entries: [
           {
             identifier: "urn:air:rom-weaver.com:mcp:public",
-            displayName: "rom-weaver public MCP server",
+            displayName: "ROM Weaver public MCP server",
             representativeQueries: [
-              "Search the rom-weaver documentation",
-              "Which ROM patch formats does rom-weaver support?",
-              "Which compression and archive formats can rom-weaver read?",
-              "How do I apply a patch to a ROM with rom-weaver?",
+              "Search the ROM Weaver documentation",
+              "Which ROM patch formats does ROM Weaver support?",
+              "Which compression and archive formats can ROM Weaver read?",
+              "How do I apply a patch to a ROM with ROM Weaver?",
             ],
             type: "application/mcp-server-card+json",
             url: `${origin}/mcp/server-card`,

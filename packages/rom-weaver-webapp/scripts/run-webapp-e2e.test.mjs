@@ -51,7 +51,7 @@ describe("resolveE2EBuild", () => {
 describe("assertPrebuiltWebappDist", () => {
   const productionBundle = {
     "index.html": "<!doctype html>",
-    "manifest.json": JSON.stringify({ name: "rom-weaver", short_name: "rom-weaver" }),
+    "manifest.json": JSON.stringify({ name: "ROM Weaver", short_name: "ROM Weaver" }),
   };
   const readBundle = (files) => (file) => {
     if (!(file in files)) throw new Error("ENOENT");
@@ -75,7 +75,7 @@ describe("assertPrebuiltWebappDist", () => {
         assertPrebuiltWebappDist(
           readBundle({
             ...productionBundle,
-            "manifest.json": JSON.stringify({ name: "rom-weaver dev", short_name: "rom-weaver dev" }),
+            "manifest.json": JSON.stringify({ name: "ROM Weaver dev", short_name: "ROM Weaver dev" }),
           }),
         ),
       /webapp-dist is not a production bundle/,

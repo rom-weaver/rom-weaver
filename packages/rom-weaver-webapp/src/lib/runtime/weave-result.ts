@@ -211,7 +211,7 @@ const cheatWarnings = (weaveRecord: unknown): string[] => {
   const cheats = (asRecord(weaveRecord) ?? {}).cheats;
   if (!Array.isArray(cheats) || cheats.length === 0) return [];
   return [
-    `this weave records ${cheats.length} cheat selection${cheats.length === 1 ? "" : "s"}, which this app does not apply yet; apply it with the rom-weaver CLI to include them`,
+    `this weave records ${cheats.length} cheat selection${cheats.length === 1 ? "" : "s"}, which this app does not apply yet; apply it with the ROM Weaver CLI to include them`,
   ];
 };
 

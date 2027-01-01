@@ -2,7 +2,7 @@
 
 Convert a decrypted Nintendo 3DS `.cia` package into a `.cci` cartridge image for emulators in your browser. Files stay on your device.
 
-A `.cia` is an installable 3DS package, and a `.cci` is a cartridge image you can launch directly. rom-weaver converts `.cia` to `.cci` only, not `.cci` to `.cia`.
+A `.cia` is an installable 3DS package, and a `.cci` is a cartridge image you can launch directly. ROM Weaver converts `.cia` to `.cci` only, not `.cci` to `.cia`.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -40,7 +40,7 @@ Convert writes `practice-package.cci` at 18,944 bytes. Its SHA-1 checksum (digit
 
 | What you see | What to do |
 | --- | --- |
-| The file **is encrypted** | rom-weaver has no console keys. Decrypt the `.cia` first using a tool with keys from your own 3DS console, then convert the decrypted copy. |
+| The file **is encrypted** | ROM Weaver has no console keys. Decrypt the `.cia` first using a tool with keys from your own 3DS console, then convert the decrypted copy. |
 | The file **is an update, downloadable content, or a system title** | Only games, demos, and homebrew can become cartridge images. Install updates, DLC, or system titles in your emulator or on your console instead. |
 | The file is **cut short** | The file is incomplete. Compare its size with the source, then copy or download it again. |
 

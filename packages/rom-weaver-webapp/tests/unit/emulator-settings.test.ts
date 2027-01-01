@@ -235,7 +235,7 @@ describe("emulator settings schema", () => {
 
     expect(() => parseEmulatorSettingsExport("{")).toThrow(/Invalid emulator settings JSON/);
     expect(() => parseEmulatorSettingsExport(JSON.stringify({ format: "other", settings: {}, version: 1 }))).toThrow(
-      /not a rom-weaver emulator settings export/,
+      /not a ROM Weaver emulator settings export/,
     );
     expect(() =>
       parseEmulatorSettingsExport(

@@ -1,6 +1,6 @@
 # How to patch a 3DS ROM online
 
-Patch a Nintendo 3DS ROM online with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a Z3DS file for you and can save the patched ROM compressed again.
+Patch a Nintendo 3DS ROM online with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Apply unpacks a Z3DS file for you and can save the patched ROM compressed again.
 
 Files stay on your device, and your original ROM is never changed.
 
@@ -42,7 +42,7 @@ Compressed `.zcci` files require an emulator that supports Z3DS, such as Azahar 
 
 ## Check the ROM and patch
 
-Any patch (`.xdelta`, `.bps`, `.ips`, or `.ups`) fails or breaks the game if your ROM's encryption does not match what the patch author used. rom-weaver does not decrypt or encrypt 3DS ROMs, so use the form the author names (most patches expect a decrypted ROM).
+Any patch (`.xdelta`, `.bps`, `.ips`, or `.ups`) fails or breaks the game if your ROM's encryption does not match what the patch author used. ROM Weaver does not decrypt or encrypt 3DS ROMs, so use the form the author names (most patches expect a decrypted ROM).
 
 A checksum is a digital fingerprint of a file's exact contents (such as a CRC32, MD5, or SHA-1 code). Compressed files like `.zcci`, `.z3ds`, `.zip`, and `.7z` change those bytes, so their checksums never match the `.3ds` or `.cci` ROM inside them.
 
@@ -62,7 +62,7 @@ After Apply finishes, select **Play it** to test the result in the browser Emula
 | **Ready, not checked** on an IPS or xdelta patch | The patch carries no usable source check. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
 | You only have a `.cia` file | Convert a decrypted `.cia` to `.cci` first with [CIA to CCI](convert-cia-to-cci-browser.md). |
 | Your emulator cannot open `.zcci` | Pick **.3ds** or **.cci** in **Apply**, or extract the `.zcci` with [Extract Z3DS files](extract-z3ds-browser.md). |
-| The browser Emulator warns the game is encrypted | rom-weaver cannot decrypt 3DS ROMs. Decrypt the ROM with a tool using keys from your own console, then patch the decrypted copy. |
+| The browser Emulator warns the game is encrypted | ROM Weaver cannot decrypt 3DS ROMs. Decrypt the ROM with a tool using keys from your own console, then patch the decrypted copy. |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. |
 
 ## Related

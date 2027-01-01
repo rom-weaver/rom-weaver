@@ -1,6 +1,6 @@
 # IPS-Patch auf eine ROM anwenden
 
-Wende einen IPS-Patch auf der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von rom-weaver online auf eine ROM an. Dateien bleiben auf deinem Gerät.
+Wende einen IPS-Patch auf der [Anwenden](https://rom-weaver.com/apply-rom-patches)-Seite von ROM Weaver online auf eine ROM an. Dateien bleiben auf deinem Gerät.
 
 Ein IPS-Patch kann nicht erkennen, welche ROM er erwartet; prüfe die ROM daher zuerst.
 
@@ -54,7 +54,7 @@ Wenn der Autor keine Prüfsumme angibt, gleiche Region und Revision anhand seine
 
 Manche Kartuschen-Dumps beginnen mit einem Kopier-Header (zusätzlichen 512 Bytes von alten Sicherungsgeräten). Er verschiebt jede Position, in die ein IPS-Patch schreibt.
 
-rom-weaver liest den Patch auf Hinweise darauf, welches Format er erwartet. Ein Hinweis ist kein Beweis. Behalte die automatische Wahl unter **ROM-Header** bei, sofern der Autor nichts anderes sagt; [Unterschiede beim Cartridge-Header](fix-checksum-errors.md#unterschiede-beim-cartridge-header) behandelt die Steuerelemente.
+ROM Weaver liest den Patch auf Hinweise darauf, welches Format er erwartet. Ein Hinweis ist kein Beweis. Behalte die automatische Wahl unter **ROM-Header** bei, sofern der Autor nichts anderes sagt; [Unterschiede beim Cartridge-Header](fix-checksum-errors.md#unterschiede-beim-cartridge-header) behandelt die Steuerelemente.
 
 ## IPS32 und große ROMs
 

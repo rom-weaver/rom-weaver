@@ -126,12 +126,12 @@ describe("DocsPage", () => {
     const { rerender } = render(<DocsPage active slug="docs" />);
     const docsTitle = document.title;
     const docsDescription = document.querySelector('meta[name="description"]')?.getAttribute("content");
-    expect(docsTitle).toMatch(new RegExp(`^${routeFor("docs").title} \\| rom-weaver`));
+    expect(docsTitle).toMatch(new RegExp(`^${routeFor("docs").title} \\| ROM Weaver`));
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://rom-weaver.com/docs");
 
     rerender(<DocsPage active={false} slug="docs" />);
     setSeoMetadata(
-      "Create ROM patches online | rom-weaver",
+      "Create ROM patches online | ROM Weaver",
       "Create ROM patches locally in your browser.",
       "https://rom-weaver.com/create-rom-patch",
     );
@@ -148,8 +148,8 @@ describe("DocsPage", () => {
     await vi.waitFor(() => expect(document.querySelector(".docs-article h1")).toBeTruthy());
 
     expect(document.querySelector(".docs-cta")).toBeNull();
-    // The removed call to action was a "Try rom-weaver" block of guided-run buttons.
-    expect(screen.queryByRole("heading", { name: "Try rom-weaver" })).toBeNull();
+    // The removed call to action was a "Try ROM Weaver" block of guided-run buttons.
+    expect(screen.queryByRole("heading", { name: "Try ROM Weaver" })).toBeNull();
     expect(document.querySelector('a.btn[href*="guide="]')).toBeNull();
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });

@@ -1,6 +1,6 @@
 # Terapkan patch xdelta ke ROM/cakram
 
-Terapkan patch xdelta ke ROM atau citra cakram di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) rom-weaver. Tidak perlu memasang xdelta; berkas tetap di perangkat.
+Terapkan patch xdelta ke ROM atau citra cakram di halaman [Terapkan](https://rom-weaver.com/apply-rom-patches) ROM Weaver. Tidak perlu memasang xdelta; berkas tetap di perangkat.
 
 <!-- START doctoc -->
 ## Table of contents

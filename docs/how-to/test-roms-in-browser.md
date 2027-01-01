@@ -123,7 +123,7 @@ A CHD inside a ZIP or 7z works too. A PlayStation or Saturn disc with several tr
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Drop the [weave](../explanation/bundles.md) onto the page. Add the matching ROM with it if the weave does not include one. You can also drop the weave on the home page and select **Emulate**.
-3. rom-weaver applies the weave on the Apply page, then opens the game. It does not download the result; download it from Apply if you want the file.
+3. ROM Weaver applies the weave on the Apply page, then opens the game. It does not download the result; download it from Apply if you want the file.
 
 A weave with optional patches or recorded cheats stops on Apply first. Make your choices, then apply it to play. That run follows your download setting. A weave without its ROM waits there until you add it.
 
@@ -165,7 +165,7 @@ A narrow player shows fewer buttons. The other actions are in **Menu**.
 
 Select **Choose another ROM** to replace the current game.
 
-Select **Stop** in the player bar to stop the game. rom-weaver stores your place and the in-game save, and keeps the ROM:
+Select **Stop** in the player bar to stop the game. ROM Weaver stores your place and the in-game save, and keeps the ROM:
 
 - Select **Resume** to return to the same place.
 - Select **Start from the beginning** to start the game again.
@@ -174,7 +174,7 @@ After you reload or close the page, add the same ROM to get **Resume** back. The
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
-A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. rom-weaver stores the game's in-game save when it pauses, but progress since the last in-game save is lost. Load the game again to continue.
+A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, but progress since the last in-game save is lost. Load the game again to continue.
 
 ## Console notes
 
@@ -237,4 +237,4 @@ Two warnings can appear under **MSU-1 pack attached**:
 - **The player has no sound on iPhone or iPad:** start the game inside the player. Safari requires that direct tap before it enables audio.
 - **A save is missing or does not load:** see [Fix a save that does not load](emulator-saves-browser.md#fix-a-save-that-does-not-load).
 
-The emulator and its cores download from rom-weaver's own origin. With **Keep an offline copy** on, the offline download includes every core, so [offline use](browser-settings.md#prepare-for-offline-use) needs no per-system step.
+The emulator and its cores download from ROM Weaver's own origin. With **Keep an offline copy** on, the offline download includes every core, so [offline use](browser-settings.md#prepare-for-offline-use) needs no per-system step.

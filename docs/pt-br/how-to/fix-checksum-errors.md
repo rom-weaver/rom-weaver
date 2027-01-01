@@ -2,7 +2,7 @@
 
 Corrija erros de checksum como **Este patch precisa de outra ROM**, `Source ROM checksum mismatch` ou `target window checksum mismatch`.
 
-Sua ROM não é a versão exata que o patch espera — por exemplo, v1.0 em vez de v1.1 (como Pokémon FireRed), ou um arquivo com um cabeçalho de copiador extra (512 bytes adicionados por antigos leitores de cartucho). Este guia ajuda a corrigir esses avisos do rom-weaver, do RomPatcher.js e do xdelta.
+Sua ROM não é a versão exata que o patch espera — por exemplo, v1.0 em vez de v1.1 (como Pokémon FireRed), ou um arquivo com um cabeçalho de copiador extra (512 bytes adicionados por antigos leitores de cartucho). Este guia ajuda a corrigir esses avisos do ROM Weaver, do RomPatcher.js e do xdelta.
 
 Descubra a causa e escolha a ROM certa. **Aplicar o patch mesmo assim** ignora a verificação; ele não conserta a ROM.
 

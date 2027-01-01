@@ -1,6 +1,6 @@
 # Where identify data comes from
 
-`identify` matches your file's digital fingerprints (checksums) locally against game databases that ship with rom-weaver.
+`identify` matches your file's digital fingerprints (checksums) locally against game databases that ship with ROM Weaver.
 
 It never sends a checksum, file name, platform, or title to a lookup service.
 
@@ -18,13 +18,13 @@ It never sends a checksum, file name, platform, or title to a lookup service.
 
 ## Primary and fallback data
 
-[Libretro Database](https://github.com/libretro/libretro-database) supplies the main game info. rom-weaver builds from one pinned version of that database.
+[Libretro Database](https://github.com/libretro/libretro-database) supplies the main game info. ROM Weaver builds from one pinned version of that database.
 
-[OpenGood](https://github.com/SnowflakePowered/opengood) supplies older GoodTools file records that Libretro does not know. rom-weaver also pins this source to an exact version.
+[OpenGood](https://github.com/SnowflakePowered/opengood) supplies older GoodTools file records that Libretro does not know. ROM Weaver also pins this source to an exact version.
 
 ## Source precedence
 
-rom-weaver matches files by their size, digital fingerprint type, and whether the fingerprint covers the whole file or skips an extra header. When both databases know the game, Libretro provides the title, region, and revision, and the result credits both sources.
+ROM Weaver matches files by their size, digital fingerprint type, and whether the fingerprint covers the whole file or skips an extra header. When both databases know the game, Libretro provides the title, region, and revision, and the result credits both sources.
 
 An overlap produces one combined lookup entry that lists both sources. OpenGood adds an entry only when Libretro does not have that fingerprint.
 
@@ -48,7 +48,7 @@ The webapp downloads default packs during background preparation. Optional group
 
 The pack is an application asset; the checksum comparison happens locally. The request identifies the pack, not the ROM checksum or filename. Offline identification needs the relevant pack cached. [Prepare for offline use](../how-to/browser-settings.md#prepare-for-offline-use) covers the optional packs.
 
-A checksum with no file behind it - the expected ROM a weave or a patch declares - is looked up the same local way. rom-weaver still sends nothing.
+A checksum with no file behind it - the expected ROM a weave or a patch declares - is looked up the same local way. ROM Weaver still sends nothing.
 
 ## Related
 

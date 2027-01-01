@@ -24,22 +24,22 @@ In Chrome, Edge, Brave, and other Chromium-based browsers, the Emulator plays RO
 
 1. Open [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Under **Load a game**, find **Local folder** and select **Choose ROMs folder**.
-3. Choose the folder that holds your games and allow read access. rom-weaver never asks for write access to your ROMs folder.
+3. Choose the folder that holds your games and allow read access. ROM Weaver never asks for write access to your ROMs folder.
 4. Search or scroll the listed ROMs, then select **Play**. The game reads from the file in your folder.
 5. On a later visit, select **Reconnect folder** if the page asks for access again.
 
-To play from a different folder, select **Change folder**. **Forget folder** removes rom-weaver's stored access to the folder. It leaves the files in it untouched.
+To play from a different folder, select **Change folder**. **Forget folder** removes ROM Weaver's stored access to the folder. It leaves the files in it untouched.
 
 ### Sync saves with a folder
 
 Select **Choose saves folder** and pick a subfolder or another folder. Do not pick the ROMs folder itself or a folder above it. Then:
 
 - Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. If another ROM already synced under `<game>`, the new one uses a longer name, so it does not overwrite those saves. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root. A GameCube game syncs its whole memory card as `<game>.srm`. All PSP games share one memory stick, which syncs as `psp-memory-stick.zip` at the saves folder's root.
-- Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside rom-weaver.
+- Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside ROM Weaver.
 - Select **Reconnect saves folder** if the browser asks for access again.
 - **Disconnect saves folder** stops syncing and removes stored access and sync metadata for that folder. It leaves the files on disk.
 
-If a save changed on disk and in the browser, rom-weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. A save state uses `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`, PlayStation 2 uses `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`, and PSP uses `psp-memory-stick.conflict-YYYYMMDD-HHmmss.zip`.
+If a save changed on disk and in the browser, ROM Weaver keeps your browser save. It leaves the disk file alone. A browser save then writes `<game>.conflict-YYYYMMDD-HHmmss.srm` instead of overwriting the disk file. A save state uses `<game>.slot<N>.conflict-YYYYMMDD-HHmmss.state`, PlayStation 2 uses `ps2-memory-card.conflict-YYYYMMDD-HHmmss.ps2`, and PSP uses `psp-memory-stick.conflict-YYYYMMDD-HHmmss.zip`.
 
 Deleting a game's save in **Saves & storage** leaves its disk files untouched. Deleting a save-state slot deletes its disk file only when it matches the last sync.
 
@@ -75,7 +75,7 @@ To keep saves in step with a WebDAV server, see [Sync saves and settings](emulat
 
 ### Let the site read your server
 
-Your server must use HTTPS (not plain HTTP), and public S3 buckets must allow anonymous listing and reading. It must also allow requests from rom-weaver using cross-origin resource sharing ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS))—allowing rom-weaver's origin, `GET` and `PROPFIND`, and the `Authorization`, `Content-Type`, and `Depth` headers, while answering `OPTIONS` preflight checks without requiring sign-in.
+Your server must use HTTPS (not plain HTTP), and public S3 buckets must allow anonymous listing and reading. It must also allow requests from ROM Weaver using cross-origin resource sharing ([CORS](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS))—allowing ROM Weaver's origin, `GET` and `PROPFIND`, and the `Authorization`, `Content-Type`, and `Depth` headers, while answering `OPTIONS` preflight checks without requiring sign-in.
 
 Nextcloud does not send these CORS headers by default, so configure them on the server first.
 

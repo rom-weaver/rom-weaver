@@ -1,6 +1,6 @@
 # CLI reference
 
-Every rom-weaver command and global flag, the archive-selection options, the patching flags, JSON output, exit codes, file permissions, and man pages.
+Every ROM Weaver command and global flag, the archive-selection options, the patching flags, JSON output, exit codes, file permissions, and man pages.
 
 Installation is covered in [Install the CLI](../how-to/install-cli.md), and the tutorial is [Your first apply in the terminal](../tutorials/cli-first-weave.md).
 
@@ -175,16 +175,16 @@ Every command accepts these global flags, listed under `Global options` in its h
 - `--json` prints one complete JSON result document to stdout. It contains `schema_version: 1`, `exit_code`, `error`, `warnings`, and the usual report fields and `details`. Asset generators put their result in `details`; `formats --json` keeps its compatible top-level catalog object; `formats --jsonl` emits one succeeded event with the catalog in `details`. `weave schema`, `completions`, and `man` without `--install` use that asset result. `man --install --json` reports the installed page count and output directory.
 - `--jsonl` keeps the JSON event stream: it writes one event per line to stdout and includes progress by default. Use `--no-progress` or `--quiet` to suppress running events.
 - `--progress` writes progress to stderr. Human output enables progress automatically when stderr is a capable terminal; redirected stderr and `--json` output keep it off by default. With `--json`, progress events and diagnostics are JSON lines on stderr. `--no-progress` hides progress.
-- `--log-level off|error|warn|info|debug|trace` sets how much rom-weaver logs to stderr. The default level is `warn`. Logging is separate from the normal output.
+- `--log-level off|error|warn|info|debug|trace` sets how much ROM Weaver logs to stderr. The default level is `warn`. Logging is separate from the normal output.
 - `-v`/`--verbose` writes concise command summaries to stderr. It is independent of `--progress`. Without `--output` or `--in-place`, `trim` prints the names it chose on stdout. `-v` lists each file it wrote. `-vv` enables debug logging, and `-vvv` enables trace logging.
 - `--debug` logs developer diagnostics, including command configuration and internal trace events. It is equivalent to `--log-level trace`. It conflicts with `--verbose`, `--quiet`, and `--log-level`.
 - `-q`/`--quiet` hides optional diagnostics and progress, including forced `--progress`. It overrides `--verbose`. It retains requested results, format candidate plans, dry-run previews, warnings, and errors. In JSONL mode it suppresses running events and retains terminal events.
-- `--dep-trace` enables bundled-library trace logs (`nod=trace`) for bug reports. rom-weaver's own logs stay at `warn` (or the configured level).
+- `--dep-trace` enables bundled-library trace logs (`nod=trace`) for bug reports. ROM Weaver's own logs stay at `warn` (or the configured level).
 - `--color` and `--no-color` override colored output, including help and argument errors. The flag wins over the `NO_COLOR` environment variable and the `TERM=dumb` setting. Otherwise, stdout and stderr each use their own terminal status to select colors. `--color` keeps color even when piped; live progress stays terminal-only.
 
 Native human stdout contains only requested results. An explicit file output is silent on stdout. On an interactive stderr, the command prints `wrote PATH (size[, codec])`. Piped stderr, JSON output, `-q`, and `TERM=dumb` omit that line.
 
-When rom-weaver infers an output name or writes additional files, it prints those names.
+When ROM Weaver infers an output name or writes additional files, it prints those names.
 
 On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `probe` for `inspect`.
 
@@ -216,7 +216,7 @@ In human output, a dry run shows the plan and a no-write notice. JSON plans carr
 
 `--force` needs room for both files while it writes the replacement beside the existing one. A set of files needs room for every replacement at once. If the volume fills up first, the command fails. It removes the partial replacement and leaves the existing file untouched.
 
-rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
+ROM Weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
 When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. If the list shows ignored files, the choice says it leaves them out.
 
@@ -274,7 +274,7 @@ This is disk-backed pipeline support, not incremental streaming. Operations fini
 
 Normal completion and errors remove the private staging directory; forced termination can leave it behind. The copy uses bounded memory and checks cancellation between reads.
 
-Operation failures and ambiguous extraction produce no binary stdout. A later stdout write failure can leave a partial stream. A closed pipe exits without a panic and retains the successful operation status; other write errors fail. Shell redirection can create or truncate its destination before rom-weaver runs, independently of `--force`.
+Operation failures and ambiguous extraction produce no binary stdout. A later stdout write failure can leave a partial stream. A closed pipe exits without a panic and retains the successful operation status; other write errors fail. Shell redirection can create or truncate its destination before ROM Weaver runs, independently of `--force`.
 
 Examples are in [Use an archive pipeline](../how-to/work-with-archives.md#use-an-archive-pipeline).
 
@@ -296,7 +296,7 @@ The ignore rules recognize these documentation file names, case-insensitively, i
 
 Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--no-ignore`. Its `--select` picks among the ROMs inside the archives it opens. Files named or found outside an archive are trimmed as usual. A pattern that picks no ROM is an error. With `--in-place`, it picks the one ROM to trim and the archive keeps the others. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
 
-`extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text rom-weaver writes, not a file taken from the input, so it is never hashed.
+`extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text ROM Weaver writes, not a file taken from the input, so it is never hashed.
 
 Valid gzip, bzip2, xz, zstd, and LZ4 streams with empty payloads produce empty files. Binary stdout is empty for these payloads. Corrupt or truncated streams cause an error.
 
@@ -316,7 +316,7 @@ Joined archives extract normally, including complete archives with volume-like n
 
 The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent.
 
-Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
+Differential CHDs written by ROM Weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
 
 ## File names
 
@@ -355,8 +355,8 @@ An MSU-1 (SNES audio add-on) pack named with `--rom` keeps the ROM's exact name,
 | `.zip`, `.7z` | Any file. An archive keeps every member, including nested archives and the files other commands ignore. A stream wrapper such as `.gz` is unwrapped first. Any other container, such as a CHD, is packed as the ROM or disc inside it. A CUE or GDI is packed with its tracks. |
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
 | `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Other disc formats fail with `disc.not_ps1`. |
-| `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
-| `.wbfs` | A Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats), or a container holding one. Splits automatically at 4 GiB minus 32 KiB into `.wbfs`, `.wbf1`, ... for FAT32. |
+| `.rvz` | A GameCube or Wii disc in any [format ROM Weaver reads](formats.md#container-and-compression-formats). |
+| `.wbfs` | A Wii disc in any [format ROM Weaver reads](formats.md#container-and-compression-formats), or a container holding one. Splits automatically at 4 GiB minus 32 KiB into `.wbfs`, `.wbf1`, ... for FAT32. |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
 | `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name, so an output that a track would overwrite, such as `game.bin`, is refused. `--split-bin` writes one BIN per track of a CHD or PBP. |
@@ -373,11 +373,11 @@ A single-track CUE or BIN converts to `.iso`, `.cso`, or `.zso`. Every sector mu
 These conversions are refused, with the formats the input can become:
 
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
-- To a format rom-weaver reads but cannot write, such as GCZ, WIA, RAR, or TAR.
+- To a format ROM Weaver reads but cannot write, such as GCZ, WIA, RAR, or TAR.
 - From one patch format to another without `--original`, because that needs the ROM.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
 
-`--original ROM` converts a patch to any patch format that [rom-weaver can create](formats.md#patch-formats). An example is `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`. The new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, `--split-bin`, and `--parent` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
+`--original ROM` converts a patch to any patch format that [ROM Weaver can create](formats.md#patch-formats). An example is `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`. The new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, `--split-bin`, and `--parent` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
 
 A differential CHD input needs `--parent PARENT.chd`, as `extract` does. Any other input refuses it.
 
@@ -419,7 +419,7 @@ Files named directly on the command line are always inputs, and their existing o
 
 `rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.35 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
 
-The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. rom-weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
+The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. ROM Weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
 
 | `test` option | Value |
 | --- | --- |
@@ -683,11 +683,11 @@ Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `-
 
 ### Inputs
 
-Repeat `--patch` to run patches in order. By default (`auto`), rom-weaver checks checksums to tell whether each patch expects the original ROM (`base`) or the output of the previous patch (`previous`). `--default-patch-basis base` marks all patches as targeting the original ROM, while `previous` marks each patch as depending on the patch before it. `--patch-basis` overrides that shared setting for the `--patch` immediately before it.
+Repeat `--patch` to run patches in order. By default (`auto`), ROM Weaver checks checksums to tell whether each patch expects the original ROM (`base`) or the output of the previous patch (`previous`). `--default-patch-basis base` marks all patches as targeting the original ROM, while `previous` marks each patch as depending on the patch before it. `--patch-basis` overrides that shared setting for the `--patch` immediately before it.
 
 `--patch-basis auto` means different things on two commands. On `patch apply` and `patch validate`, it ignores the shared basis. It infers that patch's input from checksums. On `weave create`, it keeps the shared `--default-patch-basis`, because a weave cannot record a per-patch `auto`.
 
-Leave `--patch` out entirely and rom-weaver looks for RetroArch-style patches sitting next to the ROM inside the input archive. A `rom-weaver-weave.json` can supply the ROM, patch order, input rule, checks, and output name.
+Leave `--patch` out entirely and ROM Weaver looks for RetroArch-style patches sitting next to the ROM inside the input archive. A `rom-weaver-weave.json` can supply the ROM, patch order, input rule, checks, and output name.
 
 For a `.cue` or `.gdi` input, `--target GLOB` names the track that gets the patches. It must match exactly one track. A disc with one track needs no `--target`.
 
@@ -732,7 +732,7 @@ A version 2 weave patch entry can use `target` and `input` to say which ROM, dis
 | Both | Reads `input` and saves the result onto the `target` chain. |
 | Neither | Runs in normal top-to-bottom order on the main ROM. |
 
-When the identify database is installed and `rom.checks` matches a multi-track disc record, rom-weaver automatically fills in expected `crc32`, `md5`, `sha1`, and `size` checks for the first patch on each disc track that does not declare its own `input` or `inputChecks` (matching by file name first, then track number). Those checks run against the track bytes before the patch applies, while authored `inputChecks` are skipped if an earlier optional patch on the same target was turned off.
+When the identify database is installed and `rom.checks` matches a multi-track disc record, ROM Weaver automatically fills in expected `crc32`, `md5`, `sha1`, and `size` checks for the first patch on each disc track that does not declare its own `input` or `inputChecks` (matching by file name first, then track number). Those checks run against the track bytes before the patch applies, while authored `inputChecks` are skipped if an earlier optional patch on the same target was turned off.
 
 A chain check failure (`patch.chain.input_mismatch`, `patch.chain.output_mismatch`, `patch.base.input_mismatch`) also includes the database's `expected_title`, `expected_platform`, `expected_region`, and `expected_revision` when known. Both features are best effort and change nothing if no database is installed.
 
@@ -749,10 +749,10 @@ An earlier patch referenced by `patch: "id"` must be selected and appear before 
 
 ### Header and byte-order flags
 
-- `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
+- `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How ROM Weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 - `--output-header auto|keep|strip` decides whether the finished ROM keeps its header. Auto keeps required format headers and recognized NSRT dump metadata, and removes other supported copier headers.
 - `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching. [Header detection and repair](formats.md#header-detection-and-repair) lists the systems and the ROMs it leaves unchanged. With `--output -`, its warnings go to stderr.
-- `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
+- `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How ROM Weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 
 ### Extras
 
@@ -1142,7 +1142,7 @@ rom-weaver --json probe --input game.sfc | jq
 | --- | --- |
 | `0` | The command succeeded. |
 | `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
-| `2` | The command line is wrong whatever the files hold, or asks for something rom-weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
+| `2` | The command line is wrong whatever the files hold, or asks for something ROM Weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
 | `130` | The run was cancelled. |
 
 The following `patch apply` combinations return `2`.
@@ -1175,7 +1175,7 @@ These codes mean the same in every command:
 | Code | Exit | Meaning |
 | --- | --- | --- |
 | `cli.invalid_arguments` | `2` | The command line is wrong. |
-| `operation.unsupported` | `2` | rom-weaver does not support what was asked. |
+| `operation.unsupported` | `2` | ROM Weaver does not support what was asked. |
 | `input.not_found` | `1` | An input path does not exist. |
 | `output.exists` | `1` | The output exists and `--force` was not given. |
 | `io.permission_denied` | `1` | The system refused access to a file or directory. |

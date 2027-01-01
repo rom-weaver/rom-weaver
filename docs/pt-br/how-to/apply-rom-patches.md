@@ -48,7 +48,7 @@ Com IPS, a aplicação pode terminar sem erro mesmo na ROM errada.
 
 ## Aplicar vários patches em ordem
 
-Os patches são aplicados de cima para baixo. Defina **Se aplica a** em cada patch para escolher o que ele altera: mantenha **Automático** para o rom-weaver descobrir qual arquivo cada patch espera, escolha **ROM original** para a origem limpa ou escolha **Resultado do patch anterior** para o resultado anterior. Depois que as verificações rodarem, **Automático** mostra o que foi detectado, como **ROM original (detectada)**.
+Os patches são aplicados de cima para baixo. Defina **Se aplica a** em cada patch para escolher o que ele altera: mantenha **Automático** para o ROM Weaver descobrir qual arquivo cada patch espera, escolha **ROM original** para a origem limpa ou escolha **Resultado do patch anterior** para o resultado anterior. Depois que as verificações rodarem, **Automático** mostra o que foi detectado, como **ROM original (detectada)**.
 
 Arraste a alça numerada para reordenar e siga a ordem indicada pelo autor. Ative ou desative patches opcionais apenas em combinações testadas.
 

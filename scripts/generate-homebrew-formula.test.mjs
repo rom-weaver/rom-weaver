@@ -41,6 +41,11 @@ test("generates a formula from release checksums", () => {
       output,
     ]);
     const formula = readFileSync(output, "utf8");
+    const desc = formula.match(/^\s*desc "([^"]+)"$/m)?.[1];
+    assert.ok(desc, "formula must declare a desc");
+    assert.ok(desc.length <= 80, `Homebrew desc exceeds 80 characters (${desc.length})`);
+    assert.doesNotMatch(desc, /^(?:A|An|The)\s/i, "Homebrew desc must not start with an article");
+    assert.doesNotMatch(desc, /\.$/, "Homebrew desc must not end with a period");
     assert.match(formula, /version "1\.2\.3"/);
     assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-darwin-arm64\.tar\.gz/);
     assert.match(formula, /releases\/download\/v1\.2\.3\/rom-weaver-darwin-x64\.tar\.gz/);
