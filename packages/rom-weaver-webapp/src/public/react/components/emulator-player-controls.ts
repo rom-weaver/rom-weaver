@@ -426,8 +426,12 @@ ${TAKE_CORE_STATE_SCRIPT}
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // The same call for Stop on a core whose state is compressed. Its data is a promise.
+        // The same call for Stop on a core whose state takes a while. Its data is a promise.
         window.__romWeaverPackStopState = () => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            return emulator && window.__romWeaverCanStop() && ownStates.isRunning() ? stopPlace(ownStates.take()) : null;
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
           return stopPlace(packState());
         };

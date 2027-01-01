@@ -238,6 +238,8 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserS
     },
     emulator,
     gameManager,
+    /** The `window` that the script runs in. */
+    frameWindow: scope.window,
     /** EmulatorJS's "Save File" button: it writes the save file, then hands it to the page's handler. */
     pressSaveFile: () => {
       gameManager.functions.saveSaveFiles();

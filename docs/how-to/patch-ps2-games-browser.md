@@ -53,7 +53,7 @@ A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a
 
 After Apply finishes, select **Play it** to test the result in the browser Emulator, or open the `.chd` or `.iso` in a desktop emulator such as PCSX2.
 
-PlayStation 2 in the browser Emulator is in Beta: all games share one memory card, and save states, rewind, fast forward, and slow motion are not available. [Check platform support](test-roms-in-browser.md#check-platform-support) lists what works in the browser.
+PlayStation 2 in the browser Emulator is in Beta: all games share one memory card, and save state slots, rewind, fast forward, and slow motion are not available. [Check platform support](test-roms-in-browser.md#check-platform-support) lists what works in the browser.
 
 A PS2 DVD can be several gigabytes. Your browser needs enough free memory and storage; [browser limits](../explanation/local-first.md#what-this-costs-you) gives the details.
 

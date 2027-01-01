@@ -7,6 +7,7 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave } from "../../src/storage/browser/emulator-saves.ts";
 import { expectPicture } from "./emulator-picture.js";
+import { currentPlayer, expectResumeReturnsToPlace, stopGame } from "./emulator-stop-place.js";
 
 // Each bundled core runs a made-up program and shows its picture, then takes the app's frame rate switch and its Stop button. The cores
 // are spread over several test files, so no file holds up one CI shard.
@@ -35,14 +36,19 @@ beforeEach(() => {
 
 const saveIds = [];
 
-afterEach(async () => {
+const closeGame = () => {
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+};
+
+afterEach(async () => {
+  closeGame();
   for (const id of saveIds.splice(0)) await deleteEmulatorSave(id);
 });
 
-const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const button = (name) => screen.getByRole("button", { hidden: true, name });
+
+const COMPRESSED_STATES = new Set(["3ds", "dolphin", PS2_CORE]);
 
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -56,8 +62,11 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
         .map((byte) => byte.toString(16).padStart(2, "0"))
         .join("");
       saveIds.push(checksum);
-      addEntry({ id: core, blob: rom, checksum, core, fileName, sizeBytes: rom.size, source: "local" });
-      render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+      const openGame = () => {
+        addEntry({ id: core, blob: rom, checksum, core, fileName, sizeBytes: rom.size, source: "local" });
+        render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+      };
+      openGame();
       await expect
         .poll(() => currentPlayer()?.__romWeaverGameStarted, { interval: 250, timeout: bootTimeoutMs })
         .toBe(true);
@@ -105,13 +114,17 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
           .toEqual([]);
       }
 
-      fireEvent.click(button("Stop"));
-      await expect.poll(() => document.querySelector(".emulator-stopped"), { timeout: 30_000 }).not.toBeNull();
-      // The bar has a Resume button of its own, so look in the stopped view.
-      const view = document.querySelector(".emulator-stopped");
-      const offersResume = within(view).queryByRole("button", { hidden: true, name: "Resume" }) !== null;
-      expect(offersResume, view.textContent).toBe(hasStates);
+      const view = await stopGame();
+      expect(within(view).queryByRole("button", { hidden: true, name: "Resume" }), view.textContent).not.toBeNull();
       expect(currentPlayer()).toBeFalsy();
+
+      // Each of these compresses its state. GameCube and PS2 have tests of their own.
+      if (COMPRESSED_STATES.has(core)) return;
+      const reopen = () => {
+        closeGame();
+        openGame();
+      };
+      await expectResumeReturnsToPlace(checksum, { reopen, timeout: bootTimeoutMs });
     },
-    bootTimeoutMs + 75_000,
+    bootTimeoutMs * 2 + 75_000,
   );

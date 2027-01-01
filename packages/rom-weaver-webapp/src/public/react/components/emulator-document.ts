@@ -18,6 +18,7 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
@@ -848,6 +849,13 @@ const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: strin
   picodrive: { extension: ".srm", folder: "PicoDrive" },
 };
 
+/** The smsplus core ignores every state until it has given one, and says nothing about it. */
+const beforeStateLoad = (core: string) =>
+  core === "segaMS"
+    ? `
+          manager.getState();`
+    : "";
+
 /** Systems whose EmulatorJS core list can select a core in `PRE_BOOT_SAVES`. */
 const PRE_BOOT_SAVE_SYSTEMS: ReadonlySet<string> = new Set(["ngp", "sega32x", "segaMD", "segaMS"]);
 
@@ -1106,17 +1114,24 @@ ${TAKE_CORE_STATE_SCRIPT}
           setTimeout(remove, 5000);
           if (saveCheck) saveCheck.stateLoaded();
         };
-        const loadPackedState = async (bytes) => {
+        const loadOwnState = async (bytes) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (!(await waitForCore(ownStates.isRunning, ${CORE_START_WAIT_MS}))) throw new Error("The core did not start");
+          await ownStates.load(bytes);
+        };
+        const loadLater = async (load, bytes) => {
           unpacking += 1;
           try {
-            await loadUnpacked(bytes);
+            await load(bytes);
           } finally {
             unpacking -= 1;
           }
         };
         const loadState = (bytes) => {
-          if (isPacked(bytes)) return loadPackedState(bytes);
-          window.EJS_emulator.gameManager.loadState(bytes);
+          if (window.__romWeaverOwnStates) return loadLater(loadOwnState, bytes);
+          if (isPacked(bytes)) return loadLater(loadUnpacked, bytes);
+          const manager = window.EJS_emulator.gameManager;${beforeStateLoad(core)}
+          manager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
           return undefined;
         };
@@ -1656,6 +1671,14 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
+const ps2PlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PS2_CONTROLS}</script>${
+      headless
+        ? ""
+        : `
+    <script>${PS2_STATE_SCRIPT}</script>`
+    }`;
+
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
   const saveId = options.saveId || gameName;
   return `
@@ -1666,10 +1689,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${createFast7zScript()}</script>
     <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
-      core === PS2_CORE
-        ? `
-    <script>${PS2_CONTROLS}</script>`
-        : ""
+      core === PS2_CORE ? ps2PlayerScripts(options) : ""
     }${
       options.headless
         ? ""

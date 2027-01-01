@@ -26,8 +26,10 @@ type PlayerWindow = Window & {
   /** False until the player has loaded its save and the place it returns to. */
   __romWeaverCanStop?: () => boolean;
   __romWeaverTakeStopState?: () => TakenState | null;
-  /** For a state too large to keep as it is. Only Stop asks for one. */
+  /** For a state that takes a while, such as one to compress. Only Stop asks for one. */
   __romWeaverPackStopState?: () => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
+  /** A core that saves states in its own way. EmulatorJS then reports that it has none. */
+  __romWeaverOwnStates?: object;
   EJS_emulator?: {
     gameManager?: { supportsStates?: () => boolean };
     pause?: () => void;
@@ -151,6 +153,9 @@ const tryStorePlace = async (
   }
 };
 
+const coreHasStates = (player: PlayerWindow | null) =>
+  Boolean(player?.__romWeaverOwnStates) || player?.EJS_emulator?.gameManager?.supportsStates?.() !== false;
+
 /**
  * Stores the running game's place and its in-game save while its player is still mounted. Rejects only when the
  * in-game save could not be stored.
@@ -194,12 +199,12 @@ const storeStop = async (
     return { hasInGameSave, kind: "failed" };
   }
   if (!(taken && resume)) {
-    const hasStates = player?.EJS_emulator?.gameManager?.supportsStates?.() !== false;
-    return { hasInGameSave, kind: hasStates ? "unsaved" : "noStates" };
+    return { hasInGameSave, kind: coreHasStates(player) ? "unsaved" : "noStates" };
   }
   if (!storageEnabled) return { kind: "page", resume, thumbnail };
-  const { gameName, gameLabel: label } = taken;
-  const isStored = await tryStorePlace({ data: resume, gameId: stopKey, gameName, label, thumbnail }, startedAt);
+  const { gameLabel: label } = taken;
+  const place = { data: resume, gameId: stopKey, gameName: stopKey, label, thumbnail };
+  const isStored = await tryStorePlace(place, startedAt);
   return { hasInGameSave, kind: isStored ? "saved" : "failed", resume, thumbnail };
 };
 
