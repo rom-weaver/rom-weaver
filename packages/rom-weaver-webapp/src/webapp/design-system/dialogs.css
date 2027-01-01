@@ -809,6 +809,11 @@
   max-inline-size: 720px;
   margin-inline: auto;
 }
+/* As wide as the section, like the other rows there. */
+.rw-app .settings-panel-wide {
+  max-inline-size: none;
+  margin-inline: 0;
+}
 /* Deep link landing cue: the focus ring says where, this says "here". */
 .rw-app .field-flash {
   border-radius: var(--r-s);

@@ -119,7 +119,7 @@ import { docLocale } from "./docs-routing.mjs";
 import { resolveHostIngestFiles, subscribeHostIngest } from "./host-ingest.ts";
 import { runAppearanceTransition } from "./appearance-transition.ts";
 import { ABOUT_URL, GITHUB_URL, PRIVACY_URL, SUPPORT_URL } from "./project-links.ts";
-import { getSettingsUiState, SETTINGS_FIELD_METADATA } from "./settings/settings-state.ts";
+import { getSettingsUiState, SETTINGS_FIELD_METADATA, type SettingsFieldKey } from "./settings/settings-state.ts";
 import { shouldWarnBeforeUnload } from "./unload-guard.ts";
 import type { WebappView } from "./webapp-state-types.ts";
 import { UrlSessionBanner } from "./url-session/url-session-banner.tsx";
@@ -128,7 +128,7 @@ import { readUpdateDismissed, writeUpdateDismissed } from "./update-dismissal.ts
 import { useOfflineStatus } from "./use-offline-status.ts";
 import { useUpdatedSince } from "./use-updated-since.ts";
 import { isFileDragTransfer, isInsideLocalDropZone, usePageDragging } from "./use-page-drag.ts";
-import { loadLogDialog, loadSettingsPanel, useUnifiedDialog } from "./use-unified-dialog.ts";
+import { loadLogDialog, loadSettingsPanel, loadSettingsSwitch, useUnifiedDialog } from "./use-unified-dialog.ts";
 import { TOOL_LABEL_IDS } from "./tool-label-ids.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
 import {
@@ -351,6 +351,7 @@ const workflowLabel = (view: WebappView, localizer: ReturnType<typeof useUiLocal
 // the masthead and idle post-boot preload can fetch the same promise.
 const LOG_DIALOG = createLazySource(loadLogDialog);
 const SETTINGS_PANEL = createLazySource(loadSettingsPanel);
+const SETTINGS_SWITCH = createLazySource(loadSettingsSwitch);
 // Only a drop that could go to more than one place opens it, so it stays out of the entry chunk.
 const loadDropRouteDialog = () =>
   import("./components/drop-route-dialog.tsx").then((module) => ({ default: module.DropRouteDialog }));
@@ -1592,6 +1593,20 @@ function WebappRoot({
     },
     [actions, markApplyEmpty],
   );
+  const settingsDraft = state.draftSettings as Parameters<typeof getSettingsUiState>[0];
+  const settingsProps = {
+    draftSettings: settingsDraft,
+    onDraftChange: (field: SettingsFieldKey, value: string | boolean) =>
+      // The accent fades to its new color, like the theme.
+      field === "accent" && typeof value === "string"
+        ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
+        : changeSetting(field, value),
+    uiState: getSettingsUiState(settingsDraft),
+    validation: state.validation,
+  };
+  const settingsLoadFailed = (retry: () => void) => (
+    <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
+  );
   const workflowPanelHead = (view: WebappView) => (
     <WorkflowPanelHead threads={usesThreads(view)}>
       {usesThreads(view) ? (
@@ -1931,29 +1946,14 @@ function WebappRoot({
                     settingsFocusHint={settingsFocusHint}
                     emulatorSaveImport={saveImport}
                     onEmulatorSaveImportStarted={clearSaveImport}
+                    renderSetting={(field) => (
+                      <LazyPart area="settings" renderFailure={settingsLoadFailed} source={SETTINGS_SWITCH}>
+                        {(SettingsSwitch) => <SettingsSwitch fieldKey={field} {...settingsProps} />}
+                      </LazyPart>
+                    )}
                     settingsPanel={
-                      <LazyPart
-                        area="settings"
-                        renderFailure={(retry) => (
-                          <SettingsLoadFailed onReload={reloadAfterLoadFailure} onRetry={retry} />
-                        )}
-                        source={SETTINGS_PANEL}
-                      >
-                        {(SettingsPanel) => (
-                          <SettingsPanel
-                            draftSettings={state.draftSettings as Parameters<typeof getSettingsUiState>[0]}
-                            onDraftChange={(field, value) =>
-                              // The accent fades to its new color, like the theme.
-                              field === "accent" && typeof value === "string"
-                                ? runAppearanceTransition(() => actions.onAccentChange(value), "accent")
-                                : changeSetting(field, value)
-                            }
-                            uiState={getSettingsUiState(
-                              state.draftSettings as Parameters<typeof getSettingsUiState>[0],
-                            )}
-                            validation={state.validation}
-                          />
-                        )}
+                      <LazyPart area="settings" renderFailure={settingsLoadFailed} source={SETTINGS_PANEL}>
+                        {(SettingsPanel) => <SettingsPanel {...settingsProps} />}
                       </LazyPart>
                     }
                     updateReady={pageUpdate.ready}

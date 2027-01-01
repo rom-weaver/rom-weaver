@@ -1556,7 +1556,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.storageOff.detail": msg({
     id: "ui.test.storageOff.detail",
     message:
-      "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Settings.",
+      "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Saves & storage.",
   }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",
@@ -2364,6 +2364,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saveSync.note": msg({
     id: "ui.saveSync.note",
     message: "In-game saves, save states, and emulator settings are copied to {folder} on your server.",
+  }),
+  "ui.saveSync.where": msg({
+    id: "ui.saveSync.where",
+    message: "To sync saves and emulator settings with this server, open Saves & storage.",
   }),
   "ui.saveSync.now": msg({ id: "ui.saveSync.now", message: "Sync now" }),
   "ui.saveSync.syncing": msg({ id: "ui.saveSync.syncing", message: "Syncing…" }),

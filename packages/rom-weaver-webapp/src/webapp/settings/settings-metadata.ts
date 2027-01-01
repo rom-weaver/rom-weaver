@@ -286,8 +286,6 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "postApplyDownloadBehavior",
       "postApplyTestBehavior",
       "verifyBootAfterApply",
-      "emulatorSaveStorageEnabled",
-      "keepTestedRomsEnabled",
       "fixChecksum",
       "identifiedOutputName",
       "requireInputChecksumMatch",
@@ -296,6 +294,15 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     titleId: "ui.settings.section.behavior",
   },
 ];
+
+/** Fields that sit beside the lists they control, in Saves & storage. */
+const STORAGE_TAB_FIELDS = [
+  "emulatorSaveStorageEnabled",
+  "keepTestedRomsEnabled",
+] as const satisfies readonly SettingsFieldKey[];
+
+/** The console sections that hold settings fields. */
+const SETTINGS_FIELD_TABS: ReadonlySet<string> = new Set(["settings", "storage"]);
 
 /** Anchor id of a settings panel group. */
 const settingsGroupId = (title: string) => `settings-group-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -887,6 +894,8 @@ export {
   copySettings,
   settingsGroupId,
   SETTINGS_PANEL_SECTIONS,
+  SETTINGS_FIELD_TABS,
+  STORAGE_TAB_FIELDS,
   getCompressionProfileFromIndex,
   getBuiltInDefaultSettings,
   getDefaultSettings,

@@ -56,11 +56,18 @@ import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import type { OfflineCachedFile } from "../offline-warmup.ts";
 import { isReactWebappDevelopmentMode } from "../development-defaults.ts";
 import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.ts";
-import { ADVANCED_SETTINGS_FIELDS, SETTINGS_FIELD_ID_TO_KEY } from "../settings/settings-state.ts";
+import {
+  ADVANCED_SETTINGS_FIELDS,
+  SETTINGS_FIELD_ID_TO_KEY,
+  SETTINGS_FIELD_TABS,
+  type SettingsFieldKey,
+} from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
 import { SettingsSectionList, useSettingsSections } from "./settings-sections.tsx";
 import { KeptRomsPanel } from "../../public/react/kept-roms-panel.tsx";
 import { LocalFolderPanel } from "../../public/react/local-folder-panel.tsx";
+import { SaveSyncSettings } from "../../public/react/save-sync-settings.tsx";
+import { IdentifyPackSettings } from "./identify-pack-settings.tsx";
 import {
   describeWarmupUnit,
   installingRuntimeLabel,
@@ -751,7 +758,8 @@ type SettingsFocusHint = { fieldId: string; token: number };
  * flash its row so the eye lands where the focus ring already is. The panel is
  * lazy, so the element may not exist for a few frames after the tab opens.
  */
-const useSettingsFieldFocus = (active: boolean, focusHint: SettingsFocusHint | null | undefined) => {
+const useSettingsFieldFocus = (open: boolean, tab: LogDialogTab, focusHint: SettingsFocusHint | null | undefined) => {
+  const active = open && SETTINGS_FIELD_TABS.has(tab);
   useEffect(() => {
     if (!(active && focusHint)) return undefined;
     let frame = 0;
@@ -1361,6 +1369,29 @@ const TraceList = ({
   );
 };
 
+/** What this device keeps, each list with the switch that turns it on. */
+const StoragePanels = ({
+  emulatorSaveImport,
+  onEmulatorSaveImportStarted,
+  renderSetting,
+}: {
+  emulatorSaveImport?: EmulatorSaveImportRequest | null;
+  onEmulatorSaveImportStarted?: () => void;
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
+}) => (
+  <>
+    <EmulatorSavesPanel
+      active
+      importRequest={emulatorSaveImport}
+      onImportStarted={onEmulatorSaveImportStarted}
+      setting={renderSetting?.("emulatorSaveStorageEnabled")}
+    />
+    <KeptRomsPanel setting={renderSetting?.("keepTestedRomsEnabled")} />
+    <LocalFolderPanel compact />
+    <SaveSyncSettings />
+  </>
+);
+
 /**
  * The logs and storage tabs, which share one toolbar and body. Every piece of
  * state it renders is owned by the dialog, so switching tabs keeps the fetched
@@ -1385,6 +1416,7 @@ const LogsStoragePanel = ({
   opfsEntries,
   opfsError,
   opfsLoading,
+  renderSetting,
   scrollTop,
   showingPrevious,
   tab,
@@ -1409,6 +1441,7 @@ const LogsStoragePanel = ({
   opfsEntries: readonly StorageEntry[];
   opfsError: string | null;
   opfsLoading: boolean;
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
   scrollTop: number;
   showingPrevious: boolean;
   tab: LogDialogTab;
@@ -1416,26 +1449,25 @@ const LogsStoragePanel = ({
   viewportHeight: number;
 }) => {
   const showingOpfs = tab === "storage";
+  const storagePanels = (
+    <StoragePanels
+      emulatorSaveImport={emulatorSaveImport}
+      onEmulatorSaveImportStarted={onEmulatorSaveImportStarted}
+      renderSetting={renderSetting}
+    />
+  );
   // The raw OPFS listing is a debugging tool, so without Advanced the storage
   // section is the emulator saves alone.
   if (showingOpfs && !advanced) {
     return (
       <div aria-labelledby="logtab-storage" className="dlg-body storage-body" id="logpanel-storage" role="tabpanel">
-        <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
-        <KeptRomsPanel />
-        <LocalFolderPanel compact />
+        {storagePanels}
       </div>
     );
   }
   return (
     <>
-      {showingOpfs ? (
-        <div className="storage-saves">
-          <EmulatorSavesPanel active importRequest={emulatorSaveImport} onImportStarted={onEmulatorSaveImportStarted} />
-          <KeptRomsPanel />
-          <LocalFolderPanel compact />
-        </div>
-      ) : null}
+      {showingOpfs ? <div className="storage-saves">{storagePanels}</div> : null}
       <div className="dlg-subhead">
         {showingOpfs ? (
           <h3 className="dlg-section-title storage-section-title" id="storage-opfs-title">
@@ -1623,6 +1655,7 @@ const OfflinePanel = ({
         />
       ) : null}
     </StatusRows>
+    <IdentifyPackSettings />
     {isReactWebappDevelopmentMode() && onPreviewStateChange ? (
       <OfflinePreviewControl onChange={onPreviewStateChange} previewState={previewState} />
     ) : null}
@@ -1709,6 +1742,7 @@ const LogDialog = ({
   onOfflineCopyEnabledChange,
   settingsFocusHint,
   settingsPanel,
+  renderSetting,
   emulatorSaveImport = null,
   onEmulatorSaveImportStarted,
   updateReady = false,
@@ -1738,6 +1772,8 @@ const LogDialog = ({
   settingsFocusHint?: SettingsFocusHint | null;
   /** The lazy settings panel, mounted only while its tab is showing. */
   settingsPanel?: ReactNode;
+  /** The switch for one setting. */
+  renderSetting?: (field: SettingsFieldKey) => ReactNode;
   /** Save backups dropped on the page for Saves & storage to import. */
   emulatorSaveImport?: EmulatorSaveImportRequest | null;
   onEmulatorSaveImportStarted?: () => void;
@@ -1776,7 +1812,7 @@ const LogDialog = ({
     [onTabChange],
   );
   const settingsOpen = open && tab === "settings";
-  useSettingsFieldFocus(settingsOpen, settingsFocusHint);
+  useSettingsFieldFocus(open, tab, settingsFocusHint);
   const settingsBodyRef = useRef<HTMLDivElement | null>(null);
   const settingsSections = useSettingsSections(settingsBodyRef, settingsOpen);
   const runtimeState =
@@ -2067,6 +2103,7 @@ const LogDialog = ({
               opfsEntries={visibleOpfs}
               opfsError={opfsError}
               opfsLoading={opfsLoading}
+              renderSetting={renderSetting}
               scrollTop={scrollTop}
               showingPrevious={showingPrevious}
               tab={tab}
