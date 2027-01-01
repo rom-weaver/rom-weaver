@@ -3,12 +3,7 @@ import type { Localizer } from "../../presentation/localization/index.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { sanitizeCheatPatchNamePart, toCheatPatchNameSuffix } from "./cheat-patch-name.ts";
 
-/**
- * Pure projections for cheat codes: reading the classifier's answer back out,
- * naming the patch, and deciding whether the run may start. Everything here
- * renders only what the Rust classifier returned - no address or compare byte
- * is ever inferred here.
- */
+/** Nothing here infers an address or compare byte; readouts show only classifier results. */
 
 /** One code the user typed or picked, with whatever the classifier said about it. */
 type CreateCheatCodeEntry = {
