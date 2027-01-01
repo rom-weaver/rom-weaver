@@ -59,6 +59,7 @@ import { setAdvancedSettings, useAdvancedSettings } from "../advanced-settings.t
 import {
   ADVANCED_SETTINGS_FIELDS,
   SETTINGS_FIELD_ID_TO_KEY,
+  SETTINGS_FIELD_TABS,
   type SettingsFieldKey,
 } from "../settings/settings-state.ts";
 import { EmulatorSavesPanel, type EmulatorSaveImportRequest } from "./emulator-saves-panel.tsx";
@@ -752,16 +753,13 @@ const OfflineCachedFiles = ({
 /** Which settings field a deep link asks for; `token` re-arms an unchanged field. */
 type SettingsFocusHint = { fieldId: string; token: number };
 
-/** The sections that hold settings fields, so Find can focus one there. */
-const FIELD_TABS: ReadonlySet<LogDialogTab> = new Set(["settings", "storage"]);
-
 /**
  * Deep link into a settings field: scroll it into view, focus its control, and
  * flash its row so the eye lands where the focus ring already is. The panel is
  * lazy, so the element may not exist for a few frames after the tab opens.
  */
 const useSettingsFieldFocus = (open: boolean, tab: LogDialogTab, focusHint: SettingsFocusHint | null | undefined) => {
-  const active = open && FIELD_TABS.has(tab);
+  const active = open && SETTINGS_FIELD_TABS.has(tab);
   useEffect(() => {
     if (!(active && focusHint)) return undefined;
     let frame = 0;
@@ -1371,11 +1369,6 @@ const TraceList = ({
   );
 };
 
-/**
- * The logs and storage tabs, which share one toolbar and body. Every piece of
- * state it renders is owned by the dialog, so switching tabs keeps the fetched
- * OPFS listing, the filter, and the reader's scroll position.
- */
 /** What this device keeps, each list with the switch that turns it on. */
 const StoragePanels = ({
   emulatorSaveImport,
@@ -1399,6 +1392,11 @@ const StoragePanels = ({
   </>
 );
 
+/**
+ * The logs and storage tabs, which share one toolbar and body. Every piece of
+ * state it renders is owned by the dialog, so switching tabs keeps the fetched
+ * OPFS listing, the filter, and the reader's scroll position.
+ */
 const LogsStoragePanel = ({
   advanced,
   copyFeedback,

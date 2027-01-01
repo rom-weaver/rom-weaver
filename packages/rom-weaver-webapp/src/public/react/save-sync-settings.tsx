@@ -34,18 +34,20 @@ const SaveSyncControls = ({ server }: { server: RemoteServer }) => {
 
   return (
     <>
-      <div className="setchecks">
-        <label className="popt opt">
-          <input
-            checked={enabled}
-            type="checkbox"
-            onChange={(event) => {
-              setSaveSyncEnabled(event.currentTarget.checked);
-              if (event.currentTarget.checked) void sync();
-            }}
-          />
-          {localizer.message("ui.saveSync.label")}
-        </label>
+      <div className="settings-panel settings-panel-wide">
+        <div className="setchecks">
+          <label className="popt opt">
+            <input
+              checked={enabled}
+              type="checkbox"
+              onChange={(event) => {
+                setSaveSyncEnabled(event.currentTarget.checked);
+                if (event.currentTarget.checked) void sync();
+              }}
+            />
+            {localizer.message("ui.saveSync.label")}
+          </label>
+        </div>
       </div>
       <p className="identify-pack-note">{localizer.message("ui.saveSync.note", { folder: syncFolderPath(server) })}</p>
       {enabled ? (

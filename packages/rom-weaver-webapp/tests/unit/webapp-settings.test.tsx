@@ -11,7 +11,7 @@ import {
 } from "../../src/webapp/settings/settings-state.ts";
 import { setHostDefaultSettings } from "../../src/webapp/settings/settings-metadata.ts";
 import { setAdvancedSettings } from "../../src/webapp/advanced-settings.ts";
-import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
+import { SettingsPanel, SettingsSwitch } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
 
 describe("SettingsPanel sections", () => {
@@ -94,17 +94,20 @@ describe("SettingsPanel sections", () => {
     expect(onDraftChange).toHaveBeenCalledWith("offlineCopyEnabled", false);
   });
 
-  it("shows only the switches a section asks for, each with its help", () => {
+  it("shows one switch for a section that places it, with its help", () => {
     const draftSettings = getDefaultSettings();
     const onDraftChange = vi.fn();
     const { container } = render(
       <RomWeaverSettingsProvider settings={draftSettings}>
-        <SettingsPanel
-          draftSettings={draftSettings}
-          fields={STORAGE_TAB_FIELDS}
-          onDraftChange={onDraftChange}
-          validation={createEmptyValidationState()}
-        />
+        {STORAGE_TAB_FIELDS.map((key) => (
+          <SettingsSwitch
+            draftSettings={draftSettings}
+            fieldKey={key}
+            key={key}
+            onDraftChange={onDraftChange}
+            validation={createEmptyValidationState()}
+          />
+        ))}
       </RomWeaverSettingsProvider>,
     );
     const panel = within(container);

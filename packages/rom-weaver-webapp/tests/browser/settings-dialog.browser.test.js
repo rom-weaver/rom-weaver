@@ -7,7 +7,7 @@ import { ConfirmDialog } from "../../src/public/react/components/ds/modal.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { LogDialog } from "../../src/webapp/components/log-dialog.tsx";
 import { getDefaultSettings } from "../../src/webapp/settings/settings-state.ts";
-import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
+import { SettingsPanel, SettingsSwitch } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
 import "../../src/webapp/design-system/index.css";
 import "../../src/webapp/design-system/deferred.css";
@@ -70,13 +70,11 @@ const confirmation = () => page.getByRole("dialog", { name: "Reset settings?", e
 
 const SettingsPanelHarness = ({ language = "en", tab = "settings" }) => {
   const [draftSettings, setDraftSettings] = useState(() => ({ ...getDefaultSettings(), language }));
-  const panel = (fields) =>
-    createElement(SettingsPanel, {
-      draftSettings,
-      fields,
-      onDraftChange: (field, value) => setDraftSettings((draft) => ({ ...draft, [field]: value })),
-      validation: createEmptyValidationState(),
-    });
+  const shared = {
+    draftSettings,
+    onDraftChange: (field, value) => setDraftSettings((draft) => ({ ...draft, [field]: value })),
+    validation: createEmptyValidationState(),
+  };
   return createElement(
     "div",
     { className: "rw-app" },
@@ -88,8 +86,8 @@ const SettingsPanelHarness = ({ language = "en", tab = "settings" }) => {
         onClose: () => undefined,
         onLevelChange: () => undefined,
         open: true,
-        renderSetting: (field) => panel([field]),
-        settingsPanel: panel(),
+        renderSetting: (fieldKey) => createElement(SettingsSwitch, { fieldKey, ...shared }),
+        settingsPanel: createElement(SettingsPanel, shared),
       }),
     ),
   );

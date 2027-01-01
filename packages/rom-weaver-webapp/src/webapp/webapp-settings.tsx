@@ -56,8 +56,6 @@ type SettingsPanelProps = Omit<SettingsFieldShared, "uiState"> & {
   // Derived from `draftSettings` when omitted: keeping the derivation in here is
   // what lets the panel's whole metadata graph stay off the shared entry chunk.
   uiState?: SettingsUiState;
-  /** Shows only these switches, for a section that places them beside the list they control. */
-  fields?: readonly SettingsFieldKey[];
 };
 
 type FieldRenderProps = SettingsFieldShared & {
@@ -462,7 +460,7 @@ const SettingsGroup = ({
   );
 };
 
-function SettingsPanel({ draftSettings, fields, uiState, validation, onDraftChange }: SettingsPanelProps): ReactNode {
+function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: SettingsPanelProps): ReactNode {
   const advanced = useAdvancedSettings();
   const shared = {
     advanced,
@@ -471,17 +469,6 @@ function SettingsPanel({ draftSettings, fields, uiState, validation, onDraftChan
     uiState: uiState ?? getSettingsUiState(draftSettings),
     validation,
   };
-  if (fields) {
-    return (
-      <div className="settings-panel">
-        <div className="setchecks">
-          {fields.map((fieldKey) => (
-            <SettingsToggle fieldKey={fieldKey} key={fieldKey} {...shared} />
-          ))}
-        </div>
-      </div>
-    );
-  }
   return (
     <div className="settings-panel">
       {SETTINGS_PANEL_SECTIONS.map((section) => (
@@ -498,4 +485,13 @@ function SettingsPanel({ draftSettings, fields, uiState, validation, onDraftChan
   );
 }
 
-export { SettingsPanel };
+/** The switch for one setting, for a section that places it beside the list it controls. */
+const SettingsSwitch = ({ uiState, ...props }: SettingsPanelProps & { fieldKey: SettingsFieldKey }) => (
+  <div className="settings-panel settings-panel-wide">
+    <div className="setchecks">
+      <SettingsToggle {...props} uiState={uiState ?? getSettingsUiState(props.draftSettings)} />
+    </div>
+  </div>
+);
+
+export { SettingsPanel, SettingsSwitch };

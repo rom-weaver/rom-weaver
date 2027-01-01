@@ -3,7 +3,7 @@ import { createLogger } from "../lib/logging.ts";
 import { OPEN_SETTINGS_EVENT } from "../lib/remote/remote-server.ts";
 import { requestPersistentStorage } from "../storage/browser/persistent-storage.ts";
 import type { LogDialogTab, SettingsFocusHint } from "./components/log-dialog.tsx";
-import { SETTINGS_FIELD_METADATA, STORAGE_TAB_FIELDS } from "./settings/settings-metadata.ts";
+import { SETTINGS_FIELD_METADATA, SETTINGS_FIELD_TABS, STORAGE_TAB_FIELDS } from "./settings/settings-metadata.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
 import { CONSOLE_HASH_PREFIX } from "./console-route-rebase.ts";
 
@@ -11,6 +11,7 @@ const logger = createLogger("webapp-root");
 
 const loadLogDialog = () => import("./components/log-dialog.tsx").then((module) => ({ default: module.LogDialog }));
 const loadSettingsPanel = () => import("./webapp-settings.tsx").then((module) => ({ default: module.SettingsPanel }));
+const loadSettingsSwitch = () => import("./webapp-settings.tsx").then((module) => ({ default: module.SettingsSwitch }));
 
 /**
  * Each console section the user visits is a history entry, so the browser's
@@ -93,11 +94,13 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
       preloadLogDialog();
       // Reaching a section with settings MUST refresh its fields exactly as the gear does.
       // Otherwise it would edit stale ones.
-      if (tab === "settings" || tab === "storage") {
+      if (SETTINGS_FIELD_TABS.has(tab)) {
         preloadSettingsPanel();
         settingsCloseArmedRef.current = false;
         actions.onOpenSettings();
       }
+      // A field that an earlier visit asked for MUST NOT take the focus again.
+      setSettingsFocusHint(null);
       setLogTab(tab);
       setLogOpen(true);
       if (!fromHistory) pushConsoleEntry(tab);
@@ -109,8 +112,8 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   // bare one. Hover/focus/idle preloads mean it is almost always resident.
   const openSettingsTab = useCallback(
     (fieldId?: string) => {
-      setSettingsFocusHint(fieldId ? { fieldId, token: Date.now() } : null);
       showTab(tabForField(fieldId));
+      if (fieldId) setSettingsFocusHint({ fieldId, token: Date.now() });
     },
     [showTab],
   );
@@ -214,4 +217,4 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   };
 };
 
-export { loadLogDialog, loadSettingsPanel, useUnifiedDialog };
+export { loadLogDialog, loadSettingsPanel, loadSettingsSwitch, useUnifiedDialog };

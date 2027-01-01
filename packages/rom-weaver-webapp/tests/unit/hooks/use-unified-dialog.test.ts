@@ -31,4 +31,17 @@ describe("opening the console on one setting", () => {
     expect(result.current.settingsFocusHint?.fieldId).toBe(SETTINGS_FIELD_METADATA[key].id);
     expect(onOpenSettings).toHaveBeenCalledOnce();
   });
+
+  it("does not ask for the setting again on a later visit to its section", () => {
+    const actions = { onOpenSettings: vi.fn() } as unknown as Arguments[0];
+    const state = { settingsDialogOpen: false } as unknown as Arguments[1];
+    const { result } = renderHook(() => useUnifiedDialog(actions, state));
+
+    act(() => result.current.openSettingsTab(SETTINGS_FIELD_METADATA.keepTestedRomsEnabled.id));
+    act(() => result.current.closeDialog());
+    act(() => result.current.openStorageTab());
+
+    expect(result.current.logTab).toBe("storage");
+    expect(result.current.settingsFocusHint).toBeNull();
+  });
 });

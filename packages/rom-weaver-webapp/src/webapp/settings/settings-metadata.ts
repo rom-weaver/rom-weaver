@@ -301,6 +301,9 @@ const STORAGE_TAB_FIELDS = [
   "keepTestedRomsEnabled",
 ] as const satisfies readonly SettingsFieldKey[];
 
+/** The console sections that hold settings fields. */
+const SETTINGS_FIELD_TABS: ReadonlySet<string> = new Set(["settings", "storage"]);
+
 /** Anchor id of a settings panel group. */
 const settingsGroupId = (title: string) => `settings-group-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
 
@@ -891,6 +894,7 @@ export {
   copySettings,
   settingsGroupId,
   SETTINGS_PANEL_SECTIONS,
+  SETTINGS_FIELD_TABS,
   STORAGE_TAB_FIELDS,
   getCompressionProfileFromIndex,
   getBuiltInDefaultSettings,
