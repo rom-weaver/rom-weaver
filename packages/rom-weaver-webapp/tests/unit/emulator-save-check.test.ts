@@ -342,6 +342,52 @@ describe("a Resume", () => {
     expect(player.canStop()).toBe(true);
   });
 
+  /** A core that gives its state, and drops this many of the states it gets. */
+  const dropLoads = (count: number) => (player: ReturnType<typeof attachPlayer>) => {
+    const load = player.gameManager.loadState;
+    let drops = count;
+    Object.assign(player.gameManager, {
+      getState: () => player.memory(),
+      loadState: (state: Uint8Array) => {
+        drops -= 1;
+        if (drops < 0) load(state);
+      },
+    });
+  };
+
+  it("loads its state again when the core dropped it, and tells the page only then", async () => {
+    const player = await play({ prepare: dropLoads(2), takeResumeState: () => new Uint8Array([7, 7]) });
+    for (let frame = 0; frame < 4; frame += 1) {
+      player.runFrame();
+      expect(player.canStop()).toBe(false);
+    }
+    expect(Array.from(player.memory())).toEqual([7, 7]);
+    expect(player.posted("resumed")).toEqual([]);
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toMatchObject([{ isSure: true }]);
+    expect(player.canStop()).toBe(true);
+  });
+
+  it("says that it failed when the core never loads its state", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const player = await play({
+      prepare: dropLoads(Number.POSITIVE_INFINITY),
+      takeResumeState: () => new Uint8Array([7, 7]),
+    });
+    for (let frame = 0; frame < 20; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toEqual([]);
+    expect(player.posted("resume-failed")).toHaveLength(1);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(player.canStop()).toBe(true);
+    logged.mockRestore();
+  });
+
+  it("does not vouch for a core that gives no state to compare", async () => {
+    const player = await play({ takeResumeState: () => new Uint8Array([7, 7]) });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toMatchObject([{ isSure: false }]);
+  });
+
   it.each([
     ["imported", () => importSave([9, 8])],
     ["edited", () => replaceEmulatorSaveSram(SHA1, new Uint8Array([9, 8]))],

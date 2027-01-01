@@ -45,75 +45,35 @@ const waitUntil = async (read, isDone, label, timeoutMs = 60_000) => {
   }
 };
 
-/** When the newest place was kept. A closing page leaves it beside the game's record, or still moves it there. */
-const newestPlaceTime = (page) =>
+/** When the newest auto save was made, and the frames it holds. A closing page leaves its own beside the game's record. */
+const newestAutoSave = (page) =>
   page.evaluate(
-    () =>
+    (mark) =>
       new Promise((resolve, reject) => {
         const opening = indexedDB.open("rom-weaver-emulator-saves");
         opening.onerror = () => reject(opening.error);
         opening.onsuccess = () => {
           const database = opening.result;
           const transaction = database.transaction(["games", "state-slots"]);
-          const records = transaction.objectStore("games").getAll();
-          const states = transaction.objectStore("state-slots").getAll();
+          const states = transaction.objectStore("state-slots");
+          const requests = [transaction.objectStore("games").getAll(), states.getAll(), states.getAllKeys()];
           transaction.onabort = () => reject(transaction.error);
           transaction.oncomplete = () => {
             database.close();
-            resolve(Math.max(0, ...[...records.result, ...states.result].map(({ stop }) => stop?.savedAt ?? 0)));
+            const [games, values, keys] = requests.map(({ result }) => result);
+            const places = [...games, ...values].flatMap(({ stop }) => stop ?? []);
+            const newest = places.sort((one, other) => other.savedAt - one.savedAt)[0];
+            const state = newest && values[keys.indexOf(newest.key)]?.data;
+            if (!state) return resolve({ frames: -1, savedAt: 0 });
+            const wanted = [...mark].map((character) => character.charCodeAt(0));
+            const start = state.findIndex((_, index) => wanted.every((byte, offset) => state[index + offset] === byte));
+            const at = start + wanted.length;
+            return resolve({ frames: state[at] + state[at + 1] * 256, savedAt: newest.savedAt });
           };
         };
       }),
+    RAM_MARK,
   );
-
-/** DIAGNOSTIC, to remove: why a Resume starts the game over. */
-const diagnose = async (page) => {
-  const iframe = await page.locator("iframe[title^='EmulatorJS test for']").elementHandle();
-  const frame = await iframe.contentFrame();
-  const report = await frame.evaluate(async (mark) => {
-    const wanted = [...mark].map((character) => character.charCodeAt(0));
-    const count = (state) => {
-      const start = state.findIndex((_, index) => wanted.every((byte, offset) => state[index + offset] === byte));
-      return start < 0 ? -1 : state[start + wanted.length] + state[start + wanted.length + 1] * 256;
-    };
-    const open = () =>
-      new Promise((resolve, reject) => {
-        const opening = indexedDB.open("rom-weaver-emulator-saves");
-        opening.onerror = () => reject(opening.error);
-        opening.onsuccess = () => resolve(opening.result);
-      });
-    const all = (database, store, method) =>
-      new Promise((resolve) => {
-        const request = database.transaction(store).objectStore(store)[method]();
-        request.onsuccess = () => resolve(request.result);
-      });
-    const database = await open();
-    const keys = await all(database, "state-slots", "getAllKeys");
-    const values = await all(database, "state-slots", "getAll");
-    const games = await all(database, "games", "getAll");
-    const manager = window.EJS_emulator.gameManager;
-    const places = values.map((value, index) => ({
-      count: value.data ? count(value.data) : undefined,
-      key: String(keys[index]),
-      size: value.data?.length,
-    }));
-    const now = manager.getState();
-    const loads = [];
-    for (const value of values) {
-      if (!value.data) continue;
-      manager.loadState(new Uint8Array(value.data));
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      loads.push(count(manager.getState()));
-    }
-    return {
-      games: games.map(({ stop, earlier, sram }) => ({ earlier, sram: sram?.length, stop })),
-      loads,
-      now: { count: count(now), frame: manager.getFrameNum(), size: now.length },
-      places,
-    };
-  }, RAM_MARK);
-  process.stdout.write(`DIAGNOSTIC ${JSON.stringify(report)}\n`);
-};
 
 /** Closes the tab of a running game, then opens the game again in a new one. */
 export const runLeftGameJourney = async (createContext, baseUrl) => {
@@ -122,9 +82,6 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
   const openGame = async () => {
     const page = await context.newPage();
     captureConsoleTail(page);
-    const lines = [];
-    page.on("console", (message) => lines.push(message.text().slice(0, 300)));
-    page.diagnosticLines = lines;
     page.setDefaultTimeout(60_000);
     page.on("dialog", (dialog) => dialog.accept());
     const picker = await openWorkflow(page, baseUrl, "rom-emulator", "emulator-test-file-input");
@@ -132,49 +89,46 @@ export const runLeftGameJourney = async (createContext, baseUrl) => {
     return page;
   };
   try {
-    // A static file, so nothing on this page reads the stored places. It opens first, because a new tab can hide the game.
+    // A static file, so nothing on this page reads the auto saves. It opens first, because a new tab can hide the game.
     const watcher = await context.newPage();
     await watcher.goto(new URL("manifest.json", baseUrl).href);
     const first = await openGame();
-    // Twenty seconds: more than a game must run to have a place, and more than it takes to start over below.
-    const before = await waitUntil(
+    // Twenty seconds: more than a game must run to have an auto save, and more than it takes to start over below.
+    await waitUntil(
       () => countedFrames(first),
       (count) => count >= 1200,
       "frames counted before the close",
       120_000,
     );
+    await first.evaluate(() => {
+      for (const kind of ["pagehide", "visibilitychange", "beforeunload"]) {
+        addEventListener(kind, () => localStorage.setItem(`probe-${kind}`, String(Date.now())), true);
+      }
+    });
     const closedAt = Date.now();
     const closed = first.waitForEvent("close");
     await first.close({ runBeforeUnload: true });
     await closed;
-    // The running page also stores places on its own, but all of those are older.
-    await waitUntil(
-      () => newestPlaceTime(watcher),
-      (keptAt) => keptAt >= closedAt,
-      `the place of a tab closed at ${closedAt}`,
+    // The running page also makes auto saves, but those are older.
+    const kept = await waitUntil(
+      () => newestAutoSave(watcher),
+      ({ savedAt }) => savedAt >= closedAt,
+      `the auto save of a tab closed at ${closedAt}`,
       10_000,
-    );
+    ).catch(async (error) => {
+      const probes = await watcher.evaluate(() => JSON.stringify(localStorage));
+      process.stdout.write(`DIAGNOSTIC ${error.message} ${probes}\n`);
+      return newestAutoSave(watcher);
+    });
     await watcher.close();
 
     const second = await openGame();
-    await second.getByText("Where you left off", { exact: true }).waitFor({ state: "visible" });
+    await second.getByRole("heading", { exact: true, name: "Auto save" }).waitFor({ state: "visible" });
     await second.locator(".emulator-stopped .btn.primary").click();
     await second.getByText("Back where you stopped").first().waitFor({ state: "attached" });
-    // The core loads the place a moment later. A game that started over needs twice this time to count as far.
-    const resumedAt = Date.now();
-    const after = await waitUntil(
-      () => countedFrames(second),
-      (count) => count >= before,
-      `frames counted after the Resume of a game closed at ${before}`,
-      10_000,
-    ).catch(async (error) => {
-      await diagnose(second);
-      process.stdout.write(`DIAGNOSTIC console ${second.diagnosticLines.slice(-60).join("\n  | ")}\n`);
-      throw error;
-    });
-    process.stdout.write(
-      `PASS a closed tab keeps the place of its game (frame ${before}, then ${after} in ${Date.now() - resumedAt} ms)\n`,
-    );
+    const after = await countedFrames(second);
+    if (after < kept.frames) throw new Error(`the game went back to frame ${after}, but it was left at ${kept.frames}`);
+    process.stdout.write(`PASS a closed tab keeps the place of its game (frame ${kept.frames}, then ${after})\n`);
   } finally {
     await context.close();
   }

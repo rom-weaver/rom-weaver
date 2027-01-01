@@ -62,6 +62,8 @@ type FrameMessage = {
   inputs?: number[];
   /** The save state slot that a save or a hotkey used. */
   slot?: number;
+  /** Whether a Resume was seen to work. Some cores give nothing to tell by. */
+  isSure?: boolean;
 };
 
 type ScopePreference = { explicit: boolean; value: MenuScope };
@@ -416,7 +418,14 @@ const EmulatorPlayerBar = ({
         },
       ],
       ["slot-load-failed", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadSlotFailed", { slot }))],
-      ["resumed", () => showToast(localizer.message("ui.player.resumed"))],
+      [
+        "resumed",
+        ({ isSure }) => {
+          // The game can have started over unseen, so its next auto save leaves this place readable.
+          if (!isSure) releasePlace();
+          showToast(localizer.message("ui.player.resumed"));
+        },
+      ],
       [
         "resume-failed",
         () => {

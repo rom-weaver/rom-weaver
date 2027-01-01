@@ -829,6 +829,9 @@ ${KEEP_LENT_CONTEXT_OPEN}
 
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
+/** How often a Resume loads a state that the core drops. */
+const MAX_RESUME_LOADS = 4;
+const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
 const CORE_START_WAIT_MS = 60_000;
@@ -1120,9 +1123,27 @@ ${TAKE_CORE_STATE_SCRIPT}
           if (saveCheck) saveCheck.stateLoaded();
           return undefined;
         };
-        // loadState reports no success. The page hears of a Resume once frames advance after it.
-        const awaitResumedFrames = (manager) => {
-          resuming = true;
+        // The state on screen now, to compare with \`place\`. Some cores give none, and a large one is not worth a copy.
+        const copyState = (manager, place) => {
+          if (isPacked(place) || place.length > ${MAX_CHECKED_STATE_BYTES}) return undefined;
+          try {
+            const state = new Uint8Array(manager.getState());
+            return state.length === place.length ? state : undefined;
+          } catch {
+            return undefined;
+          }
+        };
+        // Whether the game left \`before\` for \`place\`. The bytes that both share tell nothing.
+        const hasGoneTo = (place, before, now) => {
+          let gone = 0;
+          for (let index = 0; index < place.length; index += 1) {
+            if (place[index] === before[index]) continue;
+            if (now[index] === place[index]) gone += 1;
+            else if (now[index] === before[index]) gone -= 1;
+          }
+          return gone >= 0;
+        };
+        const whenFramesAdvance = (manager, run) => {
           let frame = manager.getFrameNum();
           let advances = 0;
           const timer = setInterval(() => {
@@ -1131,29 +1152,50 @@ ${TAKE_CORE_STATE_SCRIPT}
             frame = next;
             if (advances < ${RESUMED_FRAME_ADVANCES}) return;
             clearInterval(timer);
-            resuming = false;
-            request("resumed");
+            run();
           }, 100);
         };
+        // A core drops a state that it gets before its first frame, and says nothing about it. So this compares the
+        // game with the place once frames advance, and loads the place again when the game did not go there.
         const resume = (bytes) => {
-          if (!saveLoaded) {
-            request("resume-failed");
-            return;
-          }
           const failed = (error) => {
             console.error("Could not resume the game", error);
+            resuming = false;
             request("resume-failed");
           };
-          const wait = () => awaitResumedFrames(window.EJS_emulator.gameManager);
-          let loading;
-          try {
-            loading = loadState(bytes);
-          } catch (error) {
-            failed(error);
+          if (!saveLoaded) {
+            failed("The save did not load");
             return;
           }
-          if (loading) loading.then(wait, failed);
-          else wait();
+          const manager = window.EJS_emulator.gameManager;
+          let loads = 0;
+          const check = (before) => {
+            const now = copyState(manager, bytes);
+            if (now && !(before && hasGoneTo(bytes, before, now))) {
+              if (loads < ${MAX_RESUME_LOADS}) load();
+              else failed("The core did not load the state");
+              return;
+            }
+            resuming = false;
+            // The dolphin core has started before it gets a state. Any other core that gives none to compare can have dropped it.
+            window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: !!now || isPacked(bytes) }, "*");
+          };
+          const load = () => {
+            loads += 1;
+            const before = copyState(manager, bytes);
+            const wait = () => whenFramesAdvance(manager, () => check(before));
+            let loading;
+            try {
+              loading = loadState(bytes);
+            } catch (error) {
+              failed(error);
+              return;
+            }
+            if (loading) loading.then(wait, failed);
+            else wait();
+          };
+          resuming = true;
+          load();
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;

@@ -7,7 +7,7 @@ import {
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import { coreHasLargeState } from "./components/emulatorjs.ts";
-import { usePlayerPreferences } from "./emulator-player-preferences.ts";
+import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { getEmulatorSessionState } from "./emulator-session-store.ts";
 import { hasStartedGame, playerWindow, type PlayerWindow } from "./emulator-stopped-game.ts";
 import type { PlayerStatus } from "./use-player-status.ts";
@@ -16,11 +16,9 @@ const logger = createLogger("kept-place");
 
 /** A game that only showed its title has no place worth keeping. This is about ten seconds of play. */
 const MIN_NEW_GAME_FRAMES = 600;
-/** The core says nothing once it has loaded the place of a Resume. A state taken before that would replace the place with a game that only booted. */
-const MIN_RESUMED_FRAMES = 300;
 const CHECK_INTERVAL_MS = 5000;
-/** The time between two places of a running game, per 8 MB of its state, so a large state does not wear out storage. */
-const KEEP_INTERVAL_MS = 60_000;
+/** The least time between two places of a running game, per 8 MB of its state, so a large state does not wear out storage. */
+const MIN_KEEP_INTERVAL_MS = 60_000;
 const INTERVAL_STATE_BYTES = 8 * 1024 * 1024;
 /** An in-game save makes the last place an older one, so the next comes this much sooner. */
 const SAVED_SPEEDUP = 4;
@@ -32,7 +30,8 @@ type PlayerPlaces = {
   /** The core's frame number at the last place. A paused game has no new place. */
   frame: number;
   keptAt: number;
-  intervalMs: number;
+  /** The least time to the next place, for the size of its state. */
+  minIntervalMs: number;
   thumbnail?: Uint8Array;
   hasNewSave?: boolean;
   /** It is taken only as the visitor leaves from now on. */
@@ -68,8 +67,7 @@ const takePicture = async (thumbnail: Promise<Uint8Array | undefined>, known: Pl
 const findNewPlace = (player: PlayerWindow, known: PlayerPlaces, stopKey: string) => {
   const frame = player.EJS_emulator?.gameManager?.getFrameNum?.() ?? 0;
   if (frame < known.frame) known.frame = 0;
-  const firstWanted = known.keptAt ? 1 : MIN_RESUMED_FRAMES;
-  const wanted = isEmulatorPlaceContinued(stopKey) ? firstWanted : MIN_NEW_GAME_FRAMES;
+  const wanted = isEmulatorPlaceContinued(stopKey) ? 1 : MIN_NEW_GAME_FRAMES;
   return frame - known.frame < wanted ? undefined : frame;
 };
 
@@ -97,7 +95,7 @@ const keepState = (keeping: Keeping, isLeaving: boolean): boolean => {
   const taken = player.__romWeaverTakeStopState?.(true);
   if (!taken) return false;
   known.isSlow ||= performance.now() - startedAt > MAX_HALT_MS;
-  known.intervalMs = KEEP_INTERVAL_MS * Math.max(1, taken.data.byteLength / INTERVAL_STATE_BYTES);
+  known.minIntervalMs = MIN_KEEP_INTERVAL_MS * Math.max(1, taken.data.byteLength / INTERVAL_STATE_BYTES);
   Object.assign(known, { frame, hasNewSave: false, keptAt: Date.now() });
   // A hidden page draws nothing, so a place taken on leaving shows the picture of the one before it.
   void storePlace(keeping, taken, isLeaving ? undefined : takePicture(taken.thumbnail, known)).catch(report);
@@ -136,10 +134,11 @@ const useKeptPlace = ({
   const isLarge = core !== undefined && coreHasLargeState(core);
   // A crashed game could give a broken state.
   const isAllowed = storageEnabled && playerStatus?.phase !== "crashed" && !(isLarge && touch);
-  const isOn = isAllowed && preferences.keepsPlace !== false;
+  const { autoSave, autoSaveMinutes } = autoSaveChoices(preferences);
+  const isOn = isAllowed && autoSave;
 
   const placesOf = useCallback((player: Window) => {
-    const known = places.current.get(player) ?? { frame: 0, intervalMs: 0, keptAt: 0 };
+    const known = places.current.get(player) ?? { frame: 0, keptAt: 0, minIntervalMs: 0 };
     places.current.set(player, known);
     return known;
   }, []);
@@ -185,9 +184,10 @@ const useKeptPlace = ({
   const keepWhenDue = useCallback(() => {
     const player = playerWindow(frameRef.current);
     if (!player || document.hidden) return;
-    const { hasNewSave, intervalMs, isSlow, keptAt } = placesOf(player);
-    if (!isSlow && Date.now() - keptAt >= intervalMs / (hasNewSave ? SAVED_SPEEDUP : 1)) keep(false);
-  }, [frameRef, keep, placesOf]);
+    const { hasNewSave, isSlow, keptAt, minIntervalMs } = placesOf(player);
+    const intervalMs = hasNewSave ? minIntervalMs / SAVED_SPEEDUP : Math.max(minIntervalMs, autoSaveMinutes * 60_000);
+    if (!isSlow && Date.now() - keptAt >= intervalMs) keep(false);
+  }, [autoSaveMinutes, frameRef, keep, placesOf]);
 
   useEffect(() => {
     if (!isOn || isLarge || !active) return undefined;
