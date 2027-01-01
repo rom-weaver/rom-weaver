@@ -32,12 +32,12 @@ type RomInputInfoPanelProps = {
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
   open?: boolean;
-  /** With `open` unset, open the File info drawer only in the Detailed view. */
+  /** With `open` unset, open the Properties drawer only in the Detailed view. */
   openFollowsView?: boolean;
   pending?: ChecksumPendingGroup[];
   progress?: SourceInfoProgress | null;
   timing?: ReactNode;
-  /** Trim-padding probe; surfaces a "Trim" group in File info only when detected. */
+  /** Trim-padding probe; surfaces a "Trim" group in Properties only when detected. */
   trim?: TrimFixDetails | null;
 };
 
@@ -137,7 +137,7 @@ const RomInputPanels = ({
     }
     return null;
   };
-  // Shared card drawer order: the disc index sheets, then the single File info
+  // Shared card drawer order: the disc index sheets, then the single Properties
   // panel. The Files drawer leads above these, rendered by the card row.
   return (
     <>

@@ -339,11 +339,6 @@
 .rw-app .cks.is-open > .cks-head .lab {
   color: var(--ink);
 }
-/* The name has two words. Beside many chips the chips shrink, not the name, so
-   the header stays one line. */
-.rw-app .file-info > .cks-head .lab {
-  white-space: nowrap;
-}
 /* Keep each header value in a separate readout chip. */
 .rw-app .cks > .cks-head .readouts {
   display: inline-flex;
@@ -508,7 +503,7 @@
   }
 }
 
-/* A patch File info header carries a long validation summary plus timing. Both
+/* A patch Properties header carries a long validation summary plus timing. Both
    shrink on a narrow screen so neither leaves the card. */
 .rw-app .patch-checks > .cks-head .readouts > .rb:is(.muted, .time) {
   flex: 0 1 auto;

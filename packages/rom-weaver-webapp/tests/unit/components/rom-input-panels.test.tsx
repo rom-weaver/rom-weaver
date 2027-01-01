@@ -36,12 +36,12 @@ const renderPanels = (detailedViewEnabled: boolean) =>
   );
 
 describe("RomInputPanels view detail", () => {
-  it("defaults to one File info drawer with identification in its heading", () => {
+  it("defaults to one Properties drawer with identification in its heading", () => {
     const { container } = renderPanels(false);
     expect(container.querySelectorAll(".cks")).toHaveLength(1);
     expect(container.querySelector(".identify-drawer")).toBeNull();
     expect(container.querySelector(".rw-cue-section")).toBeNull();
-    expect(container.querySelector(".cks-head")?.textContent).toContain("File info");
+    expect(container.querySelector(".cks-head")?.textContent).toContain("Properties");
     expect(container.querySelector(".cks-head")?.textContent).toContain("GBA");
     expect(container.querySelector(".cks-head")?.textContent).toContain("Identified");
     expect(container.querySelector(".cks")?.classList.contains("is-integrated")).toBe(true);
@@ -88,7 +88,7 @@ describe("RomInputPanels view detail", () => {
     expect(container.querySelector(".identify-drawer")).toBeNull();
   });
 
-  it("keeps the File info drawer open in simple view while it carries an identification hint", () => {
+  it("keeps the Properties drawer open in simple view while it carries an identification hint", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
         <RomInputPanels
@@ -118,7 +118,7 @@ describe("RomInputPanels view detail", () => {
     expect(container.querySelector(".identify-drawer-condition")).toBeNull();
   });
 
-  it("opens the File info drawer in detailed view only, unless the reader chose", () => {
+  it("opens the Properties drawer in detailed view only, unless the reader chose", () => {
     const open = (detailedViewEnabled: boolean, expanded?: boolean) => {
       const { container } = render(
         <RomWeaverSettingsProvider settings={{ detailedViewEnabled }}>

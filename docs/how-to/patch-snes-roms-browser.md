@@ -30,7 +30,7 @@ The ROM and patch stay on your device, and the original ROM is never changed.
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the `.sfc` or `.smc` ROM and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Reading** and **Checksumming** to finish. If asked, choose the entry the author names.
-4. Read the patch card's **File info** line and fix any mismatch before applying.
+4. Read the patch card's **Properties** line and fix any mismatch before applying.
 5. In **Apply**, check the output format and name. Open **Options** for ZIP/7z compression, **Output Header**, or testing after the run.
 6. Choose **Apply & download** and save the patched ROM.
 
@@ -41,7 +41,7 @@ The ROM and patch stay on your device, and the original ROM is never changed.
 A checksum (such as a CRC32, MD5, or SHA-1 code) is a digital fingerprint of a file's exact contents.
 
 - A BPS patch stores built-in CRC32 checksums of the source ROM, the patched ROM, and the patch itself. Apply compares them and blocks **Apply & download** on a mismatch.
-- An IPS patch stores no checksum. The patch card shows **Ready, not checked** for any ROM. Open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first. When the author gives no checksum, match the region and revision by hand and test the result.
+- An IPS patch stores no checksum. The patch card shows **Ready, not checked** for any ROM. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first. When the author gives no checksum, match the region and revision by hand and test the result.
 
 When Apply reports **This patch needs a different ROM**, check the region and revision first. A copier header, an already patched copy, or the wrong file inside an archive also changes the checksum. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) walks through each cause. Do not bypass the check to repair a mismatch.
 
@@ -81,7 +81,7 @@ For a SNES ROM, the Emulator accepts an MSU-1 pack under **Play** → **Add MSU-
 | What you see | What to do |
 | --- | --- |
 | **This patch needs a different ROM.** | Check that the ROM has the region, revision, and header state the author names. Try the other header form only when the author allows it; see [Fix a source ROM checksum mismatch](fix-checksum-errors.md#cartridge-header-differences). |
-| **Ready, not checked** on an IPS patch | The patch carries no checksum. Open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value, or confirm the region and revision by hand. |
+| **Ready, not checked** on an IPS patch | The patch carries no checksum. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value, or confirm the region and revision by hand. |
 | **Patch file is damaged.** | Download the patch again, then use **Patch actions** → **Replace patch**. |
 | The output extension is not the one you expected | **Output Header** controls the copier header and its extension. Choose **keep** (`.smc`) or **strip** (`.sfc`) under **Apply** → **Options**. **auto (keep)** or **auto (strip)** lets Apply decide. |
 | The MSU-1 pack is silent or the Emulator warns about it | Check that the `.msu` file is present, that the pack was renamed to match the output ROM's name, and that the listed tracks have no header, audio-frame, or loop-point warnings. |

@@ -65,7 +65,7 @@ const show = (entry: EmulatorSessionEntry, settings: { detailedViewEnabled?: boo
     </RomWeaverSettingsProvider>,
   );
 const shownName = () => document.querySelector(".emulator-game-card .nm")?.textContent;
-const checks = () => screen.getByRole("button", { name: /^File info/ });
+const checks = () => screen.getByRole("button", { name: /^Properties/ });
 const copyButton = (name: string) => screen.queryByRole("button", { name });
 
 beforeEach(() => {
@@ -86,7 +86,7 @@ describe("the game card", () => {
     expect(mocks.lookupExpectedRom).not.toHaveBeenCalled();
   });
 
-  it("keeps File info closed, and open once opened while the game is still being identified", async () => {
+  it("keeps Properties closed, and open once opened while the game is still being identified", async () => {
     let finish: (result: object) => void = () => undefined;
     mocks.identifyRom.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     show(game());

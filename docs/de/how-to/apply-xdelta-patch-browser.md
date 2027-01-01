@@ -27,7 +27,7 @@ Du musst xdelta nicht installieren. Dateien bleiben auf deinem Gerät.
 1. Öffne [Anwenden](https://rom-weaver.com/apply-rom-patches).
 2. Lege die ROM oder das Disc-Image und den Patch unter **Eingaben** ab oder wähle **Dateien hinzufügen**.
 3. Warte, bis **Prüfsummen werden berechnet** abgeschlossen ist. Falls gefragt, wähle den Eintrag, den der Autor nennt.
-4. [Prüfe die Quelldatei](#quelldatei-pr%C3%BCfen). Die Zeile **Dateiinfo** auf der Patch-Karte zeigt ein Häkchen oder **Bereit, nicht geprüft**. In der Ansicht **Einfach** wird außerdem **XDELTA** oder **VCDIFF** angezeigt.
+4. [Prüfe die Quelldatei](#quelldatei-pr%C3%BCfen). Die Zeile **Eigenschaften** auf der Patch-Karte zeigt ein Häkchen oder **Bereit, nicht geprüft**. In der Ansicht **Einfach** wird außerdem **XDELTA** oder **VCDIFF** angezeigt.
 5. Wähle **Anwenden und herunterladen** und speichere das Ergebnis.
 
 Der Download ist nach Quelldatei und Patch benannt, etwa `game [hack].bin`. Deine Originaldatei bleibt unverändert.
@@ -48,7 +48,7 @@ Nach einer fehlgeschlagenen Prüfung listet [Prüfsummenfehler einer ROM beheben
 
 1. Speichere [hello-world.nes](https://rom-weaver.com/hello-world.nes), eine kleine Homebrew-ROM, und [hello-to-rom.xdelta](../../samples/practice-patches/hello-to-rom.xdelta), einen 88 Bytes kleinen Patch.
 2. Füge beide zu [Anwenden](https://rom-weaver.com/apply-rom-patches) hinzu.
-3. Öffne **Dateiinfo** auf der Patch-Karte. Öffne neben **Eingabe: Original-ROM (erkannt)** (oder **Eingabe: Automatische Erkennung**) den Eintrag **Hinzufügen**, wähle **CRC32** und füge `3e30b9b3` ein. So prüft Anwenden die Quell-ROM für dich.
+3. Öffne **Eigenschaften** auf der Patch-Karte. Öffne neben **Eingabe: Original-ROM (erkannt)** (oder **Eingabe: Automatische Erkennung**) den Eintrag **Hinzufügen**, wähle **CRC32** und füge `3e30b9b3` ein. So prüft Anwenden die Quell-ROM für dich.
 4. Wähle **Anwenden und herunterladen**.
 
 Die Meldung des Spiels ändert sich von `HELLO WORLD` zu `ROM WORLD`. Die gepatchte ROM ist weiterhin 24.592 Bytes groß. Um sie in [Datei-Prüfsumme](https://rom-weaver.com/file-checksum) zu prüfen, füge `888a122bc19f2146fb459420f99166b3649a7029` in **Mit einer erwarteten Prüfsumme vergleichen** ein.

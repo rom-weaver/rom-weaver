@@ -105,7 +105,7 @@ const candidateCheatIdentity = (candidate: ParsedIdentifyCandidate): CheatRomIde
 
 /**
  * One candidate's verdict rendered inside the staged ROM card, apply-style:
- * the Identify and File info drawers attach to the card instead of separate
+ * the Identify and Properties drawers attach to the card instead of separate
  * result cards, both open on arrival.
  */
 const CandidateResult = ({

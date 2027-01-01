@@ -27,7 +27,7 @@ A ZIP or 7z that holds either file works as it is.
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the ROM and the `.bps` file into **Inputs**, or choose **Add files**.
 3. Wait for **Checksumming** to finish.
-4. Read the **File info** line on the patch card. It should show a check mark. In **Simple** view it also shows **BPS**.
+4. Read the **Properties** line on the patch card. It should show a check mark. In **Simple** view it also shows **BPS**.
 5. Choose **Apply & download** and save the patched ROM.
 
 The download is named after the ROM and the patch, such as `game [hack].sfc`. Your original ROM stays unchanged. [Choose the output and apply](apply-rom-patches.md#choose-the-output-and-apply) covers the filename, ZIP or 7z output, and other options.
@@ -58,13 +58,13 @@ A BPS patch stores three CRC32 checksums (short digital fingerprints of the file
 | Source ROM, with its size | Your ROM is the one the author patched |
 | Patched ROM, with its size | The result is the one the author made |
 
-Open the patch card's **File info** to see the values. **Input** lists the source ROM's values and **Patch result** lists the patched ROM's values. The check mark means your ROM matched the input values.
+Open the patch card's **Properties** to see the values. **Input** lists the source ROM's values and **Patch result** lists the patched ROM's values. The check mark means your ROM matched the input values.
 
 Apply compares the patched ROM last, and stops with an error if it differs.
 
 ## If the checks fail
 
-With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **File info** on the ROM card. **Computed** is your ROM; **Expected** is what the patch wants.
+With the wrong ROM, the patch card says **This patch needs a different ROM**. It names the ROM the patch needs and the one you added. **Apply & download** stays blocked. To compare the values yourself, open **Properties** on the ROM card. **Computed** is your ROM; **Expected** is what the patch wants.
 
 The usual causes are the wrong region or revision, or a copy that is already patched. Tap **Choose another ROM** and pick the right one; it replaces the wrong one. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) covers each cause in order.
 
@@ -76,7 +76,7 @@ If the card shows **Patch file is damaged**, download the patch again. Then open
 
 1. Save [hello-world.nes](https://rom-weaver.com/hello-world.nes), a small homebrew ROM, and [hello-to-rom.bps](../samples/practice-patches/hello-to-rom.bps), a 34-byte patch.
 2. Add both to [Apply](https://rom-weaver.com/apply-rom-patches).
-3. Read the **File info** line. It shows a check mark: the patch expects CRC32 `3e30b9b3`, and the ROM has it.
+3. Read the **Properties** line. It shows a check mark: the patch expects CRC32 `3e30b9b3`, and the ROM has it.
 4. Choose **Apply & download**.
 
 The game's message changes from `HELLO WORLD` to `ROM WORLD`. The patched ROM is still 24,592 bytes. To verify it in [Checksum file](https://rom-weaver.com/file-checksum), paste `888a122bc19f2146fb459420f99166b3649a7029` into **Compare with an expected checksum**.

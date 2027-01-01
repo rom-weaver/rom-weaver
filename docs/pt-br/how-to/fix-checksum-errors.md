@@ -33,7 +33,7 @@ O conteúdo da sua ROM não corresponde ao que o patch espera. Confira se você 
 Um patch BPS ou UPS registra o CRC32 da ROM a partir da qual foi criado. Procure esse valor para descobrir qual versão você precisa.
 
 1. Abra o [Aplicar](https://rom-weaver.com/apply-rom-patches) e adicione sua ROM e o patch.
-2. Abra **Info do arquivo** no cartão da ROM, ou **Entrada** em **Info do arquivo** no cartão do patch. Compare o CRC32 **Esperado** com o CRC32 **Calculado** da sua ROM.
+2. Abra **Propriedades** no cartão da ROM, ou **Entrada** em **Propriedades** no cartão do patch. Compare o CRC32 **Esperado** com o CRC32 **Calculado** da sua ROM.
 3. Abra uma página nova de [Identificar](https://rom-weaver.com/identify-rom).
 4. Cole o CRC32 esperado em **Identificar por checksum ou nome do jogo** e selecione a versão.
 5. Volte ao [Aplicar](https://rom-weaver.com/apply-rom-patches), toque em **Escolher outra ROM** no cartão do patch e escolha sua própria cópia dessa versão. Ela substitui a ROM errada.
@@ -44,7 +44,7 @@ Para IPS, xdelta e outros formatos, pegue o checksum esperado nas notas do autor
 
 ## Quais avisos você pode ignorar?
 
-Abra **Info do arquivo** nos cartões da ROM e do patch. Você pode ignorar uma diferença no nome do arquivo se o tamanho e os checksums coincidirem. Uma diferença de tamanho ou de checksum significa que o arquivo em si é outro.
+Abra **Propriedades** nos cartões da ROM e do patch. Você pode ignorar uma diferença no nome do arquivo se o tamanho e os checksums coincidirem. Uma diferença de tamanho ou de checksum significa que o arquivo em si é outro.
 
 O Aplicar para em uma divergência enquanto **Só aplicar patches em ROMs com checksum correspondente** estiver ativado em **Configurações** (vem ativado por padrão). Para aplicar uma vez mesmo assim, selecione **Aplicar o patch mesmo assim** no cartão e confirme. Ative **Sempre aplicar o patch mesmo assim, em todos os patches. Você pode mudar isso em Configurações.** nessa caixa de diálogo para desativar essa opção.
 
@@ -73,7 +73,7 @@ Arquivos `.z64`, `.v64` e `.n64` costumam usar ordens de bytes diferentes (forma
 
 ## Ordem de patches errada
 
-Se o primeiro patch passar e o seguinte falhar, confira **Se aplica a** e **Info do arquivo** em cada patch. Um patch dependente precisa seguir o resultado que espera; **ROM original** lê a origem limpa. Restaure a ordem e os interruptores obrigatórios do autor. Use apenas combinações opcionais testadas.
+Se o primeiro patch passar e o seguinte falhar, confira **Se aplica a** e **Propriedades** em cada patch. Um patch dependente precisa seguir o resultado que espera; **ROM original** lê a origem limpa. Restaure a ordem e os interruptores obrigatórios do autor. Use apenas combinações opcionais testadas.
 
 ## Arquivos já modificados
 

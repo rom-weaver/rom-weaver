@@ -9,7 +9,7 @@ beforeAll(async () => {
   await loadCatalog("de");
 });
 
-it("keeps the ROM name out of the File info drawer", () => {
+it("keeps the ROM name out of the Properties drawer", () => {
   const { container } = render(
     <SourceInfoList
       bytes={1024}

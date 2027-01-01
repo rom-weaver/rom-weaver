@@ -54,7 +54,7 @@ Save states and SRAM stay in this browser.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/formats.md#browser-save-ids) for the formats that share a save.
 
-The card above the player shows the game's title, or its file name if unidentified. Open **File info** on it for the complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
+The card above the player shows the game's title, or its file name if unidentified. Open **Properties** on it for the complete SHA-1, or the save ID of a disc. **Saves & storage** shows the same value as a ROM fingerprint. You only need these values when you troubleshoot a save mismatch.
 
 While the game is stopped, **Load** and **Menu** still open. Picking a state or a save there starts the game with it.
 
@@ -140,7 +140,7 @@ To import an uncompressed save file (`.srm`, `.sav`, or `.state`):
 2. Select **Import save**.
 3. Choose the `.srm`, `.sav`, or `.state` file.
 4. Select **SRAM** (for an in-game save) or **Save state** (and choose its slot).
-5. Enter the ROM's 40-character SHA-1, or the disc save ID. Copy it from **File info** on the card above the player. You can also copy it from **Saves & storage** or **Identify**.
+5. Enter the ROM's 40-character SHA-1, or the disc save ID. Copy it from **Properties** on the card above the player. You can also copy it from **Saves & storage** or **Identify**.
 6. Select **Import**. A save whose extension names its system, such as `.dsv` or `.eep`, is converted first.
 
 The import merges with any other save part for the same SHA-1. You can select **Delete** before the import if you want to test the complete restore process.

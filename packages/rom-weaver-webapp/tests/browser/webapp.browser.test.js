@@ -1432,11 +1432,11 @@ test("guided Apply opens no drawers on desktop and keeps its last row and Apply 
     await expect.poll(() => document.querySelector(".sample-tutorial-target")).toBeTruthy();
     // The practice files bring their ROM, so the run passes over Identify.
     expect(document.querySelector(".sample-tutorial-target .identify-search")).toBeNull();
-    // The ROM's File info opens by itself when the practice weave supplies them.
+    // The ROM's Properties opens by itself when the practice weave supplies them.
     const opened = [...document.querySelectorAll(".sample-tutorial-target .cks > .cks-head")].filter(
       (head) =>
         head.getAttribute("aria-expanded") === "true" &&
-        !(head.closest("#rom-weaver-row-file-rom") && head.textContent.startsWith("File info")),
+        !(head.closest("#rom-weaver-row-file-rom") && head.textContent.startsWith("Properties")),
     );
     expect(opened.map((head) => head.textContent)).toEqual([]);
   }
@@ -1482,11 +1482,11 @@ test("guided Apply opens no drawers on a phone and shows Identify on its search 
     tryIts.push(guide.querySelector(".sample-tutorial-try")?.textContent);
     expect(document.querySelector(".sample-tutorial-target .identify-search") !== null).toBe(step === "2");
     expect(guide.querySelector(".sample-tutorial-compare") !== null).toBe(step === "3");
-    // The ROM's File info opens by itself when the practice weave supplies them.
+    // The ROM's Properties opens by itself when the practice weave supplies them.
     const opened = [...document.querySelectorAll(".sample-tutorial-target .cks > .cks-head")].filter(
       (head) =>
         head.getAttribute("aria-expanded") === "true" &&
-        !(head.closest("#rom-weaver-row-file-rom") && head.textContent.startsWith("File info")),
+        !(head.closest("#rom-weaver-row-file-rom") && head.textContent.startsWith("Properties")),
     );
     expect(opened.map((head) => head.textContent)).toEqual([]);
   }

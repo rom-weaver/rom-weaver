@@ -33,7 +33,7 @@ Der Inhalt deiner ROM stimmt nicht mit der vom Patch erwarteten Datei überein. 
 Ein BPS- oder UPS-Patch speichert die CRC32 der ROM, aus der er erstellt wurde. Suche diesen Wert nach, um herauszufinden, welche Version du brauchst.
 
 1. Öffne [Anwenden](https://rom-weaver.com/apply-rom-patches) und füge deine ROM und den Patch hinzu.
-2. Öffne **Dateiinfo** auf der ROM-Karte oder **Eingabe** unter **Dateiinfo** auf der Patch-Karte. Vergleiche die **Erwartet**-CRC32 mit der **Berechnet**-CRC32 deiner ROM.
+2. Öffne **Eigenschaften** auf der ROM-Karte oder **Eingabe** unter **Eigenschaften** auf der Patch-Karte. Vergleiche die **Erwartet**-CRC32 mit der **Berechnet**-CRC32 deiner ROM.
 3. Öffne eine frische [Identifizieren-Seite](https://rom-weaver.com/identify-rom).
 4. Füge die erwartete CRC32 in **Per Prüfsumme oder Spielnamen identifizieren** ein und wähle die Version aus.
 5. Kehre zu [Anwenden](https://rom-weaver.com/apply-rom-patches) zurück, wähle **Andere ROM wählen** auf der Patch-Karte und wähle deine eigene Kopie dieser Version aus. Sie ersetzt die falsche ROM.
@@ -46,7 +46,7 @@ Bei IPS, xdelta und anderen Formaten nimmst du die erwartete Prüfsumme aus den 
 
 ## Welche Warnungen kannst du ignorieren?
 
-Öffne **Dateiinfo** auf der ROM- und Patch-Karte. Einen anderen Dateinamen kannst du ignorieren, wenn Dateigröße und Prüfsummen übereinstimmen. Eine abweichende Größe oder Prüfsumme bedeutet, dass die Datei selbst anders ist.
+Öffne **Eigenschaften** auf der ROM- und Patch-Karte. Einen anderen Dateinamen kannst du ignorieren, wenn Dateigröße und Prüfsummen übereinstimmen. Eine abweichende Größe oder Prüfsumme bedeutet, dass die Datei selbst anders ist.
 
 Anwenden stoppt bei einer Abweichung, solange **Nur ROMs mit passender Prüfsumme patchen** in den **Einstellungen** aktiv ist (standardmäßig eingeschaltet). Um einmal trotzdem zu patchen, wähle **Trotzdem patchen** auf der Karte und bestätige. Schalte **Immer trotzdem patchen, bei jedem Patch. Du kannst das in den Einstellungen ändern.** in diesem Dialog ein, um die Einstellung auszuschalten.
 
@@ -75,7 +75,7 @@ Ein Kopier-Header (zusätzliche 512 Bytes am Anfang, die von alten Kartuschen-Si
 
 ## Falsche Patch-Reihenfolge
 
-Wenn der erste Patch besteht, aber der nächste scheitert, prüfe **Angewendet auf** und **Dateiinfo** bei jedem Patch. Ein abhängiger Patch muss dem erwarteten Ergebnis folgen; **Original-ROM** liest die saubere Quelle. Stelle die Reihenfolge und die erforderlichen Schalter des Autors wieder her. Nutze nur getestete optionale Kombinationen.
+Wenn der erste Patch besteht, aber der nächste scheitert, prüfe **Angewendet auf** und **Eigenschaften** bei jedem Patch. Ein abhängiger Patch muss dem erwarteten Ergebnis folgen; **Original-ROM** liest die saubere Quelle. Stelle die Reihenfolge und die erforderlichen Schalter des Autors wieder her. Nutze nur getestete optionale Kombinationen.
 
 ## Bereits geänderte Dateien
 

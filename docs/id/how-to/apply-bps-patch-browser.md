@@ -27,7 +27,7 @@ ZIP atau 7z yang berisi salah satunya dapat langsung dipakai tanpa diekstrak dul
 1. Buka [Terapkan](https://rom-weaver.com/apply-rom-patches).
 2. Letakkan ROM dan berkas `.bps` ke **Masukan**, atau pilih **Tambahkan berkas**.
 3. Tunggu sampai **Menghitung checksum** selesai.
-4. Baca baris **Info berkas** di kartu patch. Baris itu harus menampilkan tanda centang. Di tampilan **Simple**, kartu juga menampilkan **BPS**.
+4. Baca baris **Properti** di kartu patch. Baris itu harus menampilkan tanda centang. Di tampilan **Simple**, kartu juga menampilkan **BPS**.
 5. Pilih **Terapkan & unduh**, lalu simpan ROM hasilnya.
 
 Hasil unduhan diberi nama menurut ROM dan patch, misalnya `game [hack].sfc`. ROM asli Anda tetap tidak berubah. [Pilih hasil keluaran](apply-rom-patches.md#pilih-hasil-keluaran) membahas nama berkas, keluaran ZIP atau 7z, dan opsi lainnya.
@@ -42,13 +42,13 @@ Patch BPS menyimpan tiga checksum CRC32 (sidik jari digital singkat dari berkas)
 | ROM sumber, beserta ukurannya | ROM Anda adalah ROM yang dipatch oleh pembuatnya |
 | ROM hasil patch, beserta ukurannya | Hasilnya adalah hasil yang dibuat pembuatnya |
 
-Buka **Info berkas** di kartu patch untuk melihat nilainya. **Masukan** mencantumkan nilai ROM sumber, dan **Hasil patch** mencantumkan nilai ROM hasil patch. Tanda centang berarti ROM Anda cocok dengan nilai masukan.
+Buka **Properti** di kartu patch untuk melihat nilainya. **Masukan** mencantumkan nilai ROM sumber, dan **Hasil patch** mencantumkan nilai ROM hasil patch. Tanda centang berarti ROM Anda cocok dengan nilai masukan.
 
 **Terapkan** membandingkan ROM hasil patch terakhir, lalu berhenti dengan galat jika berbeda.
 
 ## Jika pemeriksaan gagal
 
-Dengan ROM yang salah, kartu patch menampilkan **Patch ini membutuhkan ROM yang berbeda**. Kartu itu menyebut ROM yang dibutuhkan dan ROM yang Anda tambahkan. **Terapkan & unduh** tetap diblokir. Untuk membandingkan nilainya sendiri, buka **Info berkas** di kartu ROM. **Dihitung** adalah ROM Anda; **Diharapkan** adalah yang diminta patch.
+Dengan ROM yang salah, kartu patch menampilkan **Patch ini membutuhkan ROM yang berbeda**. Kartu itu menyebut ROM yang dibutuhkan dan ROM yang Anda tambahkan. **Terapkan & unduh** tetap diblokir. Untuk membandingkan nilainya sendiri, buka **Properti** di kartu ROM. **Dihitung** adalah ROM Anda; **Diharapkan** adalah yang diminta patch.
 
 Penyebab yang umum adalah wilayah atau revisi yang salah, atau salinan yang sudah dipatch. Ketuk **Pilih ROM lain** dan pilih ROM yang benar; ROM itu menggantikan yang salah. [Memperbaiki galat checksum ROM](fix-checksum-errors.md) membahas setiap penyebab secara berurutan.
 
@@ -60,7 +60,7 @@ Jika kartu menampilkan **Patch file is damaged**, unduh patch lagi. Lalu buka me
 
 1. Simpan [hello-world.nes](https://rom-weaver.com/hello-world.nes), ROM homebrew kecil, dan [hello-to-rom.bps](../../samples/practice-patches/hello-to-rom.bps), patch berukuran 34 bita.
 2. Tambahkan keduanya ke [Terapkan](https://rom-weaver.com/apply-rom-patches).
-3. Baca baris **Info berkas**. Baris itu menampilkan tanda centang: patch mengharapkan CRC32 `3e30b9b3`, dan ROM memilikinya.
+3. Baca baris **Properti**. Baris itu menampilkan tanda centang: patch mengharapkan CRC32 `3e30b9b3`, dan ROM memilikinya.
 4. Pilih **Terapkan & unduh**.
 
 Pesan gim berubah dari `HELLO WORLD` menjadi `ROM WORLD`. ROM hasil patch tetap berukuran 24.592 bita. Untuk memverifikasinya di [Checksum berkas](https://rom-weaver.com/file-checksum), tempel `888a122bc19f2146fb459420f99166b3649a7029` ke **Compare with an expected checksum**.

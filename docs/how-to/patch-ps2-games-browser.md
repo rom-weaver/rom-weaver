@@ -27,9 +27,9 @@ Files stay on your device, and your original disc is never changed.
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the disc files and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Reading** and **Checksumming** to finish. If asked, choose the disc entry the author names.
-4. Read the patch card's **File info** line:
+4. Read the patch card's **Properties** line:
    - **Matches the ROM**: the patch verified your disc.
-   - **Ready, not checked**: the patch has no source check, so add the author's checksum under **File info** (see below).
+   - **Ready, not checked**: the patch has no source check, so add the author's checksum under **Properties** (see below).
    - **This patch needs a different ROM**: fix the mismatch before applying.
 5. In **Apply**, the format selector starts on **.chd**. Pick **.iso** (or **.bin/.cue** for a BIN/CUE CD) to keep an uncompressed disc image instead.
 6. Choose **Apply & download** and save the result.
@@ -45,7 +45,7 @@ A checksum is a digital fingerprint of a file's exact contents (such as a CRC32,
 - Some xdelta patches include a built-in checksum check for the original disc, and some do not.
 - A PPF patch stores no source checksum at all.
 
-If **File info** shows **Ready, not checked**, open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. Apply compares it automatically against the unpacked `.iso` or track inside a CHD, ZIP, or 7z.
+If **Properties** shows **Ready, not checked**, open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. Apply compares it automatically against the unpacked `.iso` or track inside a CHD, ZIP, or 7z.
 
 A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a different ROM** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists common causes.
 
@@ -62,7 +62,7 @@ A PS2 DVD can be several gigabytes. Your browser needs enough free memory and st
 | What you see | What to do |
 | --- | --- |
 | **This patch needs a different ROM.** | Use the exact region and revision the author names. For a CD game, verify every `.bin` track matches the `.cue` sheet. See [Fix a source ROM checksum mismatch](fix-checksum-errors.md). |
-| **Ready, not checked** on an xdelta or PPF patch | The patch carries no usable source check. Open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
+| **Ready, not checked** on an xdelta or PPF patch | The patch carries no usable source check. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
 | **Patch file is damaged.** | Download the patch again, then use **Patch actions** → **Replace patch**. |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. |
 | The browser runs out of memory or storage | A multi-gigabyte PS2 DVD can hit browser limits. Close heavy tabs and free disk space, or use [Apply patches with the CLI](cli-apply.md). |

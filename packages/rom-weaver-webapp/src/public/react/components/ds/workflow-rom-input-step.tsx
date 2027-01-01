@@ -36,7 +36,7 @@ const WorkflowRomInputStepRow = ({ item }: { item: WorkflowRomInputStepItem }) =
   if (!item.card) return null;
   const { children, displayName, extract, identified, panels, ...cardProps } = item.card;
   // The name line leads the card header; below it the drawers follow the shared
-  // card order - Extract first, then the info panels (Options → sheets → File info).
+  // card order - Extract first, then the info panels (Options → sheets → Properties).
   return (
     <FileCard
       {...cardProps}

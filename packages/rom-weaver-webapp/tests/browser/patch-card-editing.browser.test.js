@@ -107,7 +107,7 @@ test("pencil opens the inline meta editors; checks add/remove in the drawer; sha
   document.getElementById("rom-weaver-patch-meta-edit-0")?.click();
   await expect.poll(() => document.getElementById("rom-weaver-patch-name-0")).toBeNull();
 
-  // Expected checks live in the always-present File info drawer: "Add check"
+  // Expected checks live in the always-present Properties drawer: "Add check"
   // opens an editable field, its X removes it again.
   document.querySelector("#rom-weaver-list-patch-stack .cks-head")?.click();
   const addCheck = await waitForState(() => document.getElementById("rom-weaver-patch-input-add-check-0"));
@@ -204,7 +204,7 @@ test("a mismatching ROM flags the expected rows", async () => {
   expect(expectedGroup().querySelector(".ck-mark.ok")).toBeNull();
 });
 
-test("a weave ROM name does not appear in File info or block weave", async () => {
+test("a weave ROM name does not appear in Properties or block weave", async () => {
   const [romFile, weaveArchive] = await Promise.all([
     loadFixtureFile(RAW_ROM),
     buildWithoutRomWeave({ romCrc32: ROM_CRC32, romName: "expected.bin" }),

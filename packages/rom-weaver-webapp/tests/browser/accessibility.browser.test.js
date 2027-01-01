@@ -595,7 +595,7 @@ const richRomRow = (fileName) => {
 };
 
 // Three patches spanning every drawer/verdict the patch card can show: one from
-// an archive with input+output requirements (Extract + File info + Options), one
+// an archive with input+output requirements (Extract + Properties + Options), one
 // with a strippable-header option, one that fails source verification. Each also
 // carries the reorder/remove affordances (move-up/down, remove) so those touch
 // targets ride along.

@@ -12,7 +12,7 @@ import { RomWeaverSettingsProvider, useUiLocalizer } from "../../src/public/reac
 
 const STEPS: readonly SampleTutorialStep[] = [
   {
-    actions: [["checks", "File info"]],
+    actions: [["checks", "Properties"]],
     body: "Review the first section.",
     openMenu: true,
     target: "#tutorial-first",
@@ -257,7 +257,7 @@ describe("sample tutorial", () => {
     expect(screen.getByRole("button", { name: "First drawer" }).getAttribute("aria-expanded")).toBe("false");
     expect(first.querySelector(".patch-menu-btn")?.getAttribute("aria-expanded")).toBe("true");
     const actions = screen.getByRole("list", { name: "On this card" });
-    expect(actions.textContent).toContain("File info");
+    expect(actions.textContent).toContain("Properties");
     expect(actions.querySelector("svg")).toBeTruthy();
     expect(screen.getByText("Esc or ✕ leaves the guide.")).toBeTruthy();
     const back = screen.getByRole("button", { name: "Back" }) as HTMLButtonElement;

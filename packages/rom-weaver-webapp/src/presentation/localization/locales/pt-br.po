@@ -835,7 +835,7 @@ msgstr "Um patch só funciona na ROM exata para a qual foi feito, por isso este 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody2"
-msgstr "Um patch só funciona na ROM exata que o autor usou. Patches BPS registram o checksum dessa ROM, por isso Info do arquivo mostra se ela corresponde antes de você aplicar. Uma divergência geralmente indica região ou revisão errada, um cabeçalho ou uma cópia que já recebeu um patch."
+msgstr "Um patch só funciona na ROM exata que o autor usou. Patches BPS registram o checksum dessa ROM, por isso Propriedades mostra se ela corresponde antes de você aplicar. Uma divergência geralmente indica região ou revisão errada, um cabeçalho ou uma cópia que já recebeu um patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2420,17 +2420,17 @@ msgstr "Verificando…"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.checks"
-msgstr "Info do arquivo"
+msgstr "Propriedades"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.checks"
-msgstr "Info do arquivo"
+msgstr "Propriedades"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.checks.title"
-msgstr "Info do arquivo"
+msgstr "Propriedades"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7055,7 +7055,7 @@ msgstr "Controle na tela"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
-msgstr "Um painel Info do arquivo para cada arquivo: console, identificada ou não, checksums."
+msgstr "Um painel Propriedades para cada arquivo: console, identificada ou não, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7170,12 +7170,12 @@ msgstr "Abre arquivos compactados e contêineres antes de calcular os checksums.
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.create.tutorial.original.tryIt"
-msgstr "Abra Info do arquivo para ver os checksums dela."
+msgstr "Abra Propriedades para ver os checksums dela."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Abra Info do arquivo para ver o CRC32, o MD5 e o SHA-1."
+msgstr "Abra Propriedades para ver o CRC32, o MD5 e o SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12265,7 +12265,7 @@ msgstr "Você está na visualização Detalhada: painéis Arquivos e Identificar
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleBody"
-msgstr "Você está na visualização Simples: um painel Info do arquivo para cada arquivo."
+msgstr "Você está na visualização Simples: um painel Propriedades para cada arquivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

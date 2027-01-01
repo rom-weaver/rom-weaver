@@ -52,7 +52,7 @@ All files stay on your device. Patch-only weaves store ROM checksums (digital fi
 
 ### Add checks, dependencies, and disc tracks
 
-Open **File info** → **Add** on any patch to add a known input or output CRC32, MD5, SHA-1, or byte size. Input checks verify the bytes before that patch runs; built-in checks (such as BPS checksums) cannot be edited. Built-in output checks verify a patch running alone, not after earlier patches already changed the ROM. Never guess checksum values—only use values from the author or from files you tested.
+Open **Properties** → **Add** on any patch to add a known input or output CRC32, MD5, SHA-1, or byte size. Input checks verify the bytes before that patch runs; built-in checks (such as BPS checksums) cannot be edited. Built-in output checks verify a patch running alone, not after earlier patches already changed the ROM. Never guess checksum values—only use values from the author or from files you tested.
 
 Most weaves detect what each patch applies to automatically. Only change **Applies to** when a patch builds on a specific earlier patch instead of the file directly above it:
 

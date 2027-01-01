@@ -29,9 +29,9 @@ If your Wii game is split into `.wbfs`, `.wbf1`, `.wbf2`, ... parts, join them i
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the disc and the patch into **Inputs**, or choose **Add files**.
 3. Wait for **Reading** and **Checksumming** to finish. Apply reads the disc image inside an RVZ or single WBFS file.
-4. Read the patch card's **File info** line:
+4. Read the patch card's **Properties** line:
    - **Matches the ROM**: the patch verified your disc.
-   - **Ready, not checked**: the patch has no source check, so add the author's checksum under **File info** (see below).
+   - **Ready, not checked**: the patch has no source check, so add the author's checksum under **Properties** (see below).
    - **This patch needs a different ROM**: fix the mismatch before applying.
 5. In **Apply**, the format selector starts on **.rvz** (Dolphin's compressed disc format). Pick **.iso** (or **.gcm** if you loaded a `.gcm` file) to keep an uncompressed disc image instead.
 6. Choose **Apply & download** and save the result.
@@ -44,7 +44,7 @@ Use **.rvz** if you play in Dolphin or the browser Emulator. Real GameCube/Wii h
 
 A checksum is a digital fingerprint of a file's exact contents (such as a CRC32, MD5, or SHA-1 code). Containers such as `.rvz`, `.wbfs`, `.zip`, and `.7z` compress or strip unused blocks, so their checksums never match the `.iso` inside them.
 
-If **File info** shows **Ready, not checked**, open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. Apply compares it against the unpacked `.iso` or `.gcm` automatically.
+If **Properties** shows **Ready, not checked**, open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. Apply compares it against the unpacked `.iso` or `.gcm` automatically.
 
 A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a different ROM** and blocks **Apply & download**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists common causes.
 
@@ -61,7 +61,7 @@ A Wii disc can be several gigabytes. Your browser needs enough free memory and s
 | What you see | What to do |
 | --- | --- |
 | **This patch needs a different ROM.** | Use the exact region and revision the author names. Scrubbed or NKit ISOs remove data that patches expect, so use a clean full dump instead. See [Fix a source ROM checksum mismatch](fix-checksum-errors.md). |
-| **Ready, not checked** on an xdelta or IPS patch | The patch carries no usable source check. Open **File info** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
+| **Ready, not checked** on an xdelta or IPS patch | The patch carries no usable source check. Open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value. |
 | Your Wii game has `.wbfs` and `.wbf1` split parts | Apply reads only a single `.wbfs` file. Join split parts to `.iso` first with [Convert WBFS to ISO](convert-wbfs-to-iso-browser.md). |
 | Your loader or console cannot read `.rvz` | Pick **.iso** (or **.gcm**) in **Apply**, or unpack `.rvz` later with [Convert RVZ to ISO](convert-rvz-to-iso-browser.md). |
 | **Apply & download** is disabled | Wait for checksumming to finish and resolve the warning beside the button. |

@@ -24,7 +24,7 @@ To identify a file you already have, use [Identify a ROM by checksum](identify-r
 2. Paste your hash into **Identify by checksum or game name**.
 3. Wait for the lookup to finish.
 4. Select a release, even if only one result appears.
-5. Read the expected ROM's **File info**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
+5. Read the expected ROM's **Properties**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
 
 Paste only the letters and numbers of the hash, without a label or `0x` prefix (for example, `46df91ad`, not `CRC32: 0x46df91ad`). Uppercase and lowercase both work.
 

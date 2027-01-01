@@ -18,7 +18,7 @@ Aplica una traducción, un ROM hack u otro parche en el navegador. Usa este [par
 ## Parchear una ROM en cuatro pasos
 
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches) y suelta ambos archivos en **Entradas**, o elige **Añadir archivos**. También funciona una carpeta, un ZIP, 7z o RAR. Si te pregunta, elige el archivo que indicó el autor.
-2. Espera a **Info del archivo** en la tarjeta del parche:
+2. Espera a **Propiedades** en la tarjeta del parche:
    - **Una marca de verificación:** selecciona la marca para ver qué coincidió. Si dice «La entrada coincide con lo que produce este parche», el parche lo deshará. Para parchear el juego, empieza con la ROM limpia.
    - **Listo, sin comprobar:** este parche no puede saberlo. [Compara la suma de verificación del autor](../../how-to/checksum-roms-browser.md) (en inglés) tú mismo.
    - **Este parche necesita otra ROM:** [corrige la discrepancia](fix-checksum-errors.md) primero.
@@ -55,7 +55,7 @@ Con IPS, la aplicación puede terminar sin errores incluso con la ROM equivocada
 
 Los parches se aplican de arriba abajo. Arrastra el control numerado para cambiar el orden y sigue el que indican los autores. Desactiva un parche para dejarlo fuera.
 
-Después de cambiar el orden, las entradas o los interruptores, vuelve a revisar **Info del archivo**. Las comprobaciones de entrada muestran lo que espera un parche antes de aplicarse; las comprobaciones de salida integradas muestran lo que produce un parche por sí solo, no necesariamente el resultado final tras aplicar varios parches juntos. Elige en **Se aplica a** si cada parche cambia la **ROM original** o el **Resultado del parche anterior**, o deja **Automático** para que rom-weaver detecte qué archivo espera cada parche (por ejemplo, **ROM original (automático)**).
+Después de cambiar el orden, las entradas o los interruptores, vuelve a revisar **Propiedades**. Las comprobaciones de entrada muestran lo que espera un parche antes de aplicarse; las comprobaciones de salida integradas muestran lo que produce un parche por sí solo, no necesariamente el resultado final tras aplicar varios parches juntos. Elige en **Se aplica a** si cada parche cambia la **ROM original** o el **Resultado del parche anterior**, o deja **Automático** para que rom-weaver detecte qué archivo espera cada parche (por ejemplo, **ROM original (automático)**).
 
 ## Elegir la salida
 

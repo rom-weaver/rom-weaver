@@ -19,7 +19,7 @@ const item = (): PatchStackItemState =>
     fileSize: 1024,
     validationState: "valid",
     validationValues: [],
-    validationLabel: "File info",
+    validationLabel: "Properties",
     validationMessage: "",
     validationActualValue: "",
     targetOptions: [{ value: "rom-a", label: "Game A" }],

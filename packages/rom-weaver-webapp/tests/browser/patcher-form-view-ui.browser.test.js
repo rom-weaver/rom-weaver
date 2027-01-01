@@ -75,7 +75,7 @@ test("unified drop accepts additional parts for disc-style inputs", async () => 
   expect(document.getElementById("rom-weaver-input-file-unified")?.multiple).toBe(true);
 });
 
-test("disc tracks use the File info drawer's variant-group presentation", async () => {
+test("disc tracks use the Properties drawer's variant-group presentation", async () => {
   mount(
     createElement(DiscTracksPanel, {
       open: true,
@@ -97,8 +97,8 @@ test("disc tracks use the File info drawer's variant-group presentation", async 
     }),
   );
 
-  await expect.poll(() => document.body.textContent || "").toContain("File info");
-  expect(document.body.textContent).not.toContain("File info & Tracks");
+  await expect.poll(() => document.body.textContent || "").toContain("Properties");
+  expect(document.body.textContent).not.toContain("Properties & Tracks");
   expect(document.querySelector(".cks-head .rb.time")?.textContent).toBe("Checksum 204ms");
   expect([...document.querySelectorAll(".ck-group-head")].map((head) => head.textContent?.trim())).toEqual([
     "Game (Track 1).bin",

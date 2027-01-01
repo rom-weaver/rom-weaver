@@ -30,7 +30,7 @@ A `.bin` or `.iso` extension alone does not prove which disc format you have. Se
 1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
 2. Drop the disc and the `.ppf` file into **Inputs**, or choose **Add files**. For a BIN/CUE disc, include the `.cue` and every `.bin` track it names.
 3. Wait for **Reading** and **Checksumming** to finish. If asked, choose the entry or disc the author names.
-4. Read the patch card's **File info** line. In **Simple** view it also shows **PPF**.
+4. Read the patch card's **Properties** line. In **Simple** view it also shows **PPF**.
 5. In **Apply**, choose the output format and name. The selector starts on **.chd** for a disc image; pick raw **.iso** or **.bin/.cue** when another tool needs the uncompressed files, or keep **.chd** when your emulator reads it.
 6. Open **Options** to adjust **Open the Emulator after patching** or **Verify boot after Apply**. If you picked **.bin/.cue** or an archive instead of **.chd**, you can also turn on **Split BIN by track** there.
 7. Choose **Apply & download** and save the result.
@@ -41,7 +41,7 @@ Your original disc stays unchanged. A PPF patch can overwrite or expand a disc i
 
 A PPF patch does not store a whole-file checksum of the source. PPF2 and PPF3 patches can carry a sample block check (checking only one small chunk of the disc), and PPF2 also records the expected source size, so neither proves every byte matches. Compare the author's CRC32, MD5, or SHA-1 with the ISO, track, or combined `.bin` in the format they name.
 
-Open **File info** on the patch card. Next to **Input: Original ROM (detected)** (or **Input: Automatic detection**), choose **Add**, pick the checksum type, and paste the author's value. A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a different ROM** and blocks **Apply & download**. If the patch reports a block check or size mismatch, pick the exact release and disc format it expects; **Patch it anyway** skips the check but does not repair the disc.
+Open **Properties** on the patch card. Next to **Input: Original ROM (detected)** (or **Input: Automatic detection**), choose **Add**, pick the checksum type, and paste the author's value. A matching disc shows **Matches the ROM**. A mismatch shows **This patch needs a different ROM** and blocks **Apply & download**. If the patch reports a block check or size mismatch, pick the exact release and disc format it expects; **Patch it anyway** skips the check but does not repair the disc.
 
 Never compare a published checksum with a CHD, ZIP, or 7z archive. For a BIN/CUE disc, check the checksum of the single BIN the author names or each track in their layout. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists the usual causes.
 

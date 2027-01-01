@@ -18,7 +18,7 @@ Aplique uma tradução, um ROM hack ou outro patch na sua própria cópia de um 
 ## Aplicar o patch em quatro etapas
 
 1. Abra o [Aplicar](https://rom-weaver.com/apply-rom-patches) e solte os dois arquivos em **Entradas** ou escolha **Adicionar arquivos**. Uma pasta, ZIP, 7z ou RAR também funciona. Se perguntar, escolha o arquivo indicado pelo autor.
-2. Aguarde **Info do arquivo** no cartão do patch (depois de **Calculando checksums**): uma marca de verificação significa que a ROM corresponde (se disser que a entrada corresponde ao que este patch produz, o patch já foi aplicado); **Pronto, não verificado** significa que o formato não verifica sozinho (confira o checksum no [Checksum de arquivo](https://rom-weaver.com/file-checksum)); e **Este patch precisa de outra ROM** exige [corrigir a divergência](fix-checksum-errors.md) primeiro.
+2. Aguarde **Propriedades** no cartão do patch (depois de **Calculando checksums**): uma marca de verificação significa que a ROM corresponde (se disser que a entrada corresponde ao que este patch produz, o patch já foi aplicado); **Pronto, não verificado** significa que o formato não verifica sozinho (confira o checksum no [Checksum de arquivo](https://rom-weaver.com/file-checksum)); e **Este patch precisa de outra ROM** exige [corrigir a divergência](fix-checksum-errors.md) primeiro.
 3. Escolha **Aplicar e baixar**. Você recebe um arquivo novo, e o seu original continua igual.
 4. Se **Jogar** estiver disponível, selecione-o para [testar o resultado](test-roms-in-browser.md#testar-um-resultado-do-aplicar).
 
@@ -52,7 +52,7 @@ Os patches são aplicados de cima para baixo. Defina **Se aplica a** em cada pat
 
 Arraste a alça numerada para reordenar e siga a ordem indicada pelo autor. Ative ou desative patches opcionais apenas em combinações testadas.
 
-Confira **Info do arquivo** de novo depois de mudar a ordem, as entradas ou os botões de ativação. As verificações de entrada mostram o que um patch espera antes de rodar; as verificações de saída embutidas mostram o que um patch produz sozinho, não necessariamente o resultado final depois que vários patches rodam juntos.
+Confira **Propriedades** de novo depois de mudar a ordem, as entradas ou os botões de ativação. As verificações de entrada mostram o que um patch espera antes de rodar; as verificações de saída embutidas mostram o que um patch produz sozinho, não necessariamente o resultado final depois que vários patches rodam juntos.
 
 ## Escolher a saída
 

@@ -30,7 +30,7 @@ const matched = (expectedComponents: Record<string, string | number>[]): ParsedI
 });
 
 /* The Identify drawer has groups of its own, so the assertions look only at the
-   groups the File info drawer heads with "Expected". */
+   groups the Properties drawer heads with "Expected". */
 const expectedGroups = (container: HTMLElement) =>
   [...container.querySelectorAll(".ck-group")].filter((group) =>
     group.querySelector(".ck-group-head")?.textContent?.startsWith("Expected"),
@@ -55,7 +55,7 @@ describe("RomExpectationCard", () => {
       const { container, queryByRole, rerender } = render(card(false));
 
       expect(queryByRole("button", { name: /^Identify/ })).toBeNull();
-      expect(queryByRole("button", { name: /^File info.*GBA.*Identified.*Expected/ })).not.toBeNull();
+      expect(queryByRole("button", { name: /^Properties.*GBA.*Identified.*Expected/ })).not.toBeNull();
       expect(container.textContent).toContain("Metroid Fusion (USA)");
       expect(rows(container)).toContain("CRC32 abcd1234");
 
@@ -63,13 +63,13 @@ describe("RomExpectationCard", () => {
       const identify = queryByRole("button", { name: /^Identify/ });
       expect(identify).not.toBeNull();
       expect(identify?.textContent).toContain("GBA");
-      expect(queryByRole("button", { name: /^File info/ })?.textContent).toBe("File infoExpected");
+      expect(queryByRole("button", { name: /^Properties/ })?.textContent).toBe("PropertiesExpected");
       fireEvent.click(identify as HTMLButtonElement);
       expect(identify?.getAttribute("aria-expanded")).toBe("true");
 
       rerender(card(false));
       expect(queryByRole("button", { name: /^Identify/ })).toBeNull();
-      expect(queryByRole("button", { name: /^File info/ })?.getAttribute("aria-expanded")).toBe("true");
+      expect(queryByRole("button", { name: /^Properties/ })?.getAttribute("aria-expanded")).toBe("true");
       expect(rows(container)).toContain("CRC32 abcd1234");
       expect(rows(container)).toContain("BYTES 4194304");
     },
@@ -90,7 +90,7 @@ describe("RomExpectationCard", () => {
     const { queryByRole, rerender } = render(card(false));
 
     expect(queryByRole("button", { name: /^Identify/ })).toBeNull();
-    expect(queryByRole("button", { name: /^File info.*GBA.*2 possible matches/ })).not.toBeNull();
+    expect(queryByRole("button", { name: /^Properties.*GBA.*2 possible matches/ })).not.toBeNull();
 
     rerender(card(true));
     expect(queryByRole("button", { name: /^Identify/ })?.getAttribute("aria-expanded")).toBe("true");
