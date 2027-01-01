@@ -60,8 +60,13 @@ test("every scheduled test run starts in the evening and waits before its first 
   const workflows = new Map(
     readdirSync(dir).map((name) => [name, load(readFileSync(`${dir}${name}`, "utf8"))]),
   );
-  // Clean-up and status schedules run no tests.
-  const upkeep = ["cache-cleanup.yml", "cloudflare-preview-cleanup.yml", "release-notes-status.yml"];
+  // Clean-up, status and core update schedules run no tests.
+  const upkeep = [
+    "cache-cleanup.yml",
+    "cloudflare-preview-cleanup.yml",
+    "emulator-core-updates.yml",
+    "release-notes-status.yml",
+  ];
   const scheduled = [...workflows].filter(([name, { on }]) => on?.schedule && !upkeep.includes(name));
   assert.deepEqual(scheduled.map(([name]) => name).sort(), [
     "ci.yml",

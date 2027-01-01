@@ -11,6 +11,7 @@ ROM Weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 - [Clone and bootstrap](#clone-and-bootstrap)
 - [Build and run the webapp](#build-and-run-the-webapp)
   - [Update the stock EmulatorJS files](#update-the-stock-emulatorjs-files)
+  - [Update the emulator core forks](#update-the-emulator-core-forks)
 - [Build and run the native CLI](#build-and-run-the-native-cli)
 - [Test and lint](#test-and-lint)
 - [Generated files](#generated-files)
@@ -177,6 +178,22 @@ To publish and pin an update:
 5. Run `node scripts/ensure-emulatorjs.mjs --force` in `packages/rom-weaver-webapp`. It downloads every file and checks its hash.
 
 Never replace or delete the assets of a published release. Older commits still download them. Do not add stock files to `sources`: `scripts/ci/check-emulator-runtime.mjs` skips the cores listed there.
+
+### Update the emulator core forks
+
+The `sources` entries for Azahar, Dolphin, TabStationToo, and OpenPS2BIOS point to releases of the rom-weaver forks.
+
+- **Nightly releases:** each merge to a fork's release branch publishes a prerelease.
+- **Numbered releases:** a maintainer starts the fork's release workflow in GitHub Actions. TabStationToo's is named "Pages".
+
+`.github/workflows/emulator-core-updates.yml` looks for newer numbered releases every six hours. It opens one pull request per core with the new links and hashes. Start a game on that system in the preview, then merge the pull request by hand.
+
+To pin a nightly release, run the workflow with its tag:
+
+```bash
+gh workflow run emulator-core-updates.yml -R rom-weaver/rom-weaver \
+  -f core=dolphin -f tag=<release-tag>
+```
 
 ## Build and run the native CLI
 

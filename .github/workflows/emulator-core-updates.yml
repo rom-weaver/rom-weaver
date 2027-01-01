@@ -1,0 +1,96 @@
+name: Emulator core updates
+
+# Opens a pull request when an emulator core fork has a newer numbered release.
+# A person reviews and merges it: no game runs in the core builds, so try one in the preview first.
+# Run it by hand to pick a core, or to pin a nightly by its tag.
+on:
+  schedule:
+    - cron: "41 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      core:
+        description: The core to update
+        type: choice
+        options: [all, azahar, dolphin, openps2bios, tabstationtoo]
+        default: all
+      tag:
+        description: Release tag to pin, for one core. Leave empty for the newest numbered release.
+        required: false
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: emulator-core-updates
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update ${{ matrix.core }}
+    if: github.repository == 'rom-weaver/rom-weaver' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        core: ${{ fromJSON((inputs.core || 'all') == 'all' && '["azahar","dolphin","openps2bios","tabstationtoo"]' || format('["{0}"]', inputs.core)) }}
+    steps:
+      - name: Reject a tag without a core
+        if: inputs.tag && inputs.core == 'all'
+        run: |
+          echo "::error::Choose one core to pin a tag"
+          exit 1
+
+      # Pull requests opened with the workflow token do not start CI, so this uses the release token.
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Pin the new release
+        id: update
+        env:
+          CORE: ${{ matrix.core }}
+          GITHUB_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: node scripts/ci/update-emulator-core.mjs "$CORE" ${TAG:+"$TAG"}
+
+      - name: Open the pull request
+        if: steps.update.outputs.newTag
+        env:
+          CORE: ${{ matrix.core }}
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          LABEL: ${{ steps.update.outputs.label }}
+          NEW_TAG: ${{ steps.update.outputs.newTag }}
+          OLD_TAG: ${{ steps.update.outputs.oldTag }}
+          REPO: ${{ steps.update.outputs.repo }}
+        run: |
+          set -euo pipefail
+          prefix="deps/core-$CORE-"
+          branch="$prefix$NEW_TAG"
+          # One pull request per release: an open, merged or closed one is never repeated.
+          if [ "$(gh pr list --state all --head "$branch" --json number --jq length)" != 0 ]; then
+            echo "A pull request for $NEW_TAG exists already."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -qam "deps: update the $LABEL"
+          git push --force origin "HEAD:refs/heads/$branch"
+          body="$(printf '%s\n\n%s\n\n%s' \
+            "Pins [$NEW_TAG](https://github.com/$REPO/releases/tag/$NEW_TAG) in place of \`$OLD_TAG\`." \
+            "[Changes in the fork](https://github.com/$REPO/compare/$OLD_TAG...$NEW_TAG)" \
+            "Start a game on this system in the preview before merging. The core's build does not run one.")"
+          url="$(gh pr create --base main --head "$branch" --title "deps: update the $LABEL" --body "$body")"
+          echo "$url" >>"$GITHUB_STEP_SUMMARY"
+          # Keep one open pull request per core.
+          gh pr list --state open --limit 100 --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"$prefix\")) | select(.headRefName != \"$branch\") | .number" |
+            while read -r number; do gh pr close "$number" --comment "Replaced by $url"; done
