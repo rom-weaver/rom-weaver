@@ -13,7 +13,7 @@ import {
   type EmulatorControlsMap,
 } from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
-import { createCoreLogScript } from "./emulator-core-log.ts";
+import { COUNTED_LINE, createCoreLogScript } from "./emulator-core-log.ts";
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
@@ -571,6 +571,10 @@ const createReportCoreErrors = (gameId: string) => `
           if (found) {
             window.__romWeaverCoreError = found[1].trim();
             window.parent.postMessage({ source: 'rom-weaver-emulator', kind: 'core-error', gameId: ${toScriptString(gameId)}, message: window.__romWeaverCoreError }, '*');
+            // The core's log keeps this line only after this call.
+            setTimeout(() => {
+              if (window.__romWeaverReportCoreProblems) window.__romWeaverReportCoreProblems();
+            }, 0);
           }
           return log.apply(this, arguments);
         };
@@ -598,6 +602,7 @@ const FORWARDED_LINE_CHARS = 4000;
 const FORWARD_PLAYER_ERRORS = `
       (() => {
         const counts = new Map();
+        const countedLine = ${COUNTED_LINE};
         let full = false;
         const withoutBytes = (_key, value) =>
           value && typeof value.byteLength === 'number' ? '[' + value.byteLength + ' bytes]' : value;
@@ -630,8 +635,8 @@ const FORWARD_PLAYER_ERRORS = `
               return;
             }
             counts.set(line, count);
-            if (!/^10*$/.test(count)) return;
-            page.console[level]('[emulator] ' + line + (count > 1 ? ' (' + count + ' times)' : ''));
+            const counted = countedLine(line, count);
+            if (counted) page.console[level]('[emulator] ' + counted);
           } catch {}
         };
         for (const level of ['warn', 'error']) {

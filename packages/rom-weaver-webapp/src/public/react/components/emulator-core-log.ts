@@ -27,6 +27,9 @@ const MAX_COUNTED_LINES = 500;
 const KEPT_PROBLEMS = 40;
 const KEPT_FIRST_PROBLEMS = 10;
 
+/** Script for a repeated line: its text for the 1st, 10th, 100th time and so on, and nothing for the others. */
+const COUNTED_LINE = `(line, count) => (/^10*$/.test(count) ? line + (count > 1 ? " (" + count + " times)" : "") : "")`;
+
 /**
  * Lines that come with every game that runs well, many of them as warnings or errors. They would hide the cause of a
  * failure, so they count as trace lines.
@@ -74,8 +77,8 @@ const EXPECTED_LINES = [
 /**
  * Sends the core's own log to the app log. EmulatorJS drops it, except in its debug mode.
  *
- * At the debug and trace levels, each line goes to the app log as the core prints it. Below them, RetroArch leaves out
- * all but warnings and errors, and the last of those go to the app log only once the game fails.
+ * At the debug and trace levels, lines go to the app log as the core prints them, up to a limit. Trace lines need the
+ * trace level. Below these levels, only warnings and errors are kept, and they go to the app log once the game fails.
  *
  * It MUST run before `loader.js`.
  */
@@ -119,11 +122,12 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
             .slice(0, ${MAX_LINE_CHARS});
 
         const counts = new Map();
-        const isRepeat = (line) => {
+        const countedLine = ${COUNTED_LINE};
+        const countLine = (line) => {
           const count = (counts.get(line) || 0) + 1;
           if (counts.size >= ${MAX_COUNTED_LINES}) counts.clear();
           counts.set(line, count);
-          return /^10*$/.test(count) ? count : 0;
+          return countedLine(line, count);
         };
         let credit = ${LIVE_BURST_LINES};
         let paidAt = performance.now();
@@ -134,26 +138,32 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
           paidAt = now;
           return credit >= 1;
         };
-        const writeLive = (text) => {
-          if (!hasCredit()) {
+        const writeLeftOut = () => {
+          if (leftOut) host.write(core, "warn", "The core printed too much. The log leaves out " + leftOut + " lines.");
+          leftOut = 0;
+        };
+        const writeLive = (text, failed) => {
+          // The line that says why the game failed is often the last one, so no limit applies to it.
+          if (!hasCredit() && !failed) {
             leftOut += 1;
             return;
           }
           const level = readLevel(text);
           if (level === "trace" && !trace) return;
           const line = clean(text);
-          const count = line && isRepeat(line);
-          if (!count) return;
-          if (leftOut) host.write(core, "warn", "The core printed too much. The log leaves out " + leftOut + " lines.");
-          leftOut = 0;
+          const counted = line && countLine(line);
+          if (!counted) return;
+          writeLeftOut();
           credit -= 1;
-          host.write(core, level, line + (count > 1 ? " (" + count + " times)" : ""));
+          host.write(core, level, counted);
         };
 
+        // The app log drops a warning at the error level.
+        const errorsOnly = logLevel === "error";
         let problems = [];
         const keepProblem = (text) => {
           const level = readLevel(text);
-          if (level !== "warn" && level !== "error") return;
+          if (level !== "error" && (errorsOnly || level !== "warn")) return;
           const line = clean(text);
           if (problems.includes(line)) return;
           problems.push(line);
@@ -161,10 +171,12 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
         };
         /** The player calls this when the game did not start or has crashed. */
         const reportProblems = () => {
+          writeLeftOut();
           if (!problems.length) return;
           const lines = problems;
           problems = [];
-          host.write(core, "warn", "The core's warnings and errors before the game failed:\\n" + lines.join("\\n"));
+          const heading = errorsOnly ? "The core's errors" : "The core's warnings and errors";
+          host.write(core, errorsOnly ? "error" : "warn", heading + " before the game failed:\\n" + lines.join("\\n"));
         };
         window.__romWeaverReportCoreProblems = reportProblems;
 
@@ -175,9 +187,10 @@ const createCoreLogScript = ({ core, headless }: { core: string; headless?: bool
           try {
             // RetroArch repeats this line every frame while the picture has no size.
             if (typeof text !== "string" || text.includes("Could not get screen dimensions")) return;
-            if (live) writeLive(text);
+            const failed = failure.test(text);
+            if (live) writeLive(text, failed);
             else keepProblem(text);
-            if (failure.test(text)) setTimeout(reportProblems, 0);
+            if (failed) setTimeout(reportProblems, 0);
           } catch {}
         };
         // Offscreen pictures, such as Dolphin's, do not send this event to the page.
@@ -231,4 +244,4 @@ ${
 }
       })();`;
 
-export { createCoreLogScript, installCoreLogHost };
+export { COUNTED_LINE, createCoreLogScript, installCoreLogHost };

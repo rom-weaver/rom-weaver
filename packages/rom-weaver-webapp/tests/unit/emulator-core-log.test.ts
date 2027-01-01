@@ -196,6 +196,16 @@ describe("below the debug level, a core's log", () => {
     ]);
   });
 
+  it("gives only its errors, as an error, at the error level", async () => {
+    const { print, window } = await openCore("error");
+    print("[libretro WARN] bad header");
+    print("[libretro ERROR] memory fault");
+    window.__romWeaverReportCoreProblems?.();
+    expect(lines()).toEqual([
+      "error emulator:nes: The core's errors before the game failed:\n[libretro ERROR] memory fault",
+    ]);
+  });
+
   it.each([
     ["nes", "[ERROR] [Content] Failed to load content."],
     ["dolphin", "[ERROR] [Content]: Failed to load content"],
@@ -250,6 +260,19 @@ describe("a core that prints without end", () => {
     expect(lines().slice(-2)).toEqual([
       "warn emulator:nes: The core printed too much. The log leaves out 4200 lines.",
       "error emulator:nes: [libretro ERROR] the last line",
+    ]);
+  });
+
+  it("still has the line that ends the game, and the number of lines left out", async () => {
+    const { print, window } = await openCore("debug");
+    for (let line = 0; line < 1000; line += 1) print(`[libretro ERROR] IllegalOpcode at PC=${line}`);
+    print("Aborted(unreachable)");
+    print("[libretro ERROR] one more line");
+    window.__romWeaverReportCoreProblems?.();
+    expect(lines().slice(800)).toEqual([
+      "warn emulator:nes: The core printed too much. The log leaves out 200 lines.",
+      "error emulator:nes: Aborted(unreachable)",
+      "warn emulator:nes: The core printed too much. The log leaves out 1 lines.",
     ]);
   });
 });
