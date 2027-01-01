@@ -526,6 +526,10 @@
 .rw-app .patch-checks > .cks-head .readouts > .rb:is(.muted, .time) {
   flex: 0 1 auto;
 }
+/* The summary gives up its space before the timing does. */
+.rw-app .patch-checks > .cks-head .readouts > .rb.muted {
+  flex-shrink: 999;
+}
 /* The extract header chips may use the space beside the label. On a narrow
    screen the size chip shrinks so the extract time stays whole. */
 .rw-app .extract-d > .cks-head .readouts {
