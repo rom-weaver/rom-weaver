@@ -1420,6 +1420,7 @@ const EmulatorTestView = ({
     busy,
     checksum: romSha1,
     core: currentGame?.core,
+    crashed: playerStatus?.phase === "crashed",
     entryId: currentGame?.id,
     frameRef: iframeRef,
     onLeave: () => prepareEmulatorAudioContext(currentGameName),

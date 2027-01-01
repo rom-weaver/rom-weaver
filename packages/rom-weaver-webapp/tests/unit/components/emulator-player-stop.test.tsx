@@ -147,17 +147,18 @@ describe("exports", () => {
   });
 });
 
-/** The player of `frame` says that it could not load the stored save. */
-const failSaveLoad = (frame: HTMLIFrameElement) =>
+const tellPage = (frame: HTMLIFrameElement, kind: string) =>
   act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
-        data: { gameId: SHA1, kind: "sram-load-failed", source: "rom-weaver-emulator" },
+        data: { gameId: SHA1, kind, source: "rom-weaver-emulator" },
         origin: window.location.origin,
         source: frame.contentWindow,
       }),
     );
   });
+/** The player of `frame` says that it could not load the stored save. */
+const failSaveLoad = (frame: HTMLIFrameElement) => tellPage(frame, "sram-load-failed");
 const findSaveFailure = () => screen.queryByText(/EmulatorJS could not load the save bytes/);
 
 describe("a save that failed to load", () => {
@@ -297,18 +298,31 @@ describe("Stop", () => {
     expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
   });
 
-  it("closes a crashed game that was resumed, and marks the place it left as older than its save", async () => {
-    await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
-    openView();
-    fireEvent.click(await findResume());
-    const { frame } = await play();
-    Object.assign(frame.contentWindow as Window, {
-      __romWeaverGameStarted: false,
-      __romWeaverPlayerEnd: "player-crashed",
+  describe("after a crash of a game that was resumed", () => {
+    const crashResumedGame = async () => {
+      await saveEmulatorStopState({ data: new Uint8Array([9]), gameId: SHA1, gameName: SHA1, label: "game.sfc" });
+      openView();
+      fireEvent.click(await findResume());
+      const { frame } = await play();
+      (frame.contentWindow as Window & Record<string, unknown>).__romWeaverGameStarted = false;
+      tellPage(frame, "player-crashed");
+      await waitFor(async () => expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true));
+      return frame;
+    };
+
+    it("closes the game", async () => {
+      await crashResumedGame();
+      pressStop();
+      await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
     });
-    pressStop();
-    await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
-    expect((await readEmulatorSave(SHA1))?.stop?.outdated).toBe(true);
+
+    it("does not go back to the place it left when Stop is pressed while it starts again", async () => {
+      const crashed = await crashResumedGame();
+      fireEvent.click(screen.getByRole("button", { hidden: true, name: "Start again" }));
+      await waitFor(async () => expect(await findFrame()).not.toBe(crashed));
+      pressStop();
+      await waitFor(() => expect(getEmulatorSessionState().entries).toEqual([]));
+    });
   });
 
   it("keeps the game running when its in-game save cannot be stored, until Stop is pressed again", async () => {
