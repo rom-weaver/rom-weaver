@@ -264,6 +264,56 @@ fn weave_validation_names_an_input_it_cannot_read() {
 }
 
 #[test]
+fn weave_validation_asks_for_a_patch_when_the_input_is_a_disc_image() {
+    let temp = fixture();
+    fs::write(temp.path().join("game.chd"), b"MComprHD").expect("chd");
+    let report = run_in(&temp, &["patch", "validate", "-i", "game.chd"], 2);
+    let label = report["label"].as_str().expect("label");
+    assert!(label.contains("--patch"), "{label}");
+}
+
+#[test]
+fn weave_validation_reports_an_inferred_header_basis() {
+    let temp = setup_temp_dir();
+    let base = vec![0xA5_u8; 32768];
+    let mut modified = base.clone();
+    modified[0] = b'Z';
+    fs::write(temp.path().join("base.sfc"), &base).expect("base");
+    fs::write(temp.path().join("modified.sfc"), &modified).expect("modified");
+    fs::write(temp.path().join("input.smc"), with_header(&base)).expect("input");
+    let create = [
+        "patch",
+        "create",
+        "--original",
+        "base.sfc",
+        "--format",
+        "ips",
+    ];
+    Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .current_dir(temp.path())
+        .args(create)
+        .args(["--modified", "modified.sfc", "--output", "update.ips"])
+        .assert()
+        .success();
+    let spec = json!({
+        "version": 1,
+        "rom": { "path": "input.smc" },
+        "patches": [{ "path": "update.ips" }],
+        "output": {},
+    });
+    write_weave(&temp, "rom-weaver-weave.json", &spec);
+    let weave = "rom-weaver-weave.json";
+    let args = ["patch", "validate", "-i", "input.smc", "--weave", weave];
+    let report = run_in(&temp, &args, 0);
+    let label = report["label"].as_str().expect("label");
+    assert!(
+        label.contains("patch header basis inferred as headerless"),
+        "{label}"
+    );
+}
+
+#[test]
 fn weave_validation_names_the_rom_in_msu1_warnings() {
     let temp = fixture();
     fs::write(temp.path().join("song-1.pcm"), b"MSU1\0\0\0\0\0\0\0\0").expect("track");

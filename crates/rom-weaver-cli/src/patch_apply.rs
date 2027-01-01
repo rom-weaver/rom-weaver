@@ -1018,7 +1018,6 @@ struct RunPatchApplyLoopInputs<'a> {
     allow_cheat_conflicts: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl CliApp {
     /// Refuse a `--select` that a `.dcp` run leaves unused: only the lookup of a `.dcp` inside an
     /// archive reads it.
@@ -1035,7 +1034,10 @@ impl CliApp {
         };
         Self::refuse_unused_select(&selection, patch, usize::from(used_select))
     }
+}
 
+#[cfg(not(target_arch = "wasm32"))]
+impl CliApp {
     /// Runs the weave of `args` as `patch apply` would, with every output inside `check_dir`.
     /// Returns the report and how many patches ran. Emits no terminal report.
     pub(super) fn check_weave_apply(
@@ -1105,7 +1107,7 @@ impl CliApp {
         Ok(WeaveCheck {
             report,
             patch_count,
-            formats: products.formats,
+            products,
         })
     }
 
@@ -1146,10 +1148,11 @@ pub(super) struct PatchApplyProducts {
 }
 
 /// What [`CliApp::check_weave_apply`] ran.
+#[cfg(not(target_arch = "wasm32"))]
 pub(super) struct WeaveCheck {
     pub(super) report: OperationReport,
     pub(super) patch_count: usize,
-    pub(super) formats: Vec<&'static str>,
+    pub(super) products: PatchApplyProducts,
 }
 
 struct RunPatchApplyResolvedInputs<'a> {

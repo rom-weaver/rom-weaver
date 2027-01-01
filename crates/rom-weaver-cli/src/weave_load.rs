@@ -19,6 +19,17 @@ pub(crate) fn is_stream_codec_format_name(name: &str) -> bool {
         .any(|codec| codec.eq_ignore_ascii_case(name))
 }
 
+/// Container-registry format names that can hold a weave as a member.
+const WEAVE_ARCHIVE_FORMAT_NAMES: [&str; 8] = [
+    "zip", "zipx", "7z", "rar", "tar", "tar.gz", "tar.bz2", "tar.xz",
+];
+
+pub(crate) fn is_weave_archive_format_name(name: &str) -> bool {
+    WEAVE_ARCHIVE_FORMAT_NAMES
+        .iter()
+        .any(|archive| archive.eq_ignore_ascii_case(name))
+}
+
 /// A weave's raw JSON bytes plus where they came from.
 pub(crate) struct LoadedWeaveSource {
     pub bytes: Vec<u8>,

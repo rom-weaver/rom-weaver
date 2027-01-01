@@ -1,6 +1,6 @@
 use super::*;
 use crate::patch_apply::WeaveCheck;
-use crate::weave_load::is_stream_codec_format_name;
+use crate::weave_load::is_weave_archive_format_name;
 
 /// Runs under `patch validate`, so the apply's progress carries that name.
 struct ValidateProgressSink(Arc<dyn ProgressSink>);
@@ -17,6 +17,11 @@ impl ProgressSink for ValidateProgressSink {
 const COMMAND: &str = "patch-validate";
 
 impl CliApp {
+    /// Whether `args` check a weave, not a list of `--patch` files.
+    pub(crate) fn validates_weave(args: &PatchValidateCommand) -> bool {
+        args.patches.is_empty() || crate::weave_apply::is_canonical_weave_input(&args.input)
+    }
+
     /// Checks the weave that `--weave` names or the input is, by running it into a folder that is
     /// then discarded. It is the run `patch apply` makes, so both give the same verdict.
     pub(super) fn run_weave_validate(&self, args: PatchValidateCommand) -> AppRunOutcome {
@@ -120,7 +125,7 @@ impl CliApp {
         let is_archive = self
             .containers
             .probe(input)
-            .is_some_and(|handler| !is_stream_codec_format_name(handler.descriptor().name));
+            .is_some_and(|handler| is_weave_archive_format_name(handler.descriptor().name));
         if !is_archive {
             return Ok(());
         }
@@ -151,15 +156,22 @@ fn patch_only_flag(args: &PatchValidateCommand) -> Option<&'static str> {
 
 fn weave_passed_report(checked: WeaveCheck, context: &OperationContext) -> OperationReport {
     let applied = &checked.report;
-    // The apply label also says what it applied and wrote, and that output is gone.
+    // The apply label also says what it applied and wrote, and that output is gone. Its warnings
+    // are also in the details.
     let checks = applied
         .label
         .split("; ")
-        .filter(|part| part.contains(" verified") || part.starts_with("warning="))
+        .filter(|part| part.contains(" verified") && !part.starts_with("warning="))
         .map(str::to_string)
+        .chain(checked.products.guess_notes)
         .collect();
     let mut report = patch_validate_passed_report(
-        checked.formats.iter().map(ToString::to_string).collect(),
+        checked
+            .products
+            .formats
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
         checked.patch_count,
         checks,
         None,

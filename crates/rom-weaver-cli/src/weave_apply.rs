@@ -9,7 +9,9 @@ use rom_weaver_core::ValidationCodeError;
 
 use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
 use super::patch_filename_checksum::FilenameRequirements;
-use super::weave_load::{LoadedWeaveSource, is_stream_codec_format_name};
+use super::weave_load::{
+    LoadedWeaveSource, is_stream_codec_format_name, is_weave_archive_format_name,
+};
 use super::weave_parse::{
     is_weave_json_candidate, parse_weave_bytes, weave_bytes_are_valid, weave_file_name_codec,
 };
@@ -610,7 +612,7 @@ impl CliApp {
             }
             return Ok(None);
         };
-        if is_stream_codec_format_name(handler.descriptor().name) {
+        if !is_weave_archive_format_name(handler.descriptor().name) {
             return Ok(None);
         }
         match self.load_weave_source(&args.input) {

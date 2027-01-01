@@ -177,18 +177,20 @@ impl CliApp {
             && matches!(self.detect_weave_apply_source(args), Ok(None))
     }
 
+    /// Refuse a `--select` that no part of a weave run can use: without extraction no archive opens.
+    fn plan_weave_select(&self, args: &PatchApplyCommand) -> Result<()> {
+        if args.no_extract {
+            self.plan_patch_apply_select(args)?;
+        }
+        Ok(())
+    }
+
     /// Check the flags that depend on whether there is a weave. A weave can add patches and cheats
     /// this plan does not read, so what depends on them stays unchecked.
     fn plan_weave_dependent_flags(&self, args: &PatchApplyCommand) -> Option<AppRunOutcome> {
         match self.detect_weave_apply_source(args) {
             Ok(Some(_)) => super::weave_apply::ensure_weave_patches_not_replaced(args)
-                .and_then(|()| {
-                    // Without extraction no archive opens, so nothing in the weave can use it.
-                    if args.no_extract {
-                        self.plan_patch_apply_select(args)?;
-                    }
-                    Ok(())
-                })
+                .and_then(|()| self.plan_weave_select(args))
                 .err()
                 .map(|error| self.plan_patch_apply_error(error)),
             Ok(None) => self.refuse_unwoven_apply_flags(args),
@@ -1336,7 +1338,7 @@ impl CliApp {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if args.patches.is_empty() || super::weave_apply::is_canonical_weave_input(&args.input) {
+        if Self::validates_weave(args) {
             return self.plan_weave_validate_dry_run(command, args);
         }
         let selection = SelectFlag {
@@ -1377,10 +1379,7 @@ impl CliApp {
         args: &PatchValidateCommand,
     ) -> AppRunOutcome {
         let checked = self.weave_check_command(args.clone()).and_then(|apply| {
-            // Without extraction no archive opens, so nothing in the weave can use `--select`.
-            if apply.no_extract {
-                self.plan_patch_apply_select(&apply)?;
-            }
+            self.plan_weave_select(&apply)?;
             Ok(apply.bundle)
         });
         let weave = match checked {
