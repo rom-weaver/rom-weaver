@@ -3562,7 +3562,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
-      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
+      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, GBA, N64, Nintendo DS, Nintendo 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Sega Saturn, and other supported systems.",
   }),
   "ui.about.testBody2": msg({
     id: "ui.about.testBody2",
@@ -4707,7 +4707,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.patchFormatsGuide": msg({ id: "ui.hero.patchFormatsGuide", message: "Patch formats" }),
   "ui.hero.raHashGuide": msg({ id: "ui.hero.raHashGuide", message: "Calculate a RetroAchievements hash" }),
   "ui.hero.compressionFormatsGuide": msg({ id: "ui.hero.compressionFormatsGuide", message: "Compression formats" }),
+  "ui.hero.emulatorSupportGuide": msg({
+    id: "ui.hero.emulatorSupportGuide",
+    message: "Supported emulated systems",
+  }),
+  "ui.hero.playPs2Guide": msg({ id: "ui.hero.playPs2Guide", message: "Play PS2 games" }),
+  "ui.hero.playGcWiiGuide": msg({ id: "ui.hero.playGcWiiGuide", message: "Play GameCube and Wii games" }),
+  "ui.hero.play3dsGuide": msg({ id: "ui.hero.play3dsGuide", message: "Play Nintendo 3DS ROMs" }),
+  "ui.hero.emulatorSavesGuide": msg({
+    id: "ui.hero.emulatorSavesGuide",
+    message: "Save and back up emulator progress",
+  }),
+  "ui.hero.playFolderServerGuide": msg({
+    id: "ui.hero.playFolderServerGuide",
+    message: "Play from a folder or server",
+  }),
+  "ui.hero.testPatchedGuide": msg({ id: "ui.hero.testPatchedGuide", message: "Test a patched ROM" }),
   "ui.home.guideComparisons": msg({ id: "ui.home.guideComparisons", message: "Compare with other tools" }),
+  "ui.home.guidePlayRoms": msg({ id: "ui.home.guidePlayRoms", message: "Play and test ROMs" }),
+  "ui.home.guidesEmulating": msg({ id: "ui.home.guidesEmulating", message: "Emulator guides" }),
   "ui.home.guidesSaves": msg({ id: "ui.home.guidesSaves", message: "Save editing guides" }),
   "ui.about.convertChainQuestion": msg({
     id: "ui.about.convertChainQuestion",

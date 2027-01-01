@@ -8,7 +8,7 @@
 //! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
 //! chain, and slot code then run instead of failing size or signature checks.
 use libfuzzer_sys::fuzz_target;
-use rom_weaver_core::save::{
+use rom_weaver_save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,
     unwrap_save_container_for,
 };
@@ -676,7 +676,7 @@ fn dreamcast(stream: &mut Stream) -> Vec<u8> {
     image
 }
 
-fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> {
+fn no_op_edits(document: &rom_weaver_save::SaveDocument) -> Vec<SaveEdit> {
     document
         .fields
         .iter()
@@ -688,7 +688,7 @@ fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> 
         .collect()
 }
 
-fn bump_edit(document: &rom_weaver_core::save::SaveDocument) -> Option<SaveEdit> {
+fn bump_edit(document: &rom_weaver_save::SaveDocument) -> Option<SaveEdit> {
     document
         .fields
         .iter()

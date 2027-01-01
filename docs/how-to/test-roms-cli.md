@@ -116,7 +116,7 @@ rom-weaver --json test game.nes --frames 600 --screenshot frame.png
 
 Plain `--dry-run` prints the planned message, input ROM (`ROM:`), and screenshot path (`Screenshot:` when `--screenshot` is passed). It downloads and writes nothing, starts no emulator, and does not check the runtime, though it still fails if the input is missing or the screenshot already exists. Add `--json` to see the full plan, including `runtime_dir`, `core`, and `requested_frames`.
 
-See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field.
+See the [`test` and `emulator` reference](../reference/cli.md#native-rom-testing) for every option and result field, and [Native CLI testing cores](../reference/emulator-support.md#native-cli-testing-cores) for every shipped core and file extension.
 
 ## Attach an MSU-1 audio pack
 

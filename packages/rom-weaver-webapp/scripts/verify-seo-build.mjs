@@ -23,7 +23,8 @@ import {
   resolveSiteOrigin,
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
-import { isAppWasm } from "./vite-config/transfer-size.mjs";
+import { WASM_MODULES } from "../../../scripts/wasm/wasm-modules.mjs";
+import { isWasmModule } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   CHANGELOG_DATA_SCRIPT_ID,
@@ -433,10 +434,12 @@ assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "ser
 for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
-// A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
+// A routed asset invokes a Pages Function on every request. Only the wasm modules may be listed.
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
-if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
-  throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
+if (!(assetRoutes.length === WASM_MODULES.length && assetRoutes.every(isWasmModule)))
+  throw new Error(
+    `_routes.json must route only the wasm modules under /assets/, found: ${JSON.stringify(assetRoutes)}`,
+  );
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>
     new RegExp(
@@ -573,6 +576,10 @@ for (const url of [
   `${siteOrigin}/docs/cli-get-started`,
   `${siteOrigin}/docs/compression-formats`,
   `${siteOrigin}/docs/supported-formats`,
+  `${siteOrigin}/docs/emulator-support`,
+  `${siteOrigin}/docs/play-ps2-games`,
+  `${siteOrigin}/docs/play-gamecube-wii-games`,
+  `${siteOrigin}/docs/play-3ds-roms`,
   `${siteOrigin}/docs/create-bundles`,
   `${siteOrigin}/docs/create-rom-patches`,
   `${siteOrigin}/docs/faq`,
@@ -642,6 +649,10 @@ for (const slug of [
   "docs/n64-save-editor",
   "docs/ps2-save-editor",
   "docs/snes-save-editor",
+  "docs/emulator-support",
+  "docs/play-ps2-games",
+  "docs/play-gamecube-wii-games",
+  "docs/play-3ds-roms",
 ]) {
   assertIncludes(homeHtml, `href="/${slug}"`, `home ${slug} guide link`);
 }
@@ -735,6 +746,10 @@ assertIncludes(
 );
 assertIncludes(testHtml, `href="https://rom-weaver.com/${WORKFLOW_SEO_ROUTES.test.slug}"`, "test canonical");
 assertIncludes(testHtml, WORKFLOW_SEO_ROUTES.test.description, "test description");
+assertIncludes(testHtml, 'href="/docs/emulator-support"', "test emulator support guide link");
+assertIncludes(testHtml, 'href="/docs/play-ps2-games"', "test PS2 guide link");
+assertIncludes(testHtml, 'href="/docs/play-gamecube-wii-games"', "test GameCube and Wii guide link");
+assertIncludes(testHtml, 'href="/docs/play-3ds-roms"', "test 3DS guide link");
 assertIncludes(read("test/index.html"), WORKFLOW_SEO_ROUTES.test.description, "static-host test description");
 assertIncludes(
   applyHtml,

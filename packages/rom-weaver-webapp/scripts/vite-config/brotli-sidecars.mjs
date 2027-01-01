@@ -6,6 +6,7 @@ import {
   brotliCompressFile,
   DEFAULT_BROTLI_CACHE_DIR,
 } from "../../../../scripts/wasm/brotli-compress.mjs";
+import { WASM_MODULES } from "../../../../scripts/wasm/wasm-modules.mjs";
 import { mapConcurrently } from "../map-concurrently.mjs";
 import { rootDir } from "./paths.mjs";
 
@@ -18,6 +19,30 @@ import { rootDir } from "./paths.mjs";
 const SIDECAR_MIN_SAVINGS = 0.02;
 const PAGES_ROUTES_MAX_INCLUDES = 100;
 
+/** Puts the module's prebuilt sidecar beside its hashed asset. Returns the asset's name. */
+const stageWasmSidecar = (assetsDir, moduleName) => {
+  const prefix = moduleName.replace(/\.wasm$/u, "-");
+  const names = fs.readdirSync(assetsDir).filter((name) => name.startsWith(prefix) && name.endsWith(".wasm"));
+  if (names.length !== 1) {
+    throw new Error(`expected exactly one ${moduleName} asset in ${assetsDir}, found: ${names.join(", ") || "none"}`);
+  }
+  const sourceWasm = path.join(rootDir, "src", "wasm", moduleName);
+  const sourceSidecar = `${sourceWasm}.br`;
+  const emittedWasm = path.join(assetsDir, names[0]);
+  if (!fs.readFileSync(emittedWasm).equals(fs.readFileSync(sourceWasm))) {
+    throw new Error(`${emittedWasm} does not match ${sourceWasm}; refusing to stage a mismatched brotli sidecar`);
+  }
+  if (fs.existsSync(sourceSidecar)) fs.copyFileSync(sourceSidecar, `${emittedWasm}.br`);
+  else
+    brotliCompressFile({
+      inputPath: emittedWasm,
+      outputPath: `${emittedWasm}.br`,
+      quality: 11,
+      parameterProfile: "default",
+    });
+  return names[0];
+};
+
 export const writeBrotliSidecars = () => {
   let outDir = "dist";
   return {
@@ -25,27 +50,7 @@ export const writeBrotliSidecars = () => {
     async closeBundle() {
       const distDir = path.resolve(rootDir, outDir);
       const assetsDir = path.join(distDir, "assets");
-      const allWasmNames = fs.readdirSync(assetsDir).filter((name) => name.endsWith(".wasm"));
-      const wasmNames = allWasmNames.filter((name) => name.startsWith("rom-weaver-app-"));
-      if (wasmNames.length !== 1) {
-        throw new Error(
-          `expected exactly one rom-weaver app WASM asset in ${assetsDir}, found: ${wasmNames.join(", ") || "none"}`,
-        );
-      }
-      const sourceWasm = path.join(rootDir, "src", "wasm", "rom-weaver-app.wasm");
-      const sourceSidecar = `${sourceWasm}.br`;
-      const emittedWasm = path.join(assetsDir, wasmNames[0]);
-      if (!fs.readFileSync(emittedWasm).equals(fs.readFileSync(sourceWasm))) {
-        throw new Error(`${emittedWasm} does not match ${sourceWasm}; refusing to stage a mismatched brotli sidecar`);
-      }
-      if (fs.existsSync(sourceSidecar)) fs.copyFileSync(sourceSidecar, `${emittedWasm}.br`);
-      else
-        brotliCompressFile({
-          inputPath: emittedWasm,
-          outputPath: `${emittedWasm}.br`,
-          quality: 11,
-          parameterProfile: "default",
-        });
+      const wasmNames = WASM_MODULES.map((moduleName) => stageWasmSidecar(assetsDir, moduleName));
       const prebuiltIdentifyAssets = new Set(
         fs
           .readdirSync(assetsDir)
@@ -80,12 +85,12 @@ export const writeBrotliSidecars = () => {
         if (sidecar.byteLength > sourceSize * (1 - SIDECAR_MIN_SAVINGS)) continue;
         fs.writeFileSync(`${assetPath}.br`, sidecar);
       }
-      // A listed route invokes a Pages Function per request, so the wasm MUST stay the only
-      // asset here: Cloudflare's own compression costs it about 1 MB more per cold load.
+      // A listed route invokes a Pages Function per request. The wasm modules MUST stay the only
+      // assets here: Cloudflare's own compression costs them about 1 MB more per cold load.
       // Pages stay out so that page views never use the metered Function allowance. `_redirects`
       // handles their trailing slashes, and a zone rule serves their Markdown (docs/development/ci.md).
       const include = [
-        `/assets/${wasmNames[0]}`,
+        ...wasmNames.map((name) => `/assets/${name}`),
         "/mcp",
         "/mcp/*",
         "/.well-known/mcp/server-card.json",

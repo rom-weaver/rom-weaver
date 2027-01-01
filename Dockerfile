@@ -66,6 +66,7 @@ COPY crates/rom-weaver-containers/libarchive/ crates/rom-weaver-containers/libar
 COPY crates/rom-weaver-containers/lzma-sdk/ crates/rom-weaver-containers/lzma-sdk/
 COPY crates/rom-weaver-containers/vendor-patches/ crates/rom-weaver-containers/vendor-patches/
 COPY crates/rom-weaver-patches/Cargo.toml crates/rom-weaver-patches/
+COPY crates/rom-weaver-save/Cargo.toml crates/rom-weaver-save/
 COPY crates/rom-weaver-cli/Cargo.toml crates/rom-weaver-cli/build.rs crates/rom-weaver-cli/
 
 RUN for file in \
@@ -73,6 +74,7 @@ RUN for file in \
         crates/rom-weaver-core/src/lib.rs crates/rom-weaver-core/tests/integration.rs \
         crates/rom-weaver-containers/src/lib.rs crates/rom-weaver-containers/tests/integration.rs \
         crates/rom-weaver-patches/src/lib.rs crates/rom-weaver-patches/tests/integration.rs \
+        crates/rom-weaver-save/src/lib.rs crates/rom-weaver-save/tests/integration.rs \
         crates/rom-weaver-cli/src/lib.rs crates/rom-weaver-cli/src/main.rs \
         crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/typegen_main.rs \
         crates/rom-weaver-cli/tests/integration.rs crates/rom-weaver-cli/examples/generate_manpages.rs; do \
@@ -90,6 +92,7 @@ RUN touch crates/rom-weaver-checksum/src/lib.rs \
         crates/rom-weaver-core/src/lib.rs crates/rom-weaver-core/tests/integration.rs \
         crates/rom-weaver-containers/src/lib.rs crates/rom-weaver-containers/tests/integration.rs \
         crates/rom-weaver-patches/src/lib.rs crates/rom-weaver-patches/tests/integration.rs \
+        crates/rom-weaver-save/src/lib.rs crates/rom-weaver-save/tests/integration.rs \
         crates/rom-weaver-cli/src/lib.rs crates/rom-weaver-cli/src/main.rs \
         crates/rom-weaver-cli/src/wasm_main.rs crates/rom-weaver-cli/src/typegen_main.rs \
         crates/rom-weaver-cli/tests/integration.rs crates/rom-weaver-cli/examples/generate_manpages.rs \

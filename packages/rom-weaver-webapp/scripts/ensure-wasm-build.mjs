@@ -15,7 +15,7 @@ import {
   recordedSourceFingerprint,
   shouldBuildWasm,
 } from "../../../scripts/wasm/wasm-source-fingerprint.mjs";
-import { REPO_ROOT, run, WASM_ARTIFACT } from "./build-utils.mjs";
+import { REPO_ROOT, run, WASM_ARTIFACTS } from "./build-utils.mjs";
 
 const log = (level, message) => console.log(`[ensure-wasm-build] ${level}: ${message}`);
 
@@ -26,8 +26,8 @@ const main = (env = process.env) => {
     log("warn", "ROM_WEAVER_DEV_SKIP_WASM=1 set; skipping WASM build");
   } else if (
     shouldBuildWasm({
-      artifactExists: existsSync(WASM_ARTIFACT),
-      recordedFingerprint: recordedSourceFingerprint(WASM_ARTIFACT),
+      artifactExists: WASM_ARTIFACTS.every((file) => existsSync(file)),
+      recordedFingerprint: recordedSourceFingerprint(WASM_ARTIFACTS[0]),
       sourceFingerprint: createWasmSourceFingerprint(REPO_ROOT),
     })
   ) {

@@ -1,5 +1,6 @@
 import { createLogger } from "../../../lib/logging.ts";
 import { createEmulatorGameUrl, revokeEmulatorGameUrl } from "../emulator-game-urls.ts";
+import { installCoreLogHost } from "./emulator-core-log.ts";
 import { createEmulatorDocument, createEmulatorGameIdentity } from "./emulator-document.ts";
 import { N3DS_CORE, PS2_CORE } from "./emulatorjs.ts";
 
@@ -372,6 +373,7 @@ const runEmulatorBootCheck = async ({
   logger.trace("Boot check started", { core, fileName, minFrames, timeoutMs });
   try {
     iframe.romWeaverAudioContext = audioContext ?? null;
+    installCoreLogHost();
     iframe.srcdoc = createEmulatorDocument(dataUrl, gameUrl, gameName, core, {
       biosUrl,
       gameId,

@@ -7,10 +7,10 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { hasCurrentData, IDENTIFY_DATA_DIR } from "./ensure-identify-data.mjs";
+import { WASM_APP_MODULE, WASM_MODULES, wasmModuleFiles } from "./wasm/wasm-modules.mjs";
 import { createWasmSourceFingerprint, recordedSourceFingerprint, shouldBuildWasm } from "./wasm/wasm-source-fingerprint.mjs";
 
 const WASM_DIR = "packages/rom-weaver-webapp/src/wasm";
-const WASM_MODULE = "rom-weaver-app.wasm";
 
 const git = (args, cwd) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 
@@ -94,13 +94,14 @@ export function copyWasmArtifacts(mainRoot, root) {
   const source = join(mainRoot, WASM_DIR);
   const destination = join(root, WASM_DIR);
   mkdirSync(destination, { recursive: true });
-  const module = join(destination, WASM_MODULE);
+  const appModule = join(destination, WASM_APP_MODULE);
   // Fingerprints and Brotli output left from an earlier module MUST NOT stay beside the copied one.
-  if (existsSync(join(source, WASM_MODULE))) {
-    for (const suffix of [".br", ".source.sha256", ".prod.sha256"]) rmSync(`${module}${suffix}`, { force: true });
+  for (const name of WASM_MODULES) {
+    if (!existsSync(join(source, name))) continue;
+    for (const suffix of [".br", ".source.sha256", ".prod.sha256"]) rmSync(join(destination, `${name}${suffix}`), { force: true });
   }
   // Vite reads notices.md while loading its config, before lint, tests, or the dev server can start.
-  for (const artifact of [WASM_MODULE, `${WASM_MODULE}.br`, `${WASM_MODULE}.source.sha256`, "NOTICE", "WEBAPP_NOTICE", "notices.md"]) {
+  for (const artifact of [...WASM_MODULES, ...wasmModuleFiles(".br"), `${WASM_APP_MODULE}.source.sha256`, "NOTICE", "WEBAPP_NOTICE", "notices.md"]) {
     if (!existsSync(join(source, artifact))) continue;
     cpSync(join(source, artifact), join(destination, artifact));
     process.stdout.write(`  copied ${artifact} from main checkout\n`);
@@ -111,12 +112,12 @@ export function copyWasmArtifacts(mainRoot, root) {
     process.stdout.write("  copied third_party/ from main checkout\n");
   }
   const isStale = shouldBuildWasm({
-    artifactExists: existsSync(module),
-    recordedFingerprint: recordedSourceFingerprint(module),
+    artifactExists: WASM_MODULES.every((name) => existsSync(join(destination, name))),
+    recordedFingerprint: recordedSourceFingerprint(appModule),
     sourceFingerprint: createWasmSourceFingerprint(root),
   });
   if (isStale) {
-    process.stdout.write("  the WASM module is missing or not known to match this checkout; run `mise run build-wasm-fast` before browser tests\n");
+    process.stdout.write("  a WASM module is missing or not known to match this checkout; run `mise run build-wasm-fast` before browser tests\n");
   }
 }
 

@@ -209,11 +209,14 @@ describe("a game that stops working", () => {
     expect(frame.window.__romWeaverGameStarted).toBe(false);
   });
 
-  it("is reported when the core aborts", () => {
+  it("is reported when the core aborts, with the core's problems for the log", () => {
     const frame = startedGame();
+    const reportProblems = vi.fn();
+    frame.window.__romWeaverReportCoreProblems = reportProblems;
     frame.module.onAbort?.();
     vi.advanceTimersByTime(5000);
     expect(frame.kinds().at(-1)).toBe("player-crashed");
+    expect(reportProblems).toHaveBeenCalledOnce();
   });
 
   it("is reported when the game stops after an error that the core can survive", () => {
