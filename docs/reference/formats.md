@@ -125,6 +125,8 @@ For everyday extract, convert, and compress steps, see [Extract, convert, and co
 | CIA | none | `.cia` | ❌ | ⚠️ ⁷ | ❌ |
 | XISO | none | `.xiso`, `.xiso.iso` | ❌ | ⚠️ ¹ | ✅ ¹ |
 
+A gzip, bzip2, or XZ file whose name matches no format is read as a compressed TAR when its contents start with a TAR header.
+
 > ¹ XISO extraction rebuilds the Xbox disc filesystem (XDVDFS) as a normalized ISO. Detailed `probe` reports are not supported. `compress` writes an XISO from one Xbox disc image (either a full dump with its non-game video partition or an existing XISO) by rebuilding the files into a new XDVDFS filesystem, which drops the video partition and unused padding. The run warns you to keep the original.
 >
 > It takes no codec or level. For a disc inside an archive or another container, use [`convert`](cli.md#convert). `trim` writes an XISO too. `patch apply` rebuilds an `.xiso` output the same way unless you pass `--no-compress`. An XISO is not accepted as CHD input: `compress --format chd` and the browser **Compress files** and **Trim ROM** pages reject or omit CHD for it, and the browser does not offer XISO from **Compress files**.
