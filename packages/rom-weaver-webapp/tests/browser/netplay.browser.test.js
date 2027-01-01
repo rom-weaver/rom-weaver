@@ -72,7 +72,7 @@ const startRelay = () => {
 const joinAsFriend = async (roomId) => {
   const sessionUrl = new URL("/src/public/react/netplay-session.ts", window.location.href).href;
   const frame = document.createElement("iframe");
-  frame.srcdoc = `<video autoplay muted playsinline></video>
+  frame.srcdoc = `<video muted playsinline></video>
     <script>
       globalThis.__vitest_browser_runner__ = { wrapDynamicImport: (load) => load() };
       globalThis.WebSocket = parent.WebSocket;
@@ -84,7 +84,10 @@ const joinAsFriend = async (roomId) => {
         onGame: (stream, game) => {
           friend.game = game;
           friend.stream = stream;
-          document.querySelector("video").srcObject = stream;
+          const video = document.querySelector("video");
+          video.srcObject = stream;
+          // The browser does not start a video by itself while it is out of view.
+          void video.play();
         },
         onStatus: (status) => friend.statuses.push(status),
         roomId: ${JSON.stringify(roomId)},
@@ -109,53 +112,6 @@ const countColors = (video) => {
   return new Set(new Uint32Array(data.buffer)).size;
 };
 
-/** Temporary: says what the host's side holds when the friend sees nothing. */
-const watchHost = () => {
-  const frame = player();
-  const errors = [];
-  frame.addEventListener("error", (event) => errors.push(String(event.message)));
-  let sent;
-  const { prototype } = frame.HTMLCanvasElement;
-  const capture = prototype.captureStream;
-  prototype.captureStream = function (...rest) {
-    sent = this;
-    return capture.apply(this, rest);
-  };
-  const colors = (source, width, height) => {
-    const copy = frame.document.createElement("canvas");
-    copy.width = width;
-    copy.height = height;
-    const context = copy.getContext("2d");
-    context.drawImage(source, 0, 0, width, height);
-    return new Set(new Uint32Array(context.getImageData(0, 0, width, height).data.buffer)).size;
-  };
-  const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  return async (video) => {
-    const { EJS_emulator: emulator } = frame;
-    const canvas = emulator.frontend.canvas;
-    const nextFrame = () => new Promise((resolve) => frame.requestAnimationFrame(() => resolve(colors(canvas, 320, 240))));
-    const samples = [];
-    for (let index = 0; index < 8; index += 1) {
-      samples.push(await nextFrame());
-      await pause(index < 4 ? 0 : 7);
-    }
-    const before = emulator.gameManager.getFrameNum();
-    await pause(500);
-    const gl = canvas.getContext("webgl2");
-    return JSON.stringify({
-      attributes: gl?.getContextAttributes(),
-      canvas: [canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight],
-      errors,
-      frames: [before, emulator.gameManager.getFrameNum()],
-      paused: emulator.paused,
-      samples,
-      aspect: emulator.gameManager.getVideoDimensions("aspect"),
-      sent: sent && [sent.width, sent.height, colors(sent, sent.width, sent.height)],
-      video: [video.videoWidth, video.videoHeight, video.currentTime, video.paused],
-    });
-  };
-};
-
 const player = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const button = (name) => screen.getByRole("button", { hidden: true, name });
 
@@ -176,7 +132,6 @@ test(
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     await expect.poll(() => player()?.__romWeaverGameStarted, { timeout: BOOT_TIMEOUT_MS }).toBe(true);
     await expect.poll(() => button("Menu").disabled, { timeout: 10_000 }).toBe(false);
-    const describeHost = watchHost();
     fireEvent.click(button("Menu"));
     fireEvent.click(button("Invite"));
     const { value: invite } = await screen.findByRole("textbox", { hidden: true, name: "Invite link" });
@@ -185,10 +140,7 @@ test(
     await expect.poll(() => friend.statuses.at(-1), { timeout: CONNECT_TIMEOUT_MS }).toBe("connected");
     await screen.findByText("Your friend is connected as player 2.");
     expect(friend.game).toEqual({ core: "nes", wii: false });
-    for (let tries = 0; tries < 20 && countColors(video) < 2; tries += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-    if (countColors(video) < 2) throw new Error(await describeHost(video));
+    await expect.poll(() => countColors(video), { timeout: CONNECT_TIMEOUT_MS }).toBeGreaterThan(1);
 
     const pressed = [];
     const { functions } = player().EJS_emulator.gameManager;
