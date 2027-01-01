@@ -180,10 +180,10 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
       const addUnchanged = () => {
         const id = nextId();
         // The same file stays staged under a new id, so its stored copy moves to that id.
-        const stored = replaces === undefined ? undefined : ownedRef.current.get(replaces);
-        if (replaces !== undefined && stored) {
+        if (replaces !== undefined) {
+          const stored = ownedRef.current.get(replaces);
           ownedRef.current.delete(replaces);
-          ownedRef.current.set(id, stored);
+          if (stored) ownedRef.current.set(id, stored);
         }
         onAdd([{ file, id, packed: true, sourceName: file.name }], replaces);
       };

@@ -236,8 +236,35 @@ describe("ConvertForm", () => {
       unmount();
     });
 
-    it("does not unpack a disc again when the picker closes on it", async () => {
+    const holdDiscs = () => {
       runtime.probe.mockImplementation(async () => ({ entries: [{ filename: "game.cue" }] }) as never);
+      onTestFinished(() => {
+        runtime.probe.mockImplementation(async () => undefined);
+      });
+    };
+
+    it("keeps an unpacked disc when the picker closes on another archive", async () => {
+      holdDiscs();
+      const stored = new File(['FILE "game.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n'], "game.cue");
+      const track = new File([new Uint8Array(2352)], "game.bin");
+      runtime.extract.mockResolvedValueOnce({
+        outputs: [stored, track].map((file) => ({ ...output(file.name), vfs: { getFile: async () => file } })),
+      });
+      service.listCompressInput.mockResolvedValue({ entries: [{ path: "readme.txt", size: 1 }] });
+      const { unmount } = render(<ConvertForm />);
+      addFiles([new File(["zip"], "disc.zip"), new File(["zip"], "other.zip")]);
+      const offersDisc = () => expect(formatValues()).toContain("pbp");
+      await waitFor(offersDisc);
+      fireEvent.click(await screen.findByRole("button", { name: "Choose files inside" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+      await ready();
+      await waitFor(offersDisc);
+      expect(runtime.extract).toHaveBeenCalledOnce();
+      unmount();
+    });
+
+    it("does not unpack a disc again when the picker closes on it", async () => {
+      holdDiscs();
       runtime.extract.mockRejectedValueOnce(new Error("The disc is damaged"));
       service.listCompressInput.mockResolvedValue({ entries: [{ path: "game.cue", size: 1 }] });
       const { unmount } = render(<ConvertForm />);

@@ -734,7 +734,6 @@ const ConvertForm = ({
           heading={!hidden}
           inputs={inputs}
           onChooseInside={(entry) => {
-            clearOutputs();
             clearErrors();
             inputs.chooseInside(entry);
           }}
