@@ -1,7 +1,8 @@
 /**
  * Minimal unencrypted 3DS programs for the Azahar boot tests.
- * Each one loads at 0x00100000 and spins on `b .`.
- * So a running core keeps drawing blank frames, while a core that refuses the file never starts.
+ * Each one loads at 0x00100000 and ends in `b .`.
+ * The 3DSX first turns the top screen white. The CCI draws nothing.
+ * A core that refuses the file never starts.
  */
 
 const SPIN = 0xeafffffe; // ARM `b .`
@@ -13,20 +14,36 @@ const ascii = (bytes, offset, text) => {
   for (let index = 0; index < text.length; index += 1) bytes[offset + index] = text.charCodeAt(index);
 };
 
+/** Fills the top screen's 240x400 24-bit frame, where it is when a program starts, with white. */
+const DRAW_TOP_SCREEN = [
+  0xe3a0041f, // mov r0, #0x1f000000
+  0xe280081e, // add r0, r0, #0x1e0000
+  0xe2800a06, // add r0, r0, #0x6000
+  0xe3e01000, // mvn r1, #0
+  0xe3a02b46, // mov r2, #0x11800
+  0xe2822e14, // add r2, r2, #0x140
+  0xe4801004, // str r1, [r0], #4
+  0xe2522001, // subs r2, r2, #1
+  0x1afffffc, // bne to the str
+  SPIN,
+];
+
 /** A 3DSX homebrew: header, three empty relocation headers, then code, rodata and data. */
 export const build3dsxTestProgram = () => {
   const headerSize = 0x2c;
   const relocHeaderSize = 8;
+  const codeSize = DRAW_TOP_SCREEN.length * 4;
   const segmentSize = 4;
-  const bytes = new Uint8Array(headerSize + relocHeaderSize * 3 + segmentSize * 3);
+  const bytes = new Uint8Array(headerSize + relocHeaderSize * 3 + codeSize + segmentSize * 2);
   const view = new DataView(bytes.buffer);
   ascii(bytes, 0, "3DSX");
   view.setUint16(4, headerSize, true);
   view.setUint16(6, relocHeaderSize, true);
-  view.setUint32(16, segmentSize, true); // code
+  view.setUint32(16, codeSize, true); // code
   view.setUint32(20, segmentSize, true); // rodata
   view.setUint32(24, segmentSize, true); // data, no bss
-  view.setUint32(headerSize + relocHeaderSize * 3, SPIN, true);
+  for (const [index, instruction] of DRAW_TOP_SCREEN.entries())
+    view.setUint32(headerSize + relocHeaderSize * 3 + index * 4, instruction, true);
   return bytes;
 };
 

@@ -158,11 +158,15 @@ const CARTRIDGE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   sgx: "pce",
 };
 
-const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
+/** genesis_plus_gx reads the console from the file name. It runs a Game Gear game with any other name as a Mega Drive game. */
+const gameGearSuffix = (extension: string | undefined): string => (extension === "zip" ? ".zip" : ".gg");
+
+const gameFileSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
+  if (core === "segaGG") return gameGearSuffix(extension);
   if (!extension) return "";
   const direct = core ? CORE_DIRECT_EXTENSIONS[core] : undefined;
   if (direct) return direct.has(extension) ? `.${extension}` : "";
@@ -186,7 +190,7 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameId: hashString(normalizedChecksum),
     // Every PS2 game shares one memory card, as on the console.
     saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
-    gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
+    gameName: `${normalizedChecksum}${gameFileSuffix(fileName, core)}`,
   };
 };
 
@@ -286,10 +290,12 @@ const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
- * others run faster with, and it ships with none. A value the user saved in
- * the EmulatorJS settings menu still wins over these defaults.
+ * others run faster with, and it ships with none. The ppsspp core holds a PSP-1000's 32 MB of memory and no more.
+ * As a PSP-2000, it gives a homebrew program 64 MB, overwrites its own memory and can crash. A value the user saved
+ * in the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psp: { ppsspp_psp_model: "psp_1000" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 

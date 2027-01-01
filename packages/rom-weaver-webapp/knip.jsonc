@@ -15,6 +15,9 @@
     "scripts/version.mjs",
     "tests/wasm/*.test.mjs",
     "tests/wasm/*.bench.mjs",
+    // Run by scripts/bench-browser-compare.mjs at the repository root.
+    "vitest.speed.config.mjs",
+    "tests/wasm/browser-speed.timing.mjs",
     "vitest.config.base.mjs",
     "lingui.config.ts",
     // Source-of-truth message catalog; consumed by `lingui extract` via static
