@@ -1,70 +1,59 @@
-import { test } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, beforeEach, test } from "vitest";
 import { createEmulatorDocument, createEmulatorGameIdentity } from "../../src/public/react/components/emulator-document.ts";
-import { summarizeFrameColors } from "../../src/public/react/components/emulator-boot-check.ts";
 import { createEmulatorGameUrl } from "../../src/public/react/emulator-game-urls.ts";
+import { addEntry, disposeEntry } from "../../src/public/react/emulator-session-store.ts";
+import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
+import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
+import { showPlayer } from "./emulator-core-controls.js";
 import * as roms from "./emulator-core-fixtures.js";
 
-const patch = (bytes, offset, values) => {
-  const copy = bytes.slice();
-  copy.set(values, offset);
-  return copy;
-};
-const gg = roms.buildMasterSystemRom();
-const md = roms.buildGenesisRom();
-const pad = (bytes, size) => patch(new Uint8Array(size), 0, bytes);
-// writes 0x5a to $c000, then loops
-const ramMark = patch(new Uint8Array(0x8000), 0, [0xf3, 0x3e, 0x5a, 0x32, 0x00, 0xc0, 0x32, 0x01, 0xc0, 0x32, 0x02, 0xc0, 0x32, 0x03, 0xc0, 0x18, 0xfe]);
-const sizes = [[256, 240], [414, 300], [480, 200], [300, 200], [200, 600]];
-const VARIANTS = sizes.map(([width, height], index) => ["psp", `s${width}x${height}-${index}.elf`, roms.buildPspElf(), { width, height, shot: true }]);
-const has = (bytes, needle) => {
-  outer: for (let i = 0; i + needle.length <= bytes.length; i += 1) {
-    for (let j = 0; j < needle.length; j += 1) if (bytes[i + j] !== needle[j]) continue outer;
-    return i;
-  }
-  return -1;
-};
+beforeEach(showPlayer);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const summary = (source) => {
-  const { width, height } = source;
-  const context = new OffscreenCanvas(width, height).getContext("2d");
-  context.drawImage(source, 0, 0);
-  return { width, height, ...summarizeFrameColors(context.getImageData(0, 0, width, height)) };
+const lines = [];
+let start = 0;
+const note = (text) => lines.push(`${Math.round(performance.now() - start)}ms ${text}`);
+const channel = new BroadcastChannel("pspdbg");
+channel.onmessage = ({ data }) => note(data);
+afterEach((context) => {
+  for (const line of lines.splice(0)) for (const part of String(line).split("\n")) console.log(`DBG ${context.task.name} ${part}`);
+});
+const shoot = async (player) => {
+  const { gameManager } = player.EJS_emulator;
+  note(`before shot f=${gameManager.getFrameNum()}`);
+  const png = await Promise.race([gameManager.screenshot(), sleep(3000)]);
+  note(png ? `shot ${png.length}` : "no shot");
 };
-test.each(VARIANTS)("%s %s", async (core, fileName, rom, { shot, late, width, height }) => {
-  const out = { log: [] };
-  let { gameId, gameName } = createEmulatorGameIdentity({ checksum: "c".repeat(40), core, fileName });
-  if (false) gameName += "";
+
+test.each([0, 1])("player%s", async (n) => {
+  start = performance.now();
+  const rom = new File([roms.buildPspElf()], "LOOP.elf");
+  const id = `psp${n}`;
+  addEntry({ id, blob: rom, checksum: "ab".repeat(20), core: "psp", fileName: "LOOP.elf", sizeBytes: rom.size, source: "local" });
+  render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
+  const player = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
+  for (let i = 0; i < 100 && !player()?.__romWeaverGameStarted; i += 1) await sleep(200);
+  note("started");
+  await sleep(3000);
+  await shoot(player());
+  await sleep(500);
+  cleanup();
+  disposeEntry(id);
+}, 60_000);
+
+test.each([[640, 480, false], [256, 240, false], [256, 240, true]])("frame%sx%s %s", async (width, height, old) => {
+  start = performance.now();
+  const { gameId, gameName } = createEmulatorGameIdentity({ checksum: "c".repeat(40), core: "psp", fileName: "a.elf" });
   const iframe = document.createElement("iframe");
   iframe.style.cssText = `width:${width}px;height:${height}px`;
-  iframe.srcdoc = createEmulatorDocument("/emulatorjs/data/", createEmulatorGameUrl(new Blob([rom])), gameName, core, { gameId, headless: true });
-  const frames = () => {
-    try { return iframe.contentWindow.EJS_emulator.gameManager.getFrameNum(); } catch (error) { return String(error).slice(0, 60); }
-  };
-  const start = performance.now();
-  const note = (text) => out.log.push(`${Math.round(performance.now() - start)}ms f=${frames()} ${text}`);
+  let html = createEmulatorDocument("/emulatorjs/data/", createEmulatorGameUrl(new Blob([roms.buildPspElf()])), gameName, "psp", { gameId, headless: true });
+  if (old) html = html.replace("scale > 1 &&", "false &&");
+  iframe.srcdoc = html;
   document.body.append(iframe);
-  const listen = () => {
-    const player = iframe.contentWindow;
-    player.addEventListener("error", (event) => note(`error ${event.message} ${event.error?.message} ${event.error?.filename?.slice(-40)}:${event.error?.lineno}:${event.error?.colno}`));
-    player.addEventListener("unhandledrejection", (event) => note(`reject ${event.reason?.stack?.slice(0, 1200)}`));
-  };
-  iframe.addEventListener("load", listen);
-  const ready = (count) => typeof frames() === "number" && frames() > count;
-  try {
-    for (let i = 0; i < 80 && !ready(late ? 600 : 60); i += 1) await sleep(250);
-    const player = iframe.contentWindow;
-    const emulator = player.EJS_emulator;
-    const look = () => new Promise((resolve) => player.requestAnimationFrame(() => resolve(JSON.stringify(summary(emulator.frontend?.canvas ?? emulator.canvas)))));
-    note(`canvas ${await look()}`);
-    if (shot) {
-      const png = await Promise.race([emulator.gameManager.screenshot(), sleep(5000)]);
-      note(png ? `shot ${JSON.stringify(summary(await createImageBitmap(new Blob([png], { type: "image/png" }))))}` : "no shot");
-    }
-    for (let i = 0; i < 2; i += 1) { await sleep(700); note(`canvas ${await look()}`); }
-  } catch (error) {
-    note(`thrown ${error.stack}`);
-  }
-  note("removing");
+  const frames = () => { try { return iframe.contentWindow.EJS_emulator.gameManager.getFrameNum(); } catch { return 0; } };
+  for (let i = 0; i < 80 && frames() < 60; i += 1) await sleep(200);
+  await sleep(1500);
+  await shoot(iframe.contentWindow);
   iframe.remove();
-  for (const line of out.log) console.log(`DBG ${core} ${fileName} ${line}`);
-}, 90_000);
+}, 60_000);

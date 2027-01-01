@@ -1616,7 +1616,33 @@ const PSP_CANVAS_SIZE = `
         };
       })();`;
 
+const PSP_DEBUG = `
+      (() => {
+        const channel = new BroadcastChannel("pspdbg");
+        const W = window.Worker;
+        window.Worker = class extends W {
+          constructor(url, options) {
+            const head = 'Error.stackTraceLimit=40;const c_=new BroadcastChannel("pspdbg");self.addEventListener("error",(e)=>{c_.postMessage("worker "+(e.error&&e.error.stack||e.message))});self.addEventListener("unhandledrejection",(e)=>{c_.postMessage("worker rejection "+(e.reason&&e.reason.stack||e.reason))});importScripts(';
+            const plain = !(options && /pthread/.test(options.name || ''));
+            super(plain ? url : URL.createObjectURL(new Blob([head + JSON.stringify(String(url)) + ');'])), options);
+          }
+        };
+        Error.stackTraceLimit = 40;
+        window.addEventListener('error', (e) => channel.postMessage('main ' + (e.error && e.error.stack || e.message)));
+        let last = '';
+        setInterval(() => {
+          const canvas = document.querySelector('canvas');
+          const e = window.EJS_emulator;
+          let f = '';
+          try { f = e.gameManager.getFrameNum(); } catch {}
+          const now = canvas ? [canvas.width, canvas.height, canvas.clientWidth, canvas.clientHeight, window.devicePixelRatio].join('x') : 'none';
+          if (now !== last) channel.postMessage('canvas ' + now + ' f=' + f);
+          last = now;
+        }, 30);
+      })();`;
+
 const pspPlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PSP_DEBUG}</script>
     <script>${PSP_CANVAS_SIZE}</script>${
       headless
         ? ""
