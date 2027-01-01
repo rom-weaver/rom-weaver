@@ -106,7 +106,10 @@ describe("netplay frame script", () => {
     const soundTrack = { stop: vi.fn() };
     const output = { stream: { getAudioTracks: () => [soundTrack] } };
     const { drawFrame, netplay, tracks, videoTrack } = startFrame({
-      context: { audioCtx: { createMediaStreamDestination: () => output }, sources: { ...sources, 2: null } },
+      context: {
+        audioCtx: { createMediaStreamDestination: () => output },
+        sources: { 1: sources[0], 2: sources[1], 3: null },
+      },
     });
     netplay.start();
     for (const { gain } of sources) expect(gain.connect).toHaveBeenCalledExactlyOnceWith(output);
