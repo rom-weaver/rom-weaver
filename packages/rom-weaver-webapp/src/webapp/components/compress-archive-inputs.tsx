@@ -110,7 +110,7 @@ const openArchiveJob = async (job: ArchiveOpenJob) => {
 };
 
 /**
- * Opens archives for Compress and Convert, and compressed disc images for Compress, the way Apply opens its inputs:
+ * Opens archives for Compress and Convert, and compressed disc images for Compress, as Apply does:
  * list the entries, ask which ones to add, then extract only those. Nothing is extracted before the
  * answer, so Keep packed and unpicked entries cost no storage. The picker always opens, even for one
  * entry, because its Keep packed switch adds the archive unchanged. An archive that cannot be listed
@@ -179,7 +179,7 @@ const useCompressArchiveInputs = ({ nextId, onAdd, onError }: CompressArchiveInp
       const isStopped = () => abort.signal.aborted || !mountedRef.current;
       const addUnchanged = () => {
         const id = nextId();
-        // The same file stays staged under a new id, so its stored copy moves to that id.
+        // The file gets a new id, so its stored copy moves to that id.
         if (replaces !== undefined) {
           const stored = ownedRef.current.get(replaces);
           ownedRef.current.delete(replaces);

@@ -62,11 +62,12 @@ const addReplacedFiles = (removed: File[], replaced: ReplacedCue[]): File[] => [
 
 /**
  * The staged files to convert, without the CUEs that loose GDIs replace. Until the sheets are read, `files`
- * holds every staged file and `readyFiles` none. `packsAll` keeps every file, because an archive can hold both sheets.
+ * holds every staged file and `readyFiles` none.
  */
 const useLooseConvertFiles = (staged: File[], packsAll: boolean) => {
   const discs = useReadDiscs(staged);
   return useMemo(() => {
+    // An archive can hold both sheets.
     if (packsAll) return { files: staged, readyFiles: staged, replaced: [] };
     const replaced = findReplacedCues(discs ?? []);
     const skipped = new Set(replaced.flatMap((pair) => pair.skipped));
@@ -97,7 +98,7 @@ const holdsDisc = async (file: File): Promise<boolean> => {
   return !!listed?.entries.some((entry) => isDiscSheetName(entry.filename));
 };
 
-/** The one container that the staged files make up, unless the run packs them as they are. */
+/** The one container the staged files make up, unless the run packs them unchanged. */
 const selectPackedSource = (files: File[], packsAll: boolean): ExtractSelection | null =>
   !packsAll && isCompressedSet(files) ? selectConvertExtractSource(files) : null;
 

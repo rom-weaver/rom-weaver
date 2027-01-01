@@ -95,7 +95,7 @@ const PendingArchiveCard = ({ archive, onCancel }: { archive: PendingArchive; on
   );
 };
 
-/** A card per disc, one per file no disc card shows, then the archives that are still opening. */
+/** Cards for discs, then files on no disc card, then archives still opening. */
 const ConvertFileCards = ({
   disabled,
   disc,

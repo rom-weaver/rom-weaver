@@ -4,8 +4,8 @@ import type { WorkflowGuide } from "../../public/react/components/ds/unified-dro
 import { COMPRESS_FORMAT_GUIDES, CONVERT_FORMAT_GUIDES, WORKFLOW_GUIDES } from "../../public/react/workflow-guides.ts";
 
 /**
- * The page that shows the form. Both pages write the same outputs. An archive added to Compress opens, to
- * choose the files inside. Convert keeps it whole, to extract all of it or convert it to another format.
+ * The page that shows the form. Both write the same outputs, but only Compress opens an added archive
+ * to choose the files inside.
  */
 type ConvertPage = "compress" | "convert";
 

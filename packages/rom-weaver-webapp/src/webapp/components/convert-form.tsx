@@ -137,7 +137,7 @@ const runConvertCompression = async (
 ) => {
   const { disc, extracted, files, packsAll, split, validated } = inputs;
   const { format } = request;
-  // CHD and PBP read a loose disc as it is, so the staging probe of it still holds.
+  // CHD and PBP read a loose disc unchanged, so its staging probe still holds.
   const rewritesNothing = packsAll && (format === "chd" || format === "pbp");
   if (!disc.discs.length || rewritesNothing) {
     // An earlier run's warnings do not apply.
@@ -486,7 +486,7 @@ const describeAgentOutput = (compressed: PublicOutput | null, downloadMeta: Down
   return downloadMeta ? { fileName: downloadMeta.name } : null;
 };
 
-/** Compresses raw files or extracts compressed files in one step, on the Convert and Compress pages. */
+/** Compresses raw files or extracts compressed ones in one step, on Convert and Compress. */
 const ConvertForm = ({
   hidden = false,
   onHandOver,
