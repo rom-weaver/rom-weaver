@@ -5,13 +5,29 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence,
 };
 
-use super::{ApsGbaPatchHandler, create_apsgba_patch_bytes, parse_apsgba_bytes};
+use super::ApsGbaPatchHandler;
 use crate::{
     APSGBA,
     test_support::{
         TestDir, finishes_within_deadline, report_endpoints, test_context_with_threads,
+        with_temp_file, with_temp_files,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_apsgba_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedApsGbaPatch> {
+    with_temp_file(bytes, super::parse_apsgba_file)
+}
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_apsgba_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedApsGbaPatch> {
+    with_temp_files(source, target, |source, target| {
+        super::create_apsgba_patch_streaming(source, target)
+    })
+}
 
 #[test]
 fn parse_reports_normalized_size_endpoints() {

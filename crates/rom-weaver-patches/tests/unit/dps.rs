@@ -11,15 +11,23 @@ use rom_weaver_core::{
 
 use super::{
     DPS_PATCH_VERSION, DPS_RECORD_EMBEDDED_DATA, DpsHeaderMetadata, DpsParseMode, DpsPatchHandler,
-    DpsRecord, ParsedDpsRecord, encode_dps_patch, parse_dps_bytes,
+    DpsRecord, ParsedDpsRecord, encode_dps_patch,
 };
 use crate::{
     DPS,
     test_support::{
         RoundTripCase, TestDir, assert_round_trip, assert_scan_threads_follow_four_mebibyte_chunks,
-        finishes_within_deadline, report_endpoints, test_context_with_threads,
+        finishes_within_deadline, report_endpoints, test_context_with_threads, with_temp_file,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_dps_bytes(
+    bytes: &[u8],
+    mode: DpsParseMode,
+) -> rom_weaver_core::Result<super::ParsedDpsPatch> {
+    with_temp_file(bytes, |path| super::parse_dps_file(path, mode))
+}
 
 fn streaming_records(source: &Path, target: &Path) -> rom_weaver_core::Result<Vec<DpsRecord>> {
     let (source, target) = (source.to_path_buf(), target.to_path_buf());

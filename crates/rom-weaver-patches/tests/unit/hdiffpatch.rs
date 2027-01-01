@@ -12,14 +12,149 @@ use rom_weaver_core::{
 
 use super::{
     HdiffCompression, HdiffPatchHandler, HdiffSf20RleDecoder, ParsedHdiff13, ParsedHdiffSf20,
-    apply_hdiff13, apply_hdiffsf20, build_uncompressed_hdiff13_patch, decode_hdiff_varint,
-    hdiff13_apply_thread_capability, hdiffsf20_apply_thread_capability, read_rle_varint,
-    read_u8_slice, read_var_u64, read_var_u64_tagged_slice, write_var_u64,
+    build_uncompressed_hdiff13_patch, decode_hdiff_varint, hdiff13_apply_thread_capability,
+    hdiffsf20_apply_thread_capability, read_rle_varint, read_u8_slice, read_var_u64,
+    read_var_u64_tagged_slice, write_var_u64,
 };
 use crate::{
     HDIFFPATCH,
-    test_support::{TestDir, finishes_within_deadline, test_context_with_threads},
+    test_support::{TestDir, finishes_within_deadline, test_context_with_threads, with_temp_file},
 };
+
+/// The bytes of a patch, and what the shipped parser read from a file that holds them.
+struct ParsedPatchFile {
+    bytes: Vec<u8>,
+    variant: super::ParsedPatchVariant,
+}
+
+fn parse_hdiff_patch_view(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedPatchVariant> {
+    with_temp_file(bytes, super::parse_hdiff_patch_file)
+}
+
+fn parse_hdiff_patch_bytes(bytes: Vec<u8>) -> rom_weaver_core::Result<ParsedPatchFile> {
+    let variant = parse_hdiff_patch_view(&bytes)?;
+    Ok(ParsedPatchFile { bytes, variant })
+}
+
+/// Source data in a file, which the cached reader opens at its first read.
+struct OldDataFile {
+    data: super::HdiffOldData,
+    _temp: TestDir,
+}
+
+impl std::ops::Deref for OldDataFile {
+    type Target = super::HdiffOldData;
+
+    fn deref(&self) -> &Self::Target {
+        &self.data
+    }
+}
+
+fn old_data(bytes: &[u8]) -> OldDataFile {
+    let temp = TestDir::new();
+    let path = temp.child("source.bin");
+    fs::write(&path, bytes).expect("source file");
+    let data = super::HdiffOldData::from_path(&path).expect("source reader");
+    OldDataFile { data, _temp: temp }
+}
+
+/// Runs `read` with a reader over a file that holds `bytes`, as an apply reads its patch.
+fn with_patch_reader<T>(
+    bytes: &[u8],
+    read: impl FnOnce(&Arc<SharedBlockCacheReader>, u64) -> T,
+) -> T {
+    with_temp_file(bytes, |path| {
+        let reader = SharedBlockCacheReader::open(
+            path,
+            DEFAULT_BLOCK_CACHE_SIZE_BYTES,
+            DEFAULT_BLOCK_CACHE_MAX_BLOCKS,
+        )
+        .expect("patch file");
+        read(&Arc::new(reader), bytes.len() as u64)
+    })
+}
+
+fn read_hdiff13_chunks(
+    patch: &[u8],
+    header: &ParsedHdiff13,
+    parallel_chunks: bool,
+) -> rom_weaver_core::Result<super::Hdiff13Chunks> {
+    with_patch_reader(patch, |reader, patch_len| {
+        super::read_hdiff13_chunks_from_patch_reader(reader, patch_len, header, parallel_chunks)
+    })
+}
+
+fn apply_hdiff13_with_chunk_parallelism(
+    old_data: &super::HdiffOldData,
+    patch: &[u8],
+    header: &ParsedHdiff13,
+    parallel_chunks: bool,
+) -> rom_weaver_core::Result<Vec<u8>> {
+    let chunks = read_hdiff13_chunks(patch, header, parallel_chunks)?;
+    let mut output = Vec::new();
+    super::apply_hdiff13_with_chunks(old_data, header, chunks, &mut output)?;
+    Ok(output)
+}
+
+fn apply_hdiff13(
+    old: &[u8],
+    patch: &[u8],
+    header: &ParsedHdiff13,
+) -> rom_weaver_core::Result<Vec<u8>> {
+    apply_hdiff13_with_chunk_parallelism(&old_data(old), patch, header, false)
+}
+
+fn read_hdiffsf20_diff(patch: &[u8], header: &ParsedHdiffSf20) -> rom_weaver_core::Result<Vec<u8>> {
+    with_patch_reader(patch, |reader, patch_len| {
+        super::read_hdiffsf20_diff_from_patch_reader(reader, patch_len, header)
+    })
+}
+
+fn apply_hdiffsf20_with_step_parallelism(
+    old_data: &super::HdiffOldData,
+    patch: &[u8],
+    header: &ParsedHdiffSf20,
+    enable_parallel_steps: bool,
+) -> rom_weaver_core::Result<super::HdiffSf20ApplyOutput> {
+    with_patch_reader(patch, |reader, patch_len| {
+        super::apply_hdiffsf20_with_step_parallelism_from_reader(
+            old_data,
+            reader,
+            patch_len,
+            header,
+            enable_parallel_steps,
+        )
+    })
+}
+
+fn apply_hdiffsf20(
+    old: &[u8],
+    patch: &[u8],
+    header: &ParsedHdiffSf20,
+) -> rom_weaver_core::Result<Vec<u8>> {
+    Ok(apply_hdiffsf20_with_step_parallelism(&old_data(old), patch, header, false)?.output)
+}
+
+fn read_hdiff_chunk(
+    patch: &[u8],
+    start: usize,
+    plain_size: u64,
+    compressed_size: u64,
+    compression: HdiffCompression,
+    label: &'static str,
+) -> rom_weaver_core::Result<Vec<u8>> {
+    with_patch_reader(patch, |reader, patch_len| {
+        super::read_hdiff_chunk_from_reader(
+            reader,
+            patch_len,
+            start,
+            plain_size,
+            compressed_size,
+            compression,
+            label,
+        )
+    })
+}
 
 #[test]
 fn create_is_reported_as_unsupported() {
@@ -128,7 +263,7 @@ fn apply_hdiff13_zero_cover_round_trip() {
     let old = b"hello old world";
     let new = b"completely new bytes";
     let patch = build_uncompressed_hdiff13_patch(old, new).expect("patch");
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
 
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected hdiff13");
@@ -305,7 +440,7 @@ fn apply_hdiff13_zstd_zero_cover_round_trip() {
     let old = b"01234567890123456789";
     let new = b"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
     let patch = build_zstd_hdiff13_patch(old, new);
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
 
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected hdiff13");
@@ -475,7 +610,7 @@ fn apply_upstream_hdiff13_codec_fixtures() {
 
     for (fixture, compression) in fixtures {
         let patch = fs::read(fixture_path(fixture)).expect("patch fixture");
-        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
+        let parsed = parse_hdiff_patch_bytes(patch).expect("parse fixture");
         let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
             panic!("expected HDIFF13 variant for {fixture}");
         };
@@ -493,7 +628,7 @@ fn apply_upstream_hdiffsf20_zstd_fixture() {
         let source = fs::read(fixture_path("source.bin")).expect("source fixture");
         let expected = fs::read(fixture_path("target.bin")).expect("target fixture");
         let patch = fs::read(fixture_path("upstream-hdiffsf20-zstd.hpatchz")).expect("fixture");
-        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse fixture");
+        let parsed = parse_hdiff_patch_bytes(patch).expect("parse fixture");
 
         let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
             panic!("expected HDIFFSF20 variant");
@@ -569,7 +704,7 @@ fn apply_hdiff13_bz2_zero_cover_round_trip() {
     let old = b"01234567890123456789";
     let new = b"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
     let patch = build_bz2_hdiff13_patch(old, new);
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
 
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected hdiff13");
@@ -630,7 +765,7 @@ fn apply_hdiff13_rle_explicit_set_value_adds_constant_to_cover() {
         &[0x83],
         &[1],
     );
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
 
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected hdiff13");
@@ -653,7 +788,7 @@ fn apply_hdiff13_rle_implicit_set_value_wraps_cover_bytes() {
         &[0x43],
         &[],
     );
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
 
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected hdiff13");
@@ -819,29 +954,35 @@ fn add_usize_u64_reports_an_addition_overflow() {
 
 #[test]
 fn null_terminated_header_reads_report_bad_shapes() {
+    let read = |bytes: &[u8]| {
+        let mut parser = super::HdiffFileParser::new(bytes, bytes.len() as u64);
+        parser
+            .read_null_terminated_bytes(1024)
+            .map(|header| (header, parser.offset))
+    };
     assert_eq!(
-        super::read_null_terminated_bytes(b"HDIFF13&nocomp\0rest", 1024).expect("header"),
+        read(b"HDIFF13&nocomp\0rest").expect("header"),
         (b"HDIFF13&nocomp".to_vec(), 15)
     );
     assert!(
-        super::read_null_terminated_bytes(b"no terminator", 1024)
+        read(b"no terminator")
             .expect_err("missing terminator")
             .to_string()
-            .contains("HDiffPatch header was missing null terminator")
+            .contains("HDIFF_READ_UNEXPECTED_EOF")
     );
     // The header is raw bytes: patch.c only reads the compressor name for compressed chunks.
     assert_eq!(
-        super::read_null_terminated_bytes(&[0xFF, 0xFE, 0x00], 1024).expect("non utf8"),
+        read(&[0xFF, 0xFE, 0x00]).expect("non utf8"),
         (vec![0xFF, 0xFE], 3)
     );
 }
 
 #[test]
 fn bool_bytes_read_any_non_zero_value_as_true() {
-    let mut index = 0usize;
-    assert!(!super::read_bool_byte(&[0, 2], &mut index, "probe").expect("false"));
-    assert!(super::read_bool_byte(&[0, 2], &mut index, "probe").expect("true"));
-    assert_eq!(index, 2);
+    let mut parser = super::HdiffFileParser::new([0u8, 2].as_slice(), 2);
+    assert!(!parser.read_bool("probe").expect("false"));
+    assert!(parser.read_bool("probe").expect("true"));
+    assert_eq!(parser.offset, 2);
 }
 
 #[test]
@@ -924,7 +1065,7 @@ fn file_parser_reads_non_utf8_headers_as_raw_bytes() {
 
 #[test]
 fn in_memory_old_data_reports_ranges_past_its_end() {
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
     assert_eq!(old.len(), 4);
     let mut output = [0u8; 2];
     old.read_into(1, &mut output).expect("range");
@@ -1040,7 +1181,7 @@ fn build_hdiff13_parts(parts: &Hdiff13Parts<'_>) -> Vec<u8> {
 }
 
 fn parsed_hdiff13(patch: Vec<u8>) -> (Vec<u8>, super::ParsedHdiff13) {
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
     let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
         panic!("expected an HDIFF13 patch");
     };
@@ -1080,7 +1221,7 @@ fn parse_rejects_headers_without_a_compression_field() {
     fs::write(&patch_path, &bytes).expect("fixture");
 
     assert!(
-        super::parse_hdiff_patch_view(&bytes)
+        parse_hdiff_patch_view(&bytes)
             .expect_err("incomplete header")
             .to_string()
             .contains("HDiffPatch header is incomplete")
@@ -1102,7 +1243,7 @@ fn parse_rejects_an_unsupported_magic() {
     fs::write(&patch_path, &bytes).expect("fixture");
 
     for error in [
-        super::parse_hdiff_patch_view(&bytes).expect_err("unsupported magic"),
+        parse_hdiff_patch_view(&bytes).expect_err("unsupported magic"),
         super::parse_hdiff_patch_file(&patch_path).expect_err("unsupported magic"),
     ] {
         let message = error.to_string();
@@ -1115,7 +1256,7 @@ fn parse_rejects_an_unsupported_magic() {
 fn parse_reads_hdiff19_directory_headers() {
     let bytes = build_hdiff19_patch(1, 1, 128, 256);
     let super::ParsedPatchVariant::Directory19(header) =
-        super::parse_hdiff_patch_view(&bytes).expect("parse")
+        parse_hdiff_patch_view(&bytes).expect("parse")
     else {
         panic!("expected an HDIFF19 patch");
     };
@@ -1137,7 +1278,7 @@ fn parse_names_the_hdiff19_layout_when_either_side_is_not_a_directory() {
         fs::write(&patch_path, &bytes).expect("fixture");
 
         for error in [
-            super::parse_hdiff_patch_view(&bytes).expect_err("non-directory"),
+            parse_hdiff_patch_view(&bytes).expect_err("non-directory"),
             super::parse_hdiff_patch_file(&patch_path).expect_err("non-directory"),
         ] {
             match error {
@@ -1421,13 +1562,12 @@ fn hdiff13_streaming_rejects_output_beyond_the_declared_size() {
             rle_code: &[],
             new_diff,
         }));
-        let chunks =
-            super::read_hdiff13_chunks_from_patch_bytes(&patch, &header, false).expect("chunks");
+        let chunks = read_hdiff13_chunks(&patch, &header, false).expect("chunks");
         let mut output = BoundedWriter {
             written: 0,
             limit: 4,
         };
-        let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+        let old = self::old_data(b"abcd");
 
         let error = super::apply_hdiff13_with_chunks(&old, &header, chunks, &mut output)
             .expect_err("output size mismatch");
@@ -1513,11 +1653,11 @@ fn hdiff13_validate_rejects_repeated_covers_beyond_the_declared_size() {
 fn hdiff13_chunks_read_in_parallel_match_the_serial_read() {
     let source = b"parallel chunk fixture bytes";
     let (bytes, header) = parsed_hdiff13(build_identity_hdiff13_patch_with_cover_and_rle(source));
-    let old_data = super::HdiffOldData::Bytes(source.to_vec());
+    let old_data = self::old_data(source);
 
-    let serial = super::apply_hdiff13_with_chunk_parallelism(&old_data, &bytes, &header, false)
+    let serial = apply_hdiff13_with_chunk_parallelism(&old_data, &bytes, &header, false)
         .expect("serial chunk read");
-    let parallel = super::apply_hdiff13_with_chunk_parallelism(&old_data, &bytes, &header, true)
+    let parallel = apply_hdiff13_with_chunk_parallelism(&old_data, &bytes, &header, true)
         .expect("parallel chunk read");
 
     assert_eq!(serial, source);
@@ -1527,18 +1667,17 @@ fn hdiff13_chunks_read_in_parallel_match_the_serial_read() {
 #[test]
 fn chunk_reads_report_ranges_past_the_patch_and_compressed_nocomp_chunks() {
     assert_eq!(
-        super::read_hdiff_chunk(b"abcd", 1, 2, 0, HdiffCompression::NoComp, "cover")
-            .expect("chunk"),
+        read_hdiff_chunk(b"abcd", 1, 2, 0, HdiffCompression::NoComp, "cover").expect("chunk"),
         b"bc"
     );
     assert!(
-        super::read_hdiff_chunk(b"abcd", 0, 8, 0, HdiffCompression::NoComp, "cover")
+        read_hdiff_chunk(b"abcd", 0, 8, 0, HdiffCompression::NoComp, "cover")
             .expect_err("past patch end")
             .to_string()
             .contains("HDIFF_CHUNK_EXCEEDED_PATCH_LENGTH")
     );
     assert!(
-        super::read_hdiff_chunk(b"abcd", 0, 8, 4, HdiffCompression::NoComp, "cover")
+        read_hdiff_chunk(b"abcd", 0, 8, 4, HdiffCompression::NoComp, "cover")
             .expect_err("compressed nocomp chunk")
             .to_string()
             .contains("HDIFF_CHUNK_COMPRESSED_BYTES_WITH_NOCOMP")
@@ -1744,7 +1883,7 @@ fn sf20_cover(sign_and_delta: u8, new_gap: u64, cover_length: u64) -> Vec<u8> {
 }
 
 fn parsed_hdiffsf20(patch: Vec<u8>) -> (Vec<u8>, super::ParsedHdiffSf20) {
-    let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+    let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
     let super::ParsedPatchVariant::SingleStream20(header) = parsed.variant else {
         panic!("expected an HDIFFSF20 patch");
     };
@@ -1927,7 +2066,7 @@ fn sf20_step_rendering_rejects_ranges_past_the_payload() {
         gap_range: 0..0,
         covers: Vec::new(),
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
 
     let error = super::render_hdiffsf20_step(&old, b"ab", &step, &mut vec![0; step.output_len])
         .expect_err("past payload");
@@ -1951,7 +2090,7 @@ fn sf20_step_rendering_rejects_a_gap_buffer_that_ends_early() {
             gap_len: 2,
         }],
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
 
     let error = super::render_hdiffsf20_step(&old, &[0x02], &step, &mut vec![0; step.output_len])
         .expect_err("short gap buffer");
@@ -1975,7 +2114,7 @@ fn sf20_step_rendering_rejects_a_cover_past_the_source() {
             gap_len: 0,
         }],
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
 
     let error = super::render_hdiffsf20_step(&old, b"", &step, &mut vec![0; step.output_len])
         .expect_err("cover past source");
@@ -1999,7 +2138,7 @@ fn sf20_step_rendering_rejects_leftover_gap_bytes() {
             gap_len: 0,
         }],
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
 
     let error = super::render_hdiffsf20_step(
         &old,
@@ -2028,7 +2167,7 @@ fn sf20_step_rendering_rejects_a_step_shorter_than_its_declared_length() {
             gap_len: 0,
         }],
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
 
     let error = super::render_hdiffsf20_step(&old, &[0x02], &step, &mut vec![0; step.output_len])
         .expect_err("rendered size mismatch");
@@ -2052,7 +2191,7 @@ fn sf20_step_writes_reject_length_and_range_mismatches() {
             gap_len: 0,
         }],
     };
-    let old = super::HdiffOldData::Bytes(b"abcd".to_vec());
+    let old = self::old_data(b"abcd");
     let mut output = [0u8; 4];
 
     assert!(
@@ -2086,12 +2225,11 @@ fn sf20_payload_reads_report_a_payload_past_the_patch() {
     patch.truncate(patch.len() - 2);
     let (bytes, header) = parsed_hdiffsf20(patch);
 
-    let error = super::read_hdiffsf20_diff_from_patch_bytes(&bytes, &header)
-        .expect_err("payload past patch end");
+    let error = read_hdiffsf20_diff(&bytes, &header).expect_err("payload past patch end");
     assert!(
         error
             .to_string()
-            .contains("HDIFFSF20 payload exceeded patch length")
+            .contains("HDIFF_CHUNK_EXCEEDED_PATCH_LENGTH")
     );
 }
 
@@ -2113,7 +2251,7 @@ fn sf20_payload_reads_decompress_a_compressed_payload() {
 
     let (bytes, header) = parsed_hdiffsf20(patch);
     assert_eq!(
-        super::read_hdiffsf20_diff_from_patch_bytes(&bytes, &header).expect("payload"),
+        read_hdiffsf20_diff(&bytes, &header).expect("payload"),
         plain
     );
 }
@@ -2136,12 +2274,12 @@ fn sf20_apply_copies_the_tail_bytes_carried_by_a_final_zero_length_cover() {
 fn sf20_parallel_and_serial_step_rendering_agree() {
     let source = b"single stream fixture bytes";
     let (bytes, header) = parsed_hdiffsf20(build_hdiffsf20_nocomp_identity_two_steps(source));
-    let old = super::HdiffOldData::Bytes(source.to_vec());
+    let old = self::old_data(source);
 
-    let serial = super::apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, false)
-        .expect("serial steps");
-    let parallel = super::apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, true)
-        .expect("parallel steps");
+    let serial =
+        apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, false).expect("serial steps");
+    let parallel =
+        apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, true).expect("parallel steps");
 
     assert!(!serial.used_parallelism);
     assert!(parallel.used_parallelism);
@@ -2304,13 +2442,12 @@ fn hdiff13_streams_exact_buffer_sized_covers_without_empty_writes() {
             rle_code: &[],
             new_diff: &[],
         }));
-        let chunks =
-            super::read_hdiff13_chunks_from_patch_bytes(&patch, &header, false).expect("chunks");
+        let chunks = read_hdiff13_chunks(&patch, &header, false).expect("chunks");
         let mut output = ChunkWriter {
             expected: &source,
             position: 0,
         };
-        let old = super::HdiffOldData::Bytes(source.clone());
+        let old = self::old_data(&source);
 
         let written = super::apply_hdiff13_with_chunks(&old, &header, chunks, &mut output)
             .expect("stream exact buffer boundaries");
@@ -2391,9 +2528,8 @@ fn hdiff13_streams_rle_across_gaps_cover_buffers_and_tail() {
 fn hdiff13_streaming_propagates_output_write_errors() {
     let patch = build_uncompressed_hdiff13_patch(b"old", b"new bytes").expect("patch");
     let (patch, header) = parsed_hdiff13(patch);
-    let chunks =
-        super::read_hdiff13_chunks_from_patch_bytes(&patch, &header, false).expect("chunks");
-    let old = super::HdiffOldData::Bytes(b"old".to_vec());
+    let chunks = read_hdiff13_chunks(&patch, &header, false).expect("chunks");
+    let old = self::old_data(b"old");
     let mut target = [0u8; 2];
     let mut output = std::io::Cursor::new(target.as_mut_slice());
     let error = super::apply_hdiff13_with_chunks(&old, &header, chunks, &mut output)
@@ -2411,10 +2547,10 @@ fn sf20_parallel_steps_preserve_gaps_value_rle_empty_steps_and_tail() {
     let tail_only = sf20_step_payload(&sf20_cover(0, 1, 0), &[], b"T");
     let payload = [first, middle, tail_only].concat();
     let (bytes, header) = parsed_hdiffsf20(build_hdiffsf20_header(10, 6, 3, &payload));
-    let old = super::HdiffOldData::Bytes(b"abcdef".to_vec());
+    let old = self::old_data(b"abcdef");
     for parallel in [false, true] {
-        let applied = super::apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, parallel)
-            .expect("apply");
+        let applied =
+            apply_hdiffsf20_with_step_parallelism(&old, &bytes, &header, parallel).expect("apply");
         assert_eq!(applied.output, b"XYbaZcdefT");
         assert_eq!(applied.used_parallelism, parallel);
     }
@@ -3114,7 +3250,7 @@ fn apply_hdiff13_cover_copy_finishes_after_the_last_old_byte() {
     let expected = source.clone();
 
     let output = finishes_within_deadline(move || {
-        let parsed = super::parse_hdiff_patch_bytes(patch).expect("parse");
+        let parsed = parse_hdiff_patch_bytes(patch).expect("parse");
         let super::ParsedPatchVariant::SingleFile13(header) = parsed.variant else {
             panic!("expected hdiff13");
         };

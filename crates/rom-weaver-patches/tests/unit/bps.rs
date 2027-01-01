@@ -24,17 +24,30 @@ use super::{
     bps_create_usize_len, bps_parallel_batch_end, bps_varint_len, collect_parallel_bps_write_plans,
     common_prefix_len, common_prefix_len_limited, compare_bps_suffixes, copy_target_range,
     crc32_bytes, encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
-    next_bps_sorted_target_len, parse_bps_bytes, parse_bps_bytes_with_checksum_validation,
-    push_varint, read_bps_create_data, repeated_byte_run_len, try_reserve_exact,
-    validate_output_file,
+    next_bps_sorted_target_len, push_varint, read_bps_create_data, repeated_byte_run_len,
+    try_reserve_exact, validate_output_file,
 };
 use crate::{
     BPS,
     test_support::{
         RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_bps_bytes_with_checksum_validation(
+    bytes: &[u8],
+    validate_patch_checksum: bool,
+) -> rom_weaver_core::Result<super::ParsedBpsPatch> {
+    with_temp_file(bytes, |path| {
+        super::parse_bps_file_with_checksum_validation(path, validate_patch_checksum)
+    })
+}
+
+fn parse_bps_bytes(bytes: &[u8]) -> rom_weaver_core::Result<ParsedBpsPatch> {
+    parse_bps_bytes_with_checksum_validation(bytes, true)
+}
 
 #[derive(Debug)]
 enum TestAction {

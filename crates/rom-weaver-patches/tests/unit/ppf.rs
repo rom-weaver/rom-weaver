@@ -13,17 +13,40 @@ use super::{
     CREATE_THREAD_SCAN_CHUNK_BYTES, FILE_ID_BEGIN_MARKER, FILE_ID_END_MARKER, FileIdTrailerKind,
     PPF_HEADER_MIN_SIZE, PPF_VALIDATION_BLOCK_SIZE, PPF2_BLOCKCHECK_OFFSET, PpfPatchHandler,
     PpfRecord, PpfVersion, collect_ppf_chunk_diff_runs, collect_ppf_chunk_diff_runs_from_bytes,
-    detect_file_id_len_from_footer_magic_path, parse_ppf_bytes, parse_ppf_file,
-    parse_records_v1_v2_from_path, parse_records_v3_from_path, undo_ppf,
+    detect_file_id_len_from_footer_magic_path, parse_ppf_file, parse_records_v1_v2_from_path,
+    parse_records_v3_from_path, undo_ppf,
 };
 use crate::{
     PPF, read_original_modified_chunk,
     test_support::{
         TestDir, assert_scan_threads_follow_four_mebibyte_chunks,
         assert_streaming_and_parallel_round_trips, finishes_within_deadline,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_ppf_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedPpfPatch> {
+    with_temp_file(bytes, parse_ppf_file)
+}
+
+/// Scans `bytes` in a file for a file_id footer, as the shipped parser does.
+fn footer_magic_len(
+    bytes: &[u8],
+    length_size: usize,
+    overhead: usize,
+    label: &str,
+) -> rom_weaver_core::Result<usize> {
+    with_temp_file(bytes, |path| {
+        detect_file_id_len_from_footer_magic_path(
+            path,
+            bytes.len() as u64,
+            length_size,
+            overhead,
+            label,
+        )
+    })
+}
 
 /// Regression: when the modified file grows past the original, every new byte -- including a
 /// 0x00 -- is new content and must be recorded. The main-thread-read path buffers the original
@@ -2150,7 +2173,11 @@ fn file_id_length_falls_back_to_the_ppf2_footer_magic() {
     bytes.extend_from_slice(&6u32.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v2(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v2_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF2_FILE_ID_OVERHEAD
     );
 }
@@ -2162,7 +2189,11 @@ fn file_id_length_falls_back_to_the_unpadded_ppf3_footer_magic() {
     bytes.extend_from_slice(&6u16.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v3(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v3_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF3_FILE_ID_OVERHEAD
     );
 }
@@ -2174,19 +2205,20 @@ fn file_id_length_falls_back_to_the_padded_ppf3_footer_magic() {
     bytes.extend_from_slice(&6u32.to_le_bytes());
 
     assert_eq!(
-        super::detect_file_id_len_v3(&bytes, 0).expect("scan"),
+        with_temp_file(&bytes, |path| super::detect_file_id_len_v3_from_path(
+            path,
+            bytes.len() as u64
+        ))
+        .expect("scan"),
         6 + super::PPF3_FILE_ID_PADDED_OVERHEAD
     );
 }
 
 #[test]
 fn footer_magic_scan_reports_no_file_id_for_short_or_unmarked_patches() {
+    assert_eq!(footer_magic_len(b"ab", 4, 38, "PPF2").expect("short"), 0);
     assert_eq!(
-        super::detect_file_id_len_from_footer_magic(b"ab", 4, 38, "PPF2").expect("short"),
-        0
-    );
-    assert_eq!(
-        super::detect_file_id_len_from_footer_magic(&[0u8; 32], 4, 38, "PPF2").expect("no magic"),
+        footer_magic_len(&[0u8; 32], 4, 38, "PPF2").expect("no magic"),
         0
     );
 }
@@ -2197,8 +2229,7 @@ fn footer_magic_scan_rejects_an_unsupported_length_field_width() {
     bytes.extend_from_slice(b".DIZ");
     bytes.extend_from_slice(&[0u8; 3]);
 
-    let error = super::detect_file_id_len_from_footer_magic(&bytes, 3, 10, "PPF3")
-        .expect_err("unsupported width");
+    let error = footer_magic_len(&bytes, 3, 10, "PPF3").expect_err("unsupported width");
     assert!(
         error
             .to_string()
@@ -2212,8 +2243,7 @@ fn footer_magic_scan_rejects_a_file_id_larger_than_the_patch() {
     bytes.extend_from_slice(b".DIZ");
     bytes.extend_from_slice(&9000u32.to_le_bytes());
 
-    let error = super::detect_file_id_len_from_footer_magic(&bytes, 4, 38, "PPF2")
-        .expect_err("file_id larger than patch");
+    let error = footer_magic_len(&bytes, 4, 38, "PPF2").expect_err("file_id larger than patch");
     assert!(
         error
             .to_string()
