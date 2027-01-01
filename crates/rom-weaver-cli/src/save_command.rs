@@ -962,6 +962,17 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
     Ok(())
 }
 
+/// Replaces a save the way every other command replaces its output, so a symlink stays a
+/// link and other hard links see the new save.
+#[cfg(not(target_arch = "wasm32"))]
+fn replace_save_output(path: &Path, bytes: &[u8]) -> Result<()> {
+    let output = StagedOutput::new(path)?;
+    process_cancellation_token().check()?;
+    fs::write(output.path(), bytes)
+        .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))?;
+    StagedOutput::commit_all(vec![output])
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     if let Some(parent) = path.parent()
@@ -972,6 +983,10 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
         })?;
     }
     ensure_output_available(path, force)?;
+    // A link counts even when its target is missing: writing goes through it.
+    if force && fs::symlink_metadata(path).is_ok() {
+        return replace_save_output(path, bytes);
+    }
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let name = path
         .file_name()
@@ -1000,51 +1015,19 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
         })?;
         drop(file);
         process_cancellation_token().check()?;
-        let install = if force {
-            fs::rename(&staged, path)
-        } else {
-            CliApp::install_staged_no_overwrite_with(&staged, path, |source, destination| {
-                fs::hard_link(source, destination)
-            })
-            .inspect(|()| {
-                if let Err(error) = fs::remove_file(&staged)
-                    && error.kind() != std::io::ErrorKind::NotFound
-                {
-                    warn!(path = %staged.display(), %error, "could not remove installed save staging file");
-                }
-            })
-        };
-        match install {
-            Ok(()) => Ok(()),
-            Err(_error) if force && path.exists() => {
-                let backup = (0u32..=u32::MAX)
-                    .map(|suffix| parent.join(format!(".{name}.rom-weaver-backup-{suffix}.tmp")))
-                    .find(|candidate| !candidate.exists())
-                    .ok_or_else(|| {
-                        RomWeaverError::Validation(
-                            "could not reserve a save output backup path".into(),
-                        )
-                    })?;
-                fs::rename(path, &backup).map_err(|backup_error| {
-                    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, backup_error)
-                })?;
-                if let Err(install_error) = fs::rename(&staged, path) {
-                    return Err(super::path_access::restore_backup(
-                        &backup,
-                        path,
-                        install_error,
-                    ));
-                }
-                fs::remove_file(&backup).map_err(|cleanup_error| {
-                    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, &backup, cleanup_error)
-                })
+        let install = CliApp::install_staged_no_overwrite_with(
+            &staged,
+            path,
+            |source, destination| fs::hard_link(source, destination),
+        )
+        .inspect(|()| {
+            if let Err(error) = fs::remove_file(&staged)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                warn!(path = %staged.display(), %error, "could not remove installed save staging file");
             }
-            Err(error) => Err(RomWeaverError::io_path(
-                rom_weaver_core::IoOp::Write,
-                path,
-                error,
-            )),
-        }
+        });
+        install.map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))
     })();
     if result.is_err() {
         let _ = fs::remove_file(&staged);
