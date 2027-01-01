@@ -156,6 +156,8 @@ const createPlayerControlsScript = ({
 }) => `
       (() => {
         const channel = "rom-weaver-emulator";
+        // EmulatorJS's own rewind input, which runs only while held.
+        const REWIND_INPUT = 28;
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
         const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
@@ -468,8 +470,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             emulator.isSlowMotion = !!value;
             emulator.gameManager.toggleSlowMotion(value ? 1 : 0);
           },
-          // Button 28 is EmulatorJS's rewind input, which runs only while held.
-          rewind: (value) => emulator.gameManager.simulateInput(0, 28, value ? 1 : 0),
+          rewind: (value) => emulator.gameManager.simulateInput(0, REWIND_INPUT, value ? 1 : 0),
           "rewind-setting": (value) => {
             emulator.frontend.changeSettingOption("rewindEnabled", value ? "enabled" : "disabled");
             emulator.saveSettings();
@@ -671,8 +672,7 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.simulateInput = function (port, index, value) {
               const remapped = inputRemap && Object.hasOwn(inputRemap, index) ? inputRemap[index] : index;
               const sentValue = remapped !== index ? (value ? 1 : 0) : value;
-              // Button 28 is EmulatorJS's rewind input.
-              if (${ignoresRewind} && index === 28) return;
+              if (${ignoresRewind} && index === REWIND_INPUT) return;
               // Inputs from 24 up are EmulatorJS's own, such as rewind.
               if (watchPad && port === 0 && remapped < 24 && lit.has(remapped) !== !!sentValue) {
                 if (sentValue) lit.add(remapped);

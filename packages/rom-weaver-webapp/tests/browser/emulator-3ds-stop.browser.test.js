@@ -5,6 +5,7 @@ import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, readEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
+import { setEmulatorOption } from "../../src/storage/browser/emulator-settings.ts";
 import { build3dsxTestProgram, N3DSX_DATA_BYTES, N3DSX_PROGRAM_START } from "./emulator-3ds-fixture.js";
 import { closeGame, pause, showPlayer } from "./emulator-core-controls.js";
 import { DRAWN_SHARE, expectPicture } from "./emulator-picture.js";
@@ -16,6 +17,7 @@ const CHECKSUM = "c".repeat(40);
 const BOOT_TIMEOUT_MS = 90_000;
 afterEach(async () => {
   closeGame();
+  localStorage.clear();
   await deleteEmulatorSave(CHECKSUM);
 });
 
@@ -78,13 +80,8 @@ test(
   "holding rewind in a 3DS game keeps the game where it is",
   async () => {
     const { program, openGame } = testGame();
-    openGame();
-    const first = (await reachPlace(BOOT_TIMEOUT_MS)).EJS_emulator;
     // The core reads this setting at launch.
-    first.frontend.changeSettingOption("rewindEnabled", "enabled");
-    first.saveSettings();
-    await pause(2000);
-    closeGame();
+    setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
     openGame();
     const { gameManager, rewindEnabled } = (await reachPlace(BOOT_TIMEOUT_MS)).EJS_emulator;
     expect(rewindEnabled).toBe(true);
