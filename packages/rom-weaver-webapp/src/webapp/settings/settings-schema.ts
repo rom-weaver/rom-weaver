@@ -4,6 +4,7 @@ import {
   normalizePostApplyTestBehavior,
 } from "../../lib/apply/post-apply-behavior.ts";
 import { getCompressionCodecLevelMax, getCompressionCodecLevelMin } from "../../lib/compression/codec-fields.ts";
+import { isReplaceChar } from "../../lib/file-name-rule.ts";
 import { createLogger } from "../../lib/logging.ts";
 import {
   getChdCodecsForMode,
@@ -86,6 +87,7 @@ const BOOLEAN_SETTINGS_FIELDS = [
   "keepTestedRomsEnabled",
   "fixChecksum",
   "identifiedOutputName",
+  "keepFileNames",
   "verifyBootAfterApply",
 ] as const satisfies readonly SettingsFieldKey[];
 const ALWAYS_VALIDATE_CHOICE_FIELDS = [
@@ -276,6 +278,18 @@ const validateConditionalCodecField = (
         true,
       );
 
+const isReplaceCharSetting = (value: string): boolean => value === "" || isReplaceChar(value);
+
+const validateReplaceChar = (rawDraft: SettingsDraft, validation: SettingsValidation): string => {
+  const value = String(rawDraft.fileNameReplaceChar ?? "");
+  if (isReplaceCharSetting(value)) return value;
+  validation.messages.push(
+    getFieldValidationMessage("fileNameReplaceChar", 'must be one character other than < > : " / \\ | ? or *.'),
+  );
+  validation.invalidFields.push(getSettingsFieldId("fileNameReplaceChar"));
+  return "";
+};
+
 const validateRvzBlockSize = (
   rawDraft: SettingsDraft,
   validation: SettingsValidation,
@@ -416,6 +430,8 @@ const readGroupedStoredSettings = (source: Record<string, unknown>): Record<stri
     defaultCompression: commonSettings.defaultCompression,
     fixChecksum: patch.fixChecksum,
     identifiedOutputName: applyOutput ? applyOutput.identifiedName : createOutput?.identifiedName,
+    keepFileNames: commonSettings.keepFileNames,
+    fileNameReplaceChar: commonSettings.fileNameReplaceChar,
     language: commonSettings.language,
     logLevel: commonSettings.logLevel,
     requireInputChecksumMatch: validation.requireInputChecksumMatch,
@@ -500,6 +516,12 @@ const restoreStoredApplySettings = (settings: SettingsState, loadedSettings: Rec
 
   const identifiedOutputName = readStoredField(storedBooleanSchema, loadedSettings.identifiedOutputName);
   if (identifiedOutputName !== undefined) settings.identifiedOutputName = identifiedOutputName;
+
+  const keepFileNames = readStoredField(storedBooleanSchema, loadedSettings.keepFileNames);
+  if (keepFileNames !== undefined) settings.keepFileNames = keepFileNames;
+  const fileNameReplaceChar = readStoredField(storedStringSchema, loadedSettings.fileNameReplaceChar);
+  if (fileNameReplaceChar !== undefined && isReplaceCharSetting(fileNameReplaceChar))
+    settings.fileNameReplaceChar = fileNameReplaceChar;
 
   const onboardingEnabled = readStoredField(storedBooleanSchema, loadedSettings.onboardingEnabled);
   if (onboardingEnabled !== undefined) settings.onboardingEnabled = onboardingEnabled;
@@ -720,6 +742,8 @@ const COMMON_STORED_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<SettingsFiel
   "onboardingEnabled",
   "supportPromptEnabled",
   "offlineCopyEnabled",
+  "keepFileNames",
+  "fileNameReplaceChar",
   "language",
   "byteUnits",
   "logLevel",
@@ -841,6 +865,7 @@ const validateSettingsDraft = (rawDraft: SettingsDraft, currentSettings?: Settin
       fieldKey,
       validateConditionalCodecField(fieldKey, rawDraft, validation, settings),
     );
+  validation.settings.fileNameReplaceChar = validateReplaceChar(rawDraft, validation);
   validation.settings.rvzBlockSize = validateRvzBlockSize(rawDraft, validation, settings);
   validation.settings.threads = normalizeThreadsSetting(rawDraft.threads, validation);
 

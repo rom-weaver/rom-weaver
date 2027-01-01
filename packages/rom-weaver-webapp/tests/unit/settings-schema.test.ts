@@ -564,3 +564,22 @@ describe("legacy bundle package settings", () => {
     expect(settings.weavePackage).toBe("patches");
   });
 });
+
+describe("file name settings", () => {
+  it("keeps both choices across a save and load", () => {
+    const settings = { ...getDefaultSettings(), fileNameReplaceChar: "_", keepFileNames: true };
+    const loaded = loadSettings(makeStorage(serializeSettingsForStorage(settings)));
+    expect(loaded).toMatchObject({ fileNameReplaceChar: "_", keepFileNames: true });
+  });
+
+  it.each(["__", ":", "/", "\n"])("refuses %j as the replacement", (fileNameReplaceChar) => {
+    const result = validateSettingsDraft(validDraft({ fileNameReplaceChar }));
+    expect(result.invalidFields).toContain(getSettingsFieldId("fileNameReplaceChar"));
+  });
+
+  it.each(["", "_", " ", "𝔸"])("accepts %j as the replacement", (fileNameReplaceChar) => {
+    const result = validateSettingsDraft(validDraft({ fileNameReplaceChar }));
+    expect(result.invalidFields).toEqual([]);
+    expect(result.settings.fileNameReplaceChar).toBe(fileNameReplaceChar);
+  });
+});

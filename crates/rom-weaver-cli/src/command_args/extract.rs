@@ -132,7 +132,7 @@ pub struct ExtractCommand {
     pub probe: bool,
     #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
     #[serde(flatten)]
-    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub file_names: FileNameArgs,
     /// Clean output names in the browser too. The command line always does.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]

@@ -5,6 +5,7 @@ import type {
   WorkflowRuntimeLog,
 } from "../../types/workflow-runtime-adapter.ts";
 import type { CompressionProbeResult, CompressionVerifyResult } from "../../types/workflow-runtime-types.ts";
+import { fileNameArguments } from "../file-name-rule.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
 import { parseRvzBlockSize } from "../../platform/shared/compression-options.ts";
 import type { CompressionLevelProfile } from "../../wasm/index.ts";
@@ -161,7 +162,7 @@ const createExtractCommand = (
   createRomWeaverCommand("extract", {
     ...paths,
     ...(select.length ? { select } : {}),
-    ...(options.cleanNames ? { clean_names: true } : {}),
+    ...(options.cleanNames ? { clean_names: true, ...fileNameArguments() } : {}),
     ...(options.noIgnore ? { no_ignore: true } : {}),
     ...(options.noNestedExtract ? { no_nested_extract: true } : {}),
     ...(typeof options.splitBin === "boolean" ? { split_bin: options.splitBin } : {}),

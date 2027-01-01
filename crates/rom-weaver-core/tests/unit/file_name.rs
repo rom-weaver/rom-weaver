@@ -18,6 +18,7 @@ struct TooLong {
 struct Cases {
     default: Vec<(String, String)>,
     underscore: Vec<(String, String)>,
+    keep: Vec<(String, String)>,
     too_long: Vec<TooLong>,
 }
 
@@ -35,6 +36,7 @@ fn names_follow_the_cases_shared_with_the_web_app() {
     for (rule, cases) in [
         (FileNameRule::default(), cases.default),
         (underscore(), cases.underscore),
+        (FileNameRule::keeping_names(), cases.keep),
     ] {
         for (name, expected) in cases {
             assert_eq!(rule.clean(&name), expected, "{name:?}");

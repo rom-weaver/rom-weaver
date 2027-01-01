@@ -83,16 +83,15 @@ describe("identifyPlaylistDisc", () => {
   it.each([
     ["no match", resultOf({ status: "unknown", titles: [] })],
     ["matches of different games", resultOf({ status: "ambiguous", titles: ["Game A (USA)", "Game B (USA)"] })],
-    ["a title that cannot name a file", resultOf({ status: "matched", titles: ["??? (Disc 1)"] })],
   ])("gives no name for %s", async (_label, result) => {
     identify.identifyRom.mockResolvedValue(result);
     expect((await identifyPlaylistDisc({ discPath: "Game.chd", files: [source("Game.chd")] })).name).toBe("");
   });
 
-  it("cleans a title with characters a file name cannot hold", async () => {
+  it("keeps the title as the database spells it, for the page to clean", async () => {
     identify.identifyRom.mockResolvedValue(resultOf({ status: "matched", titles: ["Game: Part 1 (Disc 1)"] }));
     expect((await identifyPlaylistDisc({ discPath: "Game.chd", files: [source("Game.chd")] })).name).toBe(
-      "Game - Part 1",
+      "Game: Part 1",
     );
   });
 

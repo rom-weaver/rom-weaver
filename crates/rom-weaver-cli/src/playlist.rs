@@ -132,7 +132,7 @@ fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
     if name.contains(['/', '\\']) {
         return None;
     }
-    Some(rule.clean(name.trim())).filter(|name| !name.is_empty())
+    Some(rule.clean(name.trim())).filter(|name| !name.is_empty() && !opens_a_stream(name))
 }
 
 /// `game`, cut so every file name composed from it fits the length limit.
@@ -158,9 +158,16 @@ fn renamed_suffix_bytes(disc: &PlannedDisc) -> usize {
         .fold(NUMBER.len() + extension, usize::max)
 }
 
+/// What [`checked_game_name`] refuses, for its error messages.
+const REFUSED_IN_GAME_NAMES: &str = if cfg!(windows) {
+    "`/`, `\\`, and, with --keep-names, `:`"
+} else {
+    "`/` and `\\`"
+};
+
 pub(super) fn unusable_name_error(name: &str) -> RomWeaverError {
     RomWeaverError::usage(format!(
-        "`{name}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
+        "`{name}` cannot name a file; use a letter or digit, and leave out {REFUSED_IN_GAME_NAMES}"
     ))
 }
 
@@ -1169,7 +1176,7 @@ fn resolve_game_name(
     match (&args.name, &args.output) {
         (Some(name), _) => checked_game_name(name, rule).ok_or_else(|| {
             RomWeaverError::usage(format!(
-                "--name `{name}` cannot name a file; use a letter or digit, and leave out `/` and `\\`"
+                "--name `{name}` cannot name a file; use a letter or digit, and leave out {REFUSED_IN_GAME_NAMES}"
             ))
         }),
         (None, Some(output)) if kind != PlaylistOutput::Folder => {

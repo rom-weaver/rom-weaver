@@ -402,7 +402,7 @@ export type ExtractCommand = { input: string, select?: Array<string>, filter?: A
 /**
  * Clean output names in the browser too. The command line always does.
  */
-clean_names?: boolean, threads?: ThreadBudget, };
+clean_names?: boolean, replace_char?: string, keep_names?: boolean, threads?: ThreadBudget, };
 
 export type ChecksumCommand = { input: string, algo?: Array<string>, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, no_trim_fix?: boolean, start?: bigint, length?: bigint, expect_in?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
 
@@ -692,7 +692,7 @@ rename_in_place?: boolean,
 /**
  * `--compress` compresses each disc with this many threads, default `auto`.
  */
-threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
+threads?: ThreadBudget, replace_char?: string, keep_names?: boolean, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type PlaylistRename = {
 /**

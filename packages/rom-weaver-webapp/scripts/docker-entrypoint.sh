@@ -167,7 +167,7 @@ fi
 # The app validates every other value as it validates saved settings.
 host_setting_fields='defaultCompression accent language byteUnits logLevel detailedViewEnabled?
 alphaToolsEnabled? emulatorSaveStorageEnabled? keepTestedRomsEnabled? offlineCopyEnabled?
-onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? requireInputChecksumMatch?
+onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? keepFileNames? fileNameReplaceChar requireInputChecksumMatch?
 weavePackage postApplyDownloadBehavior postApplyTestBehavior verifyBootAfterApply? compressionProfile
 chdCreateCdCodecs chdCreateDvdCodecs rvzCodec rvzBlockSize sevenZipCodec zipCodec threads'
 # /srv is read-only to the server user except this directory. The file stays in the web root

@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { setFileNameSettings } from "../../src/lib/file-name-rule.ts";
 import { checkGameName, gameNameFromTitle } from "../../src/storage/browser/playlist-game-name.ts";
 
 // The longest file a rename makes is `<game> (Disc 99) (Track 99).bin`.
@@ -44,5 +45,24 @@ describe("gameNameFromTitle", () => {
   it("gives no name when the title cannot name a file", () => {
     expect(gameNameFromTitle("??? (Disc 1)")).toBe("");
     expect(gameNameFromTitle("(Disc 1)")).toBe("");
+  });
+});
+
+describe("with original names kept", () => {
+  beforeEach(() => setFileNameSettings({ keepNames: true, replaceChar: "" }));
+  afterEach(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+
+  it("refuses only what no file name can hold", () => {
+    for (const name of ["Zelda: A?", "CON", "Game."]) expect(checkGameName(name)).toBeNull();
+    for (const name of ["A/B", "A\\B"]) expect(checkGameName(name)).toBe("separators");
+  });
+
+  it("still refuses names that a picked folder cannot hold", () => {
+    expect(checkGameName("Zelda: A?", { inFolder: true })).toBe("characters");
+    expect(checkGameName("CON", { inFolder: true })).toBe("windows");
+  });
+
+  it("keeps a database title", () => {
+    expect(gameNameFromTitle("Zelda: A? (Disc 1)")).toBe("Zelda: A?");
   });
 });

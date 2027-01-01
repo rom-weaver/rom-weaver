@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { createLogger } from "../lib/logging.ts";
 import type { PlaylistSourceFile } from "../platform/browser/browser-playlist-api.ts";
 import type { PlaylistDiscIdentity } from "../platform/browser/playlist-identify.ts";
+import { gameNameFromTitle } from "../storage/browser/playlist-game-name.ts";
+import { useFileNameSettings } from "./use-file-name-settings.ts";
 import { findTrackFiles } from "../storage/browser/playlist-disc-tracks.ts";
 
 const logger = createLogger("playlist-identity");
@@ -43,6 +45,8 @@ const useFirstDiscFiles = (files: readonly PlaylistSourceFile[] | undefined, fir
 const usePlaylistIdentity = (files: readonly PlaylistSourceFile[] | undefined, firstDiscPath: string) => {
   const [identity, setIdentity] = useState<DiscIdentity | null>(null);
   const discFiles = useFirstDiscFiles(files, firstDiscPath);
+  // Renders again when the choices that clean the identified name change.
+  useFileNameSettings();
 
   useEffect(() => {
     if (!discFiles) return;
@@ -62,7 +66,7 @@ const usePlaylistIdentity = (files: readonly PlaylistSourceFile[] | undefined, f
   return {
     forgetIdentity,
     identification: current?.identification ? { candidate: current.identification, path: current.discPath } : null,
-    identifiedName: current?.name ?? "",
+    identifiedName: gameNameFromTitle(current?.name ?? ""),
   };
 };
 

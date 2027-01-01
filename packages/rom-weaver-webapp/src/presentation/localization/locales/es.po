@@ -875,6 +875,11 @@ msgstr "Hay un juego cargado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.playlist.nameSeparators"
+msgstr "El nombre de un juego no puede contener / ni \\."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.nameCharacters"
 msgstr "Un nombre de juego no puede contener < > : \" / \\ | ? ni *."
 
@@ -2327,6 +2332,11 @@ msgstr "Cambiado en tu servidor: {date}"
 #: src/presentation/localization/messages.ts
 msgid "ui.create.changes"
 msgstr "Cambios"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.console.settingsDescription"
+msgstr "Los cambios se guardan al momento."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3830,21 +3840,6 @@ msgstr "Valores predeterminados"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.resetTitle"
-msgstr "¿Restablecer los ajustes?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetConfirm"
-msgstr "Restablecer ajustes"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.resetBody"
-msgstr "El tema, el color de acento y los ajustes de aquí vuelven a sus valores predeterminados. Los ajustes del emulador y del servidor no cambian."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.player.delete"
 msgstr "Eliminar"
 
@@ -5015,6 +5010,11 @@ msgstr "Archivo {n}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.section.fileNames"
+msgstr "Nombres de archivo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.byteUnits"
 msgstr "Unidades de tamaño de archivo"
 
@@ -5892,6 +5892,11 @@ msgstr "Seguir editando"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.header.keepInfo"
 msgstr "Conservar cabecera: la salida parcheada conserva la cabecera de la ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "settings.keepFileNames"
+msgstr "Conservar los nombres de archivo originales"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7152,6 +7157,11 @@ msgstr "Mando en pantalla"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.padTitle"
 msgstr "Mando en pantalla"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.fileNameReplaceChar"
+msgstr "Un carácter que sustituye a cada uno que Windows o las tarjetas SD rechazan, como _ en lugar de : o ?. Déjalo vacío para escribir un guion en lugar de : y un espacio en lugar de los demás."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8890,6 +8900,11 @@ msgstr "Ranura {slot} reemplazada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "settings.fileNameReplaceChar"
+msgstr "Carácter de reemplazo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.replacementInput"
 msgstr "Archivo de parche o archivo comprimido de reemplazo"
 
@@ -8942,6 +8957,16 @@ msgstr "¿Restablecer los ajustes del emulador?"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.resetBindings"
 msgstr "Restablecer o borrar todo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetConfirm"
+msgstr "Restablecer ajustes"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.resetTitle"
+msgstr "¿Restablecer los ajustes?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9845,13 +9870,13 @@ msgstr "Ajustes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.sections"
-msgstr "Secciones de ajustes"
+msgid "ui.loadFailed.settings"
+msgstr "Los ajustes no se cargaron."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.settings"
-msgstr "Los ajustes no se cargaron."
+msgid "ui.settings.sections"
+msgstr "Secciones de ajustes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10000,13 +10025,13 @@ msgstr "Ranura {slot}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.slotEmpty"
-msgstr "La ranura {slot} está vacía"
+msgid "ui.player.loadSlotFailed"
+msgstr "No se pudo cargar la ranura {slot}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.loadSlotFailed"
-msgstr "No se pudo cargar la ranura {slot}."
+msgid "ui.player.slotEmpty"
+msgstr "La ranura {slot} está vacía"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11080,8 +11105,8 @@ msgstr "Tema"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.console.settingsDescription"
-msgstr "Los cambios se guardan al momento."
+msgid "ui.settings.resetBody"
+msgstr "El tema, el color de acento y los ajustes de aquí vuelven a sus valores predeterminados. Los ajustes del emulador y del servidor no cambian."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12127,6 +12152,11 @@ msgstr "Novedades"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.suggestion.identifiedOutputName"
 msgstr "Si se desactiva, los nombres de salida se derivan del nombre del archivo de entrada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.suggestion.keepFileNames"
+msgstr "Si se activa, los nombres conservan caracteres como : y ?. Windows y las tarjetas SD pueden rechazar esos archivos, y tu navegador aún puede cambiar un nombre al guardar una descarga."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

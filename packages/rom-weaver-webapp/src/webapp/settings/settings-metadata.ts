@@ -60,6 +60,8 @@ type SettingsState = {
   supportPromptEnabled: boolean;
   fixChecksum: boolean;
   identifiedOutputName: boolean;
+  keepFileNames: boolean;
+  fileNameReplaceChar: string;
   requireInputChecksumMatch: boolean;
   compressionProfile: string;
   chdCreateCdCodecs: string;
@@ -181,6 +183,8 @@ const SETTINGS_FIELD_ORDER = [
   "supportPromptEnabled",
   "fixChecksum",
   "identifiedOutputName",
+  "keepFileNames",
+  "fileNameReplaceChar",
   "requireInputChecksumMatch",
   "weavePackage",
   "postApplyDownloadBehavior",
@@ -242,7 +246,7 @@ const ZIP_ZSTD_CODEC =
  * setting can be reached by name from anywhere in the app. `title` is the stable
  * English key (anchor ids, Find keywords); `titleId` is what the UI shows.
  * A wide panel splits this list into two columns, so its order keeps them close
- * in height both with the Advanced groups (Codecs and RVZ) and without them.
+ * in height both with the Advanced groups (Codecs, RVZ, and File names) and without them.
  */
 const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title: string; titleId?: MessageId }> = [
   {
@@ -266,6 +270,11 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     titleId: "ui.settings.section.codecs",
   },
   { fields: ["rvzBlockSize"], title: "RVZ" },
+  {
+    fields: ["fileNameReplaceChar", "keepFileNames"],
+    title: "File names",
+    titleId: "ui.settings.section.fileNames",
+  },
   {
     fields: ["defaultCompression", "compressionProfile", "threads"],
     title: "Compression",
@@ -303,6 +312,8 @@ const ADVANCED_SETTINGS_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<Settings
   "chdCreateCdCodecs",
   "chdCreateDvdCodecs",
   "rvzBlockSize",
+  "fileNameReplaceChar",
+  "keepFileNames",
 ]);
 
 const POST_APPLY_LABEL_IDS: Readonly<Record<string, MessageId>> = {
@@ -525,6 +536,27 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("identifiedOutputName"),
     labelId: "settings.identifiedOutputName",
     layout: "large",
+  },
+  keepFileNames: {
+    defaultValue: false,
+    id: "settings-keep-file-names",
+    key: "keepFileNames",
+    suggestion: (_context, localizer) => localizer.message("ui.settings.suggestion.keepFileNames"),
+    kind: "checkbox",
+    label: getSettingsLabel("keepFileNames"),
+    labelId: "settings.keepFileNames",
+    layout: "large",
+  },
+  fileNameReplaceChar: {
+    defaultValue: "",
+    disabled: ({ settings }) => !!settings.keepFileNames,
+    id: "settings-file-name-replace-char",
+    key: "fileNameReplaceChar",
+    suggestion: (_context, localizer) => localizer.message("ui.settings.suggestion.fileNameReplaceChar"),
+    kind: "text",
+    label: getSettingsLabel("fileNameReplaceChar"),
+    labelId: "settings.fileNameReplaceChar",
+    validationLabel: "Replacement character",
   },
   accent: {
     defaultValue: getDefaultAccent,
