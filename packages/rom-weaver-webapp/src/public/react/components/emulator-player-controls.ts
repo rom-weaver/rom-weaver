@@ -149,7 +149,7 @@ const createPlayerControlsScript = ({
   showSaveInterval: boolean;
   /** The state is too large to keep as it is, so only Stop takes one, compressed. */
   packsStopState?: boolean;
-  /** The core can't rewind: holding rewind does nothing. */
+  /** Drop the rewind input, for a core whose rewind buffer only holds the state at launch. */
   ignoresRewind?: boolean;
   /** RetroPad inputs translated before reaching the core and pad-lights, for cores whose scheme differs. */
   inputRemap?: Readonly<Record<number, number>>;
