@@ -676,6 +676,74 @@ fn padded_gzip_tar_validates_unread_members_before_emitting_output() {
 }
 
 #[test]
+fn compressed_tar_is_detected_by_content_when_the_name_gives_no_format() {
+    // Each holds a tar with one member, `payload.bin`, that contains `abc`.
+    const TAR_BZ2: &[u8] =
+        b"\x42\x5a\x68\x39\x31\x41\x59\x26\x53\x59\x3d\x5b\xa2\x64\x00\x00\x73\x7b\x80\xc9\
+        \x80\x00\x00\xc0\x01\x6d\x00\x02\x00\x7c\x25\xde\x20\x08\x08\x20\x00\x54\x41\x35\
+        \x19\x01\x84\x06\x9e\x93\xf5\x04\x92\x20\x69\xa3\xd4\x00\x01\xf6\xd2\x20\x84\x19\
+        \xd0\x84\x22\x7c\xbd\x83\xce\x55\xa0\x43\x03\x1a\xbc\x45\x16\x11\x94\x02\xd1\x16\
+        \x89\x2d\x55\x70\x31\x5b\x37\xbe\x55\xc8\x1a\xcd\x88\x01\x62\x66\x64\x57\x17\x72\
+        \x45\x38\x50\x90\x3d\x5b\xa2\x64";
+    const TAR_XZ: &[u8] =
+        b"\xfd\x37\x7a\x58\x5a\x00\x00\x04\xe6\xd6\xb4\x46\x02\x00\x21\x01\x16\x00\x00\x00\
+        \x74\x2f\xe5\xa3\xe0\x27\xff\x00\x61\x5d\x00\x38\x18\x4b\x99\x75\x0f\x46\x08\x6f\
+        \xa9\x1a\x79\xe4\x8c\x18\x66\x58\x90\x62\x0e\x22\x65\xbb\xb5\x06\x02\x72\xe6\xa9\
+        \x92\x41\x5e\x4f\x5b\x9f\xfe\x6f\x4e\x7f\xc3\xa3\x3c\xb3\xc3\xbb\x98\x53\xa7\x32\
+        \x72\x74\x85\x5d\x07\x04\x9b\x2d\xed\x0e\x2d\x3c\xc8\xe1\xa2\x29\xc1\x5b\x82\x2a\
+        \x5e\xeb\x1b\x20\x0f\x4d\x6e\x6e\xdf\x58\xb9\xee\xc8\xa3\xab\x5b\xe7\x0c\x32\xf8\
+        \x51\x75\xb1\x69\x0c\x6f\xbe\x00\x00\x00\x00\x00\x0f\x12\xf7\xe7\xe8\x61\x13\x9f\
+        \x00\x01\x7d\x80\x50\x00\x00\x00\xf2\x75\x02\x0e\xb1\xc4\x67\xfb\x02\x00\x00\x00\
+        \x00\x04\x59\x5a";
+    let gzip = |bytes: &[u8]| {
+        let mut encoder = GzEncoder::new(Vec::new(), DeflateCompression::default());
+        encoder.write_all(bytes).unwrap();
+        encoder.finish().unwrap()
+    };
+    let mut tar = tar::Builder::new(Vec::new());
+    let mut header = tar::Header::new_gnu();
+    header.set_size(3);
+    header.set_mode(0o644);
+    tar.append_data(&mut header, "payload.bin", &b"abc"[..])
+        .unwrap();
+    let tar_bytes = tar.into_inner().unwrap();
+    // The tar magic without a matching header checksum is not a tar.
+    let mut wrong_checksum = tar_bytes.clone();
+    wrong_checksum[0] ^= 1;
+    // A matching header checksum without the tar magic is not enough either.
+    let mut no_magic = tar_bytes.clone();
+    no_magic[257..265].fill(0);
+    no_magic[148..156].fill(b' ');
+    let sum: u32 = no_magic[..512].iter().map(|&byte| u32::from(byte)).sum();
+    no_magic[148..155].copy_from_slice(format!("{sum:06o}\0").as_bytes());
+
+    let temp = setup_temp_dir();
+    for (label, compressed, expected) in [
+        ("gzip tar", gzip(&tar_bytes), b"abc".as_slice()),
+        ("bzip2 tar", TAR_BZ2.to_vec(), b"abc"),
+        ("xz tar", TAR_XZ.to_vec(), b"abc"),
+        ("wrong checksum", gzip(&wrong_checksum), &wrong_checksum),
+        ("no magic", gzip(&no_magic), &no_magic),
+        ("shorter than a header", gzip(b"short"), b"short"),
+        ("empty", gzip(b""), b""),
+    ] {
+        let source = temp.child("download.dat");
+        fs::write(source.path(), &compressed).unwrap();
+        assert_eq!(
+            command_stdout(&["extract", source.to_str().unwrap(), "--output", "-"], 0),
+            expected,
+            "{label} from a file"
+        );
+        let piped = binary()
+            .args(["extract", "-", "--output", "-"])
+            .stdin(Stdio::piped())
+            .output_with_stdin(&compressed);
+        assert_eq!(piped.status.code(), Some(0), "{label} from stdin");
+        assert_eq!(piped.stdout, expected, "{label} from stdin");
+    }
+}
+
+#[test]
 fn layered_gzip_validates_every_filter_before_emitting_output() {
     let temp = setup_temp_dir();
     let mut tar = tar::Builder::new(Vec::new());

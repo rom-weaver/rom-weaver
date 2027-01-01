@@ -15,6 +15,31 @@ pub(crate) enum StreamCompression {
     Ecm,
 }
 
+impl StreamCompression {
+    /// The libarchive filter that decodes this stream, or `None` for ECM.
+    pub(super) fn libarchive_read_filter(self) -> Option<LibarchiveReadFilter> {
+        match self {
+            Self::Gzip => Some(LibarchiveReadFilter::Gzip),
+            Self::Bzip2 => Some(LibarchiveReadFilter::Bzip2),
+            Self::Xz => Some(LibarchiveReadFilter::Xz),
+            Self::Zstd => Some(LibarchiveReadFilter::Zstd),
+            Self::Lz4 => Some(LibarchiveReadFilter::Lz4),
+            Self::Ecm => None,
+        }
+    }
+
+    pub(super) fn matches_signature(self, source: &Path) -> bool {
+        match self {
+            Self::Gzip => file_starts_with(source, &GZIP_SIGNATURE),
+            Self::Bzip2 => file_starts_with(source, &BZIP2_SIGNATURE),
+            Self::Xz => file_starts_with(source, &XZ_SIGNATURE),
+            Self::Zstd => file_starts_with(source, &ZSTD_SIGNATURE),
+            Self::Lz4 => lz4_signature_matches(source),
+            Self::Ecm => file_starts_with(source, &ECM_MAGIC),
+        }
+    }
+}
+
 pub(crate) struct StreamContainerHandler {
     descriptor: &'static FormatDescriptor,
     compression: StreamCompression,
@@ -28,18 +53,6 @@ impl StreamContainerHandler {
         Self {
             descriptor,
             compression,
-        }
-    }
-
-    /// The libarchive filter that decodes this stream, or `None` for ECM.
-    fn libarchive_read_filter(&self) -> Option<LibarchiveReadFilter> {
-        match self.compression {
-            StreamCompression::Gzip => Some(LibarchiveReadFilter::Gzip),
-            StreamCompression::Bzip2 => Some(LibarchiveReadFilter::Bzip2),
-            StreamCompression::Xz => Some(LibarchiveReadFilter::Xz),
-            StreamCompression::Zstd => Some(LibarchiveReadFilter::Zstd),
-            StreamCompression::Lz4 => Some(LibarchiveReadFilter::Lz4),
-            StreamCompression::Ecm => None,
         }
     }
 
@@ -78,7 +91,7 @@ impl StreamContainerHandler {
             format!("extracting `{}`", format_name),
             Some(execution),
         );
-        let Some(filter) = self.libarchive_read_filter() else {
+        let Some(filter) = self.compression.libarchive_read_filter() else {
             let mut decoder = EcmDecoder::new(open_buffered(source)?)?;
             let (output, output_file) = PayloadOutput::open(output_path, request.overwrite)?;
             let result = self.copy_payload(&output, output_file, context, |buffer| {
@@ -190,17 +203,6 @@ impl StreamContainerHandler {
             format!("{}.out", self.descriptor.name)
         } else {
             normalized.to_string()
-        }
-    }
-
-    fn matches_signature(&self, source: &Path) -> bool {
-        match self.compression {
-            StreamCompression::Gzip => file_starts_with(source, &GZIP_SIGNATURE),
-            StreamCompression::Bzip2 => file_starts_with(source, &BZIP2_SIGNATURE),
-            StreamCompression::Xz => file_starts_with(source, &XZ_SIGNATURE),
-            StreamCompression::Zstd => file_starts_with(source, &ZSTD_SIGNATURE),
-            StreamCompression::Lz4 => lz4_signature_matches(source),
-            StreamCompression::Ecm => file_starts_with(source, &ECM_MAGIC),
         }
     }
 }
@@ -324,7 +326,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
     }
 
     fn probe(&self, source: &Path) -> ProbeConfidence {
-        if self.matches_signature(source) {
+        if self.compression.matches_signature(source) {
             ProbeConfidence::Signature
         } else {
             ProbeConfidence::Extension
@@ -337,7 +339,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         _context: &OperationContext,
     ) -> Result<OperationReport> {
         let compressed_bytes = fs::metadata(&request.source)?.len();
-        let logical_bytes = match self.libarchive_read_filter() {
+        let logical_bytes = match self.compression.libarchive_read_filter() {
             Some(filter) => {
                 probe_stream_with_libarchive(&request.source, self.descriptor.name, filter)?
             }
@@ -384,7 +386,7 @@ impl ContainerHandlerOperations for StreamContainerHandler {
         if max_len == 0 || !entries.contains(&name) {
             return Ok(BTreeMap::new());
         }
-        let prefix = match self.libarchive_read_filter() {
+        let prefix = match self.compression.libarchive_read_filter() {
             Some(filter) => crate::libarchive::with_raw_stream_reader(
                 &request.source,
                 self.descriptor.name,
