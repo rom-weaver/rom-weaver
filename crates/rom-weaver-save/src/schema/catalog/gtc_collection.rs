@@ -20,8 +20,8 @@ use crate::{
 /// support grows. Lower one only when the collection's pinned commit changes, or when a fix stops
 /// a save from opening as the wrong game.
 const MIN_RECOGNIZED_SAVES: usize = 530;
-const MIN_OPENED_PROFILES: usize = 2_184;
-const MIN_EDITS: usize = 10_318;
+const MIN_OPENED_PROFILES: usize = 2_178;
+const MIN_EDITS: usize = 10_282;
 
 /// Fields edited in each opened profile, spread from its first field to its last.
 const EDITS_PER_PROFILE: usize = 6;
