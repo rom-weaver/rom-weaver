@@ -45,7 +45,7 @@ Some older SNES patches expect a ROM with an extra 512-byte copier header.
 
 An `.sfc` file downloads as `.smc`. The button is hidden when the ROM already has a copier header, or if the file size already includes an extra 512 bytes (such as an unrecognized copier header).
 
-You do not need this step to patch with rom-weaver. [Apply](apply-rom-patches.md) has [header controls](fix-checksum-errors.md#cartridge-header-differences) of its own.
+You do not need this step to patch with ROM Weaver. [Apply](apply-rom-patches.md) has [header controls](fix-checksum-errors.md#cartridge-header-differences) of its own.
 
 ## Fix a header checksum
 
@@ -64,4 +64,4 @@ Nintendo 64 ROMs store their bytes in one of three orders, depending on how the 
 
 Simply renaming the file extension does not change its byte order.
 
-For the systems and fields rom-weaver reads, see [Header fields](../reference/cli.md#header-fields).
+For the systems and fields ROM Weaver reads, see [Header fields](../reference/cli.md#header-fields).

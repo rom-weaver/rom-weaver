@@ -1,6 +1,6 @@
 # Aplicar um patch BPS em uma ROM online
 
-Aplique um patch BPS a uma ROM com a página [Aplicar](https://rom-weaver.com/apply-rom-patches) do rom-weaver. Ela verifica se a sua ROM é a esperada. Os arquivos ficam no seu dispositivo.
+Aplique um patch BPS a uma ROM com a página [Aplicar](https://rom-weaver.com/apply-rom-patches) do ROM Weaver. Ela verifica se a sua ROM é a esperada. Os arquivos ficam no seu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents

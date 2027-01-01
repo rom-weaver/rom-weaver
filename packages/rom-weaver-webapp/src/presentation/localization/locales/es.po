@@ -706,7 +706,7 @@ msgstr "{name} se elimina de este dispositivo. Esta acción no se puede deshacer
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
-msgstr "{name} está cifrado y rom-weaver no tiene claves de consola. Descífralo primero y luego conviértelo."
+msgstr "{name} está cifrado y ROM Weaver no tiene claves de consola. Descífralo primero y luego conviértelo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -756,7 +756,7 @@ msgstr "{page} no usará este archivo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.installingPercentDesc"
-msgstr "{percent} % listo. Puedes seguir usando rom-weaver."
+msgstr "{percent} % listo. Puedes seguir usando ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -965,6 +965,21 @@ msgstr "Una ROM y uno o más parches, en el orden que elijas."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.drop.info.weave"
+msgstr "Un weave de ROM Weaver es una receta de parches portátil: un índice rom-weaver-weave.json en un archivo comprimido con sus parches y, opcionalmente, una ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.archive.info.recipe"
+msgstr "Un weave de ROM Weaver es una receta portátil para aplicar una cadena de parches a una ROM; no es una ROM preparcheada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.inputHandling.weaveIndex"
+msgstr "Un weave de ROM Weaver es una receta para aplicar una cadena de parches a una ROM. Su archivo rom-weaver-weave.json es el índice obligatorio."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.crcOnly"
 msgstr "una ROM con CRC32 {crc32}"
 
@@ -975,28 +990,13 @@ msgstr "Una ROM que acabas de parchear o una de tu disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.drop.info.weave"
-msgstr "Un weave de rom-weaver es una receta de parches portátil: un índice rom-weaver-weave.json en un archivo comprimido con sus parches y, opcionalmente, una ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.recipe"
-msgstr "Un weave de rom-weaver es una receta portátil para aplicar una cadena de parches a una ROM; no es una ROM preparcheada."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.inputHandling.weaveIndex"
-msgstr "Un weave de rom-weaver es una receta para aplicar una cadena de parches a una ROM. Su archivo rom-weaver-weave.json es el índice obligatorio."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.weaveSavesSkipped"
 msgstr "Las partidas guardadas no se cargan con un weave. Vuelve a añadir {fileNames} cuando el juego esté en marcha."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
-msgstr "Un ajuste tiene un valor que rom-weaver no puede usar. Revisa los Ajustes o pulsa Restablecer."
+msgstr "Un ajuste tiene un valor que ROM Weaver no puede usar. Revisa los Ajustes o pulsa Restablecer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1096,7 +1096,7 @@ msgstr "Acerca de jugar y probar ROM en línea"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.status.about"
-msgstr "Acerca de rom-weaver, su licencia y su privacidad"
+msgstr "Acerca de ROM Weaver, su licencia y su privacidad"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1216,7 +1216,7 @@ msgstr "Añade una ROM y al menos un parche. ¿Aún no tienes archivos? Usa los 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.lede"
-msgstr "Añade una ROM y sus parches, una ROM original y otra editada, o una ROM y su partida guardada. rom-weaver abre la herramienta adecuada."
+msgstr "Añade una ROM y sus parches, una ROM original y otra editada, o una ROM y su partida guardada. ROM Weaver abre la herramienta adecuada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1406,7 +1406,7 @@ msgstr "Añade un botón a la barra. Reinicia el juego"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.onboardingHelp"
-msgstr "Añade un enlace como «Aplicar un parche a una ROM de práctica» bajo las zonas de carga vacías. Inicia una práctica guiada con archivos que proporciona rom-weaver."
+msgstr "Añade un enlace como «Aplicar un parche a una ROM de práctica» bajo las zonas de carga vacías. Inicia una práctica guiada con archivos que proporciona ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2522,21 +2522,6 @@ msgstr "Comprobando qué trucos se pueden integrar en la ROM…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.checking"
 msgstr "Comprobando…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.checks"
-msgstr "Propiedades"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.checks"
-msgstr "Propiedades"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checks.title"
-msgstr "Propiedades"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3951,7 +3936,7 @@ msgstr "Diagnóstico"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.promptTitle"
-msgstr "¿Te ahorró tiempo rom-weaver?"
+msgstr "¿Te ahorró tiempo ROM Weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4086,7 +4071,7 @@ msgstr "¿Jugar a un juego demuestra que es la ROM que necesita un parche?"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
-msgstr "¿rom-weaver incluye juegos?"
+msgstr "¿ROM Weaver incluye juegos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4341,7 +4326,7 @@ msgstr "Arrastra un archivo ISO, BIN/CUE, GDI o 3DS sin comprimir para elegir un
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
-msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta, un archivo ZIP o 7z, o un weave. rom-weaver coloca cada archivo en la tarjeta correcta."
+msgstr "Suelta aquí una ROM y sus parches: archivos sueltos, una carpeta, un archivo ZIP o 7z, o un weave. ROM Weaver coloca cada archivo en la tarjeta correcta."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4771,7 +4756,7 @@ msgstr "Coincidencia exacta"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.sync.writeConflict"
-msgstr "La partida {fileName} del disco cambió fuera de rom-weaver; tu copia se guardó como {conflictFileName}."
+msgstr "La partida {fileName} del disco cambió fuera de ROM Weaver; tu copia se guardó como {conflictFileName}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4871,7 +4856,7 @@ msgstr "Exportar una receta no aplica parches. Pulsa Compartir weave para compro
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.summary"
-msgstr "Exporta esta sesión como un weave portátil de rom-weaver definido por rom-weaver-weave.json."
+msgstr "Exporta esta sesión como un weave portátil de ROM Weaver definido por rom-weaver-weave.json."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5201,7 +5186,7 @@ msgstr "Libera espacio de almacenamiento y vuelve a guardar."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
-msgstr "Es gratis y ayuda a que otras personas encuentren rom-weaver."
+msgstr "Es gratis y ayuda a que otras personas encuentren ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5526,7 +5511,7 @@ msgstr "Identificar una ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody1"
-msgstr "Identifica una ROM por su suma de verificación. Añade un archivo o pega un valor CRC32, MD5 o SHA-1, y rom-weaver lo busca en su base de datos local de ROM."
+msgstr "Identifica una ROM por su suma de verificación. Añade un archivo o pega un valor CRC32, MD5 o SHA-1, y ROM Weaver lo busca en su base de datos local de ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5791,7 +5776,7 @@ msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSG
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqFreeQuestion"
-msgstr "¿Es gratis rom-weaver?"
+msgstr "¿Es gratis ROM Weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5906,7 +5891,7 @@ msgstr "Mantener comprimido"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.offlineDescription"
-msgstr "Usa rom-weaver sin conexión a la red."
+msgstr "Usa ROM Weaver sin conexión a la red."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7165,11 +7150,6 @@ msgstr "Un carácter que sustituye a cada uno que Windows o las tarjetas SD rech
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.view.simpleSummary"
-msgstr "Un cajón Propiedades para cada archivo: consola, identificado o no, sumas de verificación."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsEyebrow"
 msgstr "Un motor, dos interfaces"
 
@@ -7182,6 +7162,11 @@ msgstr "Un archivo que fija el orden de los parches, las sumas de verificación 
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.codesPlaceholder"
 msgstr "Uno por línea o unidos con +"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tutorial.view.simpleSummary"
+msgstr "Un cajón Propiedades para cada archivo: consola, identificado o no, sumas de verificación."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7280,16 +7265,6 @@ msgstr "Abre archivos comprimidos y contenedores antes de calcular las sumas de 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.original.tryIt"
-msgstr "Abre Propiedades para ver sus sumas de verificación."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Abre Propiedades para ver CRC32, MD5 y SHA-1."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqDiscAnswer"
 msgstr "Abre Comprimir, añade la imagen ISO, BIN/CUE o GDI y elige CHD. Las ISO de GameCube y Wii pueden convertirse en RVZ. Extraer devuelve los archivos CHD y RVZ a imágenes de disco."
 
@@ -7327,6 +7302,16 @@ msgstr "Abre Opciones para cambiar el códec o el nivel de compresión. Para vol
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Abrir perfil"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.create.tutorial.original.tryIt"
+msgstr "Abre Propiedades para ver sus sumas de verificación."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.rom.tryIt"
+msgstr "Abre Propiedades para ver CRC32, MD5 y SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7926,7 +7911,7 @@ msgstr "Elige una imagen para cargarla. Se guarda en la ranura resaltada."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routesDescription"
-msgstr "Elige una herramienta, o elige archivos arriba y rom-weaver abre la adecuada."
+msgstr "Elige una herramienta, o elige archivos arriba y ROM Weaver abre la adecuada."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7936,7 +7921,7 @@ msgstr "Elige un flujo de trabajo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
-msgstr "Elige códigos de la lista integrada o introduce los tuyos. rom-weaver detecta el sistema y el tipo de código, y puedes cambiarlos; por ejemplo, para elegir la versión exacta de GameShark o Action Replay de un código de Game Boy Advance."
+msgstr "Elige códigos de la lista integrada o introduce los tuyos. ROM Weaver detecta el sistema y el tipo de código, y puedes cambiarlos; por ejemplo, para elegir la versión exacta de GameShark o Action Replay de un código de Game Boy Advance."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8011,7 +7996,7 @@ msgstr "Jugar una ROM de práctica"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
-msgstr "Juega una ROM en el emulador o importa una partida de rom-weaver."
+msgstr "Juega una ROM en el emulador o importa una partida de ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8302,6 +8287,21 @@ msgstr "Progreso"
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.project"
 msgstr "Proyecto"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.checks"
+msgstr "Propiedades"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.checks"
+msgstr "Propiedades"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checks.title"
+msgstr "Propiedades"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9150,6 +9150,76 @@ msgstr "Tamaño de la ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "error.SOURCE_UNSUPPORTED"
+msgstr "ROM Weaver no puede abrir este tipo de archivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.noDocument"
+msgstr "ROM Weaver no pudo leer esta partida guardada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.INVALID_INPUT"
+msgstr "ROM Weaver no pudo usar los archivos que añadiste."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.loadFailed"
+msgstr "ROM Weaver no se cargó. Recarga la página."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.UNSUPPORTED_FORMAT"
+msgstr "ROM Weaver no es compatible con este formato de archivo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.kindCombined"
+msgstr "Partida exportada por ROM Weaver"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.status.doneMsg"
+msgstr "ROM Weaver terminó en {t}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "ROM Weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.home"
+msgstr "Inicio de ROM Weaver"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.aboutBody"
+msgstr "ROM Weaver es un parcheador de ROM gratuito y de código abierto, además de un conjunto de herramientas para ROM, que funciona en tu navegador. Aplica parches BPS, IPS, UPS y xdelta, crea un parche a partir de un original y una ROM editada, comprime imágenes de disco a CHD o RVZ, extrae archivos, identifica un volcado por su suma de verificación y añade códigos de trucos compatibles, sin instalar nada."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingDesc"
+msgstr "ROM Weaver se está guardando en este navegador. Puedes seguir usándolo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.readyDesc"
+msgstr "ROM Weaver está en la caché de este navegador para usarlo sin conexión. Si tienes conexión, puede descargar contenido más reciente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.dialogSubtitle"
+msgstr "ROM Weaver es gratuito y lo mantiene una sola persona. Cada opción se abre en una pestaña nueva."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.copy"
+msgstr "Puede que ROM Weaver se haya actualizado desde que abriste esta pestaña. Recarga para obtener la versión más reciente."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.defaultCompression.specialOnly"
 msgstr "Solo el formato de la ROM"
 
@@ -9162,76 +9232,6 @@ msgstr "Formato de la ROM; si no, .7z"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.defaultCompression.zipSpecial"
 msgstr "Formato de la ROM; si no, sin comprimir o .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.SOURCE_UNSUPPORTED"
-msgstr "rom-weaver no puede abrir este tipo de archivo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.noDocument"
-msgstr "rom-weaver no pudo leer esta partida guardada."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.INVALID_INPUT"
-msgstr "rom-weaver no pudo usar los archivos que añadiste."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.loadFailed"
-msgstr "rom-weaver no se cargó. Recarga la página."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.UNSUPPORTED_FORMAT"
-msgstr "rom-weaver no es compatible con este formato de archivo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.emulator.kindCombined"
-msgstr "Partida exportada por rom-weaver"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.status.doneMsg"
-msgstr "rom-weaver terminó en {t}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.noHeader"
-msgstr "rom-weaver no encontró en {fileName} ninguna cabecera de ROM que pueda leer."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.nav.home"
-msgstr "Inicio de rom-weaver"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.aboutBody"
-msgstr "rom-weaver es un parcheador de ROM gratuito y de código abierto, además de un conjunto de herramientas para ROM, que funciona en tu navegador. Aplica parches BPS, IPS, UPS y xdelta, crea un parche a partir de un original y una ROM editada, comprime imágenes de disco a CHD o RVZ, extrae archivos, identifica un volcado por su suma de verificación y añade códigos de trucos compatibles, sin instalar nada."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingDesc"
-msgstr "rom-weaver se está guardando en este navegador. Puedes seguir usándolo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.readyDesc"
-msgstr "rom-weaver está en la caché de este navegador para usarlo sin conexión. Si tienes conexión, puede descargar contenido más reciente."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.dialogSubtitle"
-msgstr "rom-weaver es gratuito y lo mantiene una sola persona. Cada opción se abre en una pestaña nueva."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.copy"
-msgstr "Puede que rom-weaver se haya actualizado desde que abriste esta pestaña. Recarga para obtener la versión más reciente."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10351,7 +10351,7 @@ msgstr "Compatibilidad"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.promptLabel"
-msgstr "Apoya rom-weaver"
+msgstr "Apoya ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10592,6 +10592,11 @@ msgstr "Ese nombre de juego es demasiado largo para un nombre de archivo."
 #: src/presentation/localization/messages.ts
 msgid "ui.notFound.label"
 msgstr "Esa página no está aquí."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.failed.game"
+msgstr "El emulador de {system} no puede leer {fileName}. Es posible que el archivo esté dañado o sea para otro sistema."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10876,12 +10881,12 @@ msgstr "El nombre termina en .{extension}, pero la salida es .{expected}."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.disabledDesc"
-msgstr "La copia sin conexión está desactivada, así que rom-weaver necesita la red en cada visita. El parcheo sigue ejecutándose en este dispositivo."
+msgstr "La copia sin conexión está desactivada, así que ROM Weaver necesita la red en cada visita. El parcheo sigue ejecutándose en este dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
-msgstr "La copia sin conexión está lista. Mientras tengas conexión, rom-weaver puede seguir usando la red."
+msgstr "La copia sin conexión está lista. Mientras tengas conexión, ROM Weaver puede seguir usando la red."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11060,11 +11065,6 @@ msgstr "No se pudo leer la partida guardada, así que el juego empezó sin ella.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.failed.game"
-msgstr "El emulador de {system} no puede leer {fileName}. Es posible que el archivo esté dañado o sea para otro sistema."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.unidentifiedSystem"
 msgstr "No se identificó el sistema de esta ROM. Identifica su juego o elige un sistema abajo."
 
@@ -11086,7 +11086,7 @@ msgstr "El weave es la prueba"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.apply"
-msgstr "El weave incluye instrucciones y datos de verificación; rom-weaver aún aplica los parches."
+msgstr "El weave incluye instrucciones y datos de verificación; ROM Weaver aún aplica los parches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11291,7 +11291,7 @@ msgstr "Esta página no se cargó"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
-msgstr "Este archivo de parche está dañado o tiene un formato que rom-weaver no admite."
+msgstr "Este archivo de parche está dañado o tiene un formato que ROM Weaver no admite."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12111,17 +12111,17 @@ msgstr "¿Qué formatos puede crear Comprimir?"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutTitle"
-msgstr "¿Qué es rom-weaver?"
+msgstr "¿Qué es ROM Weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routesTitle"
-msgstr "Qué puede hacer rom-weaver"
+msgstr "Qué puede hacer ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.logsDescription"
-msgstr "Lo que hizo rom-weaver en esta pestaña."
+msgstr "Lo que hizo ROM Weaver en esta pestaña."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

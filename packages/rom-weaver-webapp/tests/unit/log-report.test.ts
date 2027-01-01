@@ -35,7 +35,7 @@ describe("the lines that open a copied log", () => {
       startedAt: "2026-12-31T06:00:00.000Z",
     });
     expect(header.split("\n")).toEqual([
-      "rom-weaver 0.30.0+225, commit 01234567, nightly",
+      "ROM Weaver 0.30.0+225, commit 01234567, nightly",
       "Browser: Test Browser/1.0",
       "Device: iPhone, screen 390x844 at 3x, 6 CPU threads",
       "Page: /emulator, browser tab, shared memory on",
@@ -46,10 +46,10 @@ describe("the lines that open a copied log", () => {
   it("name a release without a distance, and an unstamped build", async () => {
     const released = await loadHeader({ ...BUILD, commitsSinceVersion: 0 });
     expect(released({ logLevel: "warn", startedAt: undefined })).toMatch(
-      /^rom-weaver 0\.30\.0, commit 01234567, production\n/,
+      /^ROM Weaver 0\.30\.0, commit 01234567, production\n/,
     );
     const unstamped = await loadHeader(undefined, "dev");
-    expect(unstamped({ logLevel: "warn", startedAt: undefined })).toMatch(/^rom-weaver development build, dev\n/);
+    expect(unstamped({ logLevel: "warn", startedAt: undefined })).toMatch(/^ROM Weaver development build, dev\n/);
   });
 
   it("leave out the rest of the page's address", async () => {

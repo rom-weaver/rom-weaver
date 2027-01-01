@@ -4,7 +4,7 @@
       <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="packages/rom-weaver-webapp/design/readme-banner-mobile-dark.svg">
       <source media="(max-width: 600px)" srcset="packages/rom-weaver-webapp/design/readme-banner-mobile.svg">
       <source media="(prefers-color-scheme: dark)" srcset="packages/rom-weaver-webapp/design/readme-banner-dark.svg">
-      <img src="packages/rom-weaver-webapp/design/readme-banner.svg" alt="rom-weaver — Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com." width="100%">
+      <img src="packages/rom-weaver-webapp/design/readme-banner.svg" alt="ROM Weaver — Your ROM workflow. One toolkit. Patch, Convert, Compress, Identify, Cheat, Edit saves, Play. rom-weaver.com." width="100%">
     </picture>
   </a>
 </p>
@@ -122,7 +122,7 @@ The [development guide](./docs/development/development.md) covers the full toolc
 
 ## Why
 
-A patch job can require unpacking files, applying several patches in order, checking file fingerprints (checksums), and recompressing the result. rom-weaver runs those steps together and can save the recipe as a single weave file.
+A patch job can require unpacking files, applying several patches in order, checking file fingerprints (checksums), and recompressing the result. ROM Weaver runs those steps together and can save the recipe as a single weave file.
 
 [Browser and CLI](docs/explanation/browser-and-cli.md) explains the two interfaces. [Comparison with similar tools](docs/explanation/comparisons.md) covers alternatives.
 
@@ -152,7 +152,7 @@ The [plain-language feature map](docs/reference/features.md) links every feature
 
 ### Beta status
 
-rom-weaver is beta software and follows Semantic Versioning, but until v1.0, breaking changes may still happen between minor releases. Patching, compressing, extracting, and creating weaves are covered by automated tests. Hands-on testing happens on macOS and Linux. Windows has hosted CI but much less real-world use. Expect rougher edges there, and please report anything Windows-specific. If you rely on the APIs or CLI flags, note that those interfaces may still change as the project heads toward v1.0.
+ROM Weaver is beta software and follows Semantic Versioning, but until v1.0, breaking changes may still happen between minor releases. Patching, compressing, extracting, and creating weaves are covered by automated tests. Hands-on testing happens on macOS and Linux. Windows has hosted CI but much less real-world use. Expect rougher edges there, and please report anything Windows-specific. If you rely on the APIs or CLI flags, note that those interfaces may still change as the project heads toward v1.0.
 
 In the browser, the Save Editor shows a **Beta** badge. It needs no setting to turn on. The badge marks it as newer and more likely to change than the other tools. The [save reference](docs/reference/save-editor.md) lists its current limits.
 
@@ -164,7 +164,7 @@ v0.7.2 was the first complete public release. The changelog and the git history 
 
 ### LLM-assisted development
 
-I am a full-time software engineer, and I build rom-weaver in my spare time. Claude and ChatGPT are used during development for brainstorming, implementation, debugging, and review. I make the engineering decisions and review and test the resulting work myself. The goal is high-quality, dependable software, but AI-assisted code may still need extra scrutiny.
+I am a full-time software engineer, and I build ROM Weaver in my spare time. Claude and ChatGPT are used during development for brainstorming, implementation, debugging, and review. I make the engineering decisions and review and test the resulting work myself. The goal is high-quality, dependable software, but AI-assisted code may still need extra scrutiny.
 
 ### Translations
 
@@ -261,16 +261,16 @@ Start with the browser-first [documentation home](https://rom-weaver.com/docs) o
 
 ## Contributing and support
 
-If rom-weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey). Both help me test patches and maintain format support.
+If ROM Weaver saved you time, a GitHub star helps others find it. [Buy me a coffee](https://ko-fi.com/brandonocasey) or [sponsor my work](https://github.com/sponsors/brandonocasey). Both help me test patches and maintain format support.
 
 Publish patches? [Add an Apply button to your release](https://rom-weaver.com/docs/webapp-integration#add-an-apply-button) so players can load your patches in order. They supply their own ROM.
 
-Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because rom-weaver is dual-licensed, code and docs changes need a one-time [Contributor License Agreement](CLA.md) signature. The `CLA Signed` check asks for it on your first pull request.
+Bug reports and contributions are welcome. Read the [contribution guide](CONTRIBUTING.md) and [code of conduct](https://github.com/rom-weaver/rom-weaver?tab=coc-ov-file#readme) before submitting a change. Because ROM Weaver is dual-licensed, code and docs changes need a one-time [Contributor License Agreement](CLA.md) signature. The `CLA Signed` check asks for it on your first pull request.
 
 One signature covers every repository in the [`rom-weaver` organization](https://github.com/rom-weaver) whose contribution process references the agreement. You keep the copyright in your work. Report suspected vulnerabilities through GitHub's private reporting form in the [security policy](.github/SECURITY.md).
 
 ## License
 
-Copyright © Brandon Casey and rom-weaver contributors
+Copyright © Brandon Casey and ROM Weaver contributors
 
-The public distribution is licensed under [AGPL-3.0-or-later](LICENSE). [Commercial licensing](COMMERCIAL.md) is also available for first-party rom-weaver code. Bundled third-party components retain their own licenses. Release builds include a generated [combined attribution and license inventory](https://rom-weaver.com/NOTICE) and corresponding license texts. Those third-party terms continue to apply under every rom-weaver licensing option.
+The public distribution is licensed under [AGPL-3.0-or-later](LICENSE). [Commercial licensing](COMMERCIAL.md) is also available for first-party ROM Weaver code. Bundled third-party components retain their own licenses. Release builds include a generated [combined attribution and license inventory](https://rom-weaver.com/NOTICE) and corresponding license texts. Those third-party terms continue to apply under every ROM Weaver licensing option.

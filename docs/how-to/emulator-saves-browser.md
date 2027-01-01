@@ -24,11 +24,11 @@ Saves stay in this browser unless you export or sync them. To change what is ins
 
 ## Save and load your place
 
-rom-weaver keeps two kinds of progress: **save states** (instant emulator snapshots of your exact moment) and **in-game saves** (saves made inside the game itself, often called SRAM).
+ROM Weaver keeps two kinds of progress: **save states** (instant emulator snapshots of your exact moment) and **in-game saves** (saves made inside the game itself, often called SRAM).
 
 **Save** in the player bar stores a save state in the next free slot. When all nine slots are in use, **Save** replaces the outlined slot. Select **Load** to see the slots as pictures and pick one to jump back to it.
 
-Note: rom-weaver 0.30.0 updated its emulator engines (cores), so save states from an earlier version may not load, though in-game saves are unaffected.
+Note: ROM Weaver 0.30.0 updated its emulator engines (cores), so save states from an earlier version may not load, though in-game saves are unaffected.
 
 In **Save states**:
 
@@ -44,7 +44,7 @@ A message confirms each save, load, delete, and restart. Select **Undo** in it t
 
 **Undo** after a load or a restart drops the progress made since.
 
-rom-weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
+ROM Weaver stores the game's in-game save (static RAM, or SRAM) as you play. **In-game save** lists the recent saves and marks the one in use. Select an older one to restart the game from it. **Undo** takes you back to where you were.
 
 **Saves to keep** sets how many the list holds: 3, 5, 10, or 20. You can also export or import a save file there. The save age on the card above the player opens this section. In fullscreen, it is in the player's title.
 
@@ -70,7 +70,7 @@ The offer closes after 10 seconds, or later if you are using it. The message wit
 
 The save that you copy from stays as it is. Later progress in one version does not change the other. A copy may not work when the versions store their saves differently, so check the game's Continue menu. Save states are not copied, because a state fits only the ROM that made it.
 
-A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how rom-weaver recognizes them.
+A copy does not delete any save. Saves stored before it, or between it and **Undo**, stay in the game's recent saves. See [Versions of a game](../reference/formats.md#versions-of-a-game) for how ROM Weaver recognizes them.
 
 ## Load a save from another emulator
 
@@ -80,7 +80,7 @@ A copy does not delete any save. Saves stored before it, or between it and **Und
 
 The Emulator converts the save to what the game's emulator core reads. Files from other emulators, flashcarts, and cheat devices load too. The [save container table](../reference/save-editor.md#save-containers) lists them. Rename a Nintendo 64 DexDrive `.n64` file to `.mpk` first, because `.n64` is also a ROM extension.
 
-The game restarts with the save. rom-weaver stores the save for that ROM if the ROM has no stored save.
+The game restarts with the save. ROM Weaver stores the save for that ROM if the ROM has no stored save.
 
 Otherwise the save plays as a preview: the Emulator says so, and progress in it is not stored. To replace the stored save, import the new one in **Saves & storage**. That is not possible for GameCube, whose card is not listed there.
 
@@ -113,7 +113,7 @@ Restore the save in a browser that has the same ROM:
 
 1. Open **Settings**, then select **Saves & storage**. On a phone, open [**Menu** → **Storage**](browser-settings.md#open-a-section-on-a-phone).
 2. Select **Import save**.
-3. Choose the exported rom-weaver ZIP file, then select **Import**.
+3. Choose the exported ROM Weaver ZIP file, then select **Import**.
 4. Confirm that the ROM name and SHA-1 appear under **Emulator saves**.
 5. Load the same ROM in the Emulator.
 6. The in-game save loads automatically. For a save state, select **Load** in the player bar, then the slot's picture.
@@ -149,7 +149,7 @@ To load a save without the ROM's SHA-1, [drop it in the Emulator](#load-a-save-f
 
 ### Fix a conflicting or unreadable save
 
-When a game saves after another tab or an import changed its stored save, rom-weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save if it has one. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
+When a game saves after another tab or an import changed its stored save, ROM Weaver keeps both. The changed save stays. The game's own save is listed beside it as a **conflicting copy**. The next play uses the stored save. To use the copy instead, select **Export** beside it, then import that file. This restores the copy’s in-game save if it has one. For each slot already on this device, the newer state wins. If either state lacks a save time, the device keeps its state. PlayStation 2 games share one memory card. Two of them open in two tabs can do this too.
 
 If the stored save cannot be read when a game starts, the page says so. The game then starts without it. The stored save stays, and a new in-game save goes to a conflicting copy. A new save state still replaces the stored one.
 
@@ -194,11 +194,11 @@ Besides those methods, the server must allow `GET` and `PUT` with CORS. Sync als
 
 New save states and SRAM are not stored while this setting is off. The Emulator warns about it beside the game. The player menu does not offer stored saves or save states then. Existing saves remain in **Saves & storage** until you delete them.
 
-Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all rom-weaver data.
+Use the **Delete** action in **Saves & storage** to remove one game's saves. It asks first, and you can select **Export** in that question to keep a copy. Use your browser's site-data controls to remove all ROM Weaver data.
 
 ## Fix a save that does not load
 
-- **A save does not appear:** load the same ROM. rom-weaver finds saves by the ROM's SHA-1 checksum, or by a disc's save ID. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
+- **A save does not appear:** load the same ROM. ROM Weaver finds saves by the ROM's SHA-1 checksum, or by a disc's save ID. See [A save won't load or doesn't appear](browser-settings.md#a-save-wont-load-or-doesnt-appear).
 - **An imported save does not load:** confirm that its value matches the ROM shown in **Saves & storage**.
 
 ## Related

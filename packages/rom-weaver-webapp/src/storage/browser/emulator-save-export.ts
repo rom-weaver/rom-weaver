@@ -117,7 +117,7 @@ const exportEmulatorSettingsFile = (): EmulatorSaveExport =>
 const compressSaveExports = async (sources: EmulatorSaveExport[], outputName: string): Promise<EmulatorSaveExport> => {
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const create = browserRuntime.compression.create;
-  if (!create) throw new Error("The rom-weaver compression runtime is unavailable.");
+  if (!create) throw new Error("The ROM Weaver compression runtime is unavailable.");
 
   const result = await create({
     // Files, not bytes: the runtime reads each one as it writes the ZIP.
@@ -162,7 +162,7 @@ const extractEmulatorSaveExports = async (source: Blob): Promise<EmulatorSaveBac
   const { browserRuntime } = await import("../../platform/browser/workflow-runtime.ts");
   const probe = browserRuntime.compression.probe;
   const extract = browserRuntime.compression.extract;
-  if (!(probe && extract)) throw new Error("The rom-weaver archive runtime is unavailable.");
+  if (!(probe && extract)) throw new Error("The ROM Weaver archive runtime is unavailable.");
 
   const probed = await probe({
     format: "zip",

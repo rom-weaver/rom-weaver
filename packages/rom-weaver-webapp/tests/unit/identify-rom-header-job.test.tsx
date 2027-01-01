@@ -97,13 +97,13 @@ describe("IdentifyRomHeaderJob", () => {
     );
     render(<IdentifyRomHeaderJob files={[entry(1, "patches.zip")]} />);
     openDrawer();
-    expect(await screen.findByText("rom-weaver found no ROM header that it can read in patches.zip.")).toBeTruthy();
+    expect(await screen.findByText("ROM Weaver found no ROM header that it can read in patches.zip.")).toBeTruthy();
   });
 
   it("names the file that has no ROM header", async () => {
     readRomHeader.mockResolvedValue(null);
     render(<IdentifyRomHeaderJob files={[entry(1, "notes.txt")]} />);
     openDrawer();
-    expect(await screen.findByText("rom-weaver found no ROM header that it can read in notes.txt.")).toBeTruthy();
+    expect(await screen.findByText("ROM Weaver found no ROM header that it can read in notes.txt.")).toBeTruthy();
   });
 });

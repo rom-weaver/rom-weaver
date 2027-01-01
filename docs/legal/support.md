@@ -1,8 +1,8 @@
 # Support the project
 
-I’m Brandon Casey, the sole maintainer of rom-weaver. I build it in my spare time. Your support helps me test patch formats and fix bugs across browsers.
+I’m Brandon Casey, the sole maintainer of ROM Weaver. I build it in my spare time. Your support helps me test patch formats and fix bugs across browsers.
 
-rom-weaver runs on your device. Every feature stays free, whether you contribute or not.
+ROM Weaver runs on your device. Every feature stays free, whether you contribute or not.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -16,7 +16,7 @@ rom-weaver runs on your device. Every feature stays free, whether you contribute
 
 ## Star it on GitHub
 
-A star costs nothing and helps other people find rom-weaver. Open [github.com/rom-weaver/rom-weaver](https://github.com/rom-weaver/rom-weaver) and press **Star** at the top of the page. It needs a GitHub account.
+A star costs nothing and helps other people find ROM Weaver. Open [github.com/rom-weaver/rom-weaver](https://github.com/rom-weaver/rom-weaver) and press **Star** at the top of the page. It needs a GitHub account.
 
 ## Buy me a coffee
 
@@ -32,4 +32,4 @@ If you publish patches, [add an Apply button to your release](../hosting/webapp-
 
 Report a bug or ask for a format in [the issue tracker](https://github.com/rom-weaver/rom-weaver/issues). Send a change through the [contribution guide](https://github.com/rom-weaver/rom-weaver/blob/main/CONTRIBUTING.md).
 
-These are plain links. Nothing from GitHub or Ko-fi loads inside rom-weaver; see [privacy](privacy.md).
+These are plain links. Nothing from GitHub or Ko-fi loads inside ROM Weaver; see [privacy](privacy.md).

@@ -1,6 +1,6 @@
 # How to patch Super Nintendo ROMs online
 
-Patch a Super Nintendo (SNES) ROM in your browser with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.sfc` or `.smc` ROMs with BPS or IPS patches.
+Patch a Super Nintendo (SNES) ROM in your browser with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.sfc` or `.smc` ROMs with BPS or IPS patches.
 
 The ROM and patch stay on your device, and the original ROM is never changed.
 

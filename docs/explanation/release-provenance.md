@@ -1,6 +1,6 @@
 # Release provenance
 
-Why rom-weaver downloads can be verified, what that verification actually proves, and why the checks are shaped the way they are.
+Why ROM Weaver downloads can be verified, what that verification actually proves, and why the checks are shaped the way they are.
 
 The steps themselves live in [Verify a download](../how-to/verify-downloads.md); nothing here is a procedure.
 
@@ -29,7 +29,7 @@ GitHub automatically attaches a generic release note to every file in a release,
 
 ## Why there is no `.sha256` sidecar
 
-Any change to a download's bytes produces a different fingerprint that no build receipt covers, so the provenance check refuses it. That is why rom-weaver no longer publishes separate `.sha256` checksum text files (sidecars) beside downloads. A checksum file hosted in the same place as the download cannot protect you if an attacker can replace both files.
+Any change to a download's bytes produces a different fingerprint that no build receipt covers, so the provenance check refuses it. That is why ROM Weaver no longer publishes separate `.sha256` checksum text files (sidecars) beside downloads. A checksum file hosted in the same place as the download cannot protect you if an attacker can replace both files.
 
 ## Why the install scripts skip `gh` and `cosign`
 

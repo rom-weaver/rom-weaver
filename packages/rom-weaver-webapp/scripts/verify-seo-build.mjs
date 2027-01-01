@@ -1101,7 +1101,7 @@ for (const { slug } of [
   socialImages.add(image);
 }
 
-for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
+for (const [slug, title] of [["whats-new", "What's new | ROM Weaver"]]) {
   const html = read(`${slug}/index.html`);
   assertIncludes(html, `<title>${title}`, `${slug} title`);
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);

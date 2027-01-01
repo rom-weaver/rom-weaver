@@ -979,7 +979,7 @@ const ChecksumForm = ({ pageDrop }: ChecksumFormProps) => {
                 <li>Paste an expected checksum to compare it with every computed value.</li>
                 <li>Headerless and other variants appear when the ROM has a known header or byte order.</li>
                 <li>
-                  RA is the RetroAchievements hash. It needs a console that rom-weaver detects and RetroAchievements
+                  RA is the RetroAchievements hash. It needs a console that ROM Weaver detects and RetroAchievements
                   supports.
                 </li>
               </ul>

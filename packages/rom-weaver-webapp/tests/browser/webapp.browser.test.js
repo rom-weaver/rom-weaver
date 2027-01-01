@@ -1816,7 +1816,7 @@ test("Support and its Find result open the support dialog with three new-tab lin
   await expect.poll(() => document.querySelector(".topbar-tools .tool-support")).toBeTruthy();
 
   const supportLinks = async () => {
-    const dialog = page.getByRole("dialog", { name: "Support rom-weaver" });
+    const dialog = page.getByRole("dialog", { name: "Support ROM Weaver" });
     await expect.element(dialog).toBeInTheDocument();
     return [...dialog.element().querySelectorAll("a")].map((link) => [link.href, link.target]);
   };

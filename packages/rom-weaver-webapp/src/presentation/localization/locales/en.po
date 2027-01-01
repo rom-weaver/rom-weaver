@@ -706,7 +706,7 @@ msgstr "{name} is deleted from this device. This cannot be undone. Its saves are
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.extract.ciaEncrypted"
-msgstr "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it."
+msgstr "{name} is encrypted, and ROM Weaver has no console keys. Decrypt it first, then convert it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -756,7 +756,7 @@ msgstr "{page} won't use this file"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.installingPercentDesc"
-msgstr "{percent}% done. You can keep using rom-weaver."
+msgstr "{percent}% done. You can keep using ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -965,6 +965,21 @@ msgstr "A ROM and one or more patches, in any order you choose."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.apply.drop.info.weave"
+msgstr "A ROM Weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.archive.info.recipe"
+msgstr "A ROM Weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.inputHandling.weaveIndex"
+msgstr "A ROM Weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.wrongRom.crcOnly"
 msgstr "a ROM with CRC32 {crc32}"
 
@@ -975,28 +990,13 @@ msgstr "A ROM you just patched, or one from disk."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.apply.drop.info.weave"
-msgstr "A rom-weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.archive.info.recipe"
-msgstr "A rom-weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.inputHandling.weaveIndex"
-msgstr "A rom-weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.test.weaveSavesSkipped"
 msgstr "A save does not load with a weave. Add {fileNames} again once the game is running."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.INVALID_SETTINGS"
-msgstr "A setting has a value rom-weaver can't use. Check Settings, or press Reset."
+msgstr "A setting has a value ROM Weaver can't use. Check Settings, or press Reset."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1096,7 +1096,7 @@ msgstr "About playing and testing ROMs online"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.status.about"
-msgstr "About rom-weaver, its license, and privacy"
+msgstr "About ROM Weaver, its license, and privacy"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1216,7 +1216,7 @@ msgstr "Add a ROM and at least one patch. No files yet? Use ours: a tiny free ga
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.lede"
-msgstr "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. rom-weaver opens the right tool."
+msgstr "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. ROM Weaver opens the right tool."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1406,7 +1406,7 @@ msgstr "Adds a button to the bar. Restarts the game"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.onboardingHelp"
-msgstr "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies."
+msgstr "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that ROM Weaver supplies."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2522,21 +2522,6 @@ msgstr "Checking which cheats can be written into the ROM…"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.checking"
 msgstr "Checking…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.patch.checks"
-msgstr "Properties"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.checks"
-msgstr "Properties"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.checks.title"
-msgstr "Properties"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3951,7 +3936,7 @@ msgstr "Diagnostics"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.promptTitle"
-msgstr "Did rom-weaver save you time?"
+msgstr "Did ROM Weaver save you time?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4086,7 +4071,7 @@ msgstr "Does playing a game prove it is the ROM a patch needs?"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqGamesQuestion"
-msgstr "Does rom-weaver include games?"
+msgstr "Does ROM Weaver include games?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4341,7 +4326,7 @@ msgstr "Drop a raw ISO, BIN/CUE, GDI, or 3DS file to pick a compressed target fo
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
-msgstr "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. rom-weaver sorts each file onto the right card."
+msgstr "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. ROM Weaver sorts each file onto the right card."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4771,7 +4756,7 @@ msgstr "Exact match"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.sync.writeConflict"
-msgstr "Existing disk save {fileName} changed outside rom-weaver; saved your copy as {conflictFileName}."
+msgstr "Existing disk save {fileName} changed outside ROM Weaver; saved your copy as {conflictFileName}."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4871,7 +4856,7 @@ msgstr "Exporting a recipe does not apply patches. Press Share weave to check an
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.summary"
-msgstr "Exports this session as a portable rom-weaver weave defined by rom-weaver-weave.json."
+msgstr "Exports this session as a portable ROM Weaver weave defined by rom-weaver-weave.json."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5201,7 +5186,7 @@ msgstr "Free up storage space, then save again."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.starNote"
-msgstr "Free, and it helps other people find rom-weaver."
+msgstr "Free, and it helps other people find ROM Weaver."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5526,7 +5511,7 @@ msgstr "Identify a ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.identifyBody1"
-msgstr "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and rom-weaver searches its local ROM database."
+msgstr "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and ROM Weaver searches its local ROM database."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5791,7 +5776,7 @@ msgstr "IPS, IPS32, SOLID, BPS, UPS, VCDIFF/xdelta, GDIFF, HDiffPatch, APS, APSG
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.faqFreeQuestion"
-msgstr "Is rom-weaver free?"
+msgstr "Is ROM Weaver free?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5906,7 +5891,7 @@ msgstr "Keep packed"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.offlineDescription"
-msgstr "Keep rom-weaver working without a network."
+msgstr "Keep ROM Weaver working without a network."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7165,11 +7150,6 @@ msgstr "One character to write for each one that Windows or SD cards refuse, suc
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.tutorial.view.simpleSummary"
-msgstr "One Properties drawer per file: console, identified or not, checksums."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.frontendsEyebrow"
 msgstr "One engine, two frontends"
 
@@ -7182,6 +7162,11 @@ msgstr "One file that pins patch order, expected checksums, and output names. Op
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.codesPlaceholder"
 msgstr "One per line or joined with +"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.tutorial.view.simpleSummary"
+msgstr "One Properties drawer per file: console, identified or not, checksums."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7280,16 +7265,6 @@ msgstr "Open archives and containers before calculating checksums. Turn off to c
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.original.tryIt"
-msgstr "Open Properties to see its checksums."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.tutorial.rom.tryIt"
-msgstr "Open Properties to see the CRC32, MD5 and SHA-1."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.home.faqDiscAnswer"
 msgstr "Open Compress, add the ISO, BIN/CUE, or GDI image, and choose CHD. GameCube and Wii ISOs can become RVZ. Extract turns CHD and RVZ files back into disc images."
 
@@ -7327,6 +7302,16 @@ msgstr "Open Options to change the codec or compression level. To turn CHD or RV
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.openProfile"
 msgstr "Open profile"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.create.tutorial.original.tryIt"
+msgstr "Open Properties to see its checksums."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.rom.tryIt"
+msgstr "Open Properties to see the CRC32, MD5 and SHA-1."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7926,7 +7911,7 @@ msgstr "Pick a picture to load it. Saves go to the outlined slot."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routesDescription"
-msgstr "Pick a tool, or choose files above and rom-weaver opens the right one."
+msgstr "Pick a tool, or choose files above and ROM Weaver opens the right one."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7936,7 +7921,7 @@ msgstr "Pick a workflow"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
-msgstr "Pick codes from the built-in list or enter your own. rom-weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code."
+msgstr "Pick codes from the built-in list or enter your own. ROM Weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8011,7 +7996,7 @@ msgstr "Play a practice ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.emptyBody"
-msgstr "Play a ROM in the Emulator, or import a rom-weaver save."
+msgstr "Play a ROM in the Emulator, or import a ROM Weaver save."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8302,6 +8287,21 @@ msgstr "Progress"
 #: src/presentation/localization/messages.ts
 msgid "ui.tools.project"
 msgstr "Project"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.patch.checks"
+msgstr "Properties"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.tutorial.checks"
+msgstr "Properties"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.checks.title"
+msgstr "Properties"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9150,6 +9150,76 @@ msgstr "ROM size"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "error.SOURCE_UNSUPPORTED"
+msgstr "ROM Weaver can't open this kind of file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.editor.noDocument"
+msgstr "ROM Weaver couldn't read this save."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.INVALID_INPUT"
+msgstr "ROM Weaver couldn't use the files you added."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.apply.loadFailed"
+msgstr "ROM Weaver didn't load. Reload the page."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.UNSUPPORTED_FORMAT"
+msgstr "ROM Weaver doesn't support this file format."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.kindCombined"
+msgstr "ROM Weaver exported save"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.status.doneMsg"
+msgstr "ROM Weaver finished in {t}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.romHeader.noHeader"
+msgstr "ROM Weaver found no ROM header that it can read in {fileName}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.nav.home"
+msgstr "ROM Weaver home"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.aboutBody"
+msgstr "ROM Weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.installingDesc"
+msgstr "ROM Weaver is being saved in this browser. You can keep using it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.runtime.readyDesc"
+msgstr "ROM Weaver is cached in this browser for offline use. When you are online, it can fetch newer content."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.support.dialogSubtitle"
+msgstr "ROM Weaver is free and maintained by one person. Each of these opens in a new tab."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.loadFailed.copy"
+msgstr "ROM Weaver may have been updated since you opened this tab. Reload to get the latest version."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.option.defaultCompression.specialOnly"
 msgstr "ROM-specific format only"
 
@@ -9162,76 +9232,6 @@ msgstr "ROM-specific format, else .7z"
 #: src/presentation/localization/messages.ts
 msgid "ui.settings.option.defaultCompression.zipSpecial"
 msgstr "ROM-specific, else raw or .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.SOURCE_UNSUPPORTED"
-msgstr "rom-weaver can't open this kind of file."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.editor.noDocument"
-msgstr "rom-weaver couldn't read this save."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.INVALID_INPUT"
-msgstr "rom-weaver couldn't use the files you added."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.apply.loadFailed"
-msgstr "rom-weaver didn't load. Reload the page."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "error.UNSUPPORTED_FORMAT"
-msgstr "rom-weaver doesn't support this file format."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.emulator.kindCombined"
-msgstr "rom-weaver exported save"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.status.doneMsg"
-msgstr "rom-weaver finished in {t}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.romHeader.noHeader"
-msgstr "rom-weaver found no ROM header that it can read in {fileName}."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.nav.home"
-msgstr "rom-weaver home"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.aboutBody"
-msgstr "rom-weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.installingDesc"
-msgstr "rom-weaver is being saved in this browser. You can keep using it."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.runtime.readyDesc"
-msgstr "rom-weaver is cached in this browser for offline use. When you are online, it can fetch newer content."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.support.dialogSubtitle"
-msgstr "rom-weaver is free and maintained by one person. Each of these opens in a new tab."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.loadFailed.copy"
-msgstr "rom-weaver may have been updated since you opened this tab. Reload to get the latest version."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10351,7 +10351,7 @@ msgstr "Support"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.support.promptLabel"
-msgstr "Support rom-weaver"
+msgstr "Support ROM Weaver"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10592,6 +10592,11 @@ msgstr "That game name is too long for a file name."
 #: src/presentation/localization/messages.ts
 msgid "ui.notFound.label"
 msgstr "That page is not here."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.failed.game"
+msgstr "The {system} emulator can't read {fileName}. The file may be damaged, or for another system."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10876,12 +10881,12 @@ msgstr "The name ends in .{extension}, but the output is .{expected}."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.disabledDesc"
-msgstr "The offline copy is off, so rom-weaver needs the network on each visit. Patching still runs on this device."
+msgstr "The offline copy is off, so ROM Weaver needs the network on each visit. Patching still runs on this device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.runtime.activeDesc"
-msgstr "The offline copy is ready. While you're online, rom-weaver may still use the network."
+msgstr "The offline copy is ready. While you're online, ROM Weaver may still use the network."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11060,11 +11065,6 @@ msgstr "The stored save could not be read, so the game started without it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.failed.game"
-msgstr "The {system} emulator can't read {fileName}. The file may be damaged, or for another system."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.cheats.warn.unidentifiedSystem"
 msgstr "The system of this ROM was not identified. Identify its game or choose a system below."
 
@@ -11086,7 +11086,7 @@ msgstr "The weave is the proof"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.archive.info.apply"
-msgstr "The weave supplies instructions and verification data; rom-weaver still applies the patches."
+msgstr "The weave supplies instructions and verification data; ROM Weaver still applies the patches."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11291,7 +11291,7 @@ msgstr "This page didn’t load"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "error.PATCH_PARSE_FAILED"
-msgstr "This patch file is damaged or in a format rom-weaver doesn't support."
+msgstr "This patch file is damaged or in a format ROM Weaver doesn't support."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12111,17 +12111,17 @@ msgstr "What formats can Compress write?"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.aboutTitle"
-msgstr "What is rom-weaver?"
+msgstr "What is ROM Weaver?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.home.routesTitle"
-msgstr "What rom-weaver can do"
+msgstr "What ROM Weaver can do"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.console.logsDescription"
-msgstr "What rom-weaver did in this tab."
+msgstr "What ROM Weaver did in this tab."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

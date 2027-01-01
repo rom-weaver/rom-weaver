@@ -115,7 +115,7 @@ describe("HomePage", () => {
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
   });
 
-  it("lists the tools before explaining what rom-weaver is", () => {
+  it("lists the tools before explaining what ROM Weaver is", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/tools/" />
@@ -188,7 +188,7 @@ describe("HomePage", () => {
       "Compress can write .zip, .7z, .cso, .zso, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
     );
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
-    expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");
+    expect(container.querySelector(".home-about h2")?.textContent).toBe("What is ROM Weaver?");
     expect(container.querySelector(".home-about")?.textContent).toContain("ROM patcher");
     expect(container.querySelector(".home-loom-caption")?.textContent).toContain("Patches apply in the order shown");
     expect(Array.from(container.querySelectorAll(".home-trust-list h3"), (item) => item.textContent)).toEqual([

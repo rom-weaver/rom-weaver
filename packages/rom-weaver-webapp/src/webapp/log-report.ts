@@ -8,7 +8,7 @@ import { readPwaState } from "./pwa/pwa-state.ts";
 
 const describeBuild = () => {
   const commit = COMMIT_LABEL ? `, commit ${COMMIT_LABEL}` : "";
-  return `rom-weaver ${APP_VERSION || "development build"}${COMMIT_DISTANCE_LABEL}${commit}, ${CHANNEL_BADGE.toLowerCase() || "production"}`;
+  return `ROM Weaver ${APP_VERSION || "development build"}${COMMIT_DISTANCE_LABEL}${commit}, ${CHANNEL_BADGE.toLowerCase() || "production"}`;
 };
 
 /** The current page and log level. Neither describes the last visit. */

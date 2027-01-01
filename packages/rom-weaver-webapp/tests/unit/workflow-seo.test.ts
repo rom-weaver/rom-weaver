@@ -22,7 +22,7 @@ import {
 
 describe("workflow SEO titles", () => {
   it.each(Object.entries(WORKFLOW_SEO_ROUTES).filter(([id]) => id !== "home"))(
-    "%s names the page before the site: 'X | rom-weaver'",
+    "%s names the page before the site: 'X | ROM Weaver'",
     (_id, route) => {
       expect(route.title.endsWith(` | ${SITE_NAME}`) || route.title === SITE_NAME).toBe(true);
       expect(route.title).not.toContain(`${SITE_NAME}:`);
@@ -30,21 +30,21 @@ describe("workflow SEO titles", () => {
   );
 
   // The apex leads with the brand so a search for the bare name matches its title.
-  it("home leads with the site name: 'rom-weaver: X'", () => {
+  it("home leads with the site name: 'ROM Weaver: X'", () => {
     expect(WORKFLOW_SEO_ROUTES.home.title.startsWith(`${SITE_NAME}: `)).toBe(true);
   });
 });
 
 describe("withChannelBadge", () => {
   it("marks every title shape with the channel and leaves production alone", () => {
-    expect(withChannelBadge("What's new | rom-weaver", "Beta")).toBe("What's new | rom-weaver Beta");
-    expect(withChannelBadge("Trim ROM | rom-weaver", "Nightly")).toBe("Trim ROM | rom-weaver Nightly");
-    expect(withChannelBadge("rom-weaver", "Beta")).toBe("rom-weaver Beta");
-    expect(withChannelBadge("What's new | rom-weaver", "")).toBe("What's new | rom-weaver");
+    expect(withChannelBadge("What's new | ROM Weaver", "Beta")).toBe("What's new | ROM Weaver Beta");
+    expect(withChannelBadge("Trim ROM | ROM Weaver", "Nightly")).toBe("Trim ROM | ROM Weaver Nightly");
+    expect(withChannelBadge("ROM Weaver", "Beta")).toBe("ROM Weaver Beta");
+    expect(withChannelBadge("What's new | ROM Weaver", "")).toBe("What's new | ROM Weaver");
   });
 
   it("inserts a label with replacement patterns literally", () => {
-    expect(withChannelBadge("What's new | rom-weaver", "QA $& $1")).toBe("What's new | rom-weaver QA $& $1");
+    expect(withChannelBadge("What's new | ROM Weaver", "QA $& $1")).toBe("What's new | ROM Weaver QA $& $1");
   });
 });
 

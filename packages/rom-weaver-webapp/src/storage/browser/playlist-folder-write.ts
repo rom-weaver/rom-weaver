@@ -47,13 +47,13 @@ const isNotFound = (error: unknown) => error instanceof DOMException && error.na
 const requestPlaylistFolderAccess = async (directory: FileSystemDirectoryHandle) => {
   const folder = directory as FolderHandle;
   const state = (await folder.requestPermission?.({ mode: "readwrite" })) ?? "granted";
-  if (state !== "granted") throw new Error(`rom-weaver needs permission to change files in "${directory.name}".`);
+  if (state !== "granted") throw new Error(`ROM Weaver needs permission to change files in "${directory.name}".`);
 };
 
 const assertWritable = async (directory: FileSystemDirectoryHandle) => {
   const state = (await (directory as FolderHandle).queryPermission?.({ mode: "readwrite" })) ?? "granted";
   if (state !== "granted")
-    throw new Error(`rom-weaver no longer has permission to change files in "${directory.name}".`);
+    throw new Error(`ROM Weaver no longer has permission to change files in "${directory.name}".`);
 };
 
 const listFolder = async (directory: FileSystemDirectoryHandle) => {
@@ -92,7 +92,7 @@ const createFolderFile = async (directory: FileSystemDirectoryHandle, fileName: 
 
 const withFolderLock = <T>(action: () => Promise<T>) =>
   navigator.locks.request(LOCK_NAME, { ifAvailable: true }, async (lock) => {
-    if (!lock) throw new Error("Another rom-weaver tab is changing a game folder. Wait for it to finish.");
+    if (!lock) throw new Error("Another ROM Weaver tab is changing a game folder. Wait for it to finish.");
     return action();
   });
 
@@ -245,7 +245,7 @@ const renamePlaylistFolder = async (request: RenamePlaylistFolderRequest) => {
       logger.warn("playlist rename rolled back", { error: getErrorMessage(error), failures });
       throw new Error(
         failures.length
-          ? `${getErrorMessage(error)} rom-weaver could not ${failures.join("; ")}.`
+          ? `${getErrorMessage(error)} ROM Weaver could not ${failures.join("; ")}.`
           : `${getErrorMessage(error)} The folder was put back as it was.`,
         { cause: error },
       );

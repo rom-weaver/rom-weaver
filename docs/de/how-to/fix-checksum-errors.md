@@ -2,7 +2,7 @@
 
 Behebe Prüfsummenfehler beim Patchen, wenn deine ROM nicht genau der Version oder dem Dateiformat entspricht, die der Patch erwartet.
 
-Typische Ursachen sind die falsche Revision – etwa v1.0 statt v1.1 (wie bei Pokémon Feuerrot) – oder ein zusätzlicher Kopier-Header (512 Bytes von alten Kartuschen-Auslesegeräten). Diese Anleitung hilft bei `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) oder **Dieser Patch braucht eine andere ROM** in rom-weaver.
+Typische Ursachen sind die falsche Revision – etwa v1.0 statt v1.1 (wie bei Pokémon Feuerrot) – oder ein zusätzlicher Kopier-Header (512 Bytes von alten Kartuschen-Auslesegeräten). Diese Anleitung hilft bei `Source ROM checksum mismatch` (RomPatcher.js), `target window checksum mismatch` (xdelta) oder **Dieser Patch braucht eine andere ROM** in ROM Weaver.
 
 Finde die Ursache und wähle dann die richtige ROM. **Trotzdem patchen** umgeht die Prüfung; es repariert die ROM nicht.
 
