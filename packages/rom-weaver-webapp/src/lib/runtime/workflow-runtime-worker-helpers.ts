@@ -8,13 +8,6 @@ type SevenZipZstdCreateRequest = Extract<
   { entries: unknown }
 >;
 
-const attachRomSpecificOutputMetadata = <TOutput extends PublicOutput>(
-  output: TOutput,
-  metadata: {
-    chdCuePath?: string;
-  },
-) => Object.assign(output, metadata);
-
 const normalizeCompressionWorkerEntries = (entries: SevenZipZstdCreateRequest["entries"]) =>
   entries.map((entry) => ({
     arrayBuffer: entry.arrayBuffer || getArchiveEntryArrayBuffer(entry.data),
@@ -75,9 +68,4 @@ const transferRetainedOutputOwnership = (
   return { cleanup, outputs };
 };
 
-export {
-  attachRomSpecificOutputMetadata,
-  createCompressionExtractResult,
-  normalizeCompressionWorkerEntries,
-  transferRetainedOutputOwnership,
-};
+export { createCompressionExtractResult, normalizeCompressionWorkerEntries, transferRetainedOutputOwnership };

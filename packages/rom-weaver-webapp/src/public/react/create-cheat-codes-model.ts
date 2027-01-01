@@ -1,14 +1,9 @@
-import type { CheatCodeKind, CheatManualSystem, ClassifiedCheatRecord } from "../../lib/cheats/index.ts";
+import type { CheatCodeKind, ClassifiedCheatRecord } from "../../lib/cheats/index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { getFileNameWithoutExtension } from "../../lib/input/path-utils.ts";
 import { sanitizeCheatPatchNamePart, toCheatPatchNameSuffix } from "./cheat-patch-name.ts";
 
-/**
- * Pure projections for the create workflow's cheat-codes mode: splitting the
- * typed codes, reading the classifier's answer back out, naming the patch, and
- * deciding whether the run may start. Everything here renders only what the
- * Rust classifier returned - no address or compare byte is ever inferred here.
- */
+/** Nothing here infers an address or compare byte; readouts show only classifier results. */
 
 /** One code the user typed or picked, with whatever the classifier said about it. */
 type CreateCheatCodeEntry = {
@@ -34,40 +29,6 @@ const CHEAT_KIND_OPTIONS: Array<{ value: CheatCodeKind; label: string }> = [
   { value: "xploder", label: "Xploder" },
 ];
 
-const KIND_LABELS = Object.fromEntries(CHEAT_KIND_OPTIONS.map(({ value, label }) => [value, label]));
-
-const SYSTEM_LABELS: Record<CheatManualSystem, string> = {
-  nes: "NES",
-  snes: "SNES",
-  genesis: "Genesis",
-  gameboy: "Game Boy",
-  "gameboy-color": "Game Boy Color",
-  gameboyadvance: "Game Boy Advance",
-  mastersystem: "Master System",
-  gamegear: "Game Gear",
-  sega32x: "Sega 32X",
-  playstation: "PlayStation",
-};
-
-const CODE_SEPARATOR_REGEX = /[+,;\s]+/u;
-
-/**
- * The plain separator split, used only where the Rust engine cannot answer yet:
- * before a ROM has picked the cheat system (WASM needs the ROM to run), and for
- * a classified record that arrived without the engine's `codes`. Whenever a ROM
- * is loaded the engine's `codes` win - it alone knows the Xploder and GBA
- * word-pairing rules (`cheats::split_for_kind` in the Rust crate).
- */
-const splitPlainCheatCodes = (text: string): string[] =>
-  String(text || "")
-    .split(CODE_SEPARATOR_REGEX)
-    .map((code) => code.trim())
-    .filter((code) => !!code);
-
-/** The codes a classified record holds, as the Rust engine split them. */
-const getClassifiedCheatCodes = (record: ClassifiedCheatRecord): string[] =>
-  record.codes ?? splitPlainCheatCodes(record.record.rawCode || "");
-
 const toHex = (value: number, digits: number) =>
   `$${Math.max(0, Math.trunc(value)).toString(16).toUpperCase().padStart(digits, "0")}`;
 
@@ -90,26 +51,6 @@ const getCheatCodeWrites = (record: ClassifiedCheatRecord | undefined): CheatCod
 
 /** True once the classifier resolved the code into something a patch can carry. */
 const isBakeableCheatCode = (entry: CreateCheatCodeEntry): boolean => entry.record?.resolution.type === "romBakeable";
-
-/**
- * The detected line above the code rows: the system, the code type, and the
- * total number of ROM writes - "NES · Game Genie · 2 writes". Blank until at
- * least one code has been classified.
- */
-const describeCheatCodes = (entries: readonly CreateCheatCodeEntry[], localizer: Localizer): string => {
-  const classified = entries.filter((entry) => !!entry.record);
-  if (!classified.length) return "";
-  const systems = [...new Set(classified.map((entry) => entry.record?.record.system).filter((value) => !!value))];
-  const kinds = [...new Set(classified.map((entry) => entry.record?.detectedKind).filter((value) => !!value))];
-  const writeCount = classified.reduce((total, entry) => total + getCheatCodeWrites(entry.record).length, 0);
-  const parts: string[] = [];
-  if (systems.length === 1) parts.push(SYSTEM_LABELS[systems[0] as CheatManualSystem] || String(systems[0]));
-  else if (systems.length > 1) parts.push(localizer.message("ui.cheats.mixedSystems"));
-  if (kinds.length === 1) parts.push(KIND_LABELS[String(kinds[0])] || String(kinds[0]));
-  else if (kinds.length > 1) parts.push(localizer.message("ui.cheats.mixedKinds"));
-  parts.push(localizer.messageCount("ui.cheats.writeCount", writeCount));
-  return parts.join(" · ");
-};
 
 /**
  * The default patch name: the original ROM's name, the first cheat's
@@ -151,13 +92,10 @@ const getCheatCodesValidationMessage = (
 
 export {
   CHEAT_KIND_OPTIONS,
-  describeCheatCodes,
   formatCheatWrite,
   getCheatCodeWrites,
   getCheatCodesPatchName,
   getCheatCodesValidationMessage,
   getCheatCompareLabel,
-  getClassifiedCheatCodes,
-  splitPlainCheatCodes,
   type CreateCheatCodeEntry,
 };

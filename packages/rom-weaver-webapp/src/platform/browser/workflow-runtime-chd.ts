@@ -1,22 +1,13 @@
-import {
-  getRomSpecificExtractedFileName,
-  ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY,
-} from "../../lib/compression/container-format-registry.ts";
+import { ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY } from "../../lib/compression/container-format-registry.ts";
 import { parseGdiFileReferences, replaceGdiFileReferences } from "../../workers/protocol/gdi-file-utils.ts";
 import { replaceCuePatchFileName } from "../../lib/input/rom-specific-file-utils.ts";
 import { getPathBaseName } from "../../lib/path-utils.ts";
 import { createRomWeaverOutputScope } from "../../lib/runtime/run-output-paths.ts";
-import { romTypeFromEmittedFile } from "../../lib/runtime/run-result-parsing.ts";
 import {
   invokeRomWeaverCompressionCreateWorker,
-  invokeRomWeaverIngestWorker,
   normalizeCodecEntries,
 } from "../../lib/runtime/wasm-command-runtime.ts";
 import type { RomSpecificRuntimeAdapter } from "../../lib/runtime/workflow-runtime-core.ts";
-import {
-  attachRomSpecificOutputMetadata,
-  createCompressionExtractResult,
-} from "../../lib/runtime/workflow-runtime-worker-helpers.ts";
 import type { RuntimeWorkerIo } from "../../types/workflow-runtime-adapter.ts";
 import {
   getBrowserVirtualFileSource,
@@ -26,56 +17,17 @@ import { readStagedCueText } from "./disc-sheet-staging.ts";
 import { ROM_WEAVER_CHD_CREATE_MODES } from "../../wasm/generated/rom-weaver-format-metadata.ts";
 import { parseCueFile, replaceCueFileReferences } from "../../workers/protocol/cue-file-utils.ts";
 import {
-  EXTRACT_CHECKSUM_ALGORITHMS,
-  type ExtractedFileEntry,
   emitBrowserWorkflowTrace,
-  findExtractedFile,
-  getFileStem,
-  getPathDerivedFileName,
   getPathDirectory,
   joinPath,
   normalizeEntryPath,
-  normalizeRomSpecificEntryNameForSource,
   uniqueNonEmptyStrings,
 } from "./workflow-runtime-helpers.ts";
 import { browserVfs, writeTextToBrowserVfs } from "./workflow-runtime-vfs-cleanup.ts";
 
-const CHD_SINGLE_BIN_OUTPUT_REGEX = /\.bin$/i;
 const CHD_ROM_SPECIFIC_FORMAT = ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY.chd;
 
-const getChdCdOutputFileName = (fileName: string, extension: "bin" | "cue"): string =>
-  `${getFileStem(getPathBaseName(fileName, "input.chd")) || "input"}.${extension}`;
-
 const stripPrimaryChdTrackSuffix = (fileName: string): string => fileName.replace(/ \(Track 0*1\)(?=\.bin$)/i, "");
-
-const getChdExtractedOutputName = ({
-  directOutputFileName,
-  entry,
-  fileName,
-  normalizedFileName,
-  outputName,
-  primaryFile,
-  shouldSplitBin,
-}: {
-  directOutputFileName: string;
-  entry: ExtractedFileEntry;
-  fileName: string;
-  normalizedFileName: string | undefined;
-  outputName: string | undefined;
-  primaryFile: ExtractedFileEntry | null | undefined;
-  shouldSplitBin: boolean;
-}) => {
-  const isCue = String(entry.kind || "").toLowerCase() === "cue" || /\.cue$/i.test(entry.fileName || entry.path || "");
-  const isPrimaryDataOutput =
-    !isCue &&
-    !!primaryFile &&
-    normalizeEntryPath(entry.path || entry.fileName) === normalizeEntryPath(primaryFile.path || primaryFile.fileName);
-  if (isPrimaryDataOutput && outputName) return stripPrimaryChdTrackSuffix(outputName);
-  if (isPrimaryDataOutput && shouldSplitBin)
-    return stripPrimaryChdTrackSuffix(normalizedFileName || entry.fileName || "") || directOutputFileName || fileName;
-  if (isPrimaryDataOutput && !shouldSplitBin && outputName) return outputName;
-  return normalizedFileName || entry.fileName || directOutputFileName || fileName;
-};
 
 // `chd-<mode>` for a known mode (or a `chd-` prefixed one); aliases such as `ld` resolve to their
 // canonical mode from the Rust table, and anything else is the auto-detecting `chd`.
@@ -257,149 +209,7 @@ const prepareChdInputSheet = async ({
   return chdInputPath;
 };
 
-type ChdOutputNames = {
-  actualOutputFileName: string;
-  directOutputFileName: string;
-  directOutputPath: string;
-  fileName: string;
-  outputName: string | undefined;
-  shouldSplitBin: boolean;
-  stagedOutputFileName: string;
-  stagedSourceFileName: string;
-};
-
-// The name the engine gives a single-file extraction. A CD writes several files, so it has none.
-const getChdDirectOutputFileName = (
-  fileName: string,
-  mode: ChdCreateInput["mode"],
-  shouldPreseedSingleBinCdOutputs: boolean,
-): string => {
-  if (mode === "cd") return "";
-  if (shouldPreseedSingleBinCdOutputs) return getChdCdOutputFileName(fileName, "bin");
-  return getRomSpecificExtractedFileName("chd", { fileName, metadata: { format: mode || undefined } });
-};
-
-const isChdCueOutput = (entry: ExtractedFileEntry | null | undefined) =>
-  !!entry && (String(entry.kind || "").toLowerCase() === "cue" || /\.cue$/i.test(entry.fileName || entry.path || ""));
-
-const sameExtractedFile = (left: ExtractedFileEntry | null | undefined, right: ExtractedFileEntry | null | undefined) =>
-  !!(left && right) &&
-  normalizeEntryPath(left.path || left.fileName) === normalizeEntryPath(right.path || right.fileName);
-
-const pushUniqueExtractedFile = (entries: ExtractedFileEntry[], entry: ExtractedFileEntry | null | undefined) => {
-  if (!entry) return;
-  if (entries.some((candidate) => sameExtractedFile(candidate, entry))) return;
-  entries.push(entry);
-};
-
-const findPrimaryChdFile = (
-  assets: ExtractedFileEntry[],
-  dataFiles: ExtractedFileEntry[],
-  {
-    actualOutputFileName,
-    directOutputFileName,
-    directOutputPath,
-    fileName,
-    outputName,
-    stagedOutputFileName,
-  }: ChdOutputNames,
-): ExtractedFileEntry | undefined => {
-  for (const expectedName of [outputName, actualOutputFileName, stagedOutputFileName]) {
-    const expectedFile = expectedName ? findExtractedFile(assets, expectedName) : null;
-    if (expectedFile) return expectedFile;
-  }
-  if (dataFiles[0]) return dataFiles[0];
-  if (directOutputPath)
-    return {
-      fileName: directOutputFileName || stagedOutputFileName || actualOutputFileName || fileName,
-      path: directOutputPath,
-    };
-  return assets[0];
-};
-
-const selectChdOutputs = (assets: ExtractedFileEntry[], names: ChdOutputNames) => {
-  const cue = assets.find((entry) => entry.kind === "cue") || assets.find((entry) => /\.cue$/i.test(entry.fileName));
-  const dataFiles = assets.filter((entry) => !isChdCueOutput(entry));
-  const primary = findPrimaryChdFile(assets, dataFiles, names);
-  const outputFiles: ExtractedFileEntry[] = [];
-  pushUniqueExtractedFile(outputFiles, cue);
-  if (!isChdCueOutput(primary)) pushUniqueExtractedFile(outputFiles, primary);
-  for (const entry of dataFiles) pushUniqueExtractedFile(outputFiles, entry);
-  return {
-    cueFile: cue,
-    outputFiles,
-    primaryFile: primary,
-  };
-};
-
-const createChdOutput = async (
-  workerIo: RuntimeWorkerIo,
-  {
-    cleanup,
-    entry,
-    primaryFile,
-  }: {
-    cleanup: (() => Promise<void>) | undefined;
-    entry: ExtractedFileEntry;
-    primaryFile: ExtractedFileEntry | undefined;
-  },
-  { directOutputFileName, fileName, outputName, shouldSplitBin, stagedSourceFileName }: ChdOutputNames,
-) => {
-  const isCue = isChdCueOutput(entry);
-  const normalizedFileName = normalizeRomSpecificEntryNameForSource(entry.fileName, stagedSourceFileName, fileName);
-  const fileNameForOutput = getChdExtractedOutputName({
-    directOutputFileName,
-    entry,
-    fileName,
-    normalizedFileName,
-    outputName,
-    primaryFile,
-    shouldSplitBin,
-  });
-  return workerIo.createWorkerOutput(
-    {
-      checksums: isCue ? undefined : entry.checksums,
-      cleanup,
-      fileName: fileNameForOutput,
-      filePath: entry.path,
-      romType: isCue ? undefined : romTypeFromEmittedFile(entry),
-      size: entry.sizeBytes,
-    },
-    fileNameForOutput,
-    "CHD extraction worker did not return browser output",
-  );
-};
-
-const createChdOutputs = async (
-  workerIo: RuntimeWorkerIo,
-  outputScope: ReturnType<typeof createRomWeaverOutputScope>,
-  { cueFile, outputFiles, primaryFile }: ReturnType<typeof selectChdOutputs>,
-  names: ChdOutputNames,
-) => {
-  if (!outputFiles.length) throw new Error("CHD extraction did not emit any output files");
-  const outputPaths = outputFiles.map((entry) => String(entry.path || "").trim());
-  if (outputPaths.some((filePath) => !filePath)) {
-    throw new Error("CHD extraction returned an output without a browser VFS path");
-  }
-  const outputCleanups = await outputScope.createOutputCleanups(outputPaths, (filePath) => browserVfs.remove(filePath));
-  const outputs = [];
-  try {
-    for (const [index, entry] of outputFiles.entries()) {
-      const output = await createChdOutput(workerIo, { cleanup: outputCleanups[index], entry, primaryFile }, names);
-      outputs.push(output);
-      if (!isChdCueOutput(entry)) attachRomSpecificOutputMetadata(output, { chdCuePath: cueFile?.path });
-    }
-  } catch (error) {
-    await Promise.all(outputs.map((output) => output.dispose().catch(() => undefined)));
-    await outputScope.cleanup().catch(() => undefined);
-    throw error;
-  }
-  return createCompressionExtractResult(outputs);
-};
-
-const createBrowserChdRuntime = (
-  workerIo: RuntimeWorkerIo,
-): Pick<RomSpecificRuntimeAdapter, "createChd" | "extractChd"> => ({
+const createBrowserChdRuntime = (workerIo: RuntimeWorkerIo): Pick<RomSpecificRuntimeAdapter, "createChd"> => ({
   createChd: async ({
     source,
     fileName,
@@ -468,76 +278,6 @@ const createBrowserChdRuntime = (
       await cueScope.cleanup().catch(() => undefined);
       await workerInput.cleanup().catch(() => undefined);
       await Promise.all(stagedImageSources.map((imageSource) => imageSource.cleanup().catch(() => undefined)));
-    }
-  },
-  extractChd: async ({
-    source,
-    fileName,
-    outputName,
-    mode,
-    splitBin,
-    threads,
-    logLevel,
-    onLog,
-    onProgress,
-    signal,
-  }) => {
-    const workerSource = await workerIo.stageSource({
-      fallbackFileName: fileName,
-      pathPrefix: CHD_ROM_SPECIFIC_FORMAT.pathPrefix.extract,
-      scope: CHD_ROM_SPECIFIC_FORMAT.scope,
-      source,
-      trace: { logLevel, onLog },
-    });
-    const outputScope = createRomWeaverOutputScope();
-    let outputScopeAdopted = false;
-    try {
-      const outDirPath = outputScope.rootPath;
-      const stagedSourceFileName = getPathDerivedFileName(workerSource.filePath, workerSource.fileName || fileName);
-      const shouldPreseedSingleBinCdOutputs = mode !== "cd" && CHD_SINGLE_BIN_OUTPUT_REGEX.test(outputName || "");
-      const actualOutputFileName = getChdDirectOutputFileName(fileName, mode, shouldPreseedSingleBinCdOutputs);
-      const stagedOutputFileName = getChdDirectOutputFileName(
-        stagedSourceFileName,
-        mode,
-        shouldPreseedSingleBinCdOutputs,
-      );
-      const shouldSplitBin = mode === "cd" && splitBin !== false;
-      const directOutputFileName = outputName || actualOutputFileName;
-      const directOutputPath = stagedOutputFileName ? joinPath(outDirPath, stagedOutputFileName) : "";
-      const runExtract = () =>
-        invokeRomWeaverIngestWorker(
-          {
-            checksumAlgorithms: [...EXTRACT_CHECKSUM_ALGORITHMS],
-            invalidateMountCacheBeforeRun: !!workerSource.virtual,
-            knownInputPaths: uniqueNonEmptyStrings([workerSource.filePath]),
-            logLevel,
-            outDirPath,
-            select: [],
-            signal,
-            sourcePath: workerSource.filePath,
-            splitBin: shouldSplitBin,
-            threads,
-          },
-          onProgress,
-          onLog,
-        );
-      const extracted = await runExtract();
-      const names: ChdOutputNames = {
-        actualOutputFileName,
-        directOutputFileName,
-        directOutputPath,
-        fileName,
-        outputName,
-        shouldSplitBin,
-        stagedOutputFileName,
-        stagedSourceFileName,
-      };
-      const result = await createChdOutputs(workerIo, outputScope, selectChdOutputs(extracted.assets, names), names);
-      outputScopeAdopted = true;
-      return result;
-    } finally {
-      if (!outputScopeAdopted) await outputScope.cleanup().catch(() => undefined);
-      await workerSource.cleanup().catch(() => undefined);
     }
   },
 });

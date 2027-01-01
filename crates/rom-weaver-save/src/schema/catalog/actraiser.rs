@@ -13,9 +13,9 @@ fn checksum(bytes: &[u8]) -> u32 {
 pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
     build(
         [
-            ("europe", "Europe/France/Germany", 0usize),
-            ("usa", "USA", 2),
-            ("japan", "Japan", 3),
+            ("europe", "Europe/France/Germany", EUROPE_SHIFT),
+            ("usa", "USA", USA_SHIFT),
+            ("japan", "Japan", JAPAN_SHIFT),
         ]
         .into_iter()
         .map(|(id, region, shift)| game(id, region, shift))
@@ -33,6 +33,15 @@ const CITIES: [(&str, &str); 6] = [
     ("marahna", "Marahna"),
     ("northwall", "Northwall"),
 ];
+
+/// How far each region's save moves its regional offsets toward the start.
+const EUROPE_SHIFT: usize = 0;
+const USA_SHIFT: usize = 2;
+const JAPAN_SHIFT: usize = 3;
+const REGION_SHIFTS: [usize; 3] = [EUROPE_SHIFT, USA_SHIFT, JAPAN_SHIFT];
+/// The Master level before the region shift.
+const LEVEL: usize = 0x1444;
+const EXPERIENCE_FROM_LEVEL: usize = 6;
 
 // Offsets in this range move by the region shift; the rest of the save keeps one layout.
 fn regional(offset: usize, shift: usize) -> usize {
@@ -95,7 +104,7 @@ fn area_progression(id: &str, label: &str, byte: usize, flag: usize) -> FieldDef
 }
 
 fn extra_fields(shift: usize) -> Vec<FieldDefinition> {
-    let japan = shift == 3;
+    let japan = shift == JAPAN_SHIFT;
     let at = |offset| regional(offset, shift);
     let magic = choices(&[
         ("None", 0),
@@ -280,9 +289,9 @@ fn extra_fields(shift: usize) -> Vec<FieldDefinition> {
     fields
 }
 
-fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
-    let level_offset = 0x1444 - shift;
-    let experience = if shift == 3 {
+/// The experience each Master level needs for the next one.
+fn level_experience(shift: usize) -> [i64; 17] {
+    if shift == JAPAN_SHIFT {
         [
             80, 200, 400, 550, 650, 750, 1050, 1400, 1600, 1800, 1900, 2000, 2200, 2400, 2600,
             3000, 0,
@@ -292,7 +301,42 @@ fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
             80, 200, 400, 700, 950, 1200, 1500, 1700, 1900, 2200, 2500, 2900, 3300, 3700, 4100,
             4600, 0,
         ]
-    };
+    }
+}
+
+/// Whether the Master level and its next-level experience agree at this region's offsets.
+fn level_matches_region(bytes: &[u8], shift: usize) -> bool {
+    let level = LEVEL - shift;
+    let experience = level + EXPERIENCE_FROM_LEVEL;
+    usize::from(bytes[level])
+        .checked_sub(1)
+        .and_then(|index| level_experience(shift).get(index).copied())
+        == Some(i64::from(u16::from_le_bytes([
+            bytes[experience],
+            bytes[experience + 1],
+        ])))
+}
+
+/// Every region has the same checksum, so a save of another region passes it. Its level then reads
+/// wrong here and right at the offsets of its own region.
+fn region_check(shift: usize) -> Check {
+    Check::new(
+        "actraiser_other_region",
+        "this ActRaiser save is from another region; select its own region",
+        move |bytes| {
+            let is_other = !level_matches_region(bytes, shift)
+                && REGION_SHIFTS
+                    .iter()
+                    .any(|other| *other != shift && level_matches_region(bytes, *other));
+            trace!(shift, is_other, "checked the ActRaiser region");
+            !is_other
+        },
+    )
+}
+
+fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
+    let level_offset = LEVEL - shift;
+    let experience = level_experience(shift);
     let check = Check {
         when: None,
         assert: Condition::new(|bytes| {
@@ -314,7 +358,7 @@ fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
                 on_edit: vec![Store {
                     when: None,
                     destination: Scalar {
-                        offset: level_offset + 6,
+                        offset: level_offset + EXPERIENCE_FROM_LEVEL,
                         storage: Storage::U16Le,
                         mask: None,
                     },
@@ -350,7 +394,7 @@ fn game(id: &str, region: &str, shift: usize) -> GameDefinition {
                 selected_reason: true,
                 empty_top_level_reasons: true,
             }),
-            checks: vec![check],
+            checks: vec![check, region_check(shift)],
             edit_checks: vec![capacity_check(
                 "Angel HP or SP exceeds its stored maximum".into(),
                 [
@@ -787,6 +831,48 @@ mod tests {
                 )
                 .is_err()
             );
+        }
+    }
+
+    /// A new game of each region: level 1 and 80 experience for the next level.
+    fn new_game(shift: usize) -> Vec<u8> {
+        let mut bytes = vec![0; 8192];
+        bytes[0x1444 - shift] = 1;
+        bytes[0x144a - shift] = 80;
+        repair(&mut bytes);
+        bytes
+    }
+
+    #[test]
+    fn a_save_opens_only_in_its_own_region() {
+        for saved in REGION_SHIFTS {
+            for (handler, selected) in schemas().into_iter().zip(REGION_SHIFTS) {
+                let identity = handler.definitions().remove(0).identity;
+                let input = SaveDetectionInput {
+                    bytes: new_game(saved),
+                    selected_game: Some(identity.id.clone()),
+                    rom_sha1: None,
+                };
+                match handler.parse(&input, &identity) {
+                    Ok(_) => assert_eq!(saved, selected),
+                    Err(rom_weaver_core::RomWeaverError::ValidationCode(error)) => {
+                        assert_ne!(saved, selected);
+                        assert_eq!(error.code(), "actraiser_other_region");
+                    }
+                    Err(error) => panic!("{saved} {selected}: {error}"),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_save_with_an_unusual_level_still_opens() {
+        for (handler, shift) in schemas().into_iter().zip(REGION_SHIFTS) {
+            let mut bytes = new_game(shift);
+            bytes[0x144a - shift] = 81;
+            repair(&mut bytes);
+            let output = apply(&handler, bytes, &[edit("master.hp", SaveValue::U32(5))]);
+            assert_eq!(output.unwrap()[0x1246], 5, "{shift}");
         }
     }
 }
