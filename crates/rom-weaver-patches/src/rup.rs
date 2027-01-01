@@ -2056,67 +2056,6 @@ fn apply_overflow_in_place(
     Ok(())
 }
 
-#[cfg(test)]
-fn create_rup_patch_bytes(original: &[u8], modified: &[u8]) -> Result<CreatedRupPatch> {
-    let source_file_size = u64::try_from(original.len())
-        .map_err(|_| RomWeaverError::Validation("RUP source size exceeded u64".into()))?;
-    let target_file_size = u64::try_from(modified.len())
-        .map_err(|_| RomWeaverError::Validation("RUP target size exceeded u64".into()))?;
-
-    let source_md5 = md5_bytes(original);
-    let target_md5 = md5_bytes(modified);
-
-    let shared_len = min(original.len(), modified.len());
-    let records = build_xor_records(&original[..shared_len], &modified[..shared_len])?;
-
-    let (overflow_mode, overflow_data) = if original.len() < modified.len() {
-        (
-            Some(RupOverflowMode::Append),
-            modified[original.len()..]
-                .iter()
-                .copied()
-                .map(|byte| byte ^ 0xff)
-                .collect::<Vec<_>>(),
-        )
-    } else if original.len() > modified.len() {
-        (
-            Some(RupOverflowMode::Minify),
-            original[modified.len()..]
-                .iter()
-                .copied()
-                .map(|byte| byte ^ 0xff)
-                .collect::<Vec<_>>(),
-        )
-    } else {
-        (None, Vec::new())
-    };
-
-    let metadata = RupMetadata {
-        date: current_utc_yyyymmdd(),
-        ..RupMetadata::default()
-    };
-
-    let file = RupFile {
-        file_name: String::new(),
-        rom_type: 0,
-        source_file_size,
-        target_file_size,
-        source_md5,
-        target_md5,
-        overflow_mode,
-        overflow_data,
-        records,
-    };
-
-    let bytes = encode_rup_patch(&metadata, &[file])?;
-    let record_count = bytes_record_count(&bytes)?;
-
-    Ok(CreatedRupPatch {
-        bytes,
-        record_count,
-    })
-}
-
 /// Reads `reader` to the end, hashing the bytes and appending each one XOR 0xFF to `overflow_data`.
 fn read_inverted_overflow(
     reader: &mut impl Read,

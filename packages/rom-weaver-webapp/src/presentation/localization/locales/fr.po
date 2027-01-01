@@ -3196,7 +3196,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.compress.xisoTrimNotice"
-msgstr "Compresser ne peut pas écrire d'images XISO, mais Rogner peut reconstruire cette image de disque Xbox en XISO."
+msgstr "XISO n'est pas un format de sortie ici, mais Rogner peut reconstruire cette image de disque Xbox en XISO."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4366,6 +4366,11 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addFiles.body"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
 msgstr ""
 
 #. js-lingui-explicit-id

@@ -17,22 +17,31 @@ use super::{
     apply_overflow_in_place, apply_rup_prepared_records, apply_xor_records_in_place,
     build_rup_prepared_tasks, build_xor_records, collect_rup_chunk_records,
     collect_rup_records_parallel, copy_cancellable, copy_exact_bytes, copy_unif_payload_chunks,
-    create_rup_patch_bytes, create_rup_patch_parallel, create_rup_patch_streaming,
-    current_utc_yyyymmdd, deinterleave_smd_block, deinterleave_snes_halves,
-    deinterleave_snes_payload, encode_rup_patch, format_md5_hex, identity_normalized_input,
-    is_unif_payload_chunk, md5_bytes, normalize_rup_input, parallel_chunked_capability,
-    parse_rup_bytes, prepare_rup_write_task, push_vlv, read_bytes_at, read_unif_chunk_header,
-    read_xor_suffix, rebuild_unif_payload, rup_chain_may_continue, snes_payload_needs_deinterleave,
-    validate_rup_ranges, write_fixed_string, write_n64_big_endian_to_temp,
-    write_smd_deinterleaved_to_temp,
+    create_rup_patch_parallel, create_rup_patch_streaming, current_utc_yyyymmdd,
+    deinterleave_smd_block, deinterleave_snes_halves, deinterleave_snes_payload, encode_rup_patch,
+    format_md5_hex, identity_normalized_input, is_unif_payload_chunk, md5_bytes,
+    normalize_rup_input, parallel_chunked_capability, parse_rup_bytes, prepare_rup_write_task,
+    push_vlv, read_bytes_at, read_unif_chunk_header, read_xor_suffix, rebuild_unif_payload,
+    rup_chain_may_continue, snes_payload_needs_deinterleave, validate_rup_ranges,
+    write_fixed_string, write_n64_big_endian_to_temp, write_smd_deinterleaved_to_temp,
 };
 use crate::{
     RUP,
     test_support::{
         TestDir, finishes_within_deadline, report_endpoints, test_context_with_threads,
-        test_context_with_threads_named,
+        test_context_with_threads_named, with_temp_files,
     },
 };
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_rup_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedRupPatch> {
+    with_temp_files(source, target, |source, target| {
+        super::create_rup_patch_streaming(source, target, &CancellationToken::new())
+    })
+}
 
 #[test]
 fn parse_rejects_invalid_magic() {

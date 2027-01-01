@@ -370,6 +370,28 @@ run = "node {{ config_root }}/scripts/quality-fuzz.mjs"
 description = "Verify native extraction against frozen pinned reference bytes"
 run = "node {{ config_root }}/scripts/quality-reference.mjs"
 
+# The saves are not redistributable, so they are fetched at a pinned commit and kept in the cache.
+# Only `tests/saves` is checked out. The `--skip` test needs a save the collection does not have.
+# A new commit can add, move, or remove saves: update `save-collection-unopened.txt` and the
+# minimums in `gtc_collection.rs` with it.
+[tasks.test-save-collection]
+description = "Open and edit every save of the public Game Tools Collection (fetches about 15 MB)"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+commit=40a7dbc6b3b34c05e06141f5312acacc8efbf434
+checkout="${XDG_CACHE_HOME:-$HOME/.cache}/rom-weaver/game-tools-collection"
+if [ "$(git -C "$checkout" rev-parse --verify --quiet HEAD 2>/dev/null)" != "$commit" ]; then
+  git init --quiet "$checkout"
+  git -C "$checkout" sparse-checkout set tests/saves
+  git -C "$checkout" fetch --quiet --depth 1 --filter=blob:none \
+    https://github.com/RyudoSynbios/game-tools-collection.git "$commit"
+  git -C "$checkout" -c advice.detachedHead=false checkout --quiet --force FETCH_HEAD
+fi
+GTC_SAVES_DIR="$checkout/tests/saves" cargo test --locked -p rom-weaver-save --lib -- \
+  --ignored --skip final_fantasy_crystal_chronicles
+'''
+
 [tasks.quality-regression-proof]
 description = "Prove an exact regression test fails behaviorally at base and passes at head"
 run = "node {{ config_root }}/scripts/quality-regression-proof.mjs"

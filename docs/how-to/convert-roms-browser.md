@@ -24,6 +24,8 @@ Supported outputs include CHD (CD, PS1, PS2, Saturn, Dreamcast), PBP (PlayStatio
 4. When you add an archive or a compressed disc image, Compress lists the files inside it. Select the files to add, then select **Add N files**. Compress extracts only the selected files.
 5. To add the archive itself without extracting it, turn on **Keep packed**, then select **Add archive**.
 
+[Convert](https://rom-weaver.com/convert-files) keeps an archive whole, so that it can extract every file. To choose files there, select **Choose files inside** on the archive.
+
 <figure class="docs-screenshot">
   <picture>
     <source media="(max-width: 520px)" type="image/avif" srcset="../screenshots/compress-select-files-mobile-dark.avif" width="358" height="386">

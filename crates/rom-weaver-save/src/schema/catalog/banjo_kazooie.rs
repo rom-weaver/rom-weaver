@@ -24,13 +24,14 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
             fields: [("eggs", "Eggs", 0x66, 100), ("red_feathers", "Red feathers", 0x67, 50), ("gold_feathers", "Gold feathers", 0x68, 10)]
                 .into_iter().map(|(id, label, offset, max)| FieldDefinition::new(id.into(), label.into(), offset, Storage::U8).max(max)
                     .behavior(field::FieldBehavior { group: Some("file".into()), ..Default::default() })).collect(),
-            description: "Edits consumables within their basic capacities in one occupied file of canonical 512-byte EEPROM. Selects the first record tagged for the file that passes its checks, as the game does, and rejects the file when none does; preserves all other records and Stop 'n' Swop data. Capacity upgrades, packed collectibles and byte-swapped images are unsupported. Requires a game-made template.".into(),
+            description: "Edits consumables within their basic capacities in one occupied file of a canonical 512-byte EEPROM or a copy padded to 2 KiB. Selects the first record tagged for the file that passes its checks, as the game does, and rejects the file when none does; preserves all other records and Stop 'n' Swop data. Capacity upgrades, packed collectibles and byte-swapped images are unsupported. Requires a game-made template.".into(),
             runtime: runtime::Runtime { logical_size: Some(0x78),
                 layout: Some(single_file_layout(0x78, candidates)), after_edit: vec![rules::Store { when: None,
                     destination: rules::Scalar { offset: 0x74, storage: Storage::U32Be, mask: None },
                     value: rules::ReadValue::new(|bytes| Ok(i64::from(checksum(&bytes[..0x74]))))
                 }], save_format: Some("n64_eeprom_512".into()), ..Default::default()
             },
+            padded_sizes: vec![PADDED_N64_EEPROM_SIZE],
             ..GameDefinition::new(format!("banjo-kazooie-canonical-eeprom-file-{}", slot + 1),
                 format!("Banjo-Kazooie (EEPROM, File {})", slot + 1), "nintendo-64".into(), 512).file_of("Banjo-Kazooie (EEPROM)", slot + 1)
         }
@@ -79,6 +80,12 @@ mod tests {
             expected[base + 0x66] = 100;
             expected[base + 0x74..base + 0x78].copy_from_slice(&after.to_be_bytes());
             assert_eq!(output, expected);
+            assert_padded_copy_edits_alike(
+                &handler,
+                &input,
+                std::slice::from_ref(&edit),
+                PADDED_N64_EEPROM_SIZE,
+            );
             assert!(
                 handler
                     .apply(&input, &identity, &[], false)

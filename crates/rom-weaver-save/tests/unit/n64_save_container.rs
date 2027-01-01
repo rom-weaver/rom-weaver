@@ -9,6 +9,7 @@ use super::*;
 const COMBINED: usize = 0x800 + 4 * 0x8000 + 0x8000 + 0x20000;
 const PAK_SERIAL: &str = "NTST";
 const SRAM_SIGNATURE: &[u8] = b"SRAM";
+const FLASH_SIGNATURE: &[u8] = b"FLSH";
 
 fn registry() -> SaveGameRegistry {
     let mut eeprom = GameDefinition::new("eeprom-demo".into(), "EEPROM".into(), "n64".into(), 512);
@@ -38,7 +39,18 @@ fn registry() -> SaveGameRegistry {
     )];
     pak.runtime.controller_pak = Some(PAK_SERIAL.into());
     pak.runtime.save_format = Some("n64_controller_pak_32k".into());
-    [eeprom, sram, pak].into_iter().fold(
+    let mut flash = GameDefinition::new("flash-demo".into(), "Flash".into(), "n64".into(), 0x20000);
+    flash.fields = vec![FieldDefinition::new(
+        "gold".into(),
+        "gold".into(),
+        0x104,
+        Storage::U8,
+    )];
+    flash.signatures.push(SignatureDefinition {
+        offset: 0x100,
+        bytes: FLASH_SIGNATURE.to_vec(),
+    });
+    [eeprom, sram, pak, flash].into_iter().fold(
         SaveGameRegistry {
             handlers: Vec::new(),
         },
@@ -164,6 +176,27 @@ fn word_swapped_sram_is_edited_and_written_back_swapped() {
 
     let plain = set_gold(&registry, sram.clone(), "sram-demo", 0x20);
     assert_eq!(changed(&sram, &plain), vec![0x104]);
+}
+
+#[test]
+fn word_swapped_flash_is_edited_and_written_back_swapped() {
+    let registry = registry();
+    let mut flash = vec![0xffu8; 0x20000];
+    flash[0x100..0x104].copy_from_slice(FLASH_SIGNATURE);
+    flash[0x104] = 0x10;
+    let swapped: Vec<u8> = flash
+        .chunks(4)
+        .flat_map(|word| word.iter().rev())
+        .copied()
+        .collect();
+    let recognition = registry.detect(&input(swapped.clone(), None));
+    assert_eq!(recognition.candidates[0].identity.id, "flash-demo");
+    let edited = set_gold(&registry, swapped.clone(), "flash-demo", 0x20);
+    assert_eq!(changed(&swapped, &edited), vec![0x107]);
+    assert_eq!(edited[0x107], 0x20);
+
+    let plain = set_gold(&registry, flash.clone(), "flash-demo", 0x20);
+    assert_eq!(changed(&flash, &plain), vec![0x104]);
 }
 
 #[test]

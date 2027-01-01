@@ -8,7 +8,8 @@ pub(crate) fn schemas() -> Vec<SchemaSaveHandler> {
         "game-boy-advance".into(),
         0x2000,
     );
-    game.description = "Edits coins, item quantities, and character unlock flags in initialized files of raw 8 KiB Europe/USA saves. Empty files are preserved. Each initialized file uses a complemented byte sum with its checksum word zeroed. Names, race records, progression, and Japanese layouts are unsupported; requires a game-made template.".into();
+    game.description = "Edits coins, item quantities, and character unlock flags in initialized files of 32 KiB Europe/USA saves, whole or cut to the 8 KiB in use. Empty files are preserved. Each initialized file uses a complemented byte sum with its checksum word zeroed. Names, race records, progression, and Japanese layouts are unsupported; requires a game-made template.".into();
+    game.padded_sizes = vec![GBA_SRAM_SIZE];
     game.signatures = vec![SignatureDefinition {
         offset: 0,
         bytes: b"KRAZY  ACERS    ".to_vec(),
@@ -200,6 +201,7 @@ mod tests {
         expected[0x59c..0x59e].copy_from_slice(&999u16.to_le_bytes());
         repair(&mut expected, 1);
         assert_eq!(out, expected);
+        assert_padded_copy_edits_alike(&handler, &input, &edits, GBA_SRAM_SIZE);
         assert!(
             handler
                 .apply(&input, &identity, &[], false)

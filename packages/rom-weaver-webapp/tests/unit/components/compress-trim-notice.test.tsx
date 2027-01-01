@@ -14,7 +14,7 @@ describe("TrimToXisoNotice", () => {
     render(
       <TrimToXisoNotice files={[file]} onUseFilesInTrim={onUseFilesInTrim} platform="Microsoft Xbox" staging={false} />,
     );
-    expect(screen.getByText(/Compress cannot write XISO images/)).toBeTruthy();
+    expect(screen.getByText(/XISO is not an output format here/)).toBeTruthy();
     expect(onUseFilesInTrim).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", ACTION));
     expect(onUseFilesInTrim).toHaveBeenCalledExactlyOnceWith([file]);
