@@ -90,8 +90,11 @@ html:has(.log-dlg[open]) {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Fits its content: compact for short file names, wider only when long ones need it. */
 .rw-modal.select-modal .rw-modal-card {
-  width: 100%;
+  width: fit-content;
+  min-width: min(480px, 100%, calc(100vw - 32px));
+  max-width: min(960px, 100%, calc(100vw - 32px));
 }
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
