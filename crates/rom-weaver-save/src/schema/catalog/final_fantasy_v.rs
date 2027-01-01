@@ -40,7 +40,12 @@ fn checksum(bytes: &[u8], slot: usize) -> u16 {
 fn is_valid(bytes: &[u8], slot: usize) -> bool {
     let marker = MARKERS + slot * 2;
     let stored = CHECKSUMS + slot * 2;
-    bytes[marker..marker + 2] == [0x1b, 0xe4]
+    let start = slot * SLOT_SIZE;
+    // Final Fantasy VI writes the same markers in the same place. A blank slot sums to 0, so
+    // without this its blank areas pass as empty slots of this game.
+    let is_used = bytes[start..start + CHECKED].iter().any(|byte| *byte != 0);
+    is_used
+        && bytes[marker..marker + 2] == [0x1b, 0xe4]
         && bytes[stored..stored + 2] == checksum(bytes, slot).to_le_bytes()
 }
 
@@ -191,6 +196,31 @@ mod tests {
         let edited = run(&damaged, &[("slot_1.party.gil", SaveValue::U32(7))]).unwrap();
         assert_eq!(edited[SLOT_SIZE..CHECKSUMS], damaged[SLOT_SIZE..CHECKSUMS]);
         assert_eq!(edited[CHECKSUMS + 2..], damaged[CHECKSUMS + 2..]);
+    }
+
+    #[test]
+    fn a_blank_slot_with_a_valid_marker_is_no_slot_of_this_game() {
+        let registry = crate::SaveGameRegistry::default();
+        let recognizes = |bytes: &[u8]| {
+            let found = registry.detect(&test_input(bytes)).candidates;
+            found
+                .iter()
+                .any(|game| game.identity.id == "final-fantasy-v")
+        };
+        // Final Fantasy VI marks all four words, and its first slot is longer than this game's.
+        let mut other_game = vec![0u8; SIZE];
+        other_game[..0xa00].fill(0x25);
+        for slot in 0..SLOTS.count {
+            other_game[MARKERS + slot * 2..MARKERS + slot * 2 + 2].copy_from_slice(&[0x1b, 0xe4]);
+        }
+        assert!(!recognizes(&other_game));
+
+        let mut own = save();
+        seal(&mut own, 2);
+        assert!(recognizes(&own));
+        let values = test_values(schemas, 0, &own);
+        assert!(values.contains_key("slot_2.party.gil"));
+        assert!(!values.contains_key("slot_3.party.gil"));
     }
 
     #[test]
