@@ -1616,18 +1616,41 @@ fn a_dangling_link_is_refused_as_an_output() {
     );
 }
 
-/// A rename over a pipe would replace it with a file, and its reader would get nothing.
 #[cfg(unix)]
-#[test]
-fn staged_output_writes_a_named_pipe_in_place() {
+fn make_named_pipe(pipe: &std::path::Path) {
     use std::os::unix::ffi::OsStrExt;
 
-    let temp = assert_fs::TempDir::new().expect("temp dir");
-    let pipe = temp.path().join("out.bin");
     let c_path = std::ffi::CString::new(pipe.as_os_str().as_bytes()).expect("c path");
     // SAFETY: `c_path` is a valid C string.
     let made = unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) };
     assert_eq!(made, 0, "{}", io::Error::last_os_error());
+}
+
+/// Opening a pipe to compare it would wait for its other end, which may never come.
+#[cfg(unix)]
+#[test]
+fn a_named_pipe_is_compared_without_opening_it() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let pipe = temp.path().join("out.bin");
+    make_named_pipe(&pipe);
+    let file = temp.path().join("game.sav");
+    fs::write(&file, b"save").expect("seed file");
+
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(paths_refer_to_same_file(&file, &pipe)));
+    assert_eq!(
+        finished.recv_timeout(std::time::Duration::from_secs(10)),
+        Ok(false)
+    );
+}
+
+/// A rename over a pipe would replace it with a file, and its reader would get nothing.
+#[cfg(unix)]
+#[test]
+fn staged_output_writes_a_named_pipe_in_place() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let pipe = temp.path().join("out.bin");
+    make_named_pipe(&pipe);
     // An open reader keeps every open for writing from blocking.
     let reader = fs::OpenOptions::new()
         .read(true)
@@ -1639,6 +1662,14 @@ fn staged_output_writes_a_named_pipe_in_place() {
     assert!(!staged.is_staged());
     assert_eq!(staged.path(), pipe);
     drop(reader);
+
+    // With no writer left, opening the pipe to flush it would wait forever.
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(StagedOutput::commit_all(vec![staged]).is_ok()));
+    assert_eq!(
+        finished.recv_timeout(std::time::Duration::from_secs(10)),
+        Ok(true)
+    );
 }
 
 #[test]
