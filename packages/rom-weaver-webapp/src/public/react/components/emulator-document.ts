@@ -17,6 +17,8 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { createEmulatorHook } from "./emulator-hook-script.ts";
+import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -396,21 +398,6 @@ const createPrepareEmulatorJs = (colorInk: string) => `
         }
       })();`;
 
-/**
- * Run `body` each time the player is set on `window.EJS_emulator`, with the player in `value`. Hooks that earlier
- * scripts installed run first.
- */
-const createEmulatorHook = (body: string) => `let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-${body}          },
-        });`;
-
 /** Like [createEmulatorHook], but `body` runs only for a player with `downloadFile`, which it gets as `download`. */
 const createDownloadFileHook = (body: string) =>
   createEmulatorHook(`            const download = value && value.downloadFile;
@@ -565,7 +552,9 @@ const gameFileScript = (gameName: string, core: string) =>
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
-        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Azahar was unable to locate a 3DS system archive.*|Fatal Error encountered.*|Failed to set HW renderer.*)/;
+        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Failed to set HW renderer.*)/;
+        // The core goes on after these, unless the game's frames stop too.
+        const survivable = /Azahar was unable to locate a 3DS system archive|Fatal Error encountered/;
         const noise = /Could not get screen dimensions/;
         const log = console.log;
         console.log = function () {
@@ -576,6 +565,7 @@ const createReportCoreErrors = (gameId: string) => `
               window.parent.console.debug(line);
             } catch {}
           }
+          if (survivable.test(line) && window.__romWeaverCheckCrash) window.__romWeaverCheckCrash();
           const found = !window.__romWeaverCoreError && line.match(failure);
           if (found) {
             window.__romWeaverCoreError = found[1].trim();
@@ -660,7 +650,7 @@ const PLAYER_LOAD_SLOW_SECONDS = 120;
 /**
  * Until `loader.js` has put a player on `window.EJS_emulator`, the frame is black. EmulatorJS reports a file it
  * could not load only on the console. This tells the page about that. It also reports a load in which no file has
- * arrived for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
+ * arrived for a long time. The player status script reports later failures. This script MUST run before `loader.js`.
  */
 const createReportPlayerLoad = (gameId: string) => `
       (() => {
@@ -1330,7 +1320,8 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}`;
+      const romWeaverStartsUntapped = !!romWeaverAudioBridge && romWeaverAudioBridge.startsUntapped();
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio || romWeaverStartsUntapped;${HIDE_PLAYER_BUTTONS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1633,6 +1624,9 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     inputRemap: INPUT_REMAPS[core],
   });
 
+const playerStatusScript = (gameName: string, core: string, { saveId }: EmulatorDocumentOptions) =>
+  createPlayerStatusScript({ core, gameIdLiteral: toScriptString(saveId || gameName) });
+
 /** A Wii disc keeps its saves in the console's own storage. So only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
@@ -1691,7 +1685,8 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
-    <script>${playerControlsScript(gameName, core, options)}</script>`
+    <script>${playerControlsScript(gameName, core, options)}</script>
+    <script>${playerStatusScript(gameName, core, options)}</script>`
     }`;
 };
 

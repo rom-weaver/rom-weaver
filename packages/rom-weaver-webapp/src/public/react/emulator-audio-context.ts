@@ -14,6 +14,7 @@ type EmulatorAudioBridge = {
   hasPrepared: (gameName: string) => boolean;
   prepare: (gameName: string) => boolean;
   resume: (context: AudioContext) => void;
+  startsUntapped: () => boolean;
   takePrepared: (gameName: string, options?: AudioContextOptions) => AudioContext | null;
 };
 type EmulatorAudioWindow = Window &
@@ -172,6 +173,13 @@ const hasPreparedEmulatorAudioContext = (gameName: string): boolean => {
   return context.state === "running" || unlockedContexts.has(context);
 };
 
+/**
+ * True when a new player can sound without a tap of its own. Only WebKit on iPhone and iPad needs one per audio context;
+ * elsewhere, a tap anywhere on the page since it loaded is enough.
+ */
+const startsUntapped = (): boolean =>
+  !isAppleMobileRuntime(window) && window.navigator.userActivation?.hasBeenActive === true;
+
 const takePreparedEmulatorAudioContext = (gameName: string, options?: AudioContextOptions): AudioContext | null => {
   // A player asks more than once. EmulatorJS first makes a context only to read its sample rate, and a core can
   // restart its audio. A context made then, long after the tap, stays suspended on WebKit.
@@ -244,6 +252,7 @@ if (typeof window !== "undefined") {
     hasPrepared: hasPreparedEmulatorAudioContext,
     prepare: prepareEmulatorAudioContext,
     resume: resumeContext,
+    startsUntapped,
     takePrepared: takePreparedEmulatorAudioContext,
   };
   window.addEventListener("pagehide", disposeAllEmulatorAudioContexts, { once: true });

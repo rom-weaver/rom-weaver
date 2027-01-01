@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import {
-  EMULATOR_SYSTEMS,
+  emulatorSystemLabel,
   emulatorSettingsScopeFor,
   type EmulatorAspectRatio,
   type ResolvedEmulatorSettings,
@@ -132,7 +132,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { sram } = saves;
   const system = padSystem(game.core, game.wii);
   const meta = { core: game.core, label: game.fileName, system };
-  const systemLabel = EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.label ?? game.core.toUpperCase();
+  const systemLabel = emulatorSystemLabel(system, game.core);
   useEffect(() => {
     onMenuScopeChange(tab === "core" || tab === "cheats" ? "game" : "global", false);
   }, [onMenuScopeChange, tab]);

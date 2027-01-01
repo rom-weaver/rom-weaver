@@ -201,10 +201,16 @@ const prepareScreenshot = async (page, name) => {
   }
   if (name === "test-player") {
     const player = page.frameLocator("iframe");
-    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
-      await player.locator(".ejs_start_button").click();
-    }
+    // A touch screen asks for a tap first when nothing on the page was tapped yet.
+    const play = page.locator(".emulator-status > .btn");
+    await page.waitForFunction(
+      () =>
+        document.querySelector(".emulator-status > .btn") ||
+        document.querySelector("iframe")?.contentWindow?.__romWeaverGameStarted,
+    );
+    if (await play.isVisible()) await play.click();
     await player.locator("canvas").waitFor({ state: "visible" });
+    await page.locator(".emulator-status").waitFor({ state: "detached" });
     return;
   }
   if (name === "cheat-step") {

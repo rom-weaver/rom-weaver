@@ -43,6 +43,7 @@ import { EmulatorGameCard } from "./emulator-game-card.tsx";
 import { EmulatorPlayerArea, PlayerHeaderButtons } from "./emulator-player.tsx";
 import { usePlayerToast } from "./emulator-player-toast.tsx";
 import { readPlayerMessage } from "./emulator-player-message.ts";
+import { describeGameEnd, PlayerEndAnnouncement } from "./emulator-player-status-view.tsx";
 import {
   convertPlayerSave,
   hasSaveFile,
@@ -94,7 +95,7 @@ import {
   KeepNotice,
   Msu1Controls,
   PendingSaveTray,
-  PlayerLoadNotice,
+  PlayerSlowNotice,
   RomLoadProgress,
   SaveLoadMessage,
   SaveStorageOffNotice,
@@ -122,6 +123,7 @@ import { useEmulatorSteps } from "./use-emulator-steps.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
+import { usePlayerStatus } from "./use-player-status.ts";
 import type { PageFileDrop } from "./public-types.ts";
 import { usePageDropForwarder } from "./workflow-form-effects.ts";
 import { guideLink, WORKFLOW_GUIDES } from "./workflow-guides.ts";
@@ -642,12 +644,11 @@ const useCurrentGame = () => {
   return { currentGame, currentGameId, currentIdentity, loadedGameRef };
 };
 
-/** Puts what the page reports in the app log. A save that fails every second is logged once. */
-const useEmulatorProblemLog = (
-  error: EmulatorError | null,
-  playerLoad: "failed" | "slow" | undefined,
-  core: string | null | undefined,
-) => {
+/**
+ * Puts what the page reports in the app log, and logs a save that fails every second once. `usePlayerStatus` logs why a
+ * player ended.
+ */
+const useEmulatorProblemLog = (error: EmulatorError | null, isLoadSlow: boolean, core: string | null | undefined) => {
   const { code, detail, summary } = error ?? {};
   // A ref, because another game's core MUST NOT log the last load again.
   const coreRef = useLatestRef(core);
@@ -655,9 +656,8 @@ const useEmulatorProblemLog = (
     if (summary) logger.error(summary, { code, detail });
   }, [code, detail, summary]);
   useEffect(() => {
-    if (playerLoad === "failed") logger.error("the player could not load its files", { core: coreRef.current });
-    else if (playerLoad === "slow") logger.warn("the player takes long to load", { core: coreRef.current });
-  }, [coreRef, playerLoad]);
+    if (isLoadSlow) logger.warn("the player takes long to load", { core: coreRef.current });
+  }, [coreRef, isLoadSlow]);
 };
 
 /** Builds the MSU-1 pack for the running game once its audio tracks are waiting. */
@@ -815,32 +815,17 @@ const EmulatorTestView = ({
       window.removeEventListener("message", started);
     };
   }, [currentGame, romSha1, saveId]);
-  useEffect(() => {
-    if (!saveId) return undefined;
-    // Azahar's own reason for a game it could not load, which it otherwise only logs behind a black screen.
-    const coreError = (event: MessageEvent) => {
-      if (event.source !== iframeRef.current?.contentWindow) return;
-      const data = event.data as { source?: string; kind?: string; gameId?: string; message?: unknown } | null;
-      if (data?.source !== "rom-weaver-emulator" || data.kind !== "core-error" || data.gameId !== saveId) return;
-      setError({
-        detail: typeof data.message === "string" && data.message.trim() ? data.message : "The emulator gave no reason.",
-        summary: "The emulator could not start this game.",
-      });
-    };
-    window.addEventListener("message", coreError);
-    return () => window.removeEventListener("message", coreError);
-  }, [saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const takeResumeStateRef = useRef<(entryId: string | undefined) => Uint8Array | undefined>(undefined);
-  // The frame is black until EmulatorJS has loaded. The page says why when that fails or takes long.
-  const [playerLoad, setPlayerLoad] = useState<"failed" | "slow">();
+  // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
+  const [isLoadSlow, setLoadSlow] = useState(false);
   const registerPlayerFrame = useCallback(
     (frame: HTMLIFrameElement | null) => {
       iframeRef.current = frame;
       if (!(frame && saveId)) return undefined;
       setSaveNotice(undefined);
-      // A new frame, such as a retry, has not failed to load.
-      setPlayerLoad(undefined);
+      // A new frame, such as a retry, has only begun to load.
+      setLoadSlow(false);
       forgetSaveLoadFailure();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
@@ -956,20 +941,21 @@ const EmulatorTestView = ({
     savePreviewRevision,
   });
 
-  useEmulatorProblemLog(error, playerLoad, coreOfGame(currentGame));
+  const loadedCore = coreOfGame(currentGame);
+  const playerStatus = usePlayerStatus({ core: loadedCore, frameRef: iframeRef, gameUrl, saveId });
+  useEmulatorProblemLog(error, isLoadSlow, loadedCore);
   useEffect(() => {
     if (!(gameUrl && saveId)) return undefined;
     const handlePlayerLoad = (event: MessageEvent<unknown>) => {
       const data = readPlayerMessage(event, iframeRef.current, saveId);
       if (!data) return;
-      if (data.kind === "player-load-failed") setPlayerLoad("failed");
-      else if (data.kind === "player-load-slow") setPlayerLoad("slow");
-      else if (data.kind === "player-loaded") setPlayerLoad(undefined);
+      if (data.kind === "player-load-slow") setLoadSlow(true);
+      else if (data.kind === "player-loaded" || data.kind === "player-load-failed") setLoadSlow(false);
     };
     window.addEventListener("message", handlePlayerLoad);
     return () => {
       window.removeEventListener("message", handlePlayerLoad);
-      setPlayerLoad(undefined);
+      setLoadSlow(false);
     };
   }, [gameUrl, saveId]);
 
@@ -1435,6 +1421,7 @@ const EmulatorTestView = ({
     busy,
     checksum: romSha1,
     core: currentGame?.core,
+    crashed: playerStatus?.phase === "crashed",
     entryId: currentGame?.id,
     frameRef: iframeRef,
     onLeave: () => prepareEmulatorAudioContext(currentGameName),
@@ -1527,6 +1514,7 @@ const EmulatorTestView = ({
     const frame = iframeRef.current?.contentWindow as (Window & { __romWeaverGameStarted?: boolean }) | null;
     return { started: frame?.__romWeaverGameStarted === true, startReady: Boolean(getAgentStartButton()) };
   };
+  const playerEnd = describeGameEnd(localizer, playerStatus, { core: currentCore, game: currentGame });
   useAgentWorkflow("test", {
     getState: () => ({
       source: describeAgentSource(currentGame?.blob),
@@ -1535,7 +1523,7 @@ const EmulatorTestView = ({
         : null,
       busy,
       preparing,
-      error,
+      error: error ?? playerEnd ?? null,
       progress: loadProgress,
       canPlay,
       player: getAgentPlayerState(),
@@ -1718,7 +1706,8 @@ const EmulatorTestView = ({
               <SaveStorageOffNotice storageEnabled={settings.emulatorSaveStorageEnabled !== false} />
               <SaveLoadMessage message={saveReport.saveMessage} />
               <SaveWarningsNotice warnings={saveReport.shownSaveWarnings} />
-              <PlayerLoadNotice status={playerLoad} />
+              <PlayerSlowNotice slow={isLoadSlow} />
+              <PlayerEndAnnouncement end={playerEnd} />
               <RemoteLaunchNotice syncing={remoteLaunch.syncing} />
               <EmulatorPlayerArea
                 blocked={webglBlocked}
@@ -1732,12 +1721,17 @@ const EmulatorTestView = ({
                 iframeRef={iframeRef}
                 msu1Files={msu1Files}
                 offerSlotRef={setOfferSlot}
+                onChooseRom={() => {
+                  prepareEmulatorAudioContext();
+                  document.getElementById("emulator-test-file-input")?.click();
+                }}
                 onCopySlot={setCopySlot}
                 onFrameLoad={sendVisibility}
                 onImportSave={(file) => stageOrApplyDroppedSave([file], [])}
                 onRestartPlayer={restartPlayer}
                 onRestartWithSave={() => restartWithChangedSave(currentGame.id)}
                 onToggleFullscreen={toggleFullscreen}
+                playerStatus={playerStatus}
                 playerToast={playerToast}
                 preparing={preparing}
                 pseudoFullscreen={pseudoFullscreen}

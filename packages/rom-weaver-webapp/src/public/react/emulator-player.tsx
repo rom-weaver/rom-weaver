@@ -33,6 +33,7 @@ import { prepareEmulatorAudioContext } from "./emulator-audio-context.ts";
 import { useCloseConfirm } from "./emulator-close-confirm.tsx";
 import { EmulatorPlayerBar } from "./emulator-player-bar.tsx";
 import { padSystem, type PadSystem } from "./emulator-pad-layouts.ts";
+import { PlayerStatusView } from "./emulator-player-status-view.tsx";
 import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./emulator-player-toast.tsx";
 import { PlayerHeading } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
@@ -41,6 +42,7 @@ import { StoppedView } from "./emulator-stopped-view.tsx";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
+import { isPlayerOver, type PlayerStatus } from "./use-player-status.ts";
 import { useStartupRecovery } from "./use-startup-recovery.ts";
 
 const THEME_COLORS = {
@@ -191,6 +193,10 @@ const PlayerHeaderButtons = ({
   </div>
 );
 
+/** The card over a player that ended says what happened. A short message about it would say it twice. */
+const toastBeside = (status: PlayerStatus | undefined, toast: ReturnType<typeof usePlayerToast>["toast"]) =>
+  isPlayerOver(status) && !toast?.undo ? undefined : toast;
+
 type EmulatorPlayerProps = {
   core: string;
   dialogRef: Ref<HTMLDialogElement>;
@@ -202,6 +208,8 @@ type EmulatorPlayerProps = {
   identity: ReturnType<typeof createEmulatorGameIdentity>;
   iframeRef: RefObject<HTMLIFrameElement | null>;
   msu1Files: Record<string, string> | undefined;
+  /** The way out of a game that the core refused. */
+  onChooseRom: () => void;
   onFrameLoad: () => void;
   onRestartPlayer: () => void;
   onToggleFullscreen: () => void;
@@ -212,6 +220,7 @@ type EmulatorPlayerProps = {
   onImportSave: (file: File) => void;
   onRestartWithSave: () => void;
   playerToast: ReturnType<typeof usePlayerToast>;
+  playerStatus: PlayerStatus | undefined;
   pseudoFullscreen: boolean;
   registerFrame: RefCallback<HTMLIFrameElement>;
   /** Where the game card above the player shows when the game was last saved. */
@@ -239,6 +248,7 @@ const EmulatorPlayer = ({
   identity,
   iframeRef,
   msu1Files,
+  onChooseRom,
   onFrameLoad,
   onRestartPlayer,
   onToggleFullscreen,
@@ -247,6 +257,7 @@ const EmulatorPlayer = ({
   onImportSave,
   onRestartWithSave,
   playerToast,
+  playerStatus,
   pseudoFullscreen,
   registerFrame,
   saveAgeSlot,
@@ -372,6 +383,7 @@ const EmulatorPlayer = ({
               <iframe
                 allow="autoplay; fullscreen; gamepad"
                 allowFullScreen
+                data-start-attempt={attempt}
                 key={launchKey}
                 // The view can be hidden before the player exists to hear about it.
                 onLoad={onFrameLoad}
@@ -385,20 +397,39 @@ const EmulatorPlayer = ({
           </div>
           {stopped ? (
             <StoppedView onResume={stoppedGame.resume} onStartOver={stoppedGame.startOver} stopped={stopped} />
-          ) : null}
+          ) : (
+            <PlayerStatusView
+              game={{ core, fileName: game.fileName, wii }}
+              onChooseRom={onChooseRom}
+              onPlay={() => {
+                const frame = iframeRef.current;
+                prepareEmulatorAudioContext(identity.gameName);
+                // EmulatorJS starts from its own button, which stays hidden.
+                frame?.contentDocument?.querySelector<HTMLElement>(".ejs_start_button")?.click();
+                frame?.focus({ preventScroll: true });
+              }}
+              onRestart={() => {
+                prepareEmulatorAudioContext(identity.gameName);
+                onRestartPlayer();
+              }}
+              saveId={identity.saveId}
+              status={playerStatus}
+            />
+          )}
           {/* A message lies just under the copy row, so it never moves a button. */}
           <div className="emulator-player-notes">
             <div className="emulator-offer-slot" ref={offerSlotRef} />
             <PlayerToastView
               isBehindMenu={isToastBehindMenu}
               onDone={playerToast.hideToast}
-              toast={playerToast.toast}
+              toast={toastBeside(playerStatus, playerToast.toast)}
             />
           </div>
           <div className="emulator-menu-host" ref={setMenuHost} />
         </div>
         <EmulatorPlayerBar
           canResume={Boolean(stopped?.resume)}
+          dead={isPlayerOver(playerStatus)}
           frameRef={iframeRef}
           fullscreen={fullscreen}
           game={menuGame}

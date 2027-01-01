@@ -33,7 +33,7 @@ Para Dreamcast ou Sega CD, você precisa de um emulador dessa plataforma. Conver
 
 1. Abra o [ROM Emulator](https://rom-weaver.com/rom-emulator).
 2. Solte uma ROM em **Load a game** ou selecione essa área para escolher um arquivo. Um ZIP ou 7z também funciona — se contiver vários jogos, escolha um. Uma folha `.cue` e seus arquivos de trilha `.bin` contam como uma única opção.
-3. Se o player mostrar **START GAME**, selecione-o.
+3. Se o player mostrar **Jogar**, selecione-o.
 4. Use a barra de controle ao lado do jogo para salvar, abrir ou entrar no **Menu**. O Menu pausa o jogo. Selecione **Continuar** para voltar.
 
 O jogo pausa quando você sai da página ou bloqueia a tela, e continua ao voltar. Se o Safari ficar sem som depois disso, toque uma vez. No iPhone e no iPad, o jogo mantém o som no modo silencioso.

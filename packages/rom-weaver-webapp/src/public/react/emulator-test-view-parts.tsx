@@ -324,23 +324,14 @@ const SaveStorageOffNotice = ({ storageEnabled }: { storageEnabled: boolean }) =
   );
 };
 
-const PlayerLoadNotice = ({ status }: { status: "failed" | "slow" | undefined }) => {
+const PlayerSlowNotice = ({ slow }: { slow: boolean }) => {
   const localizer = useUiLocalizer();
-  if (status === "failed") {
-    return (
-      <Notice copyDetails id="emulator-test-player-failed" level="error">
-        <b>{localizer.message("ui.test.playerFailed.summary")}</b> {localizer.message("ui.test.playerFailed.detail")}
-      </Notice>
-    );
-  }
-  if (status === "slow") {
-    return (
-      <Notice id="emulator-test-player-slow" level="warn">
-        <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}
-      </Notice>
-    );
-  }
-  return null;
+  if (!slow) return null;
+  return (
+    <Notice id="emulator-test-player-slow" level="warn">
+      <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}
+    </Notice>
+  );
 };
 
 /** Holds the player's place while the game cannot play yet. */
@@ -360,7 +351,7 @@ export {
   KeepNotice,
   Msu1Controls,
   PendingSaveTray,
-  PlayerLoadNotice,
+  PlayerSlowNotice,
   PlayerPlaceholder,
   RomLoadProgress,
   SaveLoadMessage,
