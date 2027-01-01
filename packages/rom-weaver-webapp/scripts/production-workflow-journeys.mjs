@@ -247,7 +247,7 @@ const pressAcrossLayoutShift = async (page, selector) => {
   }
 };
 
-const openWorkflow = async (page, baseUrl, route, pickerId) => {
+export const openWorkflow = async (page, baseUrl, route, pickerId) => {
   await page.goto(new URL(route, baseUrl).href, { waitUntil: "domcontentloaded" });
   await page.waitForFunction((id) => document.getElementById(id) instanceof HTMLInputElement, pickerId);
   const controls = await page.locator("input, select, button").evaluateAll((elements) =>
