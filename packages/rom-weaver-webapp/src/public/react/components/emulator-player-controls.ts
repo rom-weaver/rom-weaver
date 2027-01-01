@@ -141,6 +141,7 @@ const createPlayerControlsScript = ({
   gameLabelLiteral,
   showSaveInterval,
   packsStopState = false,
+  ignoresRewind = false,
   inputRemap,
 }: {
   gameIdLiteral: string;
@@ -148,6 +149,8 @@ const createPlayerControlsScript = ({
   showSaveInterval: boolean;
   /** The state is too large to keep as it is, so only Stop takes one, compressed. */
   packsStopState?: boolean;
+  /** The core can't rewind: holding rewind does nothing. */
+  ignoresRewind?: boolean;
   /** RetroPad inputs translated before reaching the core and pad-lights, for cores whose scheme differs. */
   inputRemap?: Readonly<Record<number, number>>;
 }) => `
@@ -668,6 +671,8 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.simulateInput = function (port, index, value) {
               const remapped = inputRemap && Object.hasOwn(inputRemap, index) ? inputRemap[index] : index;
               const sentValue = remapped !== index ? (value ? 1 : 0) : value;
+              // Button 28 is EmulatorJS's rewind input.
+              if (${ignoresRewind} && index === 28) return;
               // Inputs from 24 up are EmulatorJS's own, such as rewind.
               if (watchPad && port === 0 && remapped < 24 && lit.has(remapped) !== !!sentValue) {
                 if (sentValue) lit.add(remapped);

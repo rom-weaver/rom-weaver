@@ -36,7 +36,7 @@ beforeEach(() => {
 
 const saveIds = [];
 
-const closeGame = () => {
+export const closeGame = () => {
   cleanup();
   for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
 };
@@ -50,7 +50,7 @@ const button = (name) => screen.getByRole("button", { hidden: true, name });
 
 const COMPRESSED_STATES = new Set(["3ds", "dolphin", PS2_CORE]);
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Each case is a core, a file name, its builder and the least share of the picture in a second colour. */
 export const testCoreControls = (cases, bootTimeoutMs) =>
