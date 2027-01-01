@@ -567,7 +567,9 @@ const acquireRunEngine = async (commandType: string, signal: AbortSignal | undef
   const loadingSavePart = commandType === "save" ? getCachedBrowserWasmModule(browserSaveWasmUrl) : undefined;
   const lease = await acquireRunnerLease(signal);
   // Only a cancelled run rejects here, and the check below handles it.
-  const saveModule = loadingSavePart && (await waitUnlessAborted(loadingSavePart, signal).catch(() => undefined));
+  const saveModule = loadingSavePart
+    ? await waitUnlessAborted(loadingSavePart, signal).catch(() => undefined)
+    : undefined;
   if (signal?.aborted) {
     lease.terminate();
     throw createRunnerAbortError();

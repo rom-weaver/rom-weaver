@@ -121,7 +121,7 @@ export function reportWorkerRuntimeChunk(distDir = DIST_DIR) {
 // image, self-hosters, and the Pages wasm Function serve. Nothing else notices when a change to its candidate filter stops emitting them,
 // so the build would stay green and the assets would fall back to the host's own compression. This
 // check is deliberately stricter than the writer, as an alarm: it expects one for every JS, CSS, and
-// WASM asset of 1 KiB or more, so another `.wasm` asset needs an exemption here.
+// WASM asset of 1 KiB or more, so each new `.wasm` asset MUST ship with its `.br` file.
 const SIDECAR_EXTENSIONS = [".js", ".css", ".wasm"];
 const SIDECAR_MIN_BYTES = 1024;
 

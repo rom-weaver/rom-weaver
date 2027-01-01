@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { brotliCompressBuffer } from "../../../../scripts/wasm/brotli-compress.mjs";
+import { WASM_MODULES } from "../../../../scripts/wasm/wasm-modules.mjs";
 
 // The install weighs each file by its download size, not its stored size.
 // Cloudflare serves each wasm module's `.br` sidecar as-is, compresses other compressible
@@ -32,7 +33,13 @@ const isCompressedOnTheFly = (filePath) => {
 const memo = new Map();
 
 /** Whether `filePath` names the hashed asset of a wasm module that the build emits. */
-export const isWasmModule = (filePath) => /^rom-weaver-(?:app|save)-[\w-]+\.wasm$/u.test(path.basename(filePath));
+export const isWasmModule = (filePath) => {
+  const asset = path.basename(filePath);
+  return WASM_MODULES.some((name) => {
+    const prefix = `${path.basename(name, ".wasm")}-`;
+    return asset.startsWith(prefix) && /^[\w-]+\.wasm$/u.test(asset.slice(prefix.length));
+  });
+};
 
 /** Bytes a client downloads for `filePath` in production, never above the raw size. A wasm module's `.br` sidecar MUST already be written. */
 export const expectedTransferBytes = (filePath) => {

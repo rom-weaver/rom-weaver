@@ -1,6 +1,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { WASM_MODULES, wasmModuleFiles } from "../../../scripts/wasm/wasm-modules.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 // Destination for synced wasm artifacts inside the merged webapp package.
@@ -16,12 +17,7 @@ if (!ARTIFACTS_DIR_INPUT) {
 
 const DIST_WASM_DIR = resolve(process.cwd(), ARTIFACTS_DIR_INPUT);
 
-const REQUIRED_DIST_COPIES = [
-  { src: "rom-weaver-app.wasm", dst: "rom-weaver-app.wasm" },
-  { src: "rom-weaver-app.wasm.br", dst: "rom-weaver-app.wasm.br" },
-  { src: "rom-weaver-save.wasm", dst: "rom-weaver-save.wasm" },
-  { src: "rom-weaver-save.wasm.br", dst: "rom-weaver-save.wasm.br" },
-];
+const REQUIRED_MODULE_FILES = [...WASM_MODULES, ...wasmModuleFiles(".br")];
 const REQUIRED_LICENSE_FILES = ["NOTICE", "WEBAPP_NOTICE", "notices.md"];
 
 function main() {
@@ -33,15 +29,14 @@ function main() {
     );
   }
 
-  for (const { src: srcName, dst: dstName } of REQUIRED_DIST_COPIES) {
-    const src = resolve(DIST_WASM_DIR, srcName);
-    const dst = resolve(PACKAGE_DIR, dstName);
+  for (const filename of REQUIRED_MODULE_FILES) {
+    const src = resolve(DIST_WASM_DIR, filename);
+    const dst = resolve(PACKAGE_DIR, filename);
 
     if (!existsSync(src)) {
       fail(`Missing artifact: ${src}. Run mise run build-wasm-fast first.`);
     }
 
-    mkdirSync(dirname(dst), { recursive: true });
     copyFileSync(src, dst);
     log(`copied ${relativeFromRepo(src)} -> ${relativeFromRepo(dst)}`);
   }

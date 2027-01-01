@@ -171,6 +171,16 @@ function writeBrotliSidecar({ artifact, quality }) {
   process.stdout.write(`brotli q${quality}${cached ? " (cached)" : ""}: ${sourceSize} -> ${compressedSize} bytes\n`);
 }
 
+const modulePaths = (outDir) => WASM_MODULES.map((name) => join(outDir, name));
+
+const writeBrotliSidecars = ({ artifacts, quality }) => {
+  for (const artifact of artifacts) writeBrotliSidecar({ artifact, quality });
+};
+
+const removeBrotliSidecars = (outDir) => {
+  for (const artifact of modulePaths(outDir)) rmSync(`${artifact}.br`, { force: true });
+};
+
 // Any mode may have built the files in outDir. Ones built from the current inputs are as good as a fast build.
 const builtFromCurrentInputs = ({ artifact, artifacts, sourceFingerprint }) =>
   !shouldBuildWasm({ artifactExists: artifacts.every((file) => existsSync(file)), recordedFingerprint: recordedSourceFingerprint(artifact), sourceFingerprint });
@@ -190,7 +200,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const target = "wasm32-wasip1-threads";
   const outDir = resolve(env.ROM_WEAVER_WASM_OUT_DIR || join(root, "packages/rom-weaver-webapp/src/wasm"));
   const packageDir = join(root, "packages/rom-weaver-webapp/src/wasm");
-  const artifacts = WASM_MODULES.map((name) => join(outDir, name));
+  const artifacts = modulePaths(outDir);
   const artifact = join(outDir, WASM_APP_MODULE);
   const builtArtifact = join(cargoTargetDir(root, env), target, "wasm-release", "examples", WASM_APP_MODULE);
   const fingerprintFile = `${artifact}.prod.sha256`;
@@ -208,7 +218,7 @@ export function main(argv = process.argv.slice(2), env = process.env) {
   const stripVersion = toolVersion(env.WASI_STRIP, ["--version"]);
   const wasmOptVersion = mode === "prod" ? toolVersion("wasm-opt", ["--version"]) : "";
   const force = env.ROM_WEAVER_WASM_FORCE === "1";
-  if (!wantBrotli) for (const file of wasmModuleFiles(".br")) rmSync(join(outDir, file), { force: true });
+  if (!wantBrotli) removeBrotliSidecars(outDir);
   const cacheFiles = wantBrotli ? [...WASM_MODULES, ...wasmModuleFiles(".br")] : WASM_MODULES;
   const configurationOptions = { root, cwd: process.cwd(), cargoHome: env.CARGO_HOME || join(homedir(), ".cargo"), sinceMs: sourcesReadAt };
   let configuration;
@@ -284,6 +294,38 @@ function settleBuiltModule({ cache, configuration, configurationOptions, root, s
   }
 }
 
+function writeProductionModules({ artifact, artifacts, savePart, builtArtifact, fingerprintFile, wantBrotli, quality, brotliVersion, stripVersion, wasmOptVersion, force, env }) {
+  const fingerprint = productionFingerprint({
+    builtArtifact,
+    buildScript: fileURLToPath(import.meta.url),
+    quality,
+    wasmOptVersion,
+    wasmOptArgs: [...WASM_OPT_ARGS, readFileSync(SPLIT_SCRIPT, "utf8")],
+    stripVersion,
+    brotliVersion,
+  });
+  const brotliArtifactOk = wantBrotli ? artifacts.every((file) => existsSync(`${file}.br`)) : false;
+  if (existsSync(savePart) && shouldReuseProductionArtifact({ artifact, brotliArtifactOk, fingerprintFile, wantedFingerprint: fingerprint, wantBrotli, force })) {
+    process.stdout.write("production WASM inputs unchanged; skipping wasm-opt, wasm-split, and brotli\n");
+    return;
+  }
+  rmSync(fingerprintFile, { force: true });
+  const optimized = `${artifact}.opt`;
+  try {
+    run("wasm-opt", [...WASM_OPT_ARGS, "-o", optimized, builtArtifact]);
+    splitSavePart({ module: optimized, appModule: artifact, savePart, featureArgs: WASM_FEATURE_ARGS });
+  } finally {
+    rmSync(optimized, { force: true });
+  }
+  for (const file of artifacts) run(env.WASI_STRIP, [file]);
+  if (wantBrotli) writeBrotliSidecars({ artifacts, quality });
+  else
+    process.stdout.write(
+      "ROM_WEAVER_WASM_NO_BROTLI=1; skipping .br sibling (host compresses on the fly)\n",
+    );
+  writeFileSync(fingerprintFile, `${fingerprint}\n`);
+}
+
 function buildArtifact({ mode, root, target, artifact, artifacts, builtArtifact, fingerprintFile, wantBrotli, quality, brotliVersion, stripVersion, wasmOptVersion, force, env }) {
   process.stdout.write(`building ${target} -> ${artifact}\n`);
   const targetDir = cargoTargetDir(root, env);
@@ -300,42 +342,14 @@ function buildArtifact({ mode, root, target, artifact, artifacts, builtArtifact,
 
   const savePart = join(dirname(artifact), WASM_SAVE_PART);
   if (mode === "prod") {
-    const fingerprint = productionFingerprint({
-      builtArtifact,
-      buildScript: fileURLToPath(import.meta.url),
-      quality,
-      wasmOptVersion,
-      wasmOptArgs: [...WASM_OPT_ARGS, readFileSync(SPLIT_SCRIPT, "utf8")],
-      stripVersion,
-      brotliVersion,
-    });
-    const brotliArtifactOk = wantBrotli ? artifacts.every((file) => existsSync(`${file}.br`)) : false;
-    if (existsSync(savePart) && shouldReuseProductionArtifact({ artifact, brotliArtifactOk, fingerprintFile, wantedFingerprint: fingerprint, wantBrotli, force })) {
-      process.stdout.write("production WASM inputs unchanged; skipping wasm-opt, wasm-split, and brotli\n");
-    } else {
-      rmSync(fingerprintFile, { force: true });
-      const optimized = `${artifact}.opt`;
-      try {
-        run("wasm-opt", [...WASM_OPT_ARGS, "-o", optimized, builtArtifact]);
-        splitSavePart({ module: optimized, appModule: artifact, savePart, featureArgs: WASM_FEATURE_ARGS });
-      } finally {
-        rmSync(optimized, { force: true });
-      }
-      for (const file of artifacts) run(env.WASI_STRIP, [file]);
-      if (wantBrotli) for (const file of artifacts) writeBrotliSidecar({ artifact: file, quality });
-      else
-        process.stdout.write(
-          "ROM_WEAVER_WASM_NO_BROTLI=1; skipping .br sibling (host compresses on the fly)\n",
-        );
-      writeFileSync(fingerprintFile, `${fingerprint}\n`);
-    }
-  } else {
-    rmSync(fingerprintFile, { force: true });
-    cpSync(builtArtifact, artifact);
-    run(env.WASI_STRIP, [artifact]);
-    writeFileSync(savePart, EMPTY_WASM);
-    if (wantBrotli) for (const file of artifacts) writeBrotliSidecar({ artifact: file, quality });
+    writeProductionModules({ artifact, artifacts, savePart, builtArtifact, fingerprintFile, wantBrotli, quality, brotliVersion, stripVersion, wasmOptVersion, force, env });
+    return;
   }
+  rmSync(fingerprintFile, { force: true });
+  cpSync(builtArtifact, artifact);
+  run(env.WASI_STRIP, [artifact]);
+  writeFileSync(savePart, EMPTY_WASM);
+  if (wantBrotli) writeBrotliSidecars({ artifacts, quality });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
