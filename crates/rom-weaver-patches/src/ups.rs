@@ -347,90 +347,6 @@ fn parse_ups_file_with_checksum_validation(
     })
 }
 
-#[cfg(test)]
-fn parse_ups_bytes(bytes: &[u8]) -> Result<ParsedUpsPatch> {
-    parse_ups_bytes_with_checksum_validation(bytes, true)
-}
-
-#[cfg(test)]
-fn parse_ups_bytes_with_checksum_validation(
-    bytes: &[u8],
-    validate_patch_checksum: bool,
-) -> Result<ParsedUpsPatch> {
-    if bytes.len() < UPS_MAGIC.len() + UPS_FOOTER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "UPS patch is too small to contain a valid header and footer".into(),
-        ));
-    }
-
-    let footer_offset = bytes
-        .len()
-        .checked_sub(UPS_FOOTER_SIZE)
-        .expect("validated footer size");
-    let mut parser = UpsParser::new(bytes, footer_offset);
-
-    if parser.read_exact(UPS_MAGIC.len())? != UPS_MAGIC {
-        return Err(crate::coded_validation(
-            "UPS_HEADER_INVALID",
-            "Patch header invalid",
-        ));
-    }
-
-    let source_size = parser.read_varint()?;
-    let target_size = parser.read_varint()?;
-
-    let mut next_offset = 0u64;
-    let mut changes = Vec::new();
-    while !parser.is_at_end() {
-        let delta = parser.read_varint()?;
-        next_offset = checked_add(next_offset, delta, "UPS record offset")?;
-
-        let mut xor_bytes = Vec::new();
-        loop {
-            let byte = parser.read_u8()?;
-            if byte == 0 {
-                break;
-            }
-            xor_bytes.push(byte);
-        }
-
-        let change_len = u64::try_from(xor_bytes.len()).map_err(|_| {
-            RomWeaverError::Validation("UPS record length exceeded addressable memory".into())
-        })?;
-        changes.push(UpsChange {
-            offset: next_offset,
-            xor_bytes,
-        });
-        next_offset = checked_add(next_offset, change_len, "UPS record end")?;
-        next_offset = checked_add(next_offset, 1, "UPS record separator")?;
-    }
-
-    let footer = &bytes[footer_offset..];
-    let source_checksum = read_u32_le(&footer[0..4]);
-    let target_checksum = read_u32_le(&footer[4..8]);
-    let patch_checksum = read_u32_le(&footer[8..12]);
-    if validate_patch_checksum {
-        let actual_patch_checksum = crc32_bytes(&bytes[..bytes.len() - 4]);
-        if actual_patch_checksum != patch_checksum {
-            return Err(RomWeaverError::coded(
-                rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
-                format!(
-                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
-                ),
-            ));
-        }
-    }
-
-    Ok(ParsedUpsPatch {
-        source_size,
-        target_size,
-        source_checksum,
-        target_checksum,
-        patch_checksum,
-        changes,
-    })
-}
-
 fn resolve_apply_target(
     patch: &ParsedUpsPatch,
     input_len: u64,
@@ -791,59 +707,6 @@ fn create_ups_patch_streaming(source_path: &Path, target_path: &Path) -> Result<
     )
 }
 
-#[cfg(test)]
-fn create_ups_patch_bytes(source: &[u8], target: &[u8]) -> Result<CreatedUpsPatch> {
-    let source_size = u64::try_from(source.len())
-        .map_err(|_| RomWeaverError::Validation("UPS source size exceeded u64".into()))?;
-    let target_size = u64::try_from(target.len())
-        .map_err(|_| RomWeaverError::Validation("UPS target size exceeded u64".into()))?;
-    let source_checksum = crc32_bytes(source);
-    let target_checksum = crc32_bytes(target);
-    let changes = build_changes(source, target)?;
-    encode_ups_patch(
-        &changes,
-        source_size,
-        target_size,
-        source_checksum,
-        target_checksum,
-    )
-}
-
-#[cfg(test)]
-fn build_changes(source: &[u8], target: &[u8]) -> Result<Vec<UpsChange>> {
-    let scan_size = source.len().max(target.len());
-    let mut changes = Vec::new();
-
-    let mut index = 0usize;
-    while index < scan_size {
-        let source_byte = source.get(index).copied().unwrap_or(0);
-        let target_byte = target.get(index).copied().unwrap_or(0);
-
-        if source_byte != target_byte {
-            let offset = u64::try_from(index)
-                .map_err(|_| RomWeaverError::Validation("UPS offset exceeded u64".into()))?;
-            let mut xor_bytes = Vec::new();
-
-            while index < scan_size {
-                let source_byte = source.get(index).copied().unwrap_or(0);
-                let target_byte = target.get(index).copied().unwrap_or(0);
-                if source_byte == target_byte {
-                    break;
-                }
-
-                xor_bytes.push(source_byte ^ target_byte);
-                index = checked_add_usize(index, 1, "UPS change index")?;
-            }
-
-            changes.push(UpsChange { offset, xor_bytes });
-        }
-
-        index = checked_add_usize(index, 1, "UPS scan index")?;
-    }
-
-    Ok(changes)
-}
-
 fn encode_ups_patch(
     changes: &[UpsChange],
     source_size: u64,
@@ -894,52 +757,6 @@ fn checked_sub(lhs: u64, rhs: u64, label: &str) -> Result<u64> {
 
 fn read_ups_footer(path: &Path, footer_offset: u64) -> Result<[u8; UPS_FOOTER_SIZE]> {
     crate::shared::checksum_io::read_footer(path, footer_offset)
-}
-
-#[cfg(test)]
-struct UpsParser<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-    end: usize,
-}
-
-#[cfg(test)]
-impl<'a> UpsParser<'a> {
-    fn new(bytes: &'a [u8], end: usize) -> Self {
-        Self {
-            bytes,
-            offset: 0,
-            end,
-        }
-    }
-
-    fn is_at_end(&self) -> bool {
-        self.offset == self.end
-    }
-
-    fn read_exact(&mut self, len: usize) -> Result<&'a [u8]> {
-        let end = self
-            .offset
-            .checked_add(len)
-            .ok_or_else(|| RomWeaverError::Validation("UPS parser offset overflowed".into()))?;
-        if end > self.end {
-            return Err(RomWeaverError::Validation(
-                "UPS patch ended unexpectedly while reading record data".into(),
-            ));
-        }
-
-        let start = self.offset;
-        self.offset = end;
-        Ok(&self.bytes[start..end])
-    }
-
-    fn read_u8(&mut self) -> Result<u8> {
-        Ok(self.read_exact(1)?[0])
-    }
-
-    fn read_varint(&mut self) -> Result<u64> {
-        crate::varint::read_varint(|| self.read_u8(), "UPS")
-    }
 }
 
 struct UpsFileParser<R> {

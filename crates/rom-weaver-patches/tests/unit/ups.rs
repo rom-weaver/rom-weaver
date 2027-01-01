@@ -5,15 +5,32 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence,
 };
 
-use super::{UpsPatchHandler, bytes_available, create_ups_patch_bytes, parse_ups_bytes};
+use super::{UpsPatchHandler, bytes_available};
 use crate::{
     UPS,
     test_support::{
         RoundTripCase, TestDir, assert_round_trip, assert_scan_threads_follow_four_mebibyte_chunks,
         assert_streaming_and_parallel_round_trips, finishes_within_deadline,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file, with_temp_files,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_ups_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedUpsPatch> {
+    with_temp_file(bytes, |path| {
+        super::parse_ups_file_with_checksum_validation(path, true)
+    })
+}
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_ups_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedUpsPatch> {
+    with_temp_files(source, target, |source, target| {
+        super::create_ups_patch_streaming(source, target)
+    })
+}
 
 #[test]
 fn parse_reports_source_target_and_patch_crc32() {

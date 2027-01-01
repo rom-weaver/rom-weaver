@@ -13,8 +13,6 @@ use rom_weaver_core::{
     ThreadCapability, read_up_to,
 };
 
-#[cfg(test)]
-use crate::shared::checked::read_u32_le;
 use crate::shared::endpoints::{PatchEndpointSide, PatchEndpointVariant, attach_patch_endpoints};
 use crate::shared::labeled_parser::LabeledFileParser;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
@@ -390,97 +388,6 @@ pub(crate) fn is_aps_n64_patch(path: &Path) -> bool {
     parse_aps_file(path).is_ok()
 }
 
-#[cfg(test)]
-fn parse_aps_bytes(bytes: &[u8]) -> Result<ParsedApsPatch> {
-    if bytes.len() < APS_N64_BASE_HEADER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "APS patch is too small to contain a valid header".into(),
-        ));
-    }
-    let header_type = parse_aps_prefix(&bytes[..APS_N64_PREFIX_SIZE])?;
-
-    let mut cursor = APS_N64_PREFIX_SIZE;
-    let n64_header = if header_type == APS_N64_MODE {
-        let header_end = cursor
-            .checked_add(APS_N64_EXTRA_HEADER_SIZE)
-            .ok_or_else(|| RomWeaverError::Validation("APS header overflowed".into()))?;
-        if header_end > bytes.len() {
-            return Err(RomWeaverError::Validation(
-                "APS N64 header was truncated".into(),
-            ));
-        }
-
-        let header = parse_n64_extra_header(&bytes[cursor..header_end])?;
-        cursor = header_end;
-
-        Some(header)
-    } else {
-        None
-    };
-
-    let output_size = u64::from(read_u32_le(bytes, cursor)?);
-    cursor += 4;
-
-    let mut records = Vec::new();
-    while cursor < bytes.len() {
-        let record_header_end = cursor
-            .checked_add(5)
-            .ok_or_else(|| RomWeaverError::Validation("APS record header overflowed".into()))?;
-        if record_header_end > bytes.len() {
-            return Err(RomWeaverError::Validation(
-                "APS record header exceeded patch bounds".into(),
-            ));
-        }
-
-        let offset = u64::from(read_u32_le(bytes, cursor)?);
-        let length = bytes[cursor + 4];
-        cursor = record_header_end;
-
-        if length == APS_RECORD_RLE {
-            let rle_end = cursor
-                .checked_add(2)
-                .ok_or_else(|| RomWeaverError::Validation("APS RLE record overflowed".into()))?;
-            if rle_end > bytes.len() {
-                return Err(RomWeaverError::Validation(
-                    "APS RLE record exceeded patch bounds".into(),
-                ));
-            }
-            let byte = bytes[cursor];
-            let run_length = bytes[cursor + 1];
-            cursor = rle_end;
-            records.push(ApsRecord::Rle {
-                offset,
-                byte,
-                length: run_length,
-            });
-            continue;
-        }
-
-        let data_len = usize::from(length);
-        let data_end = cursor
-            .checked_add(data_len)
-            .ok_or_else(|| RomWeaverError::Validation("APS record length overflowed".into()))?;
-        if data_end > bytes.len() {
-            return Err(RomWeaverError::Validation(
-                "APS record data exceeded patch bounds".into(),
-            ));
-        }
-
-        records.push(ApsRecord::Simple {
-            offset,
-            data: bytes[cursor..data_end].to_vec(),
-        });
-        cursor = data_end;
-    }
-
-    Ok(ParsedApsPatch {
-        header_type,
-        n64_header,
-        output_size,
-        records,
-    })
-}
-
 /// Checks the source ROM against a type 1 patch like `n64aps`. The original-format check ignores
 /// `validate_checksums` because record offsets only hold in the byte order the patch was made from.
 fn check_n64_source(
@@ -818,57 +725,6 @@ fn prepare_aps_write(record: &ApsRecord, output_size: u64) -> Result<PreparedWri
             })
         }
     }
-}
-
-#[cfg(test)]
-fn create_aps_patch_bytes(original: &[u8], modified: &[u8]) -> Result<CreatedApsPatch> {
-    let n64_header = detect_n64_header(original);
-    let mut records = Vec::<ApsRecord>::new();
-
-    let mut index = 0usize;
-    while index < modified.len() {
-        let source = original.get(index).copied().unwrap_or(0);
-        let target = modified[index];
-        if source == target {
-            index += 1;
-            continue;
-        }
-
-        let start = index;
-        let mut different_data = Vec::new();
-        let mut rle_candidate = true;
-        let repeated_byte = target;
-        while index < modified.len() && different_data.len() < APS_RECORD_MAX_DATA_LEN {
-            let source = original.get(index).copied().unwrap_or(0);
-            let target = modified[index];
-            if source == target {
-                break;
-            }
-            different_data.push(target);
-            rle_candidate &= target == repeated_byte;
-            index += 1;
-        }
-
-        let offset = u64::try_from(start)
-            .map_err(|_| RomWeaverError::Validation("APS record offset exceeded u64".into()))?;
-        if rle_candidate && different_data.len() > 2 {
-            let length = u8::try_from(different_data.len()).map_err(|_| {
-                RomWeaverError::Validation("APS record length exceeded 255 bytes".into())
-            })?;
-            records.push(ApsRecord::Rle {
-                offset,
-                byte: repeated_byte,
-                length,
-            });
-        } else {
-            records.push(ApsRecord::Simple {
-                offset,
-                data: different_data,
-            });
-        }
-    }
-
-    create_aps_patch_with_records(n64_header, modified.len() as u64, records)
 }
 
 fn create_aps_patch_from_files(
