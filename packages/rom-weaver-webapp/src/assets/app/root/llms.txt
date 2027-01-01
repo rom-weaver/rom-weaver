@@ -1,6 +1,6 @@
 # rom-weaver
 
-> A local-first ROM toolkit. Apply and create patches, identify files, extract or compress ROMs, share weaves, bake supported cheats, and edit game saves in the browser or CLI. The browser also plays supported games. Files stay on-device without uploads or accounts.
+> A local-first ROM patcher and toolkit. Apply and create patches, convert and compress disc images, identify ROMs, share weaves, bake supported cheats, and edit or convert game saves in the browser or CLI. The browser also plays supported games. Files stay on-device without uploads or accounts.
 
 ## Markdown pages
 
@@ -16,8 +16,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Create ROM patches](https://rom-weaver.com/create-rom-patch): Create patches with format-aware settings and distributable weaves.
 - [Weave ROM patches](https://rom-weaver.com/weave-rom-patches): Build and share multi-patch weave recipes with order, metadata, and expected ROM checksums.
 - [Undo PPF patches](https://rom-weaver.com/ppf-undo): Restore bytes recorded inside a PPF3 patch with undo data locally in your browser.
-- [Compress files](https://rom-weaver.com/compress-files): Compress ISO or BIN/CUE to CHD, GameCube and Wii ISO to RVZ, and Nintendo 3DS ROMs to Z3DS; create ZIP or 7z archives.
-- [Convert files](https://rom-weaver.com/convert-files): Convert a ROM or disc image in one step. Compress ISO or BIN/CUE to CHD. Compress GameCube and Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files.
+- [Compress files](https://rom-weaver.com/compress-files): Compress ISO or BIN/CUE to CHD or PBP, ISO to CSO, ZSO, or RVZ, and Nintendo 3DS ROMs to Z3DS; create ZIP or 7z archives.
+- [Convert files](https://rom-weaver.com/convert-files): Convert a ROM or disc image in one step. Compress discs to CHD, RVZ, PBP, CSO, or ZSO, compress 3DS ROMs to Z3DS, or turn CHD, RVZ, Z3DS, and archives back into raw files.
 - [Convert game saves](https://rom-weaver.com/convert-save): Change a game save's format or size locally in your browser, such as DSV, SPS, or split Nintendo 64 saves. Another emulator or a flashcart can then load it.
 - [Extract files](https://rom-weaver.com/extract-files): Decompress Z3DS, ZCCI, ZCXI, ZCIA, Z3DSX, CHD, RVZ, and supported archives locally in the browser.
 - [Checksum a file](https://rom-weaver.com/file-checksum): Calculate CRC32, MD5, SHA-1, SHA-256, and other checksums of any file, with optional archive extraction, and compare them with an expected value.

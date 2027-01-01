@@ -26,7 +26,7 @@ const assetsChecksum = readFileSync(
 if (!assetsChecksum) throw new Error("invalid checksum for rom-weaver-cli-assets.tar.gz");
 const releaseUrl = `https://github.com/rom-weaver/rom-weaver/releases/download/v${version}`;
 const source = `class RomWeaver < Formula
-  desc "ROM toolkit: apply IPS/BPS/xdelta patches, convert CHD/RVZ/Z3DS, identify ROMs"
+  desc "ROM patcher and toolkit: convert CHD/RVZ/Z3DS/PBP, identify ROMs, edit saves"
   homepage "https://rom-weaver.com"
   version "${version}"
   license "AGPL-3.0-or-later"

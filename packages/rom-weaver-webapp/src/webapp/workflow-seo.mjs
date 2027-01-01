@@ -186,7 +186,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   creator: Object.freeze({
     description:
-      "Create BPS, IPS, IPS32, UPS, xdelta, VCDIFF, PPF, and other ROM patches online from modified ROMs or supported cheat codes. No uploads.",
+      "Create BPS, IPS, UPS, xdelta, PPF, RUP, BDF, APS, and other ROM patches online from modified ROMs or supported cheat codes. No uploads.",
     slug: "create-rom-patch",
     title: `Create ROM patches online | ${SITE_NAME}`,
   }),
@@ -198,13 +198,13 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   compress: Object.freeze({
     description:
-      "Convert ISO, BIN/CUE, or GDI to CHD, GameCube/Wii ISO to RVZ, and 3DS ROMs to Z3DS/ZCCI locally in your browser, plus ZIP and 7z. No uploads.",
+      "Compress ISO or BIN/CUE to CHD or PBP, ISO to CSO, ZSO, or RVZ, and 3DS ROMs to Z3DS/ZCCI locally in your browser, plus ZIP and 7z. No uploads.",
     slug: "compress-files",
     title: `ISO to CHD & RVZ: Compress ROMs online | ${SITE_NAME}`,
   }),
   convert: Object.freeze({
     description:
-      "Convert ISO or BIN/CUE to CHD, ISO to RVZ, or CHD, RVZ, Z3DS, and archives back to raw files, plus game saves, locally in your browser. No uploads.",
+      "Convert discs to CHD, RVZ, PBP, CSO, or ZSO, extract CHD, RVZ, Z3DS, and archives back to raw files, and convert saves in your browser. No uploads.",
     slug: "convert-files",
     title: `Convert ROMs online: CHD, RVZ, ISO & Z3DS | ${SITE_NAME}`,
   }),
@@ -217,7 +217,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   // The apex. An empty slug is deliberate: the canonical URL is the bare origin.
   home: Object.freeze({
     description:
-      "Free online ROM patcher and toolkit: apply BPS, IPS, UPS, and xdelta patches, convert CHD or RVZ to ISO, and identify ROMs locally. No uploads.",
+      "Free online ROM patcher and toolkit: apply BPS, IPS, UPS, and xdelta patches, convert CHD or RVZ to ISO, edit saves, and play locally. No uploads.",
     slug: "",
     title: `${SITE_NAME}: Online ROM Patcher & ROM Toolkit`,
   }),
