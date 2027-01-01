@@ -156,7 +156,7 @@ ROM Weaver is beta software and follows Semantic Versioning, but until v1.0, bre
 
 In the browser, the Save Editor shows a **Beta** badge. It needs no setting to turn on. The badge marks it as newer and more likely to change than the other tools. The [save reference](docs/reference/save-editor.md) lists its current limits.
 
-The `rom-weaver-core`, `-checksum`, `-containers`, and `-patches` crates are published to crates.io only so `rom-weaver-cli` can use them. The CLI and the webapp are the supported interfaces; using those crates as libraries in another project is not supported.
+The `rom-weaver-core`, `-checksum`, `-containers`, `-patches`, and `-save` crates are published to crates.io only so `rom-weaver-cli` can use them. The CLI and the webapp are the supported interfaces; using those crates as libraries in another project is not supported.
 
 ### First complete public release
 

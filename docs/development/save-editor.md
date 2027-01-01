@@ -35,15 +35,15 @@ The Generation III handler treats one valid slot plus one empty slot as valid wi
 
 ## Handler architecture
 
-- `crates/rom-weaver-core/src/save/container.rs` removes supported wrappers before recognition and restores them after editing.
-- `crates/rom-weaver-core/src/save/formats/` describes physical save formats. A format entry does not recognize a game.
-- `crates/rom-weaver-core/src/save/schema/catalog/` contains the built-in game catalog. Each module defines one title or related game family with typed Rust values.
+- `crates/rom-weaver-save/src/container.rs` removes supported wrappers before recognition and restores them after editing.
+- `crates/rom-weaver-save/src/formats/` describes physical save formats. A format entry does not recognize a game.
+- `crates/rom-weaver-save/src/schema/catalog/` contains the built-in game catalog. Each module defines one title or related game family with typed Rust values.
 - `SaveGameRegistry` maps a stable game ID to one definition and exposes the shared handler operations.
 - The schema engine owns common field storage, physical-to-logical layouts, copy recovery, checksums, text codecs, and edit transactions.
 - Native Rust callbacks implement game rules that need conditional fields, arithmetic, validation, or linked writes.
 - `SchemaSaveHandler` handles every game definition. It supports fresh generation only when the definition has a checked initializer.
 - `crates/rom-weaver-cli/src/save_command.rs` owns CLI paths, output files, dry runs, force checks, and reports.
-- The browser calls the same command path through the WASM worker. Keep file access in the existing OPFS worker boundary.
+- The browser calls the same command path through the WASM worker. The production build keeps the save code in its own file, `rom-weaver-save.wasm`. Keep file access in the existing OPFS worker boundary.
 
 Return structured recognition, integrity, field, and change data. Do not make a front end parse display text to decide whether a save is safe to edit.
 
@@ -65,7 +65,7 @@ Validate every assignment before copying the input. Apply linked writes and game
 
 Separate structural integrity from playable game state. Bounds, signatures, encodings, checksums, and mirrors establish structural integrity. They do not prove that every representable value or combination is playable.
 
-Add fresh generation only when a source and fixture prove the initialized image is playable. A test fixture builder does not prove playable generation. Pokémon definitions remain template-only. The Super Mario World and A Link to the Past built-in definitions retain fresh generation. Fresh initializers: File 1 of Super Mario World and A Link to the Past. They also include Super Mario 64 Mario A, Mario Kart 64, and GoldenEye 007 File 1. Each of the last three initializers follows the game's blank-save routine in a pinned decompilation. The comment above each initializer gives the commit, file, and lines. A test compares its output with a committed game-made save (`crates/rom-weaver-core/tests/fixtures/saves/`), except documented per-play bytes. It also checks that every checksum is valid and that an edit round-trips. Blank-slot saves with no editable fields stay template-only. So do titles without a game-made new-file sample.
+Add fresh generation only when a source and fixture prove the initialized image is playable. A test fixture builder does not prove playable generation. Pokémon definitions remain template-only. The Super Mario World and A Link to the Past built-in definitions retain fresh generation. Fresh initializers: File 1 of Super Mario World and A Link to the Past. They also include Super Mario 64 Mario A, Mario Kart 64, and GoldenEye 007 File 1. Each of the last three initializers follows the game's blank-save routine in a pinned decompilation. The comment above each initializer gives the commit, file, and lines. A test compares its output with a committed game-made save (`crates/rom-weaver-save/tests/fixtures/saves/`), except documented per-play bytes. It also checks that every checksum is valid and that an edit round-trips. Blank-slot saves with no editable fields stay template-only. So do titles without a game-made new-file sample.
 
 The JSON returned by `save export-schema` is a UI and automation wire format. It does not contain the byte layout or executable rules and cannot be loaded as a game definition. Adding game support requires a new application build.
 
@@ -90,7 +90,7 @@ Keep the slot counter and rotation rules in the handler. A caller must not choos
 
 1. **Set the boundary.** Confirm the game, region, save size, editable fields, and recognition outcome before you add a definition.
 2. **Read the architecture.** Check `docs/development/ARCHITECTURE.md`, the core registry traits, the WASM worker path, and the one-error-type rule.
-3. **Add the game definition.** Add a typed Rust definition under `save/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes. Record the source revision and license in both source READMEs listed under [Related](#related). Add a LICENSE file beside the modules when the source's license requires one.
+3. **Add the game definition.** Add a typed Rust definition under `crates/rom-weaver-save/src/schema/catalog` and register its constructor in `catalog::all`. Reuse shared constructors and preserve unknown bytes. Record the source revision and license in both source READMEs listed under [Related](#related). Add a LICENSE file beside the modules when the source's license requires one.
 4. **Add recognition fixtures.** Test valid two-slot saves, one valid slot, empty slots, bad checksums, wrong section IDs, counter wrap, and unsupported layouts.
 5. **Add field tests.** Test each editable field, read-only field, boundary value, invalid value, checksum update, and byte preservation case.
 6. **Exercise both front ends.** The registry supplies the CLI and browser through the shared WASM command path. Test the new definition in both workflows.
@@ -102,7 +102,7 @@ Keep the slot counter and rotation rules in the handler. A caller must not choos
 Run the focused Rust suite and the CLI smoke tests:
 
 ```bash
-cargo test -p rom-weaver-core save
+cargo test -p rom-weaver-save
 cargo test -p rom-weaver-cli --test integration cli_smoke::
 ```
 
@@ -125,6 +125,6 @@ Run the documentation checks for Markdown and route coverage. Regenerate the tab
 
 - [How to use the online game save editor](../how-to/edit-game-saves.md): browser steps, previews, downloads, and testing.
 - [Save Editor support](../reference/save-editor.md): supported games, fields, recognition, and integrity rules.
-- [Save schema source catalog](../../data/save-schemas/README.md) and [save schema sources](../../crates/rom-weaver-core/src/save/schema/catalog/README.md): source revisions, attribution, and licenses.
+- [Save schema source catalog](../../data/save-schemas/README.md) and [save schema sources](../../crates/rom-weaver-save/src/schema/catalog/README.md): source revisions, attribution, and licenses.
 - [Architecture](ARCHITECTURE.md): crate graph, registry traits, WASM workers, OPFS, and the Rust-TypeScript boundary.
 - [Development guide](development.md): setup, worktrees, tests, and full local checks.

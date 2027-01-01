@@ -59,12 +59,12 @@ runs:
         wasm_dir=packages/rom-weaver-webapp/src/wasm
         case "$VARIANT" in
           prod)
-            artifact_names=(rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-app.wasm.prod.sha256 NOTICE WEBAPP_NOTICE notices.md third_party)
-            cache_names=(rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-app.wasm.prod.sha256)
+            artifact_names=(rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-save.wasm rom-weaver-save.wasm.br rom-weaver-app.wasm.prod.sha256 NOTICE WEBAPP_NOTICE notices.md third_party)
+            cache_names=(rom-weaver-app.wasm rom-weaver-app.wasm.br rom-weaver-save.wasm rom-weaver-save.wasm.br rom-weaver-app.wasm.prod.sha256)
             ;;
           dev)
-            artifact_names=(rom-weaver-app.wasm NOTICE WEBAPP_NOTICE notices.md third_party)
-            cache_names=(rom-weaver-app.wasm)
+            artifact_names=(rom-weaver-app.wasm rom-weaver-save.wasm NOTICE WEBAPP_NOTICE notices.md third_party)
+            cache_names=(rom-weaver-app.wasm rom-weaver-save.wasm)
             ;;
           *) echo "::error::unknown wasm variant '$VARIANT'"; exit 1 ;;
         esac

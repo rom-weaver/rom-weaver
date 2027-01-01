@@ -4654,6 +4654,11 @@ msgstr "Controles do emulador"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidesEmulating"
+msgstr "Guias do emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.emulatorSram"
 msgstr "save do jogo no emulador"
 
@@ -5206,6 +5211,11 @@ msgstr "Encontrada pelo checksum - adicione a ROM para verificá-la"
 #: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.expectationMetaName"
 msgstr "Encontrada pela busca do jogo - adicione a ROM para verificá-la"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.foundIn"
+msgstr "Encontrado em {source}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6571,21 +6581,6 @@ msgstr "Mais de um arquivo corresponde. Escolha um."
 #: src/presentation/localization/messages.ts
 msgid "ui.select.romsTitle"
 msgstr "Mais de uma ROM foi adicionada"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.foundIn"
-msgstr "Encontrado em {source}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.whichPatches"
-msgstr "Quais patches?"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.select.whichFiles"
-msgstr "Quais arquivos?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8055,7 +8050,22 @@ msgstr "Jogue uma ROM no Emulador ou importe um save do ROM Weaver."
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.testBody1"
-msgstr "Jogue uma ROM no navegador com o EmulatorJS para conferir se um jogo ou um patch recém-aplicado funciona. O Emulador executa jogos de NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation e outros sistemas compatíveis."
+msgstr "Jogue uma ROM no navegador com o EmulatorJS para conferir se um jogo ou um patch recém-aplicado funciona. O Emulador executa NES, SNES, Game Boy, GBA, N64, Nintendo DS, Nintendo 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Sega Saturn e outros sistemas compatíveis."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidePlayRoms"
+msgstr "Jogar e testar ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playFolderServerGuide"
+msgstr "Jogar de uma pasta ou servidor"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playGcWiiGuide"
+msgstr "Jogar jogos de GameCube e Wii"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8079,8 +8089,18 @@ msgstr "Jogue, aplique os patches ou edite a receita."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.play3dsGuide"
+msgstr "Jogar ROMs de Nintendo 3DS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.playPause"
 msgstr "Jogar ou pausar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playPs2Guide"
+msgstr "Jogar jogos de PS2"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9359,6 +9379,11 @@ msgstr "Salvar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSavesGuide"
+msgstr "Salvar e fazer backup do progresso no emulador"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.saveAsPatch"
 msgstr "Salvar como patch"
 
@@ -10404,6 +10429,11 @@ msgstr "Apoie o projeto"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSupportGuide"
+msgstr "Sistemas emulados compatíveis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsHeading"
 msgstr "Formatos compatíveis"
 
@@ -10596,6 +10626,11 @@ msgstr "Detalhes técnicos"
 #: src/presentation/localization/messages.ts
 msgid "ui.log.tabTest"
 msgstr "Teste"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testPatchedGuide"
+msgstr "Testar uma ROM com patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12229,6 +12264,11 @@ msgstr "Qual cópia você quer manter?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.select.whichFiles"
+msgstr "Quais arquivos?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.saveEditorGamesQuestion"
 msgstr "Quais jogos o Editor de saves pode editar?"
 
@@ -12241,6 +12281,11 @@ msgstr "Quais formatos de patch posso aplicar?"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.ppfUndoDataQuestion"
 msgstr "Quais patches o Desfazer PPF pode desfazer?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.select.whichPatches"
+msgstr "Quais patches?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

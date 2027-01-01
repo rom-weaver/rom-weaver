@@ -10,11 +10,13 @@ const permitted = {
   "rom-weaver-checksum": ["rom-weaver-core"],
   "rom-weaver-patches": ["rom-weaver-core", "rom-weaver-checksum"],
   "rom-weaver-containers": ["rom-weaver-core", "rom-weaver-checksum"],
+  "rom-weaver-save": ["rom-weaver-core"],
   "rom-weaver-cli": [
     "rom-weaver-core",
     "rom-weaver-checksum",
     "rom-weaver-patches",
     "rom-weaver-containers",
+    "rom-weaver-save",
   ],
 };
 export function dependencyViolations(metadata) {

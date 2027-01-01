@@ -22,6 +22,7 @@ const createStartupWatchScript = (saveId: string) => `
           const failed = Boolean(window.EJS_emulator && window.EJS_emulator.failedToStart);
           if (!failed && stalledMs < ${STARTUP_STALL_MS}) return;
           clearInterval(timer);
+          if (window.__romWeaverReportCoreProblems) window.__romWeaverReportCoreProblems();
           window.parent.postMessage({
             source: "rom-weaver-emulator",
             kind: "startup-failed",

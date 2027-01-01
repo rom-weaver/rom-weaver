@@ -99,6 +99,7 @@ Regions differ by game:
 
 ## Related
 
+- [Play PS2 games online](play-ps2-games-browser.md): load a `.ps2` card or `.psu` save in the browser Emulator.
 - [How to use the online game save editor](edit-game-saves.md): recognition, safety checks, and backups for every supported game.
 - [Convert game saves](convert-game-saves-browser.md): turn exports into cards or split cards into `.psu` saves.
 - [Save Editor support](../reference/save-editor.md#playstation-2): all 25 titles, 43 profiles, and integrity rules.

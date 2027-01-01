@@ -714,6 +714,38 @@ describe("rom-weaver-wasm browser runner parity", () => {
     );
   });
 
+  it("connects the save part for save commands only", async () => {
+    await withTempFixture(async ({ dir, sourcePath, worker }) => {
+      const run = async (request) => {
+        const trace = [];
+        const result = await worker.runJson(request, { onTraceNonJsonLine: (line) => trace.push(line) });
+        return { connected: trace.some((line) => line.includes("save part connected")), result };
+      };
+      const save = (type, args) => ({ args: { args, type }, type: "save" });
+      const path = `${dir}/new.srm`;
+
+      const created = await run(
+        save("create", {
+          assignments: ["slot_1.resources.rupees=999"],
+          force: true,
+          game: "zelda-a-link-to-the-past",
+          output: path,
+        }),
+      );
+      // A development build stays in one piece, with an empty save part.
+      const savePart = await fetch(new URL("../../src/wasm/rom-weaver-save.wasm", import.meta.url));
+      expect(created.connected).toBe((await savePart.arrayBuffer()).byteLength > 8);
+      assertRunJsonSucceeded(created.result, { command: "save-create" });
+      const inspected = await run(save("inspect", { input: path }));
+      assertRunJsonSucceeded(inspected.result, { command: "save-inspect" });
+      expect(JSON.stringify(inspected.result.events.at(-1).details)).toContain("999");
+
+      const checksum = await run(["checksum", "--input", sourcePath, "--algo", "crc32", "--no-extract"]);
+      expect(checksum.connected).toBe(false);
+      assertRunJsonSucceeded(checksum.result, { command: "checksum" });
+    });
+  });
+
   it("runner auto-selects threaded wasm when runtime capability is available", async () => {
     await withTempFixture(
       async ({ init }) => {

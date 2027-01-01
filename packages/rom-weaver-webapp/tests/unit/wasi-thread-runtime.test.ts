@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   attachChannel: vi.fn(() => ({ channel: true })),
+  attachSavePart: vi.fn(),
   buildFds: vi.fn(async () => ({ fds: [], mounts: [{ mountPath: "/work" }] })),
   cache: {
     dispose: vi.fn(async () => undefined),
@@ -11,6 +12,7 @@ const state = vi.hoisted(() => ({
   census: vi.fn(),
   cleanupMounts: vi.fn(async () => undefined),
   closeSyncFiles: vi.fn(),
+  createSavePartLink: vi.fn(),
   directImports: vi.fn(),
   disposeNested: vi.fn(async () => undefined),
   formatArgs: vi.fn((args: unknown[]) => args.join(",")),
@@ -58,6 +60,7 @@ vi.mock("../../src/wasm/browser-opfs-runtime-env.ts", () => ({
   assertDirectoryHandle: vi.fn(),
   normalizeRuntimeMounts: state.normalizeMounts,
 }));
+vi.mock("../../src/wasm/browser-wasm-save-part.ts", () => ({ createSavePartLink: state.createSavePartLink }));
 vi.mock("../../src/wasm/browser-opfs-stdio-events.ts", () => ({
   createLineTrace: state.lineTrace,
   formatArgsForTrace: state.formatArgs,
@@ -110,6 +113,7 @@ beforeEach(() => {
   state.buildFds.mockResolvedValue({ fds: [], mounts: [{ mountPath: "/work" }] });
   state.cleanupMounts.mockResolvedValue(undefined);
   state.closeSyncFiles.mockReset();
+  state.createSavePartLink.mockReturnValue({ attach: state.attachSavePart, imports: { placeholder: {} } });
   state.spawner.mockReturnValue({ spawn: vi.fn(), waitForWorkers: vi.fn(async () => undefined) });
   vi.spyOn(WebAssembly, "instantiate").mockResolvedValue({
     exports: { wasi_thread_start: vi.fn() },
@@ -180,6 +184,22 @@ describe("browser OPFS WASI thread runtime", () => {
     expect(state.traceRandom).toHaveBeenCalled();
     expect(state.census).toHaveBeenCalledWith(runtime.opfsProxyTransfer);
     expect(state.wasmEnv).toHaveBeenCalledWith(expect.any(WebAssembly.Memory));
+  });
+
+  it("connects the run's save part to its own instance before the thread starts", async () => {
+    const start = vi.fn(() => expect(state.attachSavePart).toHaveBeenCalledOnce());
+    const instance = { exports: { wasi_thread_start: start } };
+    vi.mocked(WebAssembly.instantiate).mockResolvedValue(instance as never);
+    const runtime = { opfsProxyTransfer: { port: true }, saveModule: wasmModule, saveWasmUrl: "/save.wasm" };
+    await __runRomWeaverBrowserWasiThread({ runtime, tid: 3, wasmMemory: makeSharedMemory(), wasmModule } as never);
+    expect(state.createSavePartLink).toHaveBeenCalledWith(
+      [],
+      { saveModule: wasmModule, saveWasmUrl: "/save.wasm" },
+      expect.any(Function),
+    );
+    expect(vi.mocked(WebAssembly.instantiate).mock.calls[0]?.[1]).toHaveProperty("placeholder");
+    expect(state.attachSavePart).toHaveBeenCalledWith(instance);
+    expect(start).toHaveBeenCalledOnce();
   });
 
   it.each(["primary", "close", "invalidate"])(

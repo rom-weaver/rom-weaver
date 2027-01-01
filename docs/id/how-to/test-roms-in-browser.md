@@ -28,7 +28,7 @@ Emulator browser memainkan gim untuk sistem berikut:
 - Bandai: WonderSwan dan WonderSwan Color.
 - Sony: PlayStation, PlayStation 2, dan PSP.
 
-Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonversi, mematch, atau mengenali ROM di ROM Weaver tidak berarti pemutar browser mendukungnya. [Dukungan emulator browser](../../reference/formats.md#browser-emulator-support) (bahasa Inggris) mencantumkan setiap konsol, format berkas, dan batasannya.
+Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonversi, mematch, atau mengenali ROM di ROM Weaver tidak berarti pemutar browser mendukungnya. [Dukungan emulator](../../reference/emulator-support.md) (bahasa Inggris) mencantumkan setiap konsol, format berkas, dan batasannya. Panduan khusus per konsol juga tersedia untuk [PlayStation 2](../../how-to/play-ps2-games-browser.md), [GameCube dan Wii](../../how-to/play-gamecube-wii-games-browser.md), serta [Nintendo 3DS](../../how-to/play-3ds-roms-browser.md) (bahasa Inggris).
 
 ## Muat ROM
 
@@ -73,7 +73,7 @@ Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusny
 
 **In-game save** mencantumkan save terbaru dan menandai yang sedang dipakai. Pilih yang lebih lama untuk memulai ulang gim dari sana. **Saves to keep** menentukan jumlah yang disimpan daftar: 3, 5, 10, atau 20. Anda juga dapat mengekspor atau mengimpor berkas save di sana. PlayStation 2, PSP, GameCube, Wii, dan Nintendo 3DS tidak memiliki daftar ini: mereka menyimpan ke kartu bersama atau ke folder.
 
-Save state dan SRAM tetap di browser ini. Setiap save memakai checksum SHA-1 ROM sebagai identitasnya; karena itu ROM yang sama menemukan save-nya meski berkasnya diganti nama. Cakram PlayStation, Saturn, atau GameCube juga menemukan save-nya setelah dikompres atau diekstrak, misalnya dari BIN ke CHD atau dari ISO ke RVZ. [ID save browser](../../reference/formats.md#browser-save-ids) (bahasa Inggris) mencantumkan format yang berbagi save.
+Save state dan SRAM tetap di browser ini. Setiap save memakai checksum SHA-1 ROM sebagai identitasnya; karena itu ROM yang sama menemukan save-nya meski berkasnya diganti nama. Cakram PlayStation, Saturn, atau GameCube juga menemukan save-nya setelah dikompres atau diekstrak, misalnya dari BIN ke CHD atau dari ISO ke RVZ. [ID save browser](../../reference/emulator-support.md#browser-save-ids) (bahasa Inggris) mencantumkan format yang berbagi save.
 
 ## Ekspor dan pulihkan save
 

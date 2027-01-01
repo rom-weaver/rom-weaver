@@ -68,7 +68,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics or logs
-      description: In the webapp, select Copy details on the error, or open Logs and select Copy all. The text starts with the version, browser, and device. For the CLI, paste its output. Remove private paths and secrets.
+      description: In the webapp, select Copy details on the error, or open Logs and select Copy all. For a game that runs poorly, first set Logs to Debug, then start it again. The text starts with the version, browser, and device. For the CLI, paste its output. Remove private paths and secrets.
       render: shell
 
   - type: checkboxes

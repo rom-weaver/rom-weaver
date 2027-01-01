@@ -4,13 +4,13 @@ gitignore = true
 examine_globs = [
   "crates/rom-weaver-containers/src/**/*.rs",
   "crates/rom-weaver-cli/src/**/*.rs",
-  "crates/rom-weaver-core/src/save/**/*.rs",
   "crates/rom-weaver-core/src/io.rs",
   "crates/rom-weaver-core/src/output_replace.rs",
+  "crates/rom-weaver-save/src/**/*.rs",
 ]
 exclude_globs = [
   # Declarative field offsets: about 16,000 mutants, more than everything else here together.
-  "crates/rom-weaver-core/src/save/schema/catalog/**",
+  "crates/rom-weaver-save/src/schema/catalog/**",
   # Tests, not shipped behavior.
   "crates/**/tests/**",
   "crates/rom-weaver-cli/src/emulator_runtime/tests.rs",

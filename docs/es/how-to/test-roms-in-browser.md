@@ -28,7 +28,7 @@ El emulador del navegador reproduce juegos de estos sistemas:
 - Bandai: WonderSwan y WonderSwan Color.
 - Sony: PlayStation, PlayStation 2 y PSP.
 
-Para GameCube puedes añadir una imagen de disco o un programa independiente de GameCube (archivo `.dol`). Para PlayStation 2 y Saturn no necesitas añadir tu propio firmware de arranque de consola (archivo BIOS): ya vienen incluidos. Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que ROM Weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador del navegador](../../reference/formats.md#browser-emulator-support) (en inglés) lista los límites exactos de plataformas y núcleos.
+Para GameCube puedes añadir una imagen de disco o un programa independiente de GameCube (archivo `.dol`). Para PlayStation 2 y Saturn no necesitas añadir tu propio firmware de arranque de consola (archivo BIOS): ya vienen incluidos. Para Dreamcast o Sega CD necesitas un emulador de esa plataforma. Que ROM Weaver convierta, parchee o identifique una ROM no significa que el reproductor del navegador la admita. La [compatibilidad del emulador](../../reference/emulator-support.md) (en inglés) lista los límites exactos de plataformas y núcleos. También hay guías paso a paso para [PlayStation 2](../../how-to/play-ps2-games-browser.md), [GameCube y Wii](../../how-to/play-gamecube-wii-games-browser.md) y [Nintendo 3DS](../../how-to/play-3ds-roms-browser.md) (en inglés).
 
 ## Cargar una ROM
 
@@ -75,7 +75,7 @@ La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** list
 
 Los estados guardados y la SRAM se quedan en este navegador. Cada partida usa la suma de verificación SHA-1 de la ROM como identidad; por eso la misma ROM encuentra su partida aunque renombres el archivo. La tarjeta sobre el reproductor muestra el título del juego o, si no se identifica, el nombre del archivo. Abre **Propiedades** en ella para ver el SHA-1 completo, o el ID de guardado de un disco.
 
-Un disco de PlayStation, Saturn o GameCube también encuentra su partida después de comprimirlo o extraerlo, por ejemplo de BIN a CHD o de ISO a RVZ. [IDs de partida del navegador](../../reference/formats.md#browser-save-ids) (en inglés) lista los formatos que comparten partida.
+Un disco de PlayStation, Saturn o GameCube también encuentra su partida después de comprimirlo o extraerlo, por ejemplo de BIN a CHD o de ISO a RVZ. [IDs de partida del navegador](../../reference/emulator-support.md#browser-save-ids) (en inglés) lista los formatos que comparten partida.
 
 ## Exportar y restaurar partidas
 

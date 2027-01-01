@@ -16,6 +16,7 @@ import {
   assertDedicatedWorkerRuntime,
   assertDirectoryHandle,
   canUseThreadedWasmRuntime,
+  DEFAULT_BROWSER_SAVE_WASM_URL,
   normalizeRuntimeMounts,
   resolveBrowserModule,
   verifyWritableOpfsRoot,
@@ -65,6 +66,7 @@ import {
   throwWithThreadFailure,
 } from "./browser-wasi-thread-pool.ts";
 import { createThreadIdState } from "./browser-wasi-thread-protocol.ts";
+import { createSavePartLink } from "./browser-wasm-save-part.ts";
 import {
   clampRomWeaverBrowserThreadRequest,
   normalizeRomWeaverRunRequest,
@@ -86,6 +88,24 @@ const MAX_BROWSER_RAYON_GLOBAL_THREADS = 8;
 type BrowserOpfsProxyRuntime = Awaited<ReturnType<typeof startOpfsProxyRuntime>>;
 type BrowserThreadSpawner = ReturnType<typeof createBrowserWasiThreadSpawner>;
 type BrowserOpfsMountCache = ReturnType<typeof createBrowserOpfsMountCache>;
+
+/** Resolves the save part for save commands. Other commands run without it. */
+const createSavePartResolver = () => {
+  // One runner serves many saves, so it compiles each save part once.
+  const compiled = new Map<string, Promise<WebAssembly.Module>>();
+  return async (command: { type?: unknown }, { saveModule, saveWasmUrl }: BrowserOpfsRunOptions) => {
+    if (command.type !== "save" || saveModule) return saveModule;
+    const wasmUrl = saveWasmUrl ?? DEFAULT_BROWSER_SAVE_WASM_URL;
+    let pending = compiled.get(wasmUrl);
+    if (!pending) {
+      pending = resolveBrowserModule({ wasmUrl }).then(({ module }) => module);
+      compiled.set(wasmUrl, pending);
+      // A failed download MUST NOT stay cached, so the next save tries again.
+      pending.catch(() => compiled.delete(wasmUrl));
+    }
+    return pending;
+  };
+};
 
 const invalidateMountCacheBeforeRun = async ({
   enabled,
@@ -386,6 +406,7 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
   const importsWasiThreadSpawn = needsWasiThreadSpawnImport(moduleImports);
   const threaded = importsEnvMemory || importsWasiThreadSpawn;
   assertThreadedRuntimeIfNeeded(threaded, wasmUrl);
+  const resolveSavePart = createSavePartResolver();
   const runtimeMounts = normalizeRuntimeMounts(options.runtimeMounts ?? [workGuestPath]);
   const baseMountHandles = normalizeMountHandleMap({
     mountHandles: {
@@ -469,7 +490,9 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
       trace(
         `[browser-opfs] run start command=${formatCommandForTrace(command)} threaded=${threaded} wasm=${basenameForTrace(wasmUrl)} wasmBytes=${wasmByteLength ?? "?"} wasmSha=${wasmSha || "?"}`,
       );
+      let saveModule: WebAssembly.Module | undefined;
       try {
+        saveModule = await resolveSavePart(command, runOptions);
         await invalidateMountCacheBeforeRun({
           enabled: !!runOptions.invalidateMountCacheBeforeRun,
           mountCache,
@@ -548,6 +571,8 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
           opfsProxyTransfer: opfsProxy.transfer,
           request,
           runtimeMounts,
+          saveModule,
+          saveWasmUrl: runOptions.saveWasmUrl,
           syncAccessMode: resolvedSyncAccessMode,
           virtualFiles,
           virtualOnlyMounts: resolvedVirtualOnlyMounts,
@@ -602,11 +627,14 @@ export async function createRomWeaverBrowserOpfs(options: BrowserOpfsCreateOptio
         const wasi = new wasiShim.WASI(wasiArgs, envList, fds, { debug: debugWasi });
         installDirectWasiFileIoImports(wasi, trace);
 
+        const savePart = createSavePartLink(moduleImports, { saveModule, saveWasmUrl: runOptions.saveWasmUrl }, trace);
         const instance = (await WebAssembly.instantiate(module, {
+          ...savePart.imports,
           env: createWasmEnvImports(wasmMemory, runOptions.hostSelect),
           wasi_snapshot_preview1: wasi.wasiImport,
           ...(importsWasiThreadSpawn ? { wasi: { "thread-spawn": threadSpawner.spawn } } : {}),
         })) as WasiStartInstance;
+        savePart.attach(instance);
         trace("[browser-opfs] instantiate done");
 
         trace("[browser-opfs] thread spawner ready wait start");
