@@ -38,8 +38,7 @@ const useFindRequest = (show: (inDialog: boolean) => void) => {
 };
 
 /**
- * The request the sheet or top-bar Find holds, or the one a dialog gets its own Find for, and where
- * a picked game goes.
+ * Holds the request for the sheet, top-bar or dialog Find. Also routes the picked game.
  */
 const useScopedFind = ({
   isShellFindOpen,

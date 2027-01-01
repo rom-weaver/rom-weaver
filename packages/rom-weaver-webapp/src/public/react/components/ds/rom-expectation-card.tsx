@@ -424,11 +424,9 @@ const RomExpectationCard = ({
 };
 
 /**
- * The way into Find for the ROM this run needs: it looks like the search box, and a press opens
- * Find with this page's chip. Find hands the chosen game back to `lookup`.
- * The `hero` variant belongs to empty input steps. The `section` variant is
- * the island beside the empty ROM prompt. The `compact` variant refines an
- * existing expectation.
+ * A search-box lookalike that opens Find for this run's ROM, with this page's chip, and feeds
+ * `lookup`. Variants: `hero` for empty input steps, `section` beside the empty ROM prompt, and
+ * `compact` to refine an expectation.
  */
 const RomSearchField = ({
   idPrefix = "rom-weaver-rom",

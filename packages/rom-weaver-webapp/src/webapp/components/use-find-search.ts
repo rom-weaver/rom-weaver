@@ -69,7 +69,7 @@ const useFindQuery = (localizer: Localizer, open: boolean, request: FindSearchRe
   const setScope = (next: FindScope | null) => {
     setScopeState(next);
     setShown(SCOPED_GAME_PAGE);
-    // Only a title's releases are left: leaving no title would cancel a search still waiting to run.
+    // Leave only a listed title, since leaving with none would cancel a search still waiting to run.
     if (lookup.title) lookup.leaveTitle();
   };
   const showMore = () => setShown((count) => count + SCOPED_GAME_PAGE);
@@ -122,7 +122,7 @@ const useFindSearch = ({
   const hasQuery = query.trim().length > 0;
   const drilled = !!lookup.title;
   const gamesOnly = !!scope || drilled;
-  // An empty embedded box with no chip lists nothing: the sheet's own nav stands in, so the
+  // An empty embedded box with no chip lists nothing, as the sheet's own nav stands in. The
   // combobox MUST NOT announce or point at options that are not on screen.
   const showResults = gamesOnly || hasQuery || !embedded;
   const games = useGameEntries(lookup, index);

@@ -262,7 +262,7 @@
   .rw-app .find-chip {
     min-block-size: 32px;
   }
-  /* The column runs upward, so this puts the head at the far end from the field. */
+  /* The column runs upward, so this puts the head farthest from the field. */
   .rw-app .find-head {
     order: 1;
   }
@@ -339,8 +339,8 @@
   color: var(--ink-2);
   opacity: 1;
 }
-/* Find over a dialog, for a search field inside one: the field at the foot on a
-   phone, above the keyboard, and at the top of the panel on desktop. */
+/* Find over a dialog, for a search field inside one. The field sits above the keyboard at the
+   foot on a phone, and at the top of the panel on desktop. */
 .rw-app .find-modal .find-palette.is-embedded {
   flex-shrink: 1;
   background: var(--plate);

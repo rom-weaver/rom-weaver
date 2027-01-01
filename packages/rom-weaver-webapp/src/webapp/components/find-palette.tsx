@@ -184,7 +184,7 @@ const ReleasesHead = ({
   </div>
 );
 
-/** What Find says when it has no rows, and the problem or progress of a game search. */
+/** Shows Find's empty state, or the problem or progress of a game search. */
 const FindMessage = ({
   baseHref,
   error,
@@ -363,9 +363,8 @@ const refineList = (action: FindAction, { find, inputRef, setActiveEntryId }: Ac
 const leaveForEntry = (entry: FindEntry, { onAction, onClose, triggerRef }: ActivationContext) => {
   const { action } = entry;
   onClose();
-  // A guide row is a real link and the document's soft navigation opens it;
-  // dispatching a view switch as well would double-route (and on the 404
-  // shell would drop the slug).
+  // A guide row is a real link, so the document's soft navigation opens it. A view switch would
+  // route it twice, and drop the slug on the 404 shell.
   if (!followsLink(entry)) onAction(action, entry);
   // The activated row is gone, so focus would fall to BODY. Dialog openers
   // restore focus themselves and external links leave the page.
@@ -498,7 +497,7 @@ const FindBox = ({
   );
 };
 
-/** The listbox of rows the input drives. */
+/** The listbox of rows. Focus stays on the input, where arrows move the option and Enter opens it. */
 const FindResults = ({
   activeIndex,
   label,
@@ -535,15 +534,8 @@ const FindResults = ({
 );
 
 /**
- * Find: one box that reaches every tool, setting, app surface, guide and game.
- * Desktop drops it under the masthead; the phone layout pins it above the
- * dock with the input at the bottom edge and the best match right above it
- * (see find.css). The result list is a listbox driven from the input, so
- * focus never leaves the box: arrows move the active option, Enter opens it.
- * A page chip limits it to games, delivered to that page.
- * `embedded` renders the same box inside a container that owns dismissal: the
- * phone's Menu sheet, where an empty box shows the sheet's own nav instead of
- * results, or a dialog over another dialog.
+ * Find: one box for every tool, setting, app surface, guide and game, laid out in find.css. A page
+ * chip limits it to games for that page.
  */
 const FindPalette = ({
   embedded = false,
@@ -558,6 +550,8 @@ const FindPalette = ({
   sources,
   triggerRef,
 }: {
+  /** Renders inside a dismissing container: the Menu sheet or a dialog over another dialog. An empty
+   * box in the sheet shows the sheet's nav instead of results. */
   embedded?: boolean;
   localizer: Localizer;
   onAction: (action: FindAction, entry: FindEntry) => void;
@@ -594,7 +588,7 @@ const FindPalette = ({
     // A field behind the Menu sheet takes no focus until the closed sheet commits.
     queueMicrotask(focusTrigger);
   };
-  // Closing with focus on the opener gives a prompt about the pick somewhere to hand focus back to.
+  // Closing with focus on the opener lets a prompt about the pick hand focus back there.
   usePickDelivery(lookup.result, { onClose: close, onPick, scope });
 
   const leave = () => {

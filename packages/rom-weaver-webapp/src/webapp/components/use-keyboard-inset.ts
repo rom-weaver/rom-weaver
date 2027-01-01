@@ -5,10 +5,9 @@ const KEYBOARD_MIN_HEIGHT = 120;
 /** Time the on-screen keyboard takes to rise. */
 const KEYBOARD_RETURN_MS = 300;
 
-/* The on-screen keyboard covers the dock without resizing the layout
-   viewport on iOS, so the sheet and the Find dialog read the visual viewport and sit on top of
-   the keyboard instead of behind it. iOS also pans the page, so
-   the inset can be smaller than the dock. */
+/* The iOS keyboard covers the dock without resizing the layout viewport, so the sheet and Find
+   dialog follow the visual viewport to sit above it. iOS also pans the page, so the inset can be
+   smaller than the dock. */
 const useKeyboardInset = (keyboardCanCover: boolean) => {
   useEffect(() => {
     const viewport = window.visualViewport;

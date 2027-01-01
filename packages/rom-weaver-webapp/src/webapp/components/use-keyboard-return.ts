@@ -4,9 +4,8 @@ import { type RefObject, useEffect } from "react";
 const TAP_SLOP_PX = 10;
 
 /**
- * Keeps the box above the on-screen keyboard after an app switch. The box keeps focus on the way
- * out. iOS moves the page up only for a focus made by a tap, so the next tap on a part that is not
- * a control drops focus and takes it again.
+ * Keeps the box above the on-screen keyboard after an app switch, during which it stays focused.
+ * iOS moves the page only for tap-made focus, so the next tap outside a control refocuses the box.
  */
 const useKeyboardReturn = (inputRef: RefObject<HTMLInputElement | null>, open: boolean) => {
   useEffect(() => {
