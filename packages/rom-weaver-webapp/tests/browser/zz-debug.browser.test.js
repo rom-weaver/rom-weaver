@@ -14,7 +14,7 @@ const md = roms.buildGenesisRom();
 const pad = (bytes, size) => patch(new Uint8Array(size), 0, bytes);
 // writes 0x5a to $c000, then loops
 const ramMark = patch(new Uint8Array(0x8000), 0, [0xf3, 0x3e, 0x5a, 0x32, 0x00, 0xc0, 0x32, 0x01, 0xc0, 0x32, 0x02, 0xc0, 0x32, 0x03, 0xc0, 0x18, 0xfe]);
-const sizes = [[256, 240], [256, 240], [320, 240], [480, 272], [640, 480], [300, 200], [400, 600]];
+const sizes = [[256, 240], [414, 300], [480, 200], [300, 200], [200, 600]];
 const VARIANTS = sizes.map(([width, height], index) => ["psp", `s${width}x${height}-${index}.elf`, roms.buildPspElf(), { width, height, shot: true }]);
 const has = (bytes, needle) => {
   outer: for (let i = 0; i + needle.length <= bytes.length; i += 1) {
@@ -33,7 +33,7 @@ const summary = (source) => {
 test.each(VARIANTS)("%s %s", async (core, fileName, rom, { shot, late, width, height }) => {
   const out = { log: [] };
   let { gameId, gameName } = createEmulatorGameIdentity({ checksum: "c".repeat(40), core, fileName });
-  if (core === "segaGG") gameName += ".gg";
+  if (false) gameName += "";
   const iframe = document.createElement("iframe");
   iframe.style.cssText = `width:${width}px;height:${height}px`;
   iframe.srcdoc = createEmulatorDocument("/emulatorjs/data/", createEmulatorGameUrl(new Blob([rom])), gameName, core, { gameId, headless: true });

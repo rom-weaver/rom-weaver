@@ -1488,6 +1488,47 @@ describe("createEmulatorDocument", () => {
   });
 
   it.each([
+    { canvas: [256, 240], dpr: 1, headless: true, reported: [480, 450] },
+    { canvas: [414, 276], dpr: 1, headless: false, reported: [480, 320] },
+    { canvas: [640, 136], dpr: 1, headless: false, reported: [1280, 272] },
+    { canvas: [414, 276], dpr: 2, headless: false, reported: undefined },
+    { canvas: [0, 0], dpr: 1, headless: false, reported: undefined },
+  ])("tells the PSP core about a canvas it can draw in ($canvas at $dpr)", ({ canvas, dpr, headless, reported }) => {
+    const html = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game.iso", "psp", { headless });
+    const script = html.split("<script>").find((part) => part.includes("ResizeObserver")) ?? "";
+    let observed: (entries: unknown[]) => void = () => undefined;
+    class FakeObserver {
+      constructor(callback: typeof observed) {
+        observed = callback;
+      }
+    }
+    const window = { devicePixelRatio: dpr, ResizeObserver: FakeObserver };
+    runInNewContext(script.split("</script>")[0] ?? "", { window });
+    const callback = vi.fn();
+    Reflect.construct(window.ResizeObserver, [callback]);
+
+    const contentRect = { height: canvas[1], width: canvas[0] };
+    const device = { blockSize: contentRect.height * dpr, inlineSize: contentRect.width * dpr };
+    const entry = { contentRect, devicePixelContentBoxSize: [device], target: { nodeName: "CANVAS" } };
+    const older = { contentRect, target: entry.target };
+    const other = { contentRect, target: { nodeName: "DIV" } };
+    observed([entry, older, other]);
+    const [first, second, third] = callback.mock.calls[0]?.[0] ?? [];
+    expect(third).toBe(other);
+    if (!reported) {
+      expect([first, second]).toEqual([entry, older]);
+      return;
+    }
+    const size = [{ blockSize: reported[1], inlineSize: reported[0] }];
+    expect(first).toMatchObject({ devicePixelContentBoxSize: size, target: entry.target });
+    expect(second).toMatchObject({ devicePixelContentBoxSize: size });
+  });
+
+  it("leaves the canvas size alone for other cores", () => {
+    expect(createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "nes")).not.toContain("extends Observer");
+  });
+
+  it.each([
     { core: "psx", gameName: "game.chd" },
     { core: "nes", gameName: "game" },
   ])("leaves EmulatorJS loading alone for a $core game URL the app no longer holds", ({ core, gameName }) => {
@@ -1585,6 +1626,18 @@ describe("emulator game identity", () => {
       expect(identity.gameId).toBe(createEmulatorGameIdentity({ checksum }).gameId);
     },
   );
+
+  it.each([
+    ["Game.gg", ".gg"],
+    ["Game.bin", ".gg"],
+    ["Game", ".gg"],
+    ["Game.zip", ".zip"],
+  ])("names a Game Gear game so the core starts that console (%s)", (fileName, suffix) => {
+    const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    const identity = createEmulatorGameIdentity({ checksum, core: "segaGG", fileName });
+    expect(identity.gameName).toBe(`${checksum}${suffix}`);
+    expect(identity.saveId).toBe(checksum);
+  });
 
   it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
