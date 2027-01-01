@@ -1914,6 +1914,32 @@ fn save_commands_refuse_both_input_forms_and_name_what_is_missing() {
     }
 }
 
+#[test]
+fn save_set_names_a_mistyped_assignment_after_the_input_flag() {
+    let assert = Command::cargo_bin("rom-weaver")
+        .expect("binary")
+        .args(["save", "set", "-i", "a.sav", "trainer.money", "999999"])
+        .assert()
+        .code(2);
+    let stderr = String::from_utf8_lossy(&assert.get_output().stderr).into_owned();
+    assert!(
+        stderr.contains("`trainer.money` is not a FIELD=VALUE assignment"),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn save_man_pages_show_the_values_as_required() {
+    for (command, value) in [("get", "FIELD"), ("set", "FIELD=VALUE")] {
+        let page = command_stdout(&["man", "save", command], 0);
+        let page = String::from_utf8_lossy(&page)
+            .replace("\\fI", "")
+            .replace("\\fR", "");
+        assert!(page.contains(&format!("<{value}>")), "{page}");
+        assert!(page.contains("[FILE]"), "{page}");
+    }
+}
+
 /// A card whose first catalog file is a garbage Grandia save, followed by a valid Final Fantasy X save.
 fn card_with_garbage_before_ffx() -> Vec<u8> {
     const GARBAGE: &str = "BESLES-50498G02";

@@ -190,6 +190,19 @@ fn decorate_file_then(command: Command, next: &'static str) -> Command {
     })
 }
 
+/// Marks the values that [`decorate_file_then`] leaves optional as required, for a man page's
+/// synopsis. The command MUST be built already, because clap refuses the combination there.
+pub(crate) fn mark_required_save_values(command: &mut Command) {
+    let Some(save) = command.find_subcommand_mut("save") else {
+        return;
+    };
+    for (name, value) in [("get", "field"), ("set", "assignments")] {
+        if let Some(subcommand) = save.find_subcommand_mut(name) {
+            *subcommand = std::mem::take(subcommand).mut_arg(value, |arg| arg.required(true));
+        }
+    }
+}
+
 /// `checksum` takes repeated `-i, --input`, or `FILE`s as a shell glob expands them.
 fn decorate_checksum(command: Command) -> Command {
     let command = decorate_scalar(command).mut_arg("input", |arg| {
@@ -288,9 +301,14 @@ fn resolve_save(save: &mut SaveCommands, matches: &ArgMatches) -> Result<(), Err
             let Some(first) = value_after_input_flag("FIELD=VALUE", matches)? else {
                 return resolve_scalar(&mut args.input, matches);
             };
-            // A first value without `=` is a second save, not an assignment.
+            // A first value without `=` is a second save or a mistyped assignment.
             if !first.contains('=') {
-                return Err(conflicting_input_forms());
+                return Err(Error::raw(
+                    ErrorKind::ArgumentConflict,
+                    format!(
+                        "`{first}` is not a FIELD=VALUE assignment; for a save, {ONE_INPUT_FORM}"
+                    ),
+                ));
             }
             args.assignments.insert(0, first);
             Ok(())
@@ -354,9 +372,8 @@ fn resolve_many(input: &mut Vec<PathBuf>, matches: &ArgMatches) -> Result<(), Er
     Ok(())
 }
 
+const ONE_INPUT_FORM: &str = "use either FILE or -i, --input, not both";
+
 fn conflicting_input_forms() -> Error {
-    Error::raw(
-        ErrorKind::ArgumentConflict,
-        "use either FILE or -i, --input, not both",
-    )
+    Error::raw(ErrorKind::ArgumentConflict, ONE_INPUT_FORM)
 }
