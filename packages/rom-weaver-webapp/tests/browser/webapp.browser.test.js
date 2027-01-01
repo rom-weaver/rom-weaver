@@ -555,7 +555,7 @@ test.each([
   document.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
 
   await expect.element(page.getByRole("dialog", { name: "What do you want to do with this weave?" })).toBeVisible();
-  await expect.element(page.getByRole("button", { name: /Emulate/ })).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /ROM Emulator/ })).toBeVisible();
   await expect.poll(() => document.querySelector("#column")?.classList.contains("rw-drop-routing")).toBe(false);
   await page.getByRole("button", { name: new RegExp(destination) }).click();
 
@@ -578,7 +578,7 @@ test("disc conversion and extraction have independent hit targets on mobile", as
     document.querySelector(`.home-tile[href="${href}"]`),
   );
   expect(links.map((link) => link.querySelector(".home-tile-head").textContent)).toEqual([
-    "Convert a file",
+    "Convert files",
     "Extract files",
   ]);
   for (const link of links) {

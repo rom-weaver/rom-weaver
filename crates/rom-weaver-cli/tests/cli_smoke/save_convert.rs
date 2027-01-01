@@ -233,6 +233,42 @@ fn save_convert_splits_a_card_into_a_folder_and_one_save_into_a_file() {
     assert!(folder.join("one.mcs").is_file());
 }
 
+#[cfg(unix)]
+#[test]
+fn save_convert_refuses_two_outputs_that_are_links_to_one_file() {
+    let temp = setup_temp_dir();
+    let card = write(
+        &temp,
+        "two.mcr",
+        &playstation_card(&["BASLUS-1", "BASLUS-2"]),
+    );
+    let folder = temp.child("saves").path().to_path_buf();
+    fs::create_dir(&folder).unwrap();
+    let first = folder.join("two-BASLUS-1.mcs");
+    fs::write(&first, b"old").unwrap();
+    fs::hard_link(&first, folder.join("two-BASLUS-2.mcs")).unwrap();
+
+    let split = [path_str(&card), "-f", "mcs", "-o", path_str(&folder)];
+    let report = convert(&[&split[..], &["--force"]].concat(), 1);
+
+    assert_eq!(error_code(&report), "save_outputs_share_a_file");
+    assert_eq!(fs::read(&first).unwrap(), b"old");
+}
+
+#[cfg(unix)]
+#[test]
+fn save_convert_picks_another_name_when_a_broken_link_has_the_first() {
+    let temp = setup_temp_dir();
+    let input = write(&temp, "game.sav", &pseudo_random_bytes(512 * KIB, 11));
+    let missing = temp.child("missing.dsv").path().to_path_buf();
+    std::os::unix::fs::symlink(&missing, temp.child("game.dsv").path()).unwrap();
+
+    convert(&[path_str(&input), "-f", "dsv", "--force"], 0);
+
+    assert!(!missing.exists());
+    assert!(temp.child("game-converted.dsv").path().is_file());
+}
+
 #[test]
 fn save_convert_writes_the_save_of_a_named_retroarch_core() {
     let temp = setup_temp_dir();

@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[cfg(not(target_arch = "wasm32"))]
-use rom_weaver_core::{Result, RomWeaverError};
+use rom_weaver_core::{Result, RomWeaverError, TempPathAllocator};
 
 #[cfg(not(target_arch = "wasm32"))]
 const USER_FULL_DATA_DIR: &str = "full-v1";
@@ -894,57 +894,24 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
     validate_group_id(group)?;
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage = parent.join(format!(
-        ".identify-group-{group}-{}.part",
-        std::process::id()
-    ));
-    if stage.exists() {
-        fs::remove_dir_all(&stage)?;
-    }
+    let temporary = TempPathAllocator::new_private(parent, ".identify-group");
+    let stage = temporary.next_path("archive", None);
     fs::create_dir_all(&stage)?;
-    if let Err(error) = extract_archive(archive, &stage) {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
-    let entries = match group_archive_entries(&stage, group) {
-        Ok(entries) => entries,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    let index_bytes = match merged_metadata(
+    extract_archive(archive, &stage)?;
+    let entries = group_archive_entries(&stage, group)?;
+    let index_bytes = merged_metadata(
         &database_dir.join("index.json"),
         &stage.join("index.json"),
         &[("systems", "slug"), ("groups", "id")],
         &[("cheats", "slug")],
-    ) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    let catalog_bytes = match merged_metadata(
+    )?;
+    let catalog_bytes = merged_metadata(
         &database_dir.join("catalog.json"),
         &stage.join("catalog.json"),
         &[("platforms", "packSlug")],
         &[],
-    ) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    let (catalog_bytes, replaced_packs) = match without_replaced_platforms(&catalog_bytes, &entries)
-    {
-        Ok(merged) => merged,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
+    )?;
+    let (catalog_bytes, replaced_packs) = without_replaced_platforms(&catalog_bytes, &entries)?;
 
     let packs = entries
         .packs
@@ -961,75 +928,38 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
             fs::read(stage.join(&entry.brotli_file)).map(|bytes| (entry.slug.as_str(), bytes))
         })
         .collect::<std::io::Result<Vec<_>>>()?;
-    let install = parent.join(format!(
-        ".identify-group-{group}-{}.install",
-        std::process::id()
-    ));
+    let install = temporary.next_path("install", None);
+    fs::create_dir_all(&install)?;
     let backup = parent.join(format!(
         ".identify-group-{group}-{}.backup",
         std::process::id()
     ));
-    if install.exists() {
-        fs::remove_dir_all(&install)?;
-    }
-    if backup.exists() {
-        fs::remove_dir_all(&backup)?;
-    }
-    let prepare = (|| -> Result<()> {
-        if database_dir.exists() {
-            copy_directory(database_dir, &install)?;
-        } else {
-            fs::create_dir_all(&install)?;
-        }
-        super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
-        for (slug, pack) in &packs {
-            super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
-        }
-        let license = stage.join(LIBRETRO_LICENSE_FILE);
-        if license.is_file() {
-            super::path_access::write_atomic(
-                &install.join(LIBRETRO_LICENSE_FILE),
-                &fs::read(&license)?,
-            )?;
-        }
-        if !cheats.is_empty() {
-            fs::create_dir_all(install.join("cheats"))?;
-        }
-        for (slug, shard) in &cheats {
-            super::path_access::write_atomic(
-                &install.join("cheats").join(format!("{slug}.json.br")),
-                shard,
-            )?;
-        }
-        super::path_access::write_atomic(&install.join("index.json"), &index_bytes)?;
-        super::path_access::write_atomic(&install.join("catalog.json"), &catalog_bytes)?;
-        Ok(())
-    })();
-    if let Err(error) = prepare {
-        let _ = fs::remove_dir_all(&install);
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
     if database_dir.exists() {
-        fs::rename(database_dir, &backup)?;
+        copy_directory(database_dir, &install)?;
     }
-    if let Err(error) = fs::rename(&install, database_dir) {
-        let _ = fs::remove_dir_all(&stage);
-        if backup.exists() {
-            return Err(super::path_access::restore_backup(
-                &backup,
-                database_dir,
-                error,
-            ));
-        }
-        return Err(error.into());
+    super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
+    for (slug, pack) in &packs {
+        super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
     }
-    if backup.exists()
-        && let Err(error) = fs::remove_dir_all(&backup)
-    {
-        tracing::warn!(path = %backup.display(), %error, "failed to remove identify group backup");
+    let license = stage.join(LIBRETRO_LICENSE_FILE);
+    if license.is_file() {
+        super::path_access::write_atomic(
+            &install.join(LIBRETRO_LICENSE_FILE),
+            &fs::read(&license)?,
+        )?;
     }
-    fs::remove_dir_all(&stage)?;
+    if !cheats.is_empty() {
+        fs::create_dir_all(install.join("cheats"))?;
+    }
+    for (slug, shard) in &cheats {
+        super::path_access::write_atomic(
+            &install.join("cheats").join(format!("{slug}.json.br")),
+            shard,
+        )?;
+    }
+    super::path_access::write_atomic(&install.join("index.json"), &index_bytes)?;
+    super::path_access::write_atomic(&install.join("catalog.json"), &catalog_bytes)?;
+    super::path_access::replace_directory(&install, database_dir, &backup)?;
     Ok(packs.len())
 }
 
@@ -1174,36 +1104,15 @@ pub(super) fn install_all(database_dir: &Path, from: Option<&Path>) -> Result<us
     };
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage = parent.join(format!(".identify-full-v1-{}.part", std::process::id()));
-    let backup = parent.join(format!(".identify-full-v1-{}.backup", std::process::id()));
-    if stage.exists() {
-        fs::remove_dir_all(&stage)?;
-    }
+    let temporary = TempPathAllocator::new_private(parent, ".identify-full-v1");
+    let stage = temporary.next_path("archive", None);
     fs::create_dir_all(&stage)?;
-    if let Err(error) = extract_archive(bytes.as_slice(), &stage) {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
+    let backup = parent.join(format!(".identify-full-v1-{}.backup", std::process::id()));
+    extract_archive(bytes.as_slice(), &stage)?;
     fs::write(stage.join(RELEASE_MARKER), env!("CARGO_PKG_VERSION"))?;
     let target = database_dir.join(USER_FULL_DATA_DIR);
     fs::create_dir_all(database_dir)?;
-    if backup.exists() {
-        fs::remove_dir_all(&backup)?;
-    }
-    if target.exists() {
-        fs::rename(&target, &backup)?;
-    }
-    if let Err(error) = fs::rename(&stage, &target) {
-        if backup.exists() {
-            return Err(super::path_access::restore_backup(&backup, &target, error));
-        }
-        return Err(error.into());
-    }
-    if backup.exists()
-        && let Err(error) = fs::remove_dir_all(&backup)
-    {
-        tracing::warn!(path = %backup.display(), %error, "failed to remove replaced identify data backup");
-    }
+    super::path_access::replace_directory(&stage, &target, &backup)?;
     let count = fs::read_dir(target.join("packs"))?.count();
     tracing::debug!(packs = count, path = %target.display(), "installed full identify data");
     Ok(count)
@@ -1520,6 +1429,25 @@ mod tests {
         let archive = builder_style_archive(true);
         extract_archive(archive.as_slice(), temp.path()).expect("archive extraction");
         assert!(temp.path().join("packs/test.pack.br").is_file());
+    }
+
+    #[test]
+    fn a_failed_full_install_removes_its_staged_files() {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let archive = temp.path().join("archive.tar.br");
+        fs::write(&archive, builder_style_archive(true)).expect("archive");
+        // A file at the database path fails the install after the archive is staged.
+        let database = temp.path().join("identify");
+        fs::write(&database, b"not a directory").expect("blocking file");
+
+        install_all(&database, Some(&archive)).expect_err("blocked install");
+
+        let mut names = fs::read_dir(temp.path())
+            .expect("parent listing")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect::<Vec<_>>();
+        names.sort();
+        assert_eq!(names, ["archive.tar.br", "identify"]);
     }
 
     #[test]

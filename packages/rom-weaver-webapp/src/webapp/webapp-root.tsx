@@ -129,6 +129,7 @@ import { useOfflineStatus } from "./use-offline-status.ts";
 import { useUpdatedSince } from "./use-updated-since.ts";
 import { isFileDragTransfer, isInsideLocalDropZone, usePageDragging } from "./use-page-drag.ts";
 import { loadLogDialog, loadSettingsPanel, loadSettingsSwitch, useUnifiedDialog } from "./use-unified-dialog.ts";
+import { TOOL_LABEL_IDS } from "./tool-label-ids.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
 import {
   ApplyPatchRoute,
@@ -172,7 +173,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Stamp aria-hidden="true" />,
     id: "patcher",
     label: "Apply Patches",
-    labelId: "ui.nav.tool.apply",
+    labelId: TOOL_LABEL_IDS["apply-rom-patches"],
     railLabel: "Apply",
     railLabelId: "ui.nav.short.apply",
   },
@@ -183,7 +184,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <FileDiff aria-hidden="true" />,
     id: "creator",
     label: "Create Patch",
-    labelId: "ui.nav.tool.create",
+    labelId: TOOL_LABEL_IDS["create-rom-patch"],
     railLabel: "Create",
     railLabelId: "ui.nav.short.create",
   },
@@ -193,7 +194,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Spool aria-hidden="true" />,
     id: "weave",
     label: "Weave Patches",
-    labelId: "ui.find.weavesApplyPatch",
+    labelId: TOOL_LABEL_IDS["weave-rom-patches"],
     railLabel: "Weave",
     railLabelId: "ui.nav.short.weave",
   },
@@ -203,7 +204,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Undo2 aria-hidden="true" />,
     id: "ppf-undo",
     label: "PPF undo",
-    labelId: "ui.nav.tool.ppfUndo",
+    labelId: TOOL_LABEL_IDS["ppf-undo"],
   },
   {
     dock: true,
@@ -212,7 +213,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ScanSearch aria-hidden="true" />,
     id: "identify",
     label: "Identify ROM",
-    labelId: "ui.nav.tool.identify",
+    labelId: TOOL_LABEL_IDS["identify-rom"],
     railLabel: "Identify",
     railLabelId: "ui.nav.short.identify",
   },
@@ -222,7 +223,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Hash aria-hidden="true" />,
     id: "checksum",
     label: "Checksum file",
-    labelId: "ui.nav.tool.checksum",
+    labelId: TOOL_LABEL_IDS["file-checksum"],
     railLabel: "Checksum",
     railLabelId: "ui.nav.short.checksum",
   },
@@ -232,7 +233,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Archive aria-hidden="true" />,
     id: "compress",
     label: "Compress files",
-    labelId: "ui.nav.tool.compress",
+    labelId: TOOL_LABEL_IDS["compress-files"],
     railLabel: "Compress",
     railLabelId: "ui.nav.short.compress",
   },
@@ -242,7 +243,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Repeat aria-hidden="true" />,
     id: "convert",
     label: "Convert files",
-    labelId: "ui.nav.tool.convert",
+    labelId: TOOL_LABEL_IDS["convert-files"],
     railLabel: "Convert",
     railLabelId: "ui.nav.short.convert",
   },
@@ -252,7 +253,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <PackageOpen aria-hidden="true" />,
     id: "extract",
     label: "Extract files",
-    labelId: "ui.nav.tool.extract",
+    labelId: TOOL_LABEL_IDS["extract-files"],
     railLabel: "Extract",
     railLabelId: "ui.nav.short.extract",
   },
@@ -262,7 +263,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Scissors aria-hidden="true" />,
     id: "trim",
     label: "Trim ROM",
-    labelId: "ui.nav.tool.trim",
+    labelId: TOOL_LABEL_IDS["trim-rom"],
     railLabel: "Trim",
     railLabelId: "ui.nav.short.trim",
   },
@@ -272,7 +273,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <ListMusic aria-hidden="true" />,
     id: "playlist",
     label: "Make playlist",
-    labelId: "ui.nav.tool.playlist",
+    labelId: TOOL_LABEL_IDS["create-m3u-playlist"],
     railLabel: "Playlist",
     railLabelId: "ui.nav.short.playlist",
   },
@@ -283,7 +284,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
     label: "ROM Emulator",
-    labelId: "ui.nav.tool.emulator",
+    labelId: TOOL_LABEL_IDS["rom-emulator"],
     railLabel: "Emulator",
     railLabelId: "ui.nav.short.emulator",
   },
@@ -293,7 +294,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     icon: <SaveIcon aria-hidden="true" />,
     id: "save-editor",
     label: "Save Editor",
-    labelId: "ui.nav.tool.saveEditor",
+    labelId: TOOL_LABEL_IDS["rom-save-editor"],
   },
   {
     group: "project",
@@ -311,14 +312,14 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     icon: <WandSparkles aria-hidden="true" />,
     id: "apply-cheats",
     label: "Apply cheats",
-    labelId: "ui.nav.tool.applyCheats",
+    labelId: TOOL_LABEL_IDS["apply-cheats"],
   },
   {
     href: "create-rom-cheat-patch",
     icon: <FilePlus aria-hidden="true" />,
     id: "create-rom-cheat-patch",
     label: "Create cheat patch",
-    labelId: "ui.nav.tool.createCheatPatch",
+    labelId: TOOL_LABEL_IDS["create-rom-cheat-patch"],
   },
   {
     after: "convert",
@@ -326,7 +327,7 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     icon: <SaveAll aria-hidden="true" />,
     id: "convert-save",
     label: "Convert save",
-    labelId: "ui.nav.tool.convertSave",
+    labelId: TOOL_LABEL_IDS["convert-save"],
   },
 ];
 const resolveEntryLinks = (baseUrl: string, locale: string) =>
@@ -721,7 +722,7 @@ const NotFoundPage = ({ onSelectTab }: { onSelectTab: (id: string) => void }) =>
       key="home"
     >
       <House aria-hidden="true" />
-      {localizer.message("ui.home.applyPatchCta")}
+      {localizer.message("ui.nav.tool.apply")}
     </a>
   );
   const docsLink = (

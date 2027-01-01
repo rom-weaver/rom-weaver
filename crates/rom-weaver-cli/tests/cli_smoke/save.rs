@@ -2113,6 +2113,33 @@ fn save_set_names_each_new_edit_without_replacing_an_earlier_one() {
     assert_eq!(fs::read(&source).unwrap(), original);
 }
 
+#[cfg(unix)]
+#[test]
+fn save_set_picks_another_name_when_a_broken_link_has_the_first() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let missing = temp.child("missing.srm").path().to_path_buf();
+    std::os::unix::fs::symlink(&missing, temp.child("start-edited.srm").path()).unwrap();
+
+    run_single_json_event(
+        &[
+            "save",
+            "set",
+            source.to_str().unwrap(),
+            "slot_1.resources.rupees=11",
+            "--force",
+            "--json",
+        ],
+        0,
+    );
+
+    assert!(!missing.exists());
+    assert_eq!(
+        save_field(&temp.child("start-edited-1.srm"), "slot_1.resources.rupees"),
+        "11"
+    );
+}
+
 #[test]
 fn save_set_refuses_a_save_it_cannot_read_and_writes_nothing() {
     let temp = setup_temp_dir();
@@ -2205,6 +2232,61 @@ fn save_set_leaves_only_the_finished_file_beside_the_source() {
         assert_eq!(save_field(&output, "slot_1.resources.rupees"), rupees);
         assert_eq!(sorted_names(temp.path()), ["done.srm", "start.srm"]);
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn save_force_writes_through_links_to_the_linked_save() {
+    let temp = setup_temp_dir();
+    let source = write_new_zelda_save(&temp, "start.srm");
+    let force = |output: &std::path::Path, rupees: &str| {
+        let assignment = format!("slot_1.resources.rupees={rupees}");
+        run_single_json_event(
+            &[
+                "save",
+                "set",
+                source.to_str().unwrap(),
+                &assignment,
+                "--output",
+                output.to_str().unwrap(),
+                "--force",
+                "--json",
+            ],
+            0,
+        );
+    };
+
+    let linked = temp.child("linked.srm").path().to_path_buf();
+    let symlink = temp.child("symlink.srm").path().to_path_buf();
+    fs::copy(&source, &linked).unwrap();
+    std::os::unix::fs::symlink(&linked, &symlink).unwrap();
+    force(&symlink, "5");
+    assert!(symlink.is_symlink());
+    assert_eq!(save_field(&linked, "slot_1.resources.rupees"), "5");
+
+    let shared = temp.child("shared.srm").path().to_path_buf();
+    fs::hard_link(&linked, &shared).unwrap();
+    force(&shared, "6");
+    assert_eq!(save_field(&linked, "slot_1.resources.rupees"), "6");
+
+    let missing = temp.child("missing.srm").path().to_path_buf();
+    let dangling = temp.child("dangling.srm").path().to_path_buf();
+    std::os::unix::fs::symlink(&missing, &dangling).unwrap();
+    force(&dangling, "7");
+    assert!(dangling.is_symlink());
+    assert_eq!(save_field(&missing, "slot_1.resources.rupees"), "7");
+
+    assert_eq!(
+        sorted_names(temp.path()),
+        [
+            "dangling.srm",
+            "linked.srm",
+            "missing.srm",
+            "shared.srm",
+            "start.srm",
+            "symlink.srm"
+        ]
+    );
 }
 
 #[test]

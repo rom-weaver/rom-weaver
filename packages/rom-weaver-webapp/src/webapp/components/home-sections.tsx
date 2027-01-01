@@ -15,6 +15,7 @@ import {
   ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY,
   ROM_WEAVER_PATCH_FORMATS,
 } from "../../wasm/generated/rom-weaver-format-metadata.ts";
+import { TOOL_LABEL_IDS } from "../tool-label-ids.ts";
 
 /**
  * The home page below the hero. Each section points somewhere else: the file
@@ -52,26 +53,31 @@ const DISC_GUIDES = [
 type HomeTool = {
   beta?: boolean;
   body: MessageId;
-  slug: string;
+  slug: keyof typeof TOOL_LABEL_IDS;
   /** The `home-swatch-*` dye the tile shares with the loom. */
   swatch: string;
-  title: MessageId;
 };
 
+/** Each tile has the name its tool has in the menu and in Find. */
 const HOME_TOOLS: readonly HomeTool[] = [
-  { body: "ui.home.routePatchBody", slug: "apply-rom-patches", swatch: "weft-1", title: "ui.home.routePatch" },
-  { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2", title: "ui.home.routeEdited" },
-  { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts", title: "ui.home.routeWeave" },
-  { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified", title: "ui.home.routeTest" },
-  { body: "ui.home.routeConvertBody", slug: "convert-files", swatch: "muted", title: "ui.home.routeConvert" },
-  { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted", title: "ui.home.routeExtract" },
-  { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted", title: "ui.home.routeUnknown" },
-  { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam", title: "ui.home.routeChecksum" },
-  { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3", title: "ui.home.routeCheats" },
+  { body: "ui.home.routePatchBody", slug: "apply-rom-patches", swatch: "weft-1" },
+  { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2" },
+  { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts" },
+  { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified" },
+  { body: "ui.home.routeConvertBody", slug: "convert-files", swatch: "muted" },
+  { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted" },
+  { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted" },
+  { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam" },
+  { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3" },
   // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS). The alpha setting never gates it.
-  { beta: true, body: "ui.home.routeSaveBody", slug: "rom-save-editor", swatch: "weft-1", title: "ui.home.routeSave" },
-  { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam", title: "ui.home.routeTrim" },
-  { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3", title: "ui.home.routePlaylist" },
+  {
+    beta: true,
+    body: "ui.home.routeSaveBody",
+    slug: "rom-save-editor",
+    swatch: "weft-1",
+  },
+  { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam" },
+  { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3" },
 ];
 
 /** How-to pages for the tools above, grouped by task. */
@@ -175,7 +181,7 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
             <a className="home-tile" href={route(tool.slug)}>
               <span className="home-tile-head">
                 <i aria-hidden="true" className={`home-swatch home-swatch-${tool.swatch}`} />
-                {localizer.message(tool.title)}
+                {localizer.message(TOOL_LABEL_IDS[tool.slug])}
                 {tool.beta ? <span className="home-tile-beta">{localizer.message("ui.tools.beta")}</span> : null}
                 <ArrowRight aria-hidden="true" />
               </span>
@@ -205,9 +211,9 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
       </div>
       <p className="home-routes-more">
         {localizer.message("ui.home.routesCompressBefore")}{" "}
-        <a href={route("compress-files")}>{localizer.message("ui.home.goCompress")}</a>.{" "}
+        <a href={route("compress-files")}>{localizer.message("ui.nav.short.compress")}</a>.{" "}
         {localizer.message("ui.home.routesMoreBefore")}{" "}
-        <a href={route("ppf-undo")}>{localizer.message("ui.home.goPpfUndo")}</a>.
+        <a href={route("ppf-undo")}>{localizer.message("ui.nav.tool.ppfUndo")}</a>.
       </p>
     </section>
   );
