@@ -54,6 +54,8 @@ type InputAsset = {
   // Sidecar patches bundled alongside this ROM in the source archive, harvested from the same ingest
   // pass that produced this asset. Set on the primary ROM asset of a mixed ROM+patch archive only.
   sidecarPatches?: PreparedSidecarPatch[];
+  /** The archives around this ROM alone, set when its source archive held several ROMs. */
+  archiveChain?: InputParentCompression[];
 };
 type CueCandidateGroup = SelectionGroupCandidate & {
   cueFileName: string;

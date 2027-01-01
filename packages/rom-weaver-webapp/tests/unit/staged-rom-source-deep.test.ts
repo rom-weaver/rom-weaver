@@ -151,6 +151,83 @@ describe("StagedRomSourceController stage construction", () => {
     expect(stage.selectedArchiveEntry).toBe("second.bin");
   });
 
+  describe("when one archive holds several ROMs", () => {
+    const cleanupOf = (asset: InputAsset) => (asset.file as unknown as { _cleanup: ReturnType<typeof vi.fn> })._cleanup;
+    const pickAt =
+      (index: number) =>
+      async ({ candidates }: { candidates: Array<{ id: string }> }) => ({ id: candidates[index]?.id as string });
+    const stageAndPick = async (assets: InputAsset[], index: number, options = {}) => {
+      prep.prepareInputAssets.mockResolvedValue(assets);
+      const { controller, releaseSources } = makeController({ selectFile: pickAt(index), ...options });
+      const session = await controller.stageSession("input", [{ name: "collection.zip" }]);
+      await controller.maybeResolveBlockingSessionSelection(session);
+      return { controller, releaseSources, session, stage: session.view };
+    };
+
+    it("uses the picked ROM already unpacked, with the archive's patches, and releases the others", async () => {
+      const patches = [{ file: { fileName: "english.ips" }, parentCompressions: [] }] as never;
+      const assets = [makeAsset("usa.nes", 10, { sidecarPatches: patches }), makeAsset("europe.nes", 20)];
+      const { stage } = await stageAndPick(assets, 1);
+
+      // A second preparation would ask at the outer archive, which lists only the inner archives.
+      expect(prep.prepareInputAssets).toHaveBeenCalledOnce();
+      expect(stage.state).toMatchObject({ fileName: "europe.nes", size: 20, status: "ready" });
+      expect(stage.preparedInputAssets?.map((asset) => asset.file)).toEqual([assets[1]?.file]);
+      expect(stage.preparedInputAssets?.[0]?.sidecarPatches).toEqual(patches);
+      expect(cleanupOf(assets[0] as InputAsset)).toHaveBeenCalledOnce();
+      expect(cleanupOf(assets[1] as InputAsset)).not.toHaveBeenCalled();
+    });
+
+    it("keeps the picked ROM for a tool that releases prepared files on every pick", async () => {
+      const assets = [makeAsset("usa.nes"), makeAsset("europe.nes")];
+      const { stage } = await stageAndPick(assets, 0, { releasePreparedOnSelection: "always" });
+      expect(prep.prepareInputAssets).toHaveBeenCalledOnce();
+      expect(stage.preparedInputAssets?.map((asset) => asset.file)).toEqual([assets[0]?.file]);
+      expect(cleanupOf(assets[0] as InputAsset)).not.toHaveBeenCalled();
+      expect(cleanupOf(assets[1] as InputAsset)).toHaveBeenCalledOnce();
+    });
+
+    it("tells apart ROMs of the same name from two inner archives", async () => {
+      const assets = [makeAsset("game.nes", 10), makeAsset("game.nes", 20)];
+      const { stage } = await stageAndPick(assets, 0);
+      expect(new Set(stage.state.candidates.map((candidate) => candidate.id)).size).toBe(2);
+      expect(stage.preparedInputAssets?.map((asset) => asset.file)).toEqual([assets[0]?.file]);
+    });
+
+    it("keeps the rest of a disc when one of its tracks is picked", async () => {
+      const assets = [
+        makeAsset("track 1.bin", 40, { groupId: "disc", kind: "track" }),
+        makeAsset("disc.cue", 5, { groupId: "disc", kind: "cue", patchable: false }),
+        makeAsset("other.nes", 10),
+      ];
+      const { stage } = await stageAndPick(assets, 0);
+      expect(stage.preparedInputAssets?.map((asset) => asset.fileName)).toEqual(["track 1.bin", "disc.cue"]);
+      expect(cleanupOf(assets[2] as InputAsset)).toHaveBeenCalledOnce();
+    });
+
+    it("shows only the archives around the picked ROM", async () => {
+      const level = (fileName: string, depth: number) => ({ depth, fileName, kind: "zip" });
+      const preparation = { parentCompressions: [level("collection.zip", 0)], wasDecompressed: true };
+      const assets = [
+        makeAsset("usa.nes", 10, { archiveChain: [level("collection.zip", 0), level("usa.zip", 1)], preparation }),
+        makeAsset("europe.nes", 20, { archiveChain: [level("collection.zip", 0), level("eu.zip", 1)], preparation }),
+      ];
+      const { stage } = await stageAndPick(assets, 1);
+      expect(stage.state.parentCompressions?.map((entry) => entry.fileName)).toEqual(["collection.zip", "eu.zip"]);
+      expect(stage.state.wasDecompressed).toBe(true);
+    });
+
+    it("releases every unpacked ROM when the pick is cancelled", async () => {
+      const assets = [makeAsset("usa.nes"), makeAsset("europe.nes")];
+      const { controller, releaseSources, session, stage } = await stageAndPick(assets, 9);
+      expect(stage.state.status).toBe("needsSelection");
+      expect(stage.preparedInputAssets).toBeUndefined();
+      await controller.releaseSession(session);
+      for (const asset of assets) expect(cleanupOf(asset)).toHaveBeenCalledOnce();
+      expect(releaseSources).toHaveBeenCalledWith(expect.arrayContaining(assets.map((asset) => asset.file)));
+    });
+  });
+
   it("maps grouped candidates and leaves a stage pending when preparation yields ambiguity", async () => {
     const request = {
       candidates: [

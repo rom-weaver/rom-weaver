@@ -5,6 +5,8 @@ import {
 } from "../../src/lib/create/patch-format-limits.ts";
 import { ApplyWorkflow, CreateWorkflow } from "../../src/platform/browser/browser-api.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
+import { getInputSelectionRequestCount } from "../../src/workers/rom-weaver/runner-control.ts";
+import { zipEntriesToFile } from "./patcher-test-shared.js";
 
 const makeOriginalBytes = () => new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]);
 
@@ -200,6 +202,56 @@ test("create workflow extracts archived original and modified inputs before patc
     expect(logs.filter((entry) => String(entry?.message || "") === "runJson extract dispatch")).toHaveLength(
       extractDispatchCount,
     );
+  } finally {
+    await workflow.dispose();
+  }
+});
+
+test("create workflow uses the ROMs picked from archives inside an archive", async () => {
+  const zip = (fileName, entries) =>
+    zipEntriesToFile(
+      entries.map(([name, content]) => ({ file: new File([content], name), fileName: name })),
+      fileName,
+    );
+  const filler = new Uint8Array(16).fill(0x77);
+  const inner = await zip("roms.zip", [
+    ["other.bin", filler],
+    ["original.bin", makeOriginalBytes()],
+    ["modified.bin", makeModifiedBytes()],
+  ]);
+  const collection = await zip("collection.zip", [
+    ["roms.zip", inner],
+    ["readme.txt", "Read me first"],
+  ]);
+  const wanted = { modified: "modified.bin", original: "original.bin" };
+  const asked = [];
+  const workflow = new CreateWorkflow({
+    selectFile: ({ candidates, role }) => {
+      asked.push(role);
+      return { id: candidates.find((candidate) => candidate.fileName === wanted[role])?.id };
+    },
+    settings: { format: "ips", output: { compression: "none", outputName: "change.ips" }, workers: { threads: 1 } },
+  });
+  const engineQuestions = getInputSelectionRequestCount();
+  try {
+    await workflow.setOriginal(collection);
+    await workflow.setModified(collection);
+
+    expect(asked).toEqual(["original", "modified"]);
+    // The engine asks only when the picked ROM is looked up again in the outer archive.
+    expect(getInputSelectionRequestCount()).toBe(engineQuestions);
+    expect(workflow.getOriginal()).toMatchObject({
+      checksums: { crc32: ORIGINAL_CHECKSUMS.crc32 },
+      fileName: "original.bin",
+    });
+    expect(workflow.getModified()).toMatchObject({
+      checksums: { crc32: MODIFIED_CHECKSUMS.crc32 },
+      fileName: "modified.bin",
+    });
+
+    const result = await workflow.run();
+    expect(result.type).toBe("ips");
+    await result.output.dispose();
   } finally {
     await workflow.dispose();
   }
