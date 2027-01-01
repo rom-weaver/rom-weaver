@@ -858,6 +858,8 @@ pub(crate) mod gran_turismo;
 mod gtc_collection;
 #[cfg(test)]
 mod gtc_real_saves;
+#[cfg(test)]
+mod gtc_restore;
 pub(crate) mod half_minute_hero;
 pub(crate) mod holy_magic_century;
 pub(crate) mod kid_icarus_uprising;
