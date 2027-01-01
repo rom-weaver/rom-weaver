@@ -1400,11 +1400,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.addTitleGame"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addCheats"
 msgstr ""
 
@@ -2600,11 +2595,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.checking"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.deferred"
 msgstr ""
 
@@ -2786,11 +2776,6 @@ msgstr "Choisir une autre ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.createBody2"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.pickHint"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -3662,11 +3647,6 @@ msgstr "Créer un patch depuis des codes de triche"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createThesis"
 msgstr "Créez un patch ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.kindConflict"
-msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7120,11 +7100,6 @@ msgstr "Un caractère écrit à la place de chacun de ceux que Windows ou les ca
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.codesPlaceholder"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
 msgstr ""
 
@@ -7836,11 +7811,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.pickCheats"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8601,11 +8571,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.removeFromStack"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.removeCode"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9616,11 +9581,6 @@ msgstr "Tout sélectionner"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.selectAll"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.needRom"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11386,11 +11346,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.type"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.typeCodes"
 msgstr ""
 
 #. js-lingui-explicit-id

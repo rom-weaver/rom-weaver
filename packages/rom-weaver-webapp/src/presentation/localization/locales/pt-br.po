@@ -1574,11 +1574,6 @@ msgstr "Adicionar trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.addTitleGame"
-msgstr "Adicionar trapaças para {title}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.addCheats"
 msgstr "Adicionar trapaças à ordem dos patches"
 
@@ -2774,11 +2769,6 @@ msgstr "Verificando quais trapaças podem ser gravadas na ROM…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.checking"
-msgstr "Verificando…"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.deferred"
 msgstr "Verificação durante a aplicação: {input}"
 
@@ -2961,11 +2951,6 @@ msgstr "Escolher outra ROM"
 #: src/presentation/localization/messages.ts
 msgid "ui.about.createBody2"
 msgstr "Escolha BPS, IPS, UPS, xdelta, PPF ou outro formato compatível. O BPS registra os checksums da ROM original e da modificada, para que os jogadores saibam se têm o arquivo certo."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.pickHint"
-msgstr "Escolha códigos para este jogo ou digite os seus abaixo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3836,11 +3821,6 @@ msgstr "Criar um patch a partir de códigos de trapaça"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.createThesis"
 msgstr "Crie um patch de ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.kindConflict"
-msgstr "Crie um patch separado para códigos de outro tipo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7294,11 +7274,6 @@ msgstr "Um caractere escrito no lugar de cada um que o Windows ou os cartões SD
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.codesPlaceholder"
-msgstr "Um por linha ou unidos com +"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.view.simpleSummary"
 msgstr "Um painel Propriedades para cada arquivo: console, identificada ou não, checksums."
 
@@ -8011,11 +7986,6 @@ msgstr "Escolha uma ferramenta, ou escolha arquivos acima e o ROM Weaver abre a 
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr "Escolha códigos na lista integrada ou digite os seus. O ROM Weaver detecta o sistema e o tipo de código, e você pode mudar os dois, por exemplo para escolher a versão exata do GameShark ou do Action Replay de um código de Game Boy Advance."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.create.tutorial.pickCheats"
-msgstr "Escolher no banco de trapaças"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8776,11 +8746,6 @@ msgstr "Remover {name}"
 #: src/presentation/localization/messages.ts
 msgid "ui.cheats.removeFromStack"
 msgstr "Remover {name} da lista de trapaças"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.removeCode"
-msgstr "Remover o código {code}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9791,11 +9756,6 @@ msgstr "Selecionar tudo"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.selectAll"
 msgstr "Selecionar tudo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.needRom"
-msgstr "Selecione uma ROM original de um sistema que aceite códigos de trapaça."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11561,11 +11521,6 @@ msgstr "Dois arquivos geram o caminho {path}. Adicione cada jogo uma única vez.
 #: src/presentation/localization/messages.ts
 msgid "ui.output.type"
 msgstr "Tipo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.cheats.typeCodes"
-msgstr "Digitar códigos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
