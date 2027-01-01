@@ -35,7 +35,7 @@
 
 `rom-weaver-save` reads, edits, and converts game save files. It depends only on `rom-weaver-core`:
 
-- **Containers.** Removes supported wrappers, such as memory cards and emulator exports, before recognition and restores them after an edit.
+- **Containers.** Removes supported wrappers, such as memory cards and emulator exports, before recognition. Restores them after an edit.
 - **Game catalog.** `SaveGameRegistry` maps a stable game ID to one typed definition of its layout, fields, and rules.
 - **Checked edits.** Validates every change, repairs checksums and mirrored copies, and reads the result back before returning it.
 - **Conversion.** `convert_save` changes a save between raw, emulator, and memory card layouts.
