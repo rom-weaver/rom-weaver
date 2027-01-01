@@ -55,7 +55,7 @@ Con IPS, la aplicación puede terminar sin errores incluso con la ROM equivocada
 
 Los parches se aplican de arriba abajo. Arrastra el control numerado para cambiar el orden y sigue el que indican los autores. Desactiva un parche para dejarlo fuera.
 
-Después de cambiar el orden, las entradas o los interruptores, vuelve a revisar **Propiedades**. Las comprobaciones de entrada muestran lo que espera un parche antes de aplicarse; las comprobaciones de salida integradas muestran lo que produce un parche por sí solo, no necesariamente el resultado final tras aplicar varios parches juntos. Elige en **Se aplica a** si cada parche cambia la **ROM original** o el **Resultado del parche anterior**, o deja **Automático** para que rom-weaver detecte qué archivo espera cada parche (por ejemplo, **ROM original (automático)**).
+Después de cambiar el orden, las entradas o los interruptores, vuelve a revisar **Propiedades**. Las comprobaciones de entrada muestran lo que espera un parche antes de aplicarse; las comprobaciones de salida integradas muestran lo que produce un parche por sí solo, no necesariamente el resultado final tras aplicar varios parches juntos. Elige en **Se aplica a** si cada parche cambia la **ROM original** o el **Resultado del parche anterior**, o deja **Automático** para que ROM Weaver detecte qué archivo espera cada parche (por ejemplo, **ROM original (automático)**).
 
 ## Elegir la salida
 

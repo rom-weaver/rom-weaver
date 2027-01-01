@@ -247,7 +247,7 @@ describe("renamePlaylistFolder", () => {
     const folder = ff7Folder();
     folder.fault = (op, current) => op === "move" && current.includes(".rw-") && current.includes("sbi");
     await expect(renamePlaylistFolder(ff7Request(folder))).rejects.toThrow(
-      /rom-weaver could not rename "ff7\.disc01\.rw-[0-9a-f]{8}-2\.sbi" back to "ff7\.disc01\.sbi"/,
+      /ROM Weaver could not rename "ff7\.disc01\.rw-[0-9a-f]{8}-2\.sbi" back to "ff7\.disc01\.sbi"/,
     );
     expect(
       Object.keys(folder.snapshot())
@@ -259,7 +259,7 @@ describe("renamePlaylistFolder", () => {
   it("refuses to run while another rename holds the folder lock", async () => {
     const folder = ff7Folder();
     held = true;
-    await expect(renamePlaylistFolder(ff7Request(folder))).rejects.toThrow("Another rom-weaver tab");
+    await expect(renamePlaylistFolder(ff7Request(folder))).rejects.toThrow("Another ROM Weaver tab");
   });
 });
 

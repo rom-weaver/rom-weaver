@@ -25,7 +25,7 @@ To start right here, select **Choose an archive or disc image** on this page, or
 
 Extract opens one disc image per run, including CSO v0–v2 and ZSO v0–v1 for PSP and PS2 ISO discs. Neither format holds CD audio tracks.
 
-A `.ciso` file can be either a PSP CSO or a GameCube CISO. rom-weaver checks the inside of the file automatically to tell them apart. For a GameCube `.ciso`, follow [Convert WBFS, GCZ, WIA, or CISO to ISO](convert-wbfs-to-iso-browser.md).
+A `.ciso` file can be either a PSP CSO or a GameCube CISO. ROM Weaver checks the inside of the file automatically to tell them apart. For a GameCube `.ciso`, follow [Convert WBFS, GCZ, WIA, or CISO to ISO](convert-wbfs-to-iso-browser.md).
 
 ## Convert instead
 

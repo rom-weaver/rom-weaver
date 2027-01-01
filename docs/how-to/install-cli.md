@@ -88,7 +88,7 @@ curl -fsSL https://rom-weaver.com/install.sh | sh
 
 The script installs the latest release to `~/.local/bin`, with man pages and shell completions in the standard per-user folders. In a shell that does not accept this line, wrap it: `sh -c 'curl -fsSL https://rom-weaver.com/install.sh | sh'`.
 
-It automatically checks that the download came from an official rom-weaver build and refuses a binary that fails. If the check cannot reach GitHub, it warns and continues. [Verify a download](verify-downloads.md) shows how to run the check yourself.
+It automatically checks that the download came from an official ROM Weaver build and refuses a binary that fails. If the check cannot reach GitHub, it warns and continues. [Verify a download](verify-downloads.md) shows how to run the check yourself.
 
 Put options directly before `sh`. Putting them before `curl` never passes them to the script, so it installs the latest release with no warning:
 

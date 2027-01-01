@@ -1,6 +1,6 @@
 # How to patch Game Boy Advance ROMs online
 
-Patch a Game Boy Advance (GBA) ROM in your browser with rom-weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.gba` ROMs with UPS, BPS, IPS, or xdelta patches.
+Patch a Game Boy Advance (GBA) ROM in your browser with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. Load `.gba` ROMs with UPS, BPS, IPS, or xdelta patches.
 
 The patch and ROM stay on your device, and the original ROM is never changed.
 
@@ -51,7 +51,7 @@ A ZIP or 7z archive is unpacked for you. If it holds several ROMs or patches, pi
 
 Some GBA ROMs carry unused blank padding at the end. Trimming removes that space and changes the file size and checksum, which can make a patch fail.
 
-Use an untrimmed clean ROM when you have one. If your ROM was shrunk with rom-weaver's [Trim](https://rom-weaver.com/trim-rom) tool, **Restore padding** brings back the exact original file; otherwise [restore padding](trim-roms-browser.md#restore-padding) has limits.
+Use an untrimmed clean ROM when you have one. If your ROM was shrunk with ROM Weaver's [Trim](https://rom-weaver.com/trim-rom) tool, **Restore padding** brings back the exact original file; otherwise [restore padding](trim-roms-browser.md#restore-padding) has limits.
 
 To shrink a patched result, trim it with [Trim a ROM](trim-roms-browser.md#save-a-trimmed-copy). Keep the original.
 

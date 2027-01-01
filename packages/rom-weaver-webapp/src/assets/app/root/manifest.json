@@ -1,6 +1,6 @@
 {
-  "short_name": "rom-weaver",
-  "name": "rom-weaver",
+  "short_name": "ROM Weaver",
+  "name": "ROM Weaver",
   "description": "Free, open-source ROM patcher and toolkit: patch, convert CHD, RVZ, Z3DS, and PBP, identify, bake cheats, edit saves, and play locally.",
   "categories": ["utilities", "games"],
   "scope": "./",

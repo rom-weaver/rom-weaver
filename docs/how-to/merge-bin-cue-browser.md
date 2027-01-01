@@ -19,7 +19,7 @@ Use **Split BIN by track** in Convert, Compress, or Extract. Off, a multi-track 
 
 ## Merge or split in Convert
 
-1. Open [Convert](https://rom-weaver.com/convert-files), or if you are reading this guide on rom-weaver, select **Choose an ISO or CUE/BIN disc** (it accepts `.cue` and `.bin` files) or drop them onto this page.
+1. Open [Convert](https://rom-weaver.com/convert-files), or if you are reading this guide on ROM Weaver, select **Choose an ISO or CUE/BIN disc** (it accepts `.cue` and `.bin` files) or drop them onto this page.
 2. Under **ROMs and files**, add the `.cue` file and every `.bin` track file that goes with it.
 3. In **Output**, choose **.bin/.cue**.
 4. Open **Options**. Leave **Split BIN by track** off to merge tracks into one `.bin`, or turn it on to write one `.bin` per track. This also works when the `.cue` names one multi-track `.bin`.

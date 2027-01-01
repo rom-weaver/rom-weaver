@@ -246,7 +246,7 @@ const openDatabase = (): Promise<IDBDatabase> => {
     // that connection rather than leaking one per blocked attempt.
     request.onblocked = () => {
       settled = true;
-      reject(new Error("Emulator save storage is upgrading in another tab. Close the other rom-weaver tabs."));
+      reject(new Error("Emulator save storage is upgrading in another tab. Close the other ROM Weaver tabs."));
     };
     request.onerror = () => {
       settled = true;
@@ -1665,7 +1665,7 @@ const isConflictExport = (value: Record<string, unknown>) =>
 
 const parseEmulatorSaveExport = (value: unknown): EmulatorSaveRecord => {
   if (!isSaveHeader(value) || typeof value.gameId !== "string" || !value.gameId || typeof value.gameName !== "string") {
-    throw new Error("The selected file is not a rom-weaver EmulatorJS save.");
+    throw new Error("The selected file is not a ROM Weaver EmulatorJS save.");
   }
   const state = value.state === undefined ? undefined : base64ToBytes(value.state, "save-state");
   const sram = value.sram === undefined ? undefined : base64ToBytes(value.sram, "SRAM");

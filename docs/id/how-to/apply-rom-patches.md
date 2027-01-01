@@ -53,7 +53,7 @@ Dengan IPS atau xdelta tanpa armor, proses dapat selesai tanpa galat meskipun RO
 
 Patch dijalankan dari atas ke bawah. Seret pegangan bernomor untuk mengubah urutan (pengguna keyboard dapat memfokuskannya dan mengikuti kontrol yang diumumkan), lalu ikuti urutan dari pembuat patch. Matikan patch opsional hanya dalam kombinasi yang sudah diuji, karena melewati patch dasar yang wajib dapat merusak patch berikutnya.
 
-Atur **Berlaku untuk** di setiap patch untuk memilih targetnya: biarkan **Automatic** agar rom-weaver mendeteksi berkas yang diharapkan, pilih **Original ROM** untuk sumber bersih, atau pilih **Previous patch's result** untuk hasil patch sebelumnya. Setelah mengubah urutan, masukan, atau sakelar, periksa **Properti** lagi—pemeriksaan masukan menunjukkan apa yang diharapkan sebelum berjalan, sedangkan pemeriksaan bawaan menunjukkan hasil satu patch saja.
+Atur **Berlaku untuk** di setiap patch untuk memilih targetnya: biarkan **Automatic** agar ROM Weaver mendeteksi berkas yang diharapkan, pilih **Original ROM** untuk sumber bersih, atau pilih **Previous patch's result** untuk hasil patch sebelumnya. Setelah mengubah urutan, masukan, atau sakelar, periksa **Properti** lagi—pemeriksaan masukan menunjukkan apa yang diharapkan sebelum berjalan, sedangkan pemeriksaan bawaan menunjukkan hasil satu patch saja.
 
 ## Pilih hasil keluaran
 

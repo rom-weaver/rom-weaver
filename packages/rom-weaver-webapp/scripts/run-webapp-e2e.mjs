@@ -159,7 +159,7 @@ export const assertPrebuiltWebappDist = (readFile) => {
   } catch (error) {
     throw new Error(`webapp-dist has an invalid manifest.json: ${error?.message || error}`);
   }
-  if (manifest.name !== "rom-weaver" || manifest.short_name !== "rom-weaver") {
+  if (manifest.name !== "ROM Weaver" || manifest.short_name !== "ROM Weaver") {
     throw new Error("webapp-dist is not a production bundle: manifest.json has a channel-specific name");
   }
 };

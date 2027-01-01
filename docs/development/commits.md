@@ -1,6 +1,6 @@
 # Commit and pull request title conventions
 
-rom-weaver uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Pull requests are squash-merged, so the **pull request title** becomes the commit on `main` and is the input Release Please reads to decide the next version and write the changelog entry. Branch commit messages are not linted; the title is the one that has to parse.
+ROM Weaver uses [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/). Pull requests are squash-merged, so the **pull request title** becomes the commit on `main` and is the input Release Please reads to decide the next version and write the changelog entry. Branch commit messages are not linted; the title is the one that has to parse.
 
 <!-- START doctoc -->
 ## Table of contents

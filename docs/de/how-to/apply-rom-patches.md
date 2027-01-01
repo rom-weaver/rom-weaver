@@ -53,7 +53,7 @@ Bei IPS kann das Anwenden fehlerfrei enden, auch wenn die ROM falsch ist.
 
 Patches laufen von oben nach unten. Lege unter **Angewendet auf** bei jedem Patch fest, was er ändert:
 
-- Belasse **Automatisch**, damit rom-weaver erkennt, welche Datei jeder Patch erwartet.
+- Belasse **Automatisch**, damit ROM Weaver erkennt, welche Datei jeder Patch erwartet.
 - Wähle **Original-ROM** für die saubere Quelldatei.
 - Wähle **Ergebnis des vorherigen Patches** für das vorherige Ergebnis.
 
@@ -79,7 +79,7 @@ Anwenden zeigt **Dieser Patch braucht eine andere ROM** und stoppt. Wähle **And
 - ein überflüssiger oder fehlender Kopier-Header bei einer Super-Nintendo-ROM;
 - Patches in der falschen Reihenfolge.
 
-**Trotzdem patchen** umgeht die Prüfung nach einer Bestätigung. Das Spiel startet möglicherweise nicht oder fällt später aus. **Nur ROMs mit passender Prüfsumme patchen** unter **Einstellungen** ist standardmäßig aktiv; wenn du es deaktivierst, patcht rom-weaver ohne anzuhalten.
+**Trotzdem patchen** umgeht die Prüfung nach einer Bestätigung. Das Spiel startet möglicherweise nicht oder fällt später aus. **Nur ROMs mit passender Prüfsumme patchen** unter **Einstellungen** ist standardmäßig aktiv; wenn du es deaktivierst, patcht ROM Weaver ohne anzuhalten.
 
 Wenn die Karte **Patch-Datei ist beschädigt** zeigt, lade den Patch erneut herunter, öffne das Menü **Patch-Aktionen** auf der Karte und wähle **Patch ersetzen**.
 

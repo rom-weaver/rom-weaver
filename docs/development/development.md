@@ -1,6 +1,6 @@
 # Development guide
 
-rom-weaver is a Rust workspace with a native CLI and a React webapp backed by a threaded WASI module.
+ROM Weaver is a Rust workspace with a native CLI and a React webapp backed by a threaded WASI module.
 
 [mise](https://mise.jdx.dev) pins the Rust, Node.js, and Binaryen versions and exposes the repository's build and test tasks.
 
@@ -96,7 +96,7 @@ Open the URL that the server prints. The local certificate may need a browser ex
 
 `npm run dev` runs `build-wasm-fast` when the artifact is missing or its sources changed. The source fingerprint ignores installed tools, so run `ROM_WEAVER_WASM_FORCE=1 mise run build-wasm-fast` after upgrading one. A fast module is slower and larger than a production one. Measure speed or size with `mise run build-wasm-prod`.
 
-The PlayStation 2 core in `packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` is not a stock EmulatorJS build. It is TabStationToo (PCSX2 compiled to WebAssembly), packed as an EmulatorJS core by the `emulatorjs-core` branch of `rom-weaver/TabStationToo`. Its BIOS is rom-weaver's OpenPS2BIOS build. The lock's `sources` map holds their download URLs: release assets for the core and BIOS, and raw files at a pinned commit for the licences.
+The PlayStation 2 core in `packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` is not a stock EmulatorJS build. It is TabStationToo (PCSX2 compiled to WebAssembly), packed as an EmulatorJS core by the `emulatorjs-core` branch of `rom-weaver/TabStationToo`. Its BIOS is ROM Weaver's OpenPS2BIOS build. The lock's `sources` map holds their download URLs: release assets for the core and BIOS, and raw files at a pinned commit for the licences.
 
 To pin another release, change those URLs and the matching SHA-256 values under `files`. Also change the release tags in `packages/rom-weaver-webapp/vendor/emulatorjs/NOTICE`.
 

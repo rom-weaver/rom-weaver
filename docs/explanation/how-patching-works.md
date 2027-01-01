@@ -24,7 +24,7 @@ The [online ROM patcher](https://rom-weaver.com/apply-rom-patches) checks them b
 
 A ROM is a copy of a game stored in one or more files. A patch is usually a smaller file that describes changes to one exact version of that game. The change might be a translation, a bug fix, restored content, or a new set of levels.
 
-Think of a patch as a list that says "replace these bytes with those bytes." You supply your own clean game file. rom-weaver combines the two and writes a new file, leaving the clean file alone.
+Think of a patch as a list that says "replace these bytes with those bytes." You supply your own clean game file. ROM Weaver combines the two and writes a new file, leaving the clean file alone.
 
 A patch usually avoids distributing the complete original ROM. It can still contain copyrighted bytes; the patch format alone does not establish redistribution rights. The guided samples are homebrew ROMs written for this project.
 
@@ -32,7 +32,7 @@ A patch usually avoids distributing the complete original ROM. It can still cont
 
 A USA release and a Japanese release may look like the same game, but their bytes differ. The same is true for later game printings (revisions), extra copier info at the front of some cartridge dumps (headers), and Nintendo 64 files saved in a different byte arrangement (byte order). A patch with built-in starting-file checks (source checks) can reject a different release. Without those checks, the patch can change the wrong bytes and produce a broken file.
 
-The patch author picked one file. Your job is to start from that same file. rom-weaver compares the available checks against that starting file.
+The patch author picked one file. Your job is to start from that same file. ROM Weaver compares the available checks against that starting file.
 
 ## What a checksum proves, and what a filename does not
 
@@ -40,7 +40,7 @@ A checksum is a digital fingerprint calculated from every byte in a file. Differ
 
 A filename proves nothing. The author may have named the ROM one way while your dumping tool named the same bytes another way. Two different files can carry the same name.
 
-So rom-weaver treats them differently:
+So ROM Weaver treats them differently:
 
 - A **name** mismatch is a warning. It is a hint, not a verdict.
 - A **size or checksum** mismatch is strict. The bytes differ, and something needs to be fixed before you continue.
@@ -59,7 +59,7 @@ Overrides exist for authors doing controlled research and recovery. For normal u
 
 Patch sets use two relationships. Independent patches are made from the same original ROM. Dependent patches are made from the result of an earlier patch.
 
-By default, each patch builds on the result of the earlier patches. rom-weaver checks each patch against the starting file its creator actually tested it on. A weave (a recipe file bundling patches and settings) can keep patches for separate disc tracks independent, or point a patch at one specific earlier result. [Weave execution targets](bundles.md#why-the-order-lives-in-the-file) explains how those options work.
+By default, each patch builds on the result of the earlier patches. ROM Weaver checks each patch against the starting file its creator actually tested it on. A weave (a recipe file bundling patches and settings) can keep patches for separate disc tracks independent, or point a patch at one specific earlier result. [Weave execution targets](bundles.md#why-the-order-lives-in-the-file) explains how those options work.
 
 Order still matters. Later changes can overlap earlier changes, and a dependent patch must follow the result it expects.
 
@@ -87,5 +87,5 @@ A compressed file does not have the same checksum as the game file inside it, so
 ## Related
 
 - [Choosing a patch format](patch-formats.md) when you are the one publishing.
-- [Why your files stay on your device](local-first.md) for what rom-weaver does and does not send anywhere.
+- [Why your files stay on your device](local-first.md) for what ROM Weaver does and does not send anywhere.
 - [Supported formats](../reference/formats.md) for the authoritative tables.

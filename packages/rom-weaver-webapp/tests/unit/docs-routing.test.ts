@@ -332,12 +332,12 @@ describe("createDocsSeoMetadata", () => {
   it("builds a canonical url and page title", () => {
     const meta = createDocsSeoMetadata(route);
     expect(meta.canonicalUrl).toBe(`${SITE_ORIGIN}/docs/faq`);
-    expect(meta.title).toBe("FAQ | rom-weaver");
+    expect(meta.title).toBe("FAQ | ROM Weaver");
   });
 
   it("appends a channel label to the site name when given", () => {
     const meta = createDocsSeoMetadata(route, "Beta");
-    expect(meta.title).toBe("FAQ | rom-weaver Beta");
+    expect(meta.title).toBe("FAQ | ROM Weaver Beta");
   });
 
   it("includes description and og/twitter metadata tags", () => {

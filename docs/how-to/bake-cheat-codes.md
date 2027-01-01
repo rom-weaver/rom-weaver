@@ -49,7 +49,7 @@ rom-weaver patch apply --input game.nes --code "$(cat codes.txt)" --output game-
 
 ## Say which console or scheme a code is for
 
-rom-weaver works both out from the ROM header and the code's shape. Pin them when it cannot:
+ROM Weaver works both out from the ROM header and the code's shape. Pin them when it cannot:
 
 ```bash
 rom-weaver patch apply \

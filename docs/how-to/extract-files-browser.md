@@ -15,9 +15,9 @@ Unzip ZIP, 7z, and RAR archives. Extract CHD and RVZ discs, or Z3DS, ZCCI, ZCXI,
 
 ## Extract an archive
 
-1. Open [Extract](https://rom-weaver.com/extract-files), or if you are reading this guide on rom-weaver, select **Choose an archive or disc image** (or drop a file onto this page to open Extract with it).
+1. Open [Extract](https://rom-weaver.com/extract-files), or if you are reading this guide on ROM Weaver, select **Choose an archive or disc image** (or drop a file onto this page to open Extract with it).
 2. Add one archive or disc image under **Archive**.
-3. Wait for extraction to finish. rom-weaver also extracts archives found inside the file.
+3. Wait for extraction to finish. ROM Weaver also extracts archives found inside the file.
 
 Extract opens one archive per run. If you add several files at once, it extracts the first and names the others it skipped; add them in another run.
 

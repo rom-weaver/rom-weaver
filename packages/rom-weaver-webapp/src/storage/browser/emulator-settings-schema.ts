@@ -1102,7 +1102,7 @@ const parseEmulatorSettingsExport = (serialized: string): EmulatorSettingsStore 
 const validateEmulatorSettingsExport = (parsed: unknown): EmulatorSettingsStore => {
   if (!isRecord(parsed)) throw new Error("The emulator settings file is not a JSON object.");
   if (parsed.format !== EMULATOR_SETTINGS_EXPORT_FORMAT) {
-    throw new Error("The file is not a rom-weaver emulator settings export.");
+    throw new Error("The file is not a ROM Weaver emulator settings export.");
   }
   if (parsed.version !== EMULATOR_SETTINGS_EXPORT_VERSION) {
     throw new Error(`Unsupported emulator settings version: ${String(parsed.version)}`);
