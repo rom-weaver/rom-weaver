@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { accessSync, chmodSync, constants, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -9,10 +10,11 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { cargoTargetDir } from "../cargo-target-dir.mjs";
 import { brotliCompressFile } from "./brotli-compress.mjs";
+import { buildZstd } from "./build-zstd.mjs";
 import { restoreWasmArtifacts, storeWasmArtifacts, wasmArtifactCacheKey, wasmArtifactCacheRoot } from "./wasm-artifact-cache.mjs";
 import { createCargoConfigSnapshot, createWasmSourceFingerprint, readWasmSourceFile, recordedSourceFingerprint, shouldBuildWasm, wasmSourceFiles, wasmSourcesModifiedSince } from "./wasm-source-fingerprint.mjs";
 import { splitSavePart } from "./split-save-part.mjs";
-import { WASM_APP_MODULE, WASM_MODULES, WASM_SAVE_PART, wasmModuleFiles } from "./wasm-modules.mjs";
+import { WASM_APP_MODULE, WASM_MODULES, WASM_SAVE_PART, WASM_ZSTD_MODULE, wasmModuleFiles } from "./wasm-modules.mjs";
 import { createWasmProdFingerprint } from "./wasm-prod-fingerprint.mjs";
 
 export const parseMode = (value = "dev") => {
@@ -66,6 +68,8 @@ export const WASM_OPT_ARGS = [
   "--enable-simd",
   "--enable-threads",
 ];
+
+const fileDigest = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 
 const SPLIT_SCRIPT = fileURLToPath(new URL("./split-save-part.mjs", import.meta.url));
 
@@ -300,7 +304,8 @@ function writeProductionModules({ artifact, artifacts, savePart, builtArtifact, 
     buildScript: fileURLToPath(import.meta.url),
     quality,
     wasmOptVersion,
-    wasmOptArgs: [...WASM_OPT_ARGS, readFileSync(SPLIT_SCRIPT, "utf8")],
+    // The reuse below also skips the zstd module's sidecar, so a new zstd module counts as a change.
+    wasmOptArgs: [...WASM_OPT_ARGS, readFileSync(SPLIT_SCRIPT, "utf8"), fileDigest(join(dirname(artifact), WASM_ZSTD_MODULE))],
     stripVersion,
     brotliVersion,
   });
@@ -340,6 +345,7 @@ function buildArtifact({ mode, root, target, artifact, artifacts, builtArtifact,
   // Cargo reads .cargo/config.toml from the working directory, so the build stays in the checkout.
   run("cargo", ["build", "--manifest-path", join(workspaceDir, "Cargo.toml"), "--target-dir", targetDir, "-p", "rom-weaver-cli", "--no-default-features", "--features", "wasm-app", "--example", "rom-weaver-app", "--profile", "wasm-release", "--target", target, ...rustflagsArgs], { cwd: root });
 
+  buildZstd({ root, output: join(dirname(artifact), WASM_ZSTD_MODULE), env });
   const savePart = join(dirname(artifact), WASM_SAVE_PART);
   if (mode === "prod") {
     writeProductionModules({ artifact, artifacts, savePart, builtArtifact, fingerprintFile, wantBrotli, quality, brotliVersion, stripVersion, wasmOptVersion, force, env });

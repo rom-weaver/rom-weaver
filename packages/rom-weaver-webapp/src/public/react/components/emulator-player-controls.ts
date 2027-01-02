@@ -157,7 +157,8 @@ const createPlayerControlsScript = ({
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
         const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
-        const post = (kind, extra) => window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*");
+        const post = (kind, extra, transfer = []) =>
+          window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*", transfer);
         let emulator = null;
         let lastState = "";
         let lastMenu = "";
@@ -396,7 +397,8 @@ ${PLAYER_MENU_SCRIPT}
           }
           // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
-          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
+          // The page takes the state's memory. A copy of a GameCube or Wii state would be another 150 MB.
+          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel }, [data.buffer]);
         };
         const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();
         const stopPlace = (data, takePicture = takeGamePicture) => {

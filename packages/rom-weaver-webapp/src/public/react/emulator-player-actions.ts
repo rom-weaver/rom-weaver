@@ -3,6 +3,7 @@ import {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
   keepEmulatorPlaceApart,
+  readEmulatorStateSlot,
   readEmulatorStateSlotData,
   releaseEmulatorPlace,
   saveEmulatorStateSlot,
@@ -235,9 +236,9 @@ const usePlayerStateActions = ({
   );
   const downloadSlot = useCallback(
     (slot: number) =>
-      void readEmulatorStateSlotData(saveId, slot)
+      void readEmulatorStateSlot(saveId, slot)
         .then((state) => {
-          if (state) download(state.data, `${baseName}.slot${slot}.state`);
+          if (state) download(state, `${baseName}.slot${slot}.state`);
         })
         .catch(onFailed),
     [baseName, download, onFailed, saveId],

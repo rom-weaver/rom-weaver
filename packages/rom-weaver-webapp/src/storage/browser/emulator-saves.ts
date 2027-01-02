@@ -6,6 +6,7 @@ import {
   EMULATOR_STATES_CHANGED_EVENT,
   readPlayerPreferences,
 } from "./emulator-state-slots.ts";
+import { isPackedState, packState, unpackState } from "./emulator-packed-states.ts";
 import { bytesEqual } from "../../lib/bytes-equal.ts";
 import { createLogger, logStep } from "../../lib/logging.ts";
 
@@ -413,6 +414,12 @@ const copyBytes = (value: ArrayBuffer | ArrayBufferView | null | undefined): Uin
     return new Uint8Array(value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
   }
   return undefined;
+};
+
+/** Like `copyBytes`, on the same memory. */
+const viewBytes = (value: EmulatorSaveMessage["data"]): Uint8Array | undefined => {
+  if (ArrayBuffer.isView(value)) return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+  return value ? new Uint8Array(value) : undefined;
 };
 
 const copyRecord = (record: EmulatorSaveRecord): EmulatorSaveRecord => ({
@@ -1169,7 +1176,7 @@ const notifyCommittedPart = ({
   const data = copyBytes(update.data);
   if (!data) return;
   if (kind === "sram") notifySaveSync({ data, gameId: update.gameId, kind: "sram" });
-  else notifySaveSync({ data, gameId: update.gameId, kind: "state", slot: 1 });
+  else notifyStateSync({ data, gameId: update.gameId, slot: 1 });
 };
 
 /** Whether a stored part wins over dropped data. A new memory card holds no save, so data with one replaces it. */
@@ -1310,8 +1317,8 @@ const deleteEmulatorSave = async (gameId: string): Promise<void> => {
   }
 };
 
-const saveEmulatorState = (update: EmulatorSaveUpdate, options?: { suppressSync?: boolean }) =>
-  updatePart("state", update, options);
+const saveEmulatorState = async (update: EmulatorSaveUpdate, options?: { suppressSync?: boolean }) =>
+  updatePart("state", { ...update, data: await packState(new Uint8Array(update.data)) }, options);
 
 /** Stores one slot with its time and thumbnail; slot 1 is the record's `state`. */
 const saveEmulatorStateSlot = async (
@@ -1320,8 +1327,8 @@ const saveEmulatorStateSlot = async (
 ): Promise<void> => {
   const { gameId, slot } = update;
   if (!isStateSlot(slot)) throw new Error("The save-state slot is not supported.");
-  const data = copyBytes(update.data);
-  if (!data) throw new Error("The save state has no data.");
+  // A copy, because packing takes the bytes. It comes before the transaction, which would end while this waits.
+  const data = await packState(new Uint8Array(update.data));
   const thumbnail = copyBytes(update.thumbnail);
   await readEmulatorSave(gameId);
   await runStateTransaction(({ games, states }) => {
@@ -1336,7 +1343,7 @@ const saveEmulatorStateSlot = async (
       deleteUnreferenced({ blobs: states, games }, { gameId, keys: slotKey(previous, slot) });
     };
   });
-  if (!options.suppressSync) notifySaveSync({ data: new Uint8Array(data), gameId, kind: "state", slot });
+  if (!options.suppressSync) notifyStateSync({ data: new Uint8Array(data), gameId, slot });
 };
 
 const readStateBlob = async (key: string | undefined): Promise<StoredStateBlob | undefined> =>
@@ -1396,10 +1403,17 @@ const listEmulatorStateSlots = async (gameId: string): Promise<EmulatorStateSlot
   return slots;
 };
 
-const readEmulatorStateSlot = async (gameId: string, slot: number): Promise<Uint8Array | undefined> => {
+/** One slot's bytes as they are stored, which can be packed. */
+const readStoredStateSlot = async (gameId: string, slot: number): Promise<Uint8Array | undefined> => {
   const record = await readEmulatorSave(gameId);
   if (slot === 1) return record?.state;
   return copyBytes((await readStateBlob(record?.slots?.find((meta) => meta.slot === slot)?.key))?.data);
+};
+
+/** One slot's state as the core gave it. */
+const readEmulatorStateSlot = async (gameId: string, slot: number): Promise<Uint8Array | undefined> => {
+  const data = await readStoredStateSlot(gameId, slot);
+  return data && unpackState(data);
 };
 
 const hasEmulatorStateSlot = (record: EmulatorSaveRecord, slot: number): boolean =>
@@ -1744,9 +1758,9 @@ const readEmulatorStopState = async (gameId: string): Promise<EmulatorStopState 
 const readEmulatorEarlierPlace = async (gameId: string): Promise<EmulatorStopState | undefined> =>
   readPlace((await readEmulatorSave(gameId))?.earlier);
 
-/** One slot with its bytes. A save over it, or its deletion, can then be undone. */
+/** One slot with its bytes, which can be packed. A save over it, or its deletion, can then be undone. */
 const readEmulatorStateSlotData = async (gameId: string, slot: number): Promise<StoredState | undefined> => {
-  const data = await readEmulatorStateSlot(gameId, slot);
+  const data = await readStoredStateSlot(gameId, slot);
   if (!data) return undefined;
   const meta = (await readEmulatorSave(gameId))?.slots?.find((entry) => entry.slot === slot);
   const thumbnail = copyBytes((await readStateBlob(meta?.key))?.thumbnail);
@@ -2018,7 +2032,7 @@ const notifyImportedSave = (next: EmulatorSaveRecord, accepted: Set<number>, slo
   if (next.sram) notifySaveSync({ data: new Uint8Array(next.sram), gameId, kind: "sram" });
   for (const slot of accepted) {
     const data = slot === 1 ? next.state : slotData.find((entry) => entry.slot === slot)?.state;
-    if (data) notifySaveSync({ data: new Uint8Array(data), gameId, kind: "state", slot });
+    if (data) notifyStateSync({ data: new Uint8Array(data), gameId, slot });
   }
 };
 
@@ -2089,9 +2103,22 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   notifyImportedSave(next, accepted, slotData);
 };
 
+/** A backup from before states were packed holds them as the core gave them. */
+const withPackedStates = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
+  const slotData: EmulatorStateSlotData[] = [];
+  for (const entry of record.slotData ?? []) {
+    slotData.push(entry.state ? { ...entry, state: await packState(new Uint8Array(entry.state)) } : entry);
+  }
+  return {
+    ...record,
+    ...(record.state ? { state: await packState(new Uint8Array(record.state)) } : {}),
+    ...(record.slotData ? { slotData } : {}),
+  };
+};
+
 const storeImportedEmulatorSave = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
   if (record.gameId === PS2_MEMORY_CARD_ID && record.sram) assertPs2MemoryCard(record.sram);
-  await writeEmulatorSave(record);
+  await writeEmulatorSave(await withPackedStates(record));
   announceImportedStates(record.gameId);
   return record;
 };
@@ -2312,7 +2339,7 @@ const importEmulatorSavePart = async ({
   const record = await updatePart(
     part,
     {
-      data: bytes,
+      data: part === "state" ? await packState(new Uint8Array(bytes)) : bytes,
       gameId,
       gameName: gameId,
       label: IMPORTED_SAVE_LABEL,
@@ -2556,7 +2583,8 @@ const readRequestedPart = async (
   slot = 1,
 ) => {
   if (kind === "load-sram") return record?.sram;
-  return slot > 1 ? readEmulatorStateSlot(gameId, slot) : record?.state;
+  const state = slot > 1 ? await readStoredStateSlot(gameId, slot) : record?.state;
+  return state && unpackState(state);
 };
 
 const warnListing = (error: unknown) =>
@@ -2706,6 +2734,19 @@ const notifySaveSync = (event: EmulatorSaveSyncEvent): void => {
   }
 };
 
+/** A synced state is a file that another emulator can read, so it is not packed. */
+const notifyStateSync = ({ data, gameId, slot }: { data: Uint8Array; gameId: string; slot: number }): void => {
+  const notify = (bytes: Uint8Array) => notifySaveSync({ data: bytes, gameId, kind: "state", slot });
+  // A large state takes time and memory to unpack, so only do it for a sync that wants it.
+  if (!(saveSyncObservers.size && isPackedState(data))) {
+    notify(data);
+    return;
+  }
+  void unpackState(data).then(notify, (error) =>
+    logger.warn("could not unpack a save state to sync it", { gameId, message: String(error) }),
+  );
+};
+
 const notifyPlayerSramOutcome = ({
   conflictId,
   data,
@@ -2799,6 +2840,7 @@ const announceImportedStates = (gameId: string) =>
 /** Tells every view of a game that its stored states changed. */
 const announceEmulatorStates = (gameId: string) => announce(EMULATOR_STATES_CHANGED_EVENT, { gameId, ok: true });
 
+/** `data` is packed already, so the store that it goes to copies no large state. */
 const storePlayerState = async (message: EmulatorSaveMessage, data: Uint8Array, session: EmulatorSaveSession) => {
   const { gameId, slot } = message;
   const gameName = message.gameName || gameId;
@@ -2829,7 +2871,8 @@ const listPlayerSave = async (session: EmulatorSaveSession, data: Uint8Array): P
 
 /** Resolves to false for a save that is not meant to be stored. */
 const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
-  const data = copyBytes(message.data);
+  // A state comes with memory of its own, and a large one MUST NOT be copied once more.
+  const data = message.kind === "save-state" ? viewBytes(message.data) : copyBytes(message.data);
   if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;
   // A preview is a test of a save. The game's writes MUST NOT replace the stored one.
@@ -2837,7 +2880,8 @@ const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSa
   // Each write compares the stored save with the one before it.
   await Promise.allSettled([session.write]);
   if (message.kind === "save-state") {
-    await storePlayerState(message, data, session);
+    // Only after the wait above, because this write is now the one that the next write waits for.
+    await storePlayerState(message, await packState(data), session);
     return true;
   }
   if (isPreview) return false;
@@ -2955,7 +2999,13 @@ const sendResumeState = async (session: EmulatorSaveSession) => {
   delete session.place;
   // Loading it brings the older save memory back.
   if (await isOutdatedPlace(session, data)) session.keepsApart = true;
-  postToSession(session, { data, gameId: session.gameId, kind: "load-state", resume: true, source: MESSAGE_SOURCE });
+  postToSession(session, {
+    data: await unpackState(data),
+    gameId: session.gameId,
+    kind: "load-state",
+    resume: true,
+    source: MESSAGE_SOURCE,
+  });
 };
 
 const handleSaveMessage = async (event: MessageEvent<unknown>, session: EmulatorSaveSession) => {

@@ -54,7 +54,7 @@ ROM Weaver stores the game's in-game save (static RAM, or SRAM) as you play. **I
 
 PlayStation 2, PSP, GameCube, Wii, and Nintendo 3DS games have no list. They save to a shared card or to folders.
 
-Save states and SRAM stay in this browser.
+Save states and SRAM stay in this browser. Nintendo 64, PSP, GameCube, and Wii save states are large, so they are stored compressed. A downloaded state is not compressed, so other emulators can read it.
 
 Each save uses the ROM's SHA-1 checksum as its identity. The record also stores the file name as a display name. Thus, the same ROM finds its save after you rename the file. A PlayStation, Saturn, or GameCube disc also finds its save after you compress or extract it. Examples are BIN to CHD and ISO to RVZ. See [Browser save IDs](../reference/emulator-support.md#browser-save-ids) for the formats that share a save.
 
