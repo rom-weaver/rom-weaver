@@ -10,6 +10,7 @@ ROM Weaver is a Rust workspace with a native CLI and a React webapp backed by a 
 - [Prerequisites](#prerequisites)
 - [Clone and bootstrap](#clone-and-bootstrap)
 - [Build and run the webapp](#build-and-run-the-webapp)
+  - [Change the emulator player](#change-the-emulator-player)
   - [Update the stock EmulatorJS files](#update-the-stock-emulatorjs-files)
 - [Build and run the native CLI](#build-and-run-the-native-cli)
 - [Test and lint](#test-and-lint)
@@ -132,9 +133,15 @@ npm run prepare:dist -- /path/to/wasm-artifacts
 
 See the [WASM runtime notes](../../packages/rom-weaver-webapp/src/wasm/README.md) for the browser OPFS and worker API.
 
+### Change the emulator player
+
+The player that runs inside a game's frame is in `packages/rom-weaver-webapp/src/emulator-player/`. It began as EmulatorJS's, and keeps the names that the cores and the frame scripts use on `window.EJS_emulator`. The app draws every menu and button around the game.
+
+`scripts/vite-config/emulator-player.mjs` bundles it as `emulatorjs/data/loader.js` and `emulatorjs/data/emulator.min.js`. The dev server and the browser tests serve those from memory, so there is no build step to run. A shader downloads only when a player picks it.
+
 ### Update the stock EmulatorJS files
 
-`packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` pins each EmulatorJS file by SHA-256. Files without a `sources` entry are stock upstream builds. They download from `baseUrl`, a release of [rom-weaver/EmulatorJS](https://github.com/rom-weaver/EmulatorJS/releases). The upstream content delivery network (CDN) overwrites its nightly files in place, so builds never download from it.
+`packages/rom-weaver-webapp/vendor/emulatorjs.lock.json` pins each core, archive decoder and translation by SHA-256. Files without a `sources` entry are stock upstream builds. They download from `baseUrl`, a release of [rom-weaver/EmulatorJS](https://github.com/rom-weaver/EmulatorJS/releases). The upstream content delivery network (CDN) overwrites its nightly files in place, so builds never download from it.
 
 Release assets have no folders. Each stock file therefore needs a unique file name.
 

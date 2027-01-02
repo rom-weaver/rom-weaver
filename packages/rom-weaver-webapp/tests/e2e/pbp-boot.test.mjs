@@ -5,6 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { chromium } from "playwright";
 import { packHomebrewPbp } from "../fixtures/psn00bsdk-pbp.mjs";
+import { readEmulatorJsHashes } from "../../scripts/vite-config/emulatorjs.mjs";
 
 const required = (name) => {
   assert(process.env[name], `${name} must identify the documented legal fixtures and fresh application build`);
@@ -21,8 +22,10 @@ test("legal PBP programs render through the application and native disk control"
   await mkdir(artifacts, { recursive: true });
   const lockBytes = await readFile(new URL("../../vendor/emulatorjs.lock.json", import.meta.url));
   const lock = JSON.parse(lockBytes.toString("utf8"));
+  // The loader is built from this source. The lock pins the cores.
+  const hashes = await readEmulatorJsHashes();
   const assetPaths = ["loader.js", "cores/pcsx_rearmed-thread-wasm.data", "cores/ppsspp-thread-wasm.data"];
-  const expectedAssets = Object.fromEntries(assetPaths.map((asset) => [asset, lock.files[asset]]));
+  const expectedAssets = Object.fromEntries(assetPaths.map((asset) => [asset, hashes[asset]]));
   for (const hash of Object.values(expectedAssets)) assert.match(hash, /^[a-f0-9]{64}$/);
   const browser = await chromium.launch({ headless: true, args: ["--mute-audio", "--enable-unsafe-swiftshader"] });
   const report = {
@@ -219,7 +222,7 @@ test("legal PBP programs render through the application and native disk control"
             );
           }
           for (const served of servedEmulatorAssets) {
-            assert.equal(served.sha256, expectedAssets[served.asset], `served ${served.asset} must match lock`);
+            assert.equal(served.sha256, expectedAssets[served.asset], `served ${served.asset} must match this source and its lock`);
           }
           for (const wasm of servedWasm)
             assert.equal(wasm.sha256, expectedWasmHash, "served WASM must match the fresh build");
@@ -255,9 +258,11 @@ test("legal PBP programs render through the application and native disk control"
             assert.notEqual(next.frameHash, initial.frameHash, "selected disc must keep rendering changing frames");
             diskFrames.push({ initial, advanced: next });
           };
+          // What the app's disc menu asks the player for.
+          const changeDisk = (disk) =>
+            frame.evaluate((index) => window.EJS_emulator.gameManager.setCurrentDisk(index), disk);
           if (disks === 2) {
-            await frame.locator("#ejs_disksMenu > button").click();
-            await frame.locator("#ejs_disksMenu button[ejs_value='1']").click();
+            await changeDisk(1);
             const second = await frame.evaluate(() => ({
               count: window.EJS_emulator.gameManager.getDiskCount(),
               index: window.EJS_emulator.gameManager.getCurrentDisk(),
@@ -266,9 +271,7 @@ test("legal PBP programs render through the application and native disk control"
             diskStates.push(second);
             for (let index = 0; index < 30; index += 1) await frame.evaluate(() => new Promise(requestAnimationFrame));
             await verifyRunningDisk("disk-2");
-            const firstDisk = frame.locator("#ejs_disksMenu button[ejs_value='0']");
-            if (!(await firstDisk.isVisible())) await frame.locator("#ejs_disksMenu > button").click();
-            await firstDisk.click();
+            await changeDisk(0);
             const returned = await frame.evaluate(() => ({
               count: window.EJS_emulator.gameManager.getDiskCount(),
               index: window.EJS_emulator.gameManager.getCurrentDisk(),

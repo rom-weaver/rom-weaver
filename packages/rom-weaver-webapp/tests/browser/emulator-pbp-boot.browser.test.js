@@ -85,6 +85,6 @@ test("a PlayStation .pbp reaches the core as its playlist, cue sheets and tracks
   await expect.poll(() => manager.getDiskCount(), { timeout: 10_000 }).toBe(2);
   // The cache is off, so the player must not hash the game for a key.
   expect(currentPlayer().EJS_emulator.storageCache.generateCacheKey(new Uint8Array(1))).toMatch(/^temp-/);
-  const menuBar = currentPlayer().document.querySelector(".ejs_menu_bar");
-  expect([...menuBar.classList]).toContain("ejs_menu_bar_hidden");
+  // The player has no menu bar of its own to cover the game.
+  expect(currentPlayer().document.querySelector(".ejs_menu_bar")).toBeNull();
 });

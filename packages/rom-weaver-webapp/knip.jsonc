@@ -4,6 +4,9 @@
     "src/webapp/mobile-safari-matrix.ts",
     "src/wasm/workers/browser-runner-worker.ts",
     "src/wasm/workers/browser-wasi-thread-worker.ts",
+    // Bundled by scripts/vite-config/emulator-player.mjs and loaded in the game's frame.
+    "src/emulator-player/index.ts",
+    "src/emulator-player/loader.ts",
     "scripts/generate-e2e-corpus.mjs",
     // Loaded by scripts/prerender.mjs through Vite's ssrLoadModule (a string,
     // not a JS import), so knip cannot trace it.

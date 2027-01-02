@@ -30,6 +30,13 @@ const isCompressedOnTheFly = (filePath) => {
   return extension === "" || ON_THE_FLY_EXTENSIONS.has(extension);
 };
 
+/** Bytes a client downloads for text that the host compresses on the fly, never above the raw size. */
+export const expectedTextTransferBytes = (bytes) =>
+  Math.min(
+    bytes.length,
+    brotliCompressBuffer(bytes, { parameterProfile: "default", quality: ON_THE_FLY_QUALITY }).byteLength,
+  );
+
 const memo = new Map();
 
 /** Whether `filePath` names the hashed asset of a wasm module that the build emits. */
@@ -51,11 +58,8 @@ export const expectedTransferBytes = (filePath) => {
   const key = `${filePath}:${rawSize}:${mtimeMs}`;
   let compressed = memo.get(key);
   if (compressed === undefined) {
-    compressed = brotliCompressBuffer(fs.readFileSync(filePath), {
-      parameterProfile: "default",
-      quality: ON_THE_FLY_QUALITY,
-    }).byteLength;
+    compressed = expectedTextTransferBytes(fs.readFileSync(filePath));
     memo.set(key, compressed);
   }
-  return Math.min(rawSize, compressed);
+  return compressed;
 };

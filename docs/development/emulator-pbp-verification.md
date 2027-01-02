@@ -112,7 +112,7 @@ kill "$PBP_PREVIEW_PID"
 trap - EXIT HUP INT TERM
 ```
 
-If a block fails, the shell exits and its trap stops the preview. Inspect `preview.log` and the failure captures in the printed scratch directory, then start a new shell for any rerun. The opt-in test fails explicitly for missing inputs. It launches muted headless Chromium, uses the actual Test picker, blocks external network requests, hashes the actual served WASM and EmulatorJS loader/native core against the pinned lock, records the lock digest and version, and saves canvas captures and a JSON report. Retain the scratch directory while reviewing that evidence.
+If a block fails, the shell exits and its trap stops the preview. Inspect `preview.log` and the failure captures in the printed scratch directory, then start a new shell for any rerun. The opt-in test fails explicitly for missing inputs. It launches muted headless Chromium, uses the actual Test picker, blocks external network requests, hashes the actual served WASM, player loader and native core against this source and the pinned lock, records the lock digest and version, and saves canvas captures and a JSON report. Retain the scratch directory while reviewing that evidence.
 
 The cube's saturated pixels and the PS1 demo's brown framebuffer distinguish the programs from a black canvas or RetroArch's gray menu. The PS1 controller-byte region must change while Up is held; on PSP, Start must switch the cube to the purple-background raycast scene. Every case must render successive changing frames. Both multi-disc selections must also produce fresh changing frames; a retained framebuffer cannot pass. These oracles apply to the pinned homebrew programs, rather than games in general.
 
