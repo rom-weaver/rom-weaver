@@ -6,7 +6,7 @@ const logger = createLogger("emulator-packed-states");
 
 /** Smaller states take little room, and packing them would only slow down each save. */
 const PACK_FROM_BYTES = 8 * 1024 * 1024;
-/** Packing that saves less than this share is not worth its time. The 3DS core compresses its own states. */
+/** A pack is kept only when under this share of the original size. The 3DS core compresses its own states. */
 const WORTH_PACKING = 0.9;
 const LEVEL = 3;
 /** The first bytes of a Zstandard frame. A libretro state starts with "RASTATE". */
@@ -15,8 +15,8 @@ const ZSTD_MAGIC = [0x28, 0xb5, 0x2f, 0xfd];
 const isPackedState = (bytes: Uint8Array): boolean => ZSTD_MAGIC.every((byte, index) => bytes[index] === byte);
 
 /**
- * Runs one job in a worker of its own, which keeps no memory afterwards. The worker takes the request's bytes only once it
- * has loaded, and its answer brings them back. A worker that fails while it holds them rejects.
+ * Runs one job in its own worker, which then ends. The loaded worker takes the request's bytes and returns them.
+ * A worker that fails while holding them rejects.
  */
 const runJob = (request: ZstdRequest) =>
   new Promise<Extract<ZstdResponse, { kind: "done" }>>((resolve, reject) => {
@@ -49,8 +49,8 @@ const ownBytes = (bytes: Uint8Array): Uint8Array<ArrayBuffer> =>
     : new Uint8Array(bytes);
 
 /**
- * A large save state, packed. Any other state, and one that is packed already, comes back as it is. The caller MUST NOT
- * use `state` afterwards, because the worker can have taken its memory. A second copy of 150 MB can end a phone's tab.
+ * Packs a large save state; others come back unchanged. The caller MUST NOT use `state` afterwards.
+ * The worker can take its memory. A second 159 MB copy can end a phone's tab.
  */
 const packState = async (state: Uint8Array): Promise<Uint8Array> => {
   const size = state.byteLength;

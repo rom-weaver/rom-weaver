@@ -35,8 +35,8 @@ const createZstdCodec = (module: WebAssembly.Module): ZstdCodec => {
   const hasMore = (written: number) => zstd.input_left() > 0 || written === partBytes;
 
   /**
-   * Gives `bytes` to the codec a part at a time, and each piece of output to `take`. `step` tells whether the part needs
-   * another step. Returns whether the frame is complete.
+   * Gives `bytes` to the codec a part at a time. Each output piece goes to `take`.
+   * `step` tells whether the part needs another step. Returns whether the frame is complete.
    */
   const run = (
     bytes: Uint8Array,

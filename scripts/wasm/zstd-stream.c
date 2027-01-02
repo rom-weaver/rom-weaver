@@ -1,5 +1,6 @@
-// Zstandard for the browser page, as rom-weaver-zstd.wasm (build-zstd.mjs). It packs and unpacks save states a part at a
-// time. The app module would need its threads, its files and far more memory for the same work.
+// Zstandard for the browser page, as rom-weaver-zstd.wasm (build-zstd.mjs).
+// It packs and unpacks save states a part at a time.
+// The app module would need threads, files, and far more memory.
 
 #include <stdlib.h>
 #include <zstd.h>

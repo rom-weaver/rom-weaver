@@ -6,8 +6,8 @@ type ZstdRequest =
   | { kind: "unpack"; bytes: Uint8Array<ArrayBuffer> };
 
 /**
- * `ready` or `unavailable` comes first, so the page keeps its bytes when the codec cannot load. `done` gives the
- * request's `bytes` back, so the page needs no copy of its own.
+ * `ready` or `unavailable` comes first, so a failed codec load costs no bytes.
+ * `done` returns the request's `bytes`, so the page needs no copy.
  */
 type ZstdResponse =
   | { kind: "ready" }

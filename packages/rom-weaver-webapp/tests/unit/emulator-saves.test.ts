@@ -699,7 +699,7 @@ describe("emulator saves", () => {
     );
 
     const arrayBuffer = vi.fn();
-    // A state can be larger than an in-game save, as a GameCube or Wii state is about 159 MB.
+    // A state can be larger than an in-game save. GameCube and Wii states are about 159 MB.
     for (const [part, mebibytes] of [
       ["state", 256],
       ["sram", 128],

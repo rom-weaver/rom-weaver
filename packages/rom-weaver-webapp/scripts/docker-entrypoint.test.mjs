@@ -285,7 +285,7 @@ test("a mounted folder turns storage on, with only saves writable", () => {
     assert.match(result.conf.site, /location \/storage\/ \{\n {2}alias [^\n]*\/data\/;/);
     assert.equal(result.conf.site.match(/dav_methods/g).length, 1);
     assert.match(result.conf.site, /location \/storage\/saves\/ \{[^}]*dav_methods PUT;/);
-    // A GameCube or Wii save state is about 159 MB, so each location takes a larger upload for state files.
+    // A GameCube or Wii save state is about 159 MB. Each location takes larger state uploads.
     assert.equal(result.conf.site.match(/location ~ \\\.state\$ \{\n {4}client_max_body_size 256m;/g).length, 2);
     assert.doesNotMatch(result.conf.site, /auth_basic/);
     assert.deepEqual(presetServer(result.settings), {

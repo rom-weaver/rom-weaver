@@ -774,7 +774,7 @@ const setSlotDeletePending = async (saveId: string, slot: number, isPending: boo
   });
 };
 
-/** `readBytes` runs only when a folder takes the save, because a packed state takes time and memory to unpack. */
+/** `readBytes` runs only when a folder takes the save. Unpacking a state takes time and memory. */
 const performDiskWrite = async (
   saveId: string,
   target: SavePartTarget,

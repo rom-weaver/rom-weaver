@@ -4,7 +4,7 @@ import { readEmulatorSettings, setEmulatorPlayerPreferences } from "./emulator-s
 
 /** Slot 1 is the record's `state`; slots 2 and up live in the state store. */
 const EMULATOR_STATE_SLOTS = 9;
-/** The largest save-state file that import and sync take. A GameCube or Wii state is about 159 MB. */
+/** The largest save-state file that import and sync take. */
 const MAX_STATE_FILE_BYTES = 256 * 1024 * 1024;
 
 /** How many recent in-game saves a game can keep. The default applies until the player picks another. */

@@ -304,7 +304,7 @@ function writeProductionModules({ artifact, artifacts, savePart, builtArtifact, 
     buildScript: fileURLToPath(import.meta.url),
     quality,
     wasmOptVersion,
-    // The reuse below also skips the zstd module's sidecar, so a new zstd module counts as a change.
+    // The reuse below also skips the zstd sidecar. So a new zstd module counts as a change.
     wasmOptArgs: [...WASM_OPT_ARGS, readFileSync(SPLIT_SCRIPT, "utf8"), fileDigest(join(dirname(artifact), WASM_ZSTD_MODULE))],
     stripVersion,
     brotliVersion,

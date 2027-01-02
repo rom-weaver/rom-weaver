@@ -44,8 +44,8 @@ const indexOfBytes = (bytes, part) => {
 };
 
 /**
- * Writes the mark into the three longest runs of zeros: console memory that the test program leaves alone. The run at
- * the end of a state can be room that the core did not fill, which no load reads.
+ * Writes the mark into the three longest runs of zeros. The test program leaves that console memory alone.
+ * A run at a state's end can be unfilled room. No load reads it.
  */
 const markUnusedMemory = (state) => {
   const runs = [];
@@ -60,7 +60,7 @@ const markUnusedMemory = (state) => {
   for (const { at, length } of runs.slice(0, 3)) state.set(MARK, at + Math.floor(length / 2));
 };
 
-/** Stores slot 2 the way the app did before large states were packed. */
+/** Stores slot 2 with an unpacked state. */
 const storeUnpacked = async (data) => {
   await saveEmulatorStateSlot({ data: new Uint8Array(16), gameId: ID, gameName: ID, label: "before", slot: 2 });
   const database = await new Promise((resolve, reject) => {
@@ -115,7 +115,7 @@ test.each([
     expect(new TextDecoder().decode(state.subarray(0, 7))).toBe("RASTATE");
 
     markUnusedMemory(state);
-    // Chromium stores no value over 127 MB, so no GameCube state was ever stored unpacked there.
+    // Chromium stores no value over 127 MB, so a GameCube state cannot be stored unpacked.
     if (core === "dolphin")
       await saveEmulatorStateSlot({ data: state, gameId: ID, gameName: ID, label: "marked", slot: 2 });
     else await storeUnpacked(state);

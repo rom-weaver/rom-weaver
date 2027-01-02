@@ -1,6 +1,6 @@
 # WASM scripts
 
-This directory contains the scripts that build, check, compress, and exercise `rom-weaver-app.wasm`, its save part `rom-weaver-save.wasm`, and `rom-weaver-zstd.wasm`. Run the public tasks from the repository root:
+This directory contains the scripts that build, check, compress, and exercise the WebAssembly files. These are `rom-weaver-app.wasm`, `rom-weaver-save.wasm`, and `rom-weaver-zstd.wasm`. Run the public tasks from the repository root:
 
 ```bash
 mise run wasm-check
@@ -12,7 +12,7 @@ mise run build-wasm-prod
 
 `split-save-part.mjs` runs after `wasm-opt` in a production build. It finds the functions that only save commands reach, and moves them into `rom-weaver-save.wasm` with `wasm-split`. It fails when the save part is too small: code outside the save commands then calls the save engine. Development builds stay in one piece and write an empty save part.
 
-`build-zstd.mjs` compiles `zstd-stream.c` and the C sources of the zstd-sys crate into `rom-weaver-zstd.wasm`, in every build mode. It takes the version that `Cargo.lock` pins. Only the fast compression strategies stay in, because a save state is packed while its game waits.
+`build-zstd.mjs` compiles `zstd-stream.c` and the zstd-sys C sources into `rom-weaver-zstd.wasm`. Every build mode does this. It takes the version that `Cargo.lock` pins. Only the fast compression strategies stay in, because a save state is packed while its game waits.
 
 Production WASM sidecars use Brotli quality 11 with Node's default 22-bit window. The larger 24-bit window used for other build assets increased the compressed module size in the measured production build. Both paths preserve the decoded WASM bytes.
 

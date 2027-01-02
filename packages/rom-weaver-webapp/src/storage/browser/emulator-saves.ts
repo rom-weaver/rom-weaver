@@ -2113,7 +2113,7 @@ const writeEmulatorSave = async (record: EmulatorSaveRecord): Promise<void> => {
   notifyImportedSave(next, accepted, slotData);
 };
 
-/** A backup from before states were packed holds them as the core gave them. */
+/** Packs the states in a record that may hold them unpacked. */
 const withPackedStates = async (record: EmulatorSaveRecord): Promise<EmulatorSaveRecord> => {
   const slotData: EmulatorStateSlotData[] = [];
   for (const entry of record.slotData ?? []) {
@@ -2622,7 +2622,7 @@ const acceptFailedRead = (session: EmulatorSaveSession, kind: "load-sram" | "loa
   session.stored = {};
 };
 
-/** A state can be 150 MB, so its memory moves to the player. `data` MUST own its buffer. */
+/** A state can be 159 MB, so its memory moves to the player. `data` MUST own its buffer. */
 const moveState = (data: Uint8Array | null): Transferable[] => (data ? [data.buffer as ArrayBuffer] : []);
 
 /** The writes that a load MUST wait for. Only a state load needs the state ones, which can take long. */
@@ -2885,7 +2885,7 @@ const listPlayerSave = async (session: EmulatorSaveSession, data: Uint8Array): P
 
 /** Resolves to false for a save that is not meant to be stored. */
 const storePlayerSave = async (message: EmulatorSaveMessage, session: EmulatorSaveSession): Promise<boolean> => {
-  // A state comes with memory of its own, and a large one MUST NOT be copied once more.
+  // A state comes with its own memory. A large one MUST NOT be copied again.
   const data = message.kind === "save-state" ? viewBytes(message.data) : copyBytes(message.data);
   if (!(saveStorageEnabled && data)) return false;
   const { gameId } = message;

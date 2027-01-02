@@ -1,5 +1,5 @@
-// Builds rom-weaver-zstd.wasm from the Zstandard sources of the zstd-sys crate that Cargo.lock pins, so the app module
-// and this one always hold the same version.
+// Builds rom-weaver-zstd.wasm from the zstd-sys sources that Cargo.lock pins.
+// So the app module and this one always hold the same Zstandard version.
 
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";

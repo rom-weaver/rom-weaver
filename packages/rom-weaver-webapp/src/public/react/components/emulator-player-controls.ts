@@ -397,7 +397,7 @@ ${PLAYER_MENU_SCRIPT}
           }
           // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
-          // The page takes the state's memory. A copy of a GameCube or Wii state would be another 150 MB.
+          // The page takes the state's memory. A copy of a GameCube or Wii state would be another 159 MB.
           post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel }, [data.buffer]);
         };
         const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();

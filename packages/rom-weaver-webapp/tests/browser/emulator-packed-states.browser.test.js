@@ -16,7 +16,7 @@ const noise = (length) => {
   return bytes;
 };
 
-/** Repeats itself, with noise in between, so that the packed state is larger than one part of the codec's memory. */
+/** Zeros with repeated noise blocks. The packed state exceeds one part of the codec's memory. */
 const makeState = (length) => {
   const state = new Uint8Array(length);
   for (let at = 0; at + 65_536 <= length; at += 262_144) state.set(noise(65_536), at);
@@ -43,7 +43,7 @@ test.each([PACK_FROM_BYTES, PACK_FROM_BYTES + 1, PACK_FROM_BYTES * 2 + 12_345])(
 
 const MIB = 1024 * 1024;
 
-// The codec works in parts of 1 MiB, so these sizes end a part, or leave one byte for the next.
+// The codec works in 1 MiB parts. These sizes end a part or cross it by one.
 test("sizes around the codec's parts come back the same", async () => {
   const codec = createZstdCodec(await WebAssembly.compile(await (await fetch(zstdWasmUrl)).arrayBuffer()));
   for (const length of [1, MIB - 1, MIB, MIB + 1, 2 * MIB, 2 * MIB + 1]) {
