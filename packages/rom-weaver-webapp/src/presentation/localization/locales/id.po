@@ -530,6 +530,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Gabungan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Patch gabungan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -1491,7 +1501,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr ""
+msgstr "Tambahkan satu ROM asli untuk membuat satu patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1505,8 +1515,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Tambahkan satu berkas"
+msgid "ui.drop.pickSingle"
+msgstr "Pilih satu file saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2940,8 +2950,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Pilih satu berkas"
+msgid "ui.drop.pickSingleWhy"
+msgstr "File membuka folder yang sama lagi"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3147,16 +3157,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Gabungan"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Patch gabungan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3780,13 +3780,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
+msgid "ui.cheats.creatingPatch"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr ""
+msgid "ui.combinedPatch.working"
+msgstr "Membuat satu patch…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4256,7 +4256,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr ""
+msgstr "Unduh satu patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4797,6 +4797,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Semuanya digabung menjadi satu berkas yang bisa diterapkan patcher lain."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7770,6 +7775,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Patch dan pengaturan. Penerima membukanya di ROM Weaver dan bisa mengaktifkan atau menonaktifkan tiap patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
 msgstr ""
 
@@ -9800,6 +9810,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Bagikan patch ini"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr ""
 
@@ -9877,6 +9892,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Satu patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

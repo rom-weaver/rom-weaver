@@ -300,7 +300,6 @@ const DropZone = ({
     <SingleFilePicker
       accept={inputAccept}
       disabled={disabled}
-      label="ui.drop.addSingle"
       multiple={multiple}
       onBrowseStart={onBrowseSingleStart}
       onFiles={emit}

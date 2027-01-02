@@ -800,6 +800,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Combinado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Parche combinado"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato añade la extensión; elimínala para evitar un nombre duplicado."
 
@@ -1761,7 +1771,7 @@ msgstr "Añadir paquete MSU-1"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr "Añade una ROM original para crear un parche combinado."
+msgstr "Añade una ROM original para crear un parche único."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1775,8 +1785,8 @@ msgstr "Añade varios parches para aplicarlos en orden, o añade trucos compatib
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Añadir un solo archivo"
+msgid "ui.drop.pickSingle"
+msgstr "Elegir solo un archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3210,8 +3220,8 @@ msgstr "Elegir carpeta de partidas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Elegir un solo archivo"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Archivos vuelve a abrir la misma carpeta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3417,16 +3427,6 @@ msgstr "Combina los parches y trucos activados en un solo parche para la ROM ori
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr "Combina los parches en un solo parche para la ROM original."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Combinado"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Parche combinado"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4050,13 +4050,13 @@ msgstr "Creando {name}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
-msgstr "Creando parche combinado…"
+msgid "ui.cheats.creatingPatch"
+msgstr "Creando parche…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr "Creando parche…"
+msgid "ui.combinedPatch.working"
+msgstr "Creando parche único…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4526,7 +4526,7 @@ msgstr "Descargar {name} de nuevo"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr "Descargar un parche combinado"
+msgstr "Descargar un parche único"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5067,6 +5067,11 @@ msgstr "Esc o ✕ cierra la guía."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Cada resultado es un archivo nuevo."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Todo combinado en un solo archivo que otros parcheadores pueden aplicar."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8040,6 +8045,11 @@ msgstr "Parches y trucos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Parches y ajustes. Quien lo reciba lo abre en ROM Weaver y puede activar o desactivar cada uno."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
 msgstr "Los parches se aplican de arriba abajo; desactiva uno para dejarlo fuera. Los parches de práctica convierten HELLO en ROM y WORLD en WEAVER, y ambos se hicieron para la ROM original, así que su orden no importa. Los trucos entran en esta misma lista y se aplican como cualquier otro parche; déjalos desactivados si quieres el resultado esperado ROM WEAVER."
 
@@ -10070,6 +10080,11 @@ msgstr "Comparte el parche pequeño en lugar de la ROM. Para cambiar tu propia c
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Compartir estos parches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr "Compartir weave"
 
@@ -10147,6 +10162,11 @@ msgstr "Simple"
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr "Simple"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Parche único"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
