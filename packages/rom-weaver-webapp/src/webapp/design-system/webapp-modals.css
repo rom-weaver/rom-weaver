@@ -681,6 +681,13 @@ html:has(.log-dlg[open]) {
   align-items: center;
   justify-content: flex-end;
 }
+/* Three choices do not fit one phone row: stack them full width, main action first. */
+@media (max-width: 720px) {
+  .rw-modal .confirm-card .c-actions.is-stacked {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+}
 
 .rw-app .pdesc {
   margin: 0 0 4px;

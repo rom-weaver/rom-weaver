@@ -2056,6 +2056,7 @@ function WebappRoot({
           leaving={confirmationDialog.level === "leave"}
           onCancel={actions.onCancelConfirmation}
           onConfirm={actions.onConfirmConfirmation}
+          stackActions={Boolean(confirmationDialog.alternateLabel)}
           open={confirmationDialog.open}
           title={confirmationDialog.title}
         />

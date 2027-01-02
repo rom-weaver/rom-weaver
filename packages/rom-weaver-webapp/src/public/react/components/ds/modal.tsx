@@ -202,6 +202,7 @@ const ConfirmDialog = ({
   danger,
   leaving,
   extraAction,
+  stackActions,
   confirmDisabled,
   onConfirm,
   onCancel,
@@ -215,6 +216,8 @@ const ConfirmDialog = ({
   leaving?: boolean;
   /** A third button between Cancel and confirm. It leaves the dialog open. */
   extraAction?: ReactNode;
+  /** Stack the buttons full width on a phone, main action first. */
+  stackActions?: boolean;
   confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -228,7 +231,7 @@ const ConfirmDialog = ({
         {title}
       </div>
       <div className="c-body">{body}</div>
-      <div className="c-actions">
+      <div className={join("c-actions", stackActions && "is-stacked")}>
         <button className="btn ghost" onClick={onCancel} type="button">
           <X aria-hidden="true" />
           {cancelLabel}
