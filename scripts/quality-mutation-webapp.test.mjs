@@ -119,6 +119,17 @@ test("a run mutates only its files and passes only when every mutant is caught",
   assert.equal(runWebappMutation(["0/1"], fixture(context, ["Killed"], { status: 3 })), 3);
 });
 
+test("a sweep that reports gaps passes with them, and still fails without a caught mutant", (context) => {
+  const env = { QUALITY_MUTATION_GAPS: "report" };
+  const run = (statuses, result) => {
+    const options = fixture(context, statuses, result);
+    return runWebappMutation(["0/1"], { ...options, env });
+  };
+  assert.equal(run(["Killed", "Survived", "Timeout", "NoCoverage"]), 0);
+  assert.equal(run(["Survived"]), 1);
+  assert.equal(run(["Killed", "Survived"], { status: 3 }), 3);
+});
+
 test("a run without a fresh report is an error", (context) => {
   const stale = fixture(context, null);
   const output = path.join(stale.root, ".agent/quality-mutation");
