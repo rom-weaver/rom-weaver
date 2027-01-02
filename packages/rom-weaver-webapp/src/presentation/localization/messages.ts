@@ -1848,6 +1848,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideChecksum": msg({ id: "ui.home.guideChecksum", message: "Checksum guide" }),
   "ui.home.guideFixChecksum": msg({ id: "ui.home.guideFixChecksum", message: "Fix checksum errors" }),
   "ui.home.guideIps": msg({ id: "ui.home.guideIps", message: "IPS guide" }),
+  "ui.home.searchHint": msg({
+    id: "ui.home.searchHint",
+    message: "No file needed. Pick a game, then patch or identify it.",
+  }),
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
@@ -2893,6 +2897,19 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.find.resetCancel": msg({ id: "ui.find.resetCancel", message: "Keep what I have" }),
   "ui.find.resetConfirm": msg({ id: "ui.find.resetConfirm", message: "Reset and use it" }),
+  "ui.find.scopeGames": msg({ id: "ui.find.scopeGames", message: "Games" }),
+  "ui.find.gameRouteTitle": msg({
+    id: "ui.find.gameRouteTitle",
+    message: "What do you want to do with this game?",
+  }),
+  "ui.find.gameRouteApply": msg({
+    id: "ui.find.gameRouteApply",
+    message: "Add a translation, fix, or hack. Apply checks that your ROM is this one.",
+  }),
+  "ui.find.gameRouteIdentify": msg({
+    id: "ui.find.gameRouteIdentify",
+    message: "See its checksums and known hacks, or compare your ROM with it.",
+  }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",

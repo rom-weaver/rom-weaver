@@ -8,6 +8,7 @@ import { loadCatalog } from "../../src/presentation/localization/catalog.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { HomeLoom } from "../../src/webapp/components/home-loom.tsx";
 import { HomePage } from "../../src/webapp/components/home-page.tsx";
+import { onFindRequest, type ScopedFindRequest } from "../../src/webapp/find-scope.ts";
 import { navigatorWith } from "./navigator-test-utils.ts";
 
 afterEach(() => {
@@ -129,6 +130,22 @@ describe("HomePage", () => {
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
+  });
+
+  it("opens global search for games from a button that says what it takes", () => {
+    const { getByRole } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const button = getByRole("button", { name: "Search by checksum or game name" });
+    const described = document.getElementById(button.getAttribute("aria-describedby") ?? "");
+    expect(described?.textContent).toBe("No file needed. Pick a game, then patch or identify it.");
+    const asked: ScopedFindRequest[] = [];
+    const stop = onFindRequest((request) => asked.push(request));
+    fireEvent.click(button);
+    stop();
+    expect(asked).toEqual([{ scope: "games", trigger: button }]);
   });
 
   it("lists the tools before explaining what ROM Weaver is", () => {

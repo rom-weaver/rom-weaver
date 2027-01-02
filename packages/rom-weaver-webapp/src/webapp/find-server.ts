@@ -1,5 +1,6 @@
 /** Find's rows for the visitor's server: matching files, or the row that reads folders first. */
 
+import { readChecksumText } from "../lib/identify/checksum-text.ts";
 import { useMemo, useSyncExternalStore } from "react";
 import { readRemoteIndex, type RemoteIndex, subscribeRemoteIndex } from "../lib/remote/remote-index.ts";
 import { readRemoteServer } from "../lib/remote/remote-server.ts";
@@ -54,7 +55,7 @@ const serverFindEntries = ({
 }): FindEntry[] => {
   const text = query.trim();
   // A pasted checksum names no file.
-  if (text.length < MIN_QUERY_LENGTH || identifyHashAlgorithm(text.toLowerCase())) return [];
+  if (text.length < MIN_QUERY_LENGTH || identifyHashAlgorithm(readChecksumText(text) ?? "")) return [];
   if (index.status === "scanning") {
     return [
       statusEntry(

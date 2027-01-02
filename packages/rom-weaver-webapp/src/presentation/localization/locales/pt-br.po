@@ -1644,6 +1644,11 @@ msgstr "Adicione uma tradução, correção ou hack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Adicione uma tradução, correção ou hack. Aplicar verifica se a sua ROM é esta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Adicionar arquivo compactado"
 
@@ -5584,6 +5589,11 @@ msgstr "Controle"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Jogos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "Save do GameShark SP (.sps)"
 
@@ -6976,6 +6986,11 @@ msgstr "Ainda não há saves do emulador"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
 msgstr "Ainda não há saves do emulador. Salve um jogo no Emulador para abrir aqui o save feito dentro dele."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "Nenhum arquivo necessário. Escolha um jogo e depois aplique um patch ou identifique-o."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9889,6 +9904,11 @@ msgstr "Ver todas as ferramentas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "Veja os checksums e hacks conhecidos ou compare sua ROM com ele."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.seeWhatsNew"
 msgstr "Ver as novidades"
 
@@ -12171,6 +12191,11 @@ msgstr "O que você quer fazer com estes discos?"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr "O que você quer fazer com este disco?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "O que você quer fazer com este jogo?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

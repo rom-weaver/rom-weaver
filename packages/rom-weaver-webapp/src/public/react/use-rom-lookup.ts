@@ -7,6 +7,7 @@ import {
   searchExpectedRomTitles,
 } from "../../lib/apply/expected-rom-lookup.ts";
 import { discParts, discSetOf, type RomDisc } from "../../lib/identify/disc-set.ts";
+import { readChecksumText } from "../../lib/identify/checksum-text.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
 import { createLogger } from "../../lib/logging.ts";
 import { baseTitle, normalizeTitle } from "../../lib/identify/title-index.mjs";
@@ -43,13 +44,6 @@ const releasesOf = (title: ExpectedRomTitle, matches: ParsedIdentifyTitleMatch[]
   );
   return carrying.length ? carrying : releases;
 };
-
-/**
- * Hex text this long or longer is a checksum somebody meant to paste, so a
- * wrong length is reported instead of searched as a name. Shorter hex text
- * ("dead", "cafe") is a plausible game name and searches as one.
- */
-const MIN_HASH_LENGTH = 8;
 
 /** The ROM the user settled on, shaped the same whichever route found it. */
 type RomLookupResult = {
@@ -158,10 +152,10 @@ const describeError = (error: unknown, fallback: string) => (error instanceof Er
 
 /**
  * The file-free way to answer "which ROM do I need": one text box that takes a
- * checksum or a game name. The text decides the route - 8, 32, or 40 hex
- * characters is a checksum the router sends to its packs; anything else is a
- * name the title index answers across every platform, and choosing a title
- * lists its releases from that platform's pack. Either route ends in the same
+ * checksum or a game name. The text decides the route. Labelled hex is a checksum of any length.
+ * Unlabelled hex is one if unspaced, or spaced at 32 or 40 characters. Checksums of 8, 32, or 40
+ * characters go to the packs. Other lengths get a wrong-length message. Other text is a name the title
+ * index answers across every platform. Choosing a title lists its releases. Either route ends in the same
  * expected-ROM result. Typing waits for a pause before searching. Releases
  * MUST remain choices until the user selects their expected checksums.
  */
@@ -331,16 +325,15 @@ const useRomLookup = (
         versions: [],
       }));
       if (query.length < MIN_QUERY_LENGTH) return;
-      const hex = query.toLowerCase();
-      const isHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH;
-      if (isHash && !identifyHashAlgorithm(hex)) return;
+      const hash = readChecksumText(query);
+      if (hash && !identifyHashAlgorithm(hash)) return;
       // Composing text waits with no timer. Nothing has searched it, so nothing failed to match.
       // Android keyboards compose a Latin word until a space. Composing ASCII text searches after a pause.
       if (!composing || /^[ -~]+$/u.test(query)) {
         const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
         timerRef.current = setTimeout(() => {
           if (composing) composedQueryRef.current = composedKey;
-          void (isHash ? searchHash(hex) : searchName(query));
+          void (hash ? searchHash(hash) : searchName(query));
         }, delay);
       }
       setState((current) => ({ ...current, pending: true }));
@@ -353,9 +346,8 @@ const useRomLookup = (
     setState((current) => ({ ...current, pending: false }));
     const text = state.text.trim();
     if (!text) return;
-    const hex = text.toLowerCase();
-    if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) return searchHash(hex);
-    return searchName(text);
+    const hash = readChecksumText(text);
+    return hash ? searchHash(hash) : searchName(text);
   }, [cancel, searchHash, searchName, state.text]);
 
   const choose = useCallback(
@@ -449,8 +441,8 @@ const useRomLookup = (
   // Hex text of a wrong length is a checksum still being typed (or pasted
   // short), which the typed path deliberately leaves unsearched; the box MUST
   // say so instead of promising results.
-  const hex = state.text.trim().toLowerCase();
-  const incompleteHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH && !identifyHashAlgorithm(hex);
+  const hash = readChecksumText(state.text);
+  const incompleteHash = !!hash && !identifyHashAlgorithm(hash);
   return { ...state, choose, chooseTitle, clear, incompleteHash, leaveTitle, search, selectResult, setText };
 };
 

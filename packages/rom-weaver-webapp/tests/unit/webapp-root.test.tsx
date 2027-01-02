@@ -44,6 +44,9 @@ const mocks = vi.hoisted(() => ({
   onApplyQuery: undefined as Parameters<
     typeof import("../../src/webapp/components/shell.tsx").Masthead
   >[0]["onApplyQuery"],
+  onGameQuery: undefined as Parameters<
+    typeof import("../../src/webapp/components/shell.tsx").Masthead
+  >[0]["onGameQuery"],
   fetchChangelog: vi.fn(),
   mastheadFails: false,
   onRomSearchableChange: undefined as ((searchable: boolean, replaceable: boolean) => void) | undefined,
@@ -87,6 +90,7 @@ vi.mock("../../src/webapp/components/shell.tsx", async (importOriginal) => {
     Masthead: (props: Parameters<typeof actual.Masthead>[0]) => {
       if (mocks.mastheadFails) throw new TypeError("Failed to fetch dynamically imported module");
       mocks.onApplyQuery = props.onApplyQuery;
+      mocks.onGameQuery = props.onGameQuery;
       return <actual.Masthead {...props} />;
     },
   };
@@ -428,6 +432,34 @@ describe("the workbench shell", () => {
     await expectOpened(scope, called);
     // The reset clears a pending lookup, so the pick MUST land after it.
     await waitFor(() => expect(mocks.romLookupRequest).toBeDefined());
+  });
+
+  it.each([
+    ["Patch it", "patcher"],
+    ["Identify it", "identify"],
+  ])("asks where a game picked on the home page goes, and opens it with %s", async (label, page) => {
+    window.history.replaceState({}, "", "/");
+    const view = await renderRoot({ currentView: "home" });
+    const leaveFind = vi.fn();
+    await act(async () =>
+      mocks.onGameQuery?.(
+        {
+          checks: { checksums: { crc32: "3610a686" } },
+          foundBy: "checksum",
+          identification: { matches: [], status: "matched" },
+        },
+        leaveFind,
+      ),
+    );
+    const choice = await view.findByRole("button", { name: new RegExp(`^${label}`, "u") }, { timeout: 5000 });
+    expect(view.called("onSelectView")).not.toHaveBeenCalled();
+    expect(leaveFind).not.toHaveBeenCalled();
+
+    await act(async () => fireEvent.click(choice));
+
+    expect(leaveFind).toHaveBeenCalledOnce();
+    expect(view.called("onSelectView").mock.calls[0]?.[0]).toBe(page);
+    expect(view.queryByRole("dialog", { name: "What do you want to do with this game?" })).toBeNull();
   });
 
   it("keeps the page when the pick only replaces the ROM", async () => {

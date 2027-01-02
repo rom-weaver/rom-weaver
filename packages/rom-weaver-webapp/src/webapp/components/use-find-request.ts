@@ -44,6 +44,7 @@ const useFindRequest = (show: (inDialog: boolean) => void) => {
 const useScopedFind = ({
   isShellFindOpen,
   onApplyQuery,
+  onGameQuery,
   onIdentifyQuery,
   show,
 }: {
@@ -51,6 +52,8 @@ const useScopedFind = ({
   isShellFindOpen: boolean;
   /** MUST call `leaveFind` before it opens the page, and not at all if the reader declines. */
   onApplyQuery: ((result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => void) | undefined;
+  /** Asks which page gets the game. MUST call `leaveFind` before it opens one. */
+  onGameQuery: ((result: RomLookupResult, leaveFind: () => void) => void) | undefined;
   onIdentifyQuery: ((result: RomLookupResult) => void) | undefined;
   show: (inDialog: boolean) => void;
 }) => {
@@ -73,7 +76,7 @@ const useScopedFind = ({
     // Apply's own field leaves the page once it holds a ROM or a declared check. That pick takes the
     // Apply route below, which asks before it resets the page.
     const fieldTakesPick = scope === "identify" || request?.trigger.isConnected;
-    if (request && request.scope === scope && fieldTakesPick) {
+    if (request?.deliver && request.scope === scope && fieldTakesPick) {
       request.deliver(result);
       // A dialog hands focus back itself as it closes.
       if (!dialogRequest) focusMainLanding();
@@ -84,6 +87,7 @@ const useScopedFind = ({
       focusMainLanding();
     };
     if (scope === "apply" || scope === "cheats") onApplyQuery?.(result, scope, leaveFind);
+    else if (scope === "games") onGameQuery?.(result, leaveFind);
     else {
       leaveFind();
       onIdentifyQuery?.(result);
