@@ -28,7 +28,11 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
       emulator.paused = true;
     },
   };
+  const volume = { value: 0.5 };
+  const simulateInput = vi.fn();
+  const functions = { simulateInput };
   const Module = {
+    AL: { currentCtx: { sources: [{ gain: { gain: volume } }] } },
     HEAPU8: new Uint8Array(1),
     _pcsx2web_memcard_status: () => 0,
     FS: {
@@ -54,7 +58,7 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
     }),
   };
   const folders = new Set<string>();
-  const window = { EJS_emulator: Object.assign(emulator, { gameManager: { Module } }) } as unknown as {
+  const window = { EJS_emulator: Object.assign(emulator, { gameManager: { functions, Module } }) } as unknown as {
     __romWeaverOwnStates: OwnStates;
   };
   runInNewContext(PS2_STATE_SCRIPT, {
@@ -69,6 +73,9 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
   });
   return {
     emulator,
+    functions,
+    simulateInput,
+    volume,
     writeCard: (polls: number) => {
       cardPolls = polls;
       Module.HEAPU8[0] = 1;
@@ -116,10 +123,28 @@ describe("the PlayStation 2 core's own states", () => {
     expect(emulator.paused).toBe(true);
   });
 
-  it("gives up on a game that does not stop writing its card", async () => {
-    const { ownStates, writeCard } = startCore();
+  it("runs the game without sound or buttons until its card is written", async () => {
+    const { functions, ownStates, simulateInput, volume, writeCard } = startCore();
+    writeCard(3);
+    const taken = ownStates.take();
+    expect(volume.value).toBe(0);
+    // A button that is held as Stop is pressed comes up.
+    expect(simulateInput).toHaveBeenCalledWith(0, 0, 0);
+    simulateInput.mockClear();
+    functions.simulateInput(0, 0, 1);
+    expect(simulateInput).not.toHaveBeenCalled();
+    await taken;
+    expect(volume.value).toBe(0.5);
+    functions.simulateInput(0, 0, 1);
+    expect(simulateInput).toHaveBeenCalledWith(0, 0, 1);
+  });
+
+  it("gives up on a game that does not stop writing its card, and gives the sound back", async () => {
+    const { emulator, ownStates, volume, writeCard } = startCore();
     writeCard(Number.POSITIVE_INFINITY);
     await expect(ownStates.take()).rejects.toThrow("The PS2 game did not finish writing its memory card");
+    expect(emulator.paused).toBe(true);
+    expect(volume.value).toBe(0.5);
   });
 
   it("runs only in the core's running state", () => {

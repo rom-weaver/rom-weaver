@@ -320,14 +320,14 @@
 .rw-app .emulator-player-stage > * {
   grid-area: 1 / 1;
 }
-.rw-app .emulator-stopped {
+.rw-app :is(.emulator-stopped, .emulator-saving) {
   position: relative;
   z-index: 2;
   display: grid;
   place-items: center;
   padding: var(--sp-m);
 }
-.rw-app .emulator-stopped > img {
+.rw-app :is(.emulator-stopped, .emulator-saving) > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -337,8 +337,23 @@
 }
 /* A narrow player is tall. The card in its middle would cover the middle of the picture. */
 @container emulator-player (max-width: 34rem) {
-  .rw-app .emulator-stopped > img {
+  .rw-app :is(.emulator-stopped, .emulator-saving) > img {
     object-position: center top;
+  }
+}
+/* Covers a game that runs on while its place is saved. */
+.rw-app .emulator-saving.has-picture {
+  background: #000;
+}
+/* Most places are saved before this shows. */
+.rw-app .emulator-saving > .fileprog {
+  position: relative;
+  inline-size: min(100%, 22rem);
+  animation: emulator-saving-in 0.2s 0.3s backwards;
+}
+@keyframes emulator-saving-in {
+  from {
+    opacity: 0;
   }
 }
 .rw-app .emulator-stopped-card {
