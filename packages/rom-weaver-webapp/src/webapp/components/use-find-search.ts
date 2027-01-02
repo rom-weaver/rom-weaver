@@ -56,7 +56,8 @@ const useFindQuery = (localizer: Localizer, open: boolean, request: FindSearchRe
 
   const search = (text: string, composing = false) => {
     setQuery(text);
-    setShown(SCOPED_GAME_PAGE);
+    // An ending composition repeats the text, and "Show more" MUST survive that.
+    if (text.trim() !== query.trim()) setShown(SCOPED_GAME_PAGE);
     lookup.setText(text, composing);
   };
   /** Typed text, where a leading page keyword becomes the chip. */
