@@ -505,16 +505,33 @@ const useErrorNotice = (noticeController: NoticeController | undefined) =>
  * which ROM the run needs. When a weave or patch already declares one, the search stays out of the
  * way and its own result is dropped.
  */
-const useManualRomLookup = (canSearchRom: boolean, romLookupRequest: RomLookupResultRequest | undefined) => {
+const useManualRomLookup = (
+  canSearchRom: boolean,
+  romLookupRequest: RomLookupResultRequest | undefined,
+  clearRomInput: (() => void) | undefined,
+) => {
   const localizer = useUiLocalizer();
   const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer));
   const applyRomLookupRequestRef = useRef({ clear: romLookup.clear, selectResult: romLookup.selectResult });
   applyRomLookupRequestRef.current = { clear: romLookup.clear, selectResult: romLookup.selectResult };
+  const clearRomInputRef = useRef(clearRomInput);
+  clearRomInputRef.current = clearRomInput;
+  /** A result that waits for the ROM it replaces to leave. */
+  const replacementRef = useRef<RomLookupResultRequest["result"]>(undefined);
   useEffect(() => {
     if (!romLookupRequest) return;
-    if (romLookupRequest.result) applyRomLookupRequestRef.current.selectResult(romLookupRequest.result);
+    replacementRef.current = undefined;
+    if (romLookupRequest.takeReplaceRom?.()) {
+      replacementRef.current = romLookupRequest.result;
+      clearRomInputRef.current?.();
+    } else if (romLookupRequest.result) applyRomLookupRequestRef.current.selectResult(romLookupRequest.result);
     else applyRomLookupRequestRef.current.clear();
   }, [romLookupRequest]);
+  useEffect(() => {
+    if (!(canSearchRom && replacementRef.current)) return;
+    applyRomLookupRequestRef.current.selectResult(replacementRef.current);
+    replacementRef.current = undefined;
+  }, [canSearchRom]);
   const { clear: clearManualRomLookup } = romLookup;
   const staleRomLookup = !canSearchRom && !!(romLookup.text || romLookup.result);
   useEffect(() => {
@@ -680,7 +697,7 @@ function ApplyWorkflowFormView({
   dropError?: DropError | null;
   pendingDrops?: PendingDrop[];
   romLookupRequest?: RomLookupResultRequest;
-  onRomSearchableChange?: ((searchable: boolean) => void) | undefined;
+  onRomSearchableChange?: ((searchable: boolean, replaceable: boolean) => void) | undefined;
   startup?: StartupState;
 }) {
   const uiController = controllers.ui;
@@ -762,17 +779,32 @@ function ApplyWorkflowFormView({
   // Disc-track rows are targeted by FILE NAME (their row id is not what the
   // target select resolves), so those alias their actuals under the file name too.
   const romActualsById = buildRomActualsById(romInputs);
-  const { awaitsDeclaredRom, awaitsRom, baseConflict, canSearchRom, expectedRomChecks, identifiableChecks, singleRom } =
-    resolveExpectedRom({
-      disabledPatchFlags,
-      patches,
-      romInputs,
-      weaveExpectedRomChecks,
-      weaveMeta,
-    });
+  const {
+    awaitsDeclaredRom,
+    awaitsRom,
+    baseConflict,
+    canReplaceRom,
+    canSearchRom,
+    expectedRomChecks,
+    identifiableChecks,
+    singleRom,
+  } = resolveExpectedRom({
+    disabledPatchFlags,
+    patches,
+    romInputs,
+    weaveExpectedRomChecks,
+    weaveMeta,
+  });
   const expectedRomIdentification = useExpectedRomIdentification(identifiableChecks, awaitsRom);
-  const { clearManualRomLookup, manualRomLookup, romLookup } = useManualRomLookup(canSearchRom, romLookupRequest);
-  useEffect(() => onRomSearchableChange?.(canSearchRom), [canSearchRom, onRomSearchableChange]);
+  const { clearManualRomLookup, manualRomLookup, romLookup } = useManualRomLookup(
+    canSearchRom,
+    romLookupRequest,
+    uiController.clearRomInput,
+  );
+  useEffect(
+    () => onRomSearchableChange?.(canSearchRom, canReplaceRom),
+    [canReplaceRom, canSearchRom, onRomSearchableChange],
+  );
   const romExpectation = resolveRomExpectation({
     awaitsDeclaredRom,
     expectedRomChecks,

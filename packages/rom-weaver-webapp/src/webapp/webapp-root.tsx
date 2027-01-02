@@ -25,6 +25,7 @@ import {
   Stamp,
   Undo2,
   WandSparkles,
+  Trash2,
 } from "lucide-react";
 import {
   Suspense,
@@ -870,6 +871,14 @@ const VIEWS_WITHOUT_TOGGLE: ReadonlySet<WebappView> = new Set([
 const appClassName = (pageDragging: boolean, dropRouting: DropRouting | null) =>
   `rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`;
 
+const AlternateConfirmButton = ({ label, onClick }: { label: string | undefined; onClick: () => void }) =>
+  label ? (
+    <button className="btn danger" onClick={onClick} type="button">
+      <Trash2 aria-hidden="true" />
+      {label}
+    </button>
+  ) : null;
+
 function WebappRoot({
   state,
   pageUpdate,
@@ -1448,10 +1457,22 @@ function WebappRoot({
     },
     [handleSelectTab],
   );
-  const carryIdentifyResultToApply = useCallback((result: RomLookupResult | undefined) => {
+  const carryIdentifyResultToApply = useCallback((result: RomLookupResult | undefined, replaceRom = false) => {
     applyRomLookupIdRef.current += 1;
-    setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
+    // One use: a remounted form MUST NOT drop a ROM added after the pick.
+    let pending = replaceRom;
+    const takeReplaceRom = () => {
+      const take = pending;
+      pending = false;
+      return take;
+    };
+    setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result, takeReplaceRom });
   }, []);
+  // Stable: the Identify form reports again whenever this callback changes.
+  const onIdentifyLookupResult = useCallback(
+    (result: RomLookupResult | undefined) => carryIdentifyResultToApply(result),
+    [carryIdentifyResultToApply],
+  );
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
@@ -1592,15 +1613,19 @@ function WebappRoot({
   );
   /** False while the mounted Apply form could only drop a game picked elsewhere. */
   const applyTakesPickRef = useRef(true);
-  const onRomSearchableChange = useCallback((searchable: boolean) => {
+  const applyReplacesRomRef = useRef(false);
+  const onRomSearchableChange = useCallback((searchable: boolean, replaceable: boolean) => {
     applyTakesPickRef.current = searchable;
+    applyReplacesRomRef.current = replaceable;
   }, []);
   const openApplyLookup = useCallback(
     async (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => {
-      const needsReset = !applyTakesPickRef.current;
-      if (needsReset && !(await actions.onConfirmPickReset(scope))) return;
+      const choice = applyTakesPickRef.current
+        ? "take"
+        : await actions.onConfirmPickReset(scope, applyReplacesRomRef.current);
+      if (!choice) return;
       leaveFind();
-      if (needsReset) handleStartOverView("patcher");
+      if (choice === "reset") handleStartOverView("patcher");
       // The cheats page has its own address; the document's soft navigation opens it.
       if (scope === "cheats") {
         const link = document.createElement("a");
@@ -1609,7 +1634,7 @@ function WebappRoot({
         link.click();
         link.remove();
       } else handleSelectTab("patcher");
-      carryIdentifyResultToApply(result);
+      carryIdentifyResultToApply(result, choice === "replace");
     },
     [actions, carryIdentifyResultToApply, handleSelectTab, handleStartOverView, resolvedAssetBaseUrl],
   );
@@ -1879,7 +1904,7 @@ function WebappRoot({
                         "identify",
                         <IdentifyRouteForm
                           lookupRequest={identifyLookupRequest}
-                          onLookupResultChange={carryIdentifyResultToApply}
+                          onLookupResultChange={onIdentifyLookupResult}
                           onSelectTab={handleSelectTab}
                           pageDrop={pageDropFor("identify")}
                         />,
@@ -2026,7 +2051,13 @@ function WebappRoot({
           body={confirmationDialog.message}
           cancelLabel={confirmationDialog.cancelLabel}
           confirmLabel={confirmationDialog.confirmLabel}
-          danger
+          danger={!confirmationDialog.alternateLabel}
+          extraAction={
+            <AlternateConfirmButton
+              label={confirmationDialog.alternateLabel}
+              onClick={actions.onAlternateConfirmation}
+            />
+          }
           leaving={confirmationDialog.level === "leave"}
           onCancel={actions.onCancelConfirmation}
           onConfirm={actions.onConfirmConfirmation}

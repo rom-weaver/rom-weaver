@@ -56,7 +56,12 @@ type RomLookupResult = {
   discs?: RomDisc[];
 };
 
-type RomLookupResultRequest = { id: number; result: RomLookupResult | undefined };
+type RomLookupResultRequest = {
+  id: number;
+  result: RomLookupResult | undefined;
+  /** True once, when the staged ROM has to go before the result can be used. */
+  takeReplaceRom?: () => boolean;
+};
 
 type RomLookupMessages = {
   failed: string;

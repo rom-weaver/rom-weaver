@@ -2559,4 +2559,13 @@ describe("apply workflow view - staging checks reservation", () => {
     expect(setOutputCompression).toHaveBeenCalledWith("none");
     expect(setOutputCompressOption).toHaveBeenCalledWith("level", "fast", { level: "fast" });
   });
+
+  it("removes the staged ROM once for a pick that replaces it", () => {
+    const clearRomInput = vi.fn();
+    renderView({
+      romLookupRequest: { id: 1, result: undefined, takeReplaceRom: () => true },
+      ui: { ...createEmptyPatcherUiState(), clearRomInput, romInputs: [romRow("old.bin")] },
+    });
+    expect(clearRomInput).toHaveBeenCalledOnce();
+  });
 });

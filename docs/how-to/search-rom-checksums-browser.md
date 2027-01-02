@@ -44,7 +44,7 @@ To start from the [home page](https://rom-weaver.com/), select **Search by check
 
 To search only one page's games, start with `identify:`, `apply:`, or `cheats:`. To search games for any page, start with `games:`. You are then asked whether to patch or identify the one you pick. To search everything again, select the page label in the box. You can also press **Backspace** in the empty box.
 
-Apply and Cheats take a picked game directly only without a ROM. They also need no patch or weave that says which ROM it needs. Otherwise, Find asks first. **Reset and use it** clears the page and uses the game. **Keep what I have** changes nothing.
+Apply and Cheats take a picked game directly only without a ROM. They also need no patch or weave that says which ROM it needs. Otherwise, Find asks first. **Replace the ROM** removes only the ROM, keeps your patches, and uses the game. Find does not offer it when a patch or weave says which ROM it needs. **Reset and use it** clears the page and uses the game. **Keep what I have** changes nothing.
 
 ## Search by game name
 

@@ -955,6 +955,11 @@ msgstr "{page} contient déjà une ROM, ou un patch ou un weave qui indique la R
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceBody"
+msgstr "{page} contient déjà une ROM. Remplacez uniquement la ROM pour garder vos patchs, ou réinitialisez pour vider toute la page. Dans les deux cas, le jeu choisi est ensuite utilisé."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.chooseFilesHint"
 msgstr "{page} ne peut pas utiliser tous les fichiers ajoutés. Choisissez ceux à apporter."
 
@@ -8705,6 +8710,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceConfirm"
+msgstr "Remplacer la ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.add.replaceOrPatches"
 msgstr ""
 
@@ -11537,6 +11547,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.result.useFilesInApply"
 msgstr "Utiliser ces fichiers dans Appliquer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.replaceTitle"
+msgstr "Utiliser ce jeu ?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

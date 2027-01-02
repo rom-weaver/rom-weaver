@@ -49,7 +49,7 @@ const mocks = vi.hoisted(() => ({
   >[0]["onGameQuery"],
   fetchChangelog: vi.fn(),
   mastheadFails: false,
-  onRomSearchableChange: undefined as ((searchable: boolean) => void) | undefined,
+  onRomSearchableChange: undefined as ((searchable: boolean, replaceable: boolean) => void) | undefined,
   romLookupRequest: undefined as unknown,
   queryOfflineReadyState: vi.fn(async () => null),
   requestEmulatorStartFromUserAction: vi.fn(),
@@ -414,18 +414,18 @@ describe("the workbench shell", () => {
     window.history.replaceState({}, "", "/apply-rom-patches");
     const { called } = await renderRoot();
     await waitFor(() => expect(mocks.onRomSearchableChange).toBeDefined());
-    act(() => mocks.onRomSearchableChange?.(false));
+    act(() => mocks.onRomSearchableChange?.(false, false));
     const leaveFind = vi.fn();
 
-    called("onConfirmPickReset").mockResolvedValueOnce(false);
+    called("onConfirmPickReset").mockResolvedValueOnce(null);
     await pickInFind(scope, leaveFind);
-    expect(called("onConfirmPickReset")).toHaveBeenCalledWith(scope);
+    expect(called("onConfirmPickReset")).toHaveBeenCalledWith(scope, false);
     expect(leaveFind).not.toHaveBeenCalled();
     expect(called("onResetView")).not.toHaveBeenCalled();
     expect(called("onSelectView")).not.toHaveBeenCalled();
     expect(window.location.pathname).toBe("/apply-rom-patches");
 
-    called("onConfirmPickReset").mockResolvedValueOnce(true);
+    called("onConfirmPickReset").mockResolvedValueOnce("reset");
     await pickInFind(scope, leaveFind);
     expect(leaveFind).toHaveBeenCalledOnce();
     expect(called("onResetView")).toHaveBeenCalledWith("patcher");
@@ -460,6 +460,23 @@ describe("the workbench shell", () => {
     expect(leaveFind).toHaveBeenCalledOnce();
     expect(view.called("onSelectView").mock.calls[0]?.[0]).toBe(page);
     expect(view.queryByRole("dialog", { name: "What do you want to do with this game?" })).toBeNull();
+  });
+
+  it("keeps the page when the pick only replaces the ROM", async () => {
+    window.history.replaceState({}, "", "/apply-rom-patches");
+    const { called } = await renderRoot();
+    await waitFor(() => expect(mocks.onRomSearchableChange).toBeDefined());
+    act(() => mocks.onRomSearchableChange?.(false, true));
+
+    called("onConfirmPickReset").mockResolvedValueOnce("replace");
+    await pickInFind("apply", vi.fn());
+
+    expect(called("onConfirmPickReset")).toHaveBeenCalledWith("apply", true);
+    expect(called("onResetView")).not.toHaveBeenCalled();
+    await waitFor(() => expect(mocks.romLookupRequest).toBeDefined());
+    // The mounted form already took the one-use replacement.
+    const request = mocks.romLookupRequest as { takeReplaceRom: () => boolean };
+    expect(request.takeReplaceRom()).toBe(false);
   });
 
   it("leads with the docs and Find when a docs address is missing", async () => {

@@ -65,6 +65,7 @@ import { resolveThreads, selectViewWithTransition, WebappRoot } from "./webapp-r
 import { preloadDocsRouteHtml, preloadWorkflowRoute } from "./workflow-routes.tsx";
 import {
   type ConfirmationDialogState,
+  type PickResetChoice,
   createEmptyConfirmationDialogState,
   type WebappRootProps,
 } from "./webapp-root-types.ts";
@@ -96,7 +97,7 @@ let confirmationDialogState = createEmptyConfirmationDialogState();
 let agentApprovalDialogState = createEmptyConfirmationDialogState();
 let resolvePendingAgentApproval: ((accepted: boolean) => void) | null = null;
 let renderWebappRootIfReady = () => undefined;
-let resolvePendingConfirmation: ((accepted: boolean) => void) | null = null;
+let resolvePendingConfirmation: ((accepted: boolean | "alternate") => void) | null = null;
 let vitePageUpdateState = createEmptyVitePageUpdateState();
 let takeoverFileMissing = false;
 let pageResetKey = 0;
@@ -136,7 +137,7 @@ const deferViteReload = (payload?: { label?: string; source?: string }) => {
   renderWebappRootIfReady();
 };
 
-function closeConfirmationDialog(accepted: boolean) {
+function closeConfirmationDialog(accepted: boolean | "alternate") {
   const resolver = resolvePendingConfirmation;
   resolvePendingConfirmation = null;
   confirmationDialogState = createEmptyConfirmationDialogState();
@@ -147,10 +148,14 @@ function closeConfirmationDialog(accepted: boolean) {
 /** For text built outside React, in the language the user picked. */
 const getAppLocalizer = () => createBrowserLocalizer(webappController.getState().settings.language);
 
-function requestConfirmation(
-  options: Omit<ConfirmationDialogState, "open"> &
-    Partial<Pick<ConfirmationDialogState, "confirmLabel" | "cancelLabel" | "level">>,
-) {
+type ConfirmationOptions = Omit<ConfirmationDialogState, "open"> &
+  Partial<Pick<ConfirmationDialogState, "confirmLabel" | "cancelLabel" | "level">>;
+
+function requestConfirmation(options: ConfirmationOptions) {
+  return requestChoice(options).then((choice) => choice === true);
+}
+
+function requestChoice(options: ConfirmationOptions) {
   if (resolvePendingConfirmation) closeConfirmationDialog(false);
   confirmationDialogState = {
     ...createEmptyConfirmationDialogState(),
@@ -158,7 +163,7 @@ function requestConfirmation(
     open: true,
   };
   renderWebappRootIfReady();
-  return new Promise<boolean>((resolve) => {
+  return new Promise<boolean | "alternate">((resolve) => {
     resolvePendingConfirmation = resolve;
   });
 }
@@ -186,15 +191,28 @@ function requestAgentApproval(description: string) {
   });
 }
 
-function confirmPickReset(scope: "apply" | "cheats") {
+async function confirmPickReset(scope: "apply" | "cheats", replaceable: boolean): Promise<PickResetChoice | null> {
   const localizer = getAppLocalizer();
-  return requestConfirmation({
+  const page = localizer.message(FIND_SCOPE_LABELS[scope]);
+  const choice = await requestChoice({
     cancelLabel: localizer.message("ui.find.resetCancel"),
-    confirmLabel: localizer.message("ui.find.resetConfirm"),
     level: "discard",
-    message: localizer.message("ui.find.resetBody", { page: localizer.message(FIND_SCOPE_LABELS[scope]) }),
-    title: localizer.message("ui.find.resetTitle"),
+    ...(replaceable
+      ? {
+          alternateLabel: localizer.message("ui.find.resetConfirm"),
+          confirmLabel: localizer.message("ui.find.replaceConfirm"),
+          message: localizer.message("ui.find.replaceBody", { page }),
+          title: localizer.message("ui.find.replaceTitle"),
+        }
+      : {
+          confirmLabel: localizer.message("ui.find.resetConfirm"),
+          message: localizer.message("ui.find.resetBody", { page }),
+          title: localizer.message("ui.find.resetTitle"),
+        }),
   });
+  if (choice === "alternate") return "reset";
+  if (!choice) return null;
+  return replaceable ? "replace" : "reset";
 }
 
 async function confirmReloadUpdate() {
@@ -669,6 +687,7 @@ const renderWebappRoot = (): undefined => {
         webappController.closeSettings();
       },
       onAccentChange: (accent) => webappController.setAccent(accent),
+      onAlternateConfirmation: () => closeConfirmationDialog("alternate"),
       onConfirmConfirmation: () => closeConfirmationDialog(true),
       onConfirmPickReset: confirmPickReset,
       onConfirmExternalNavigation: async () => {

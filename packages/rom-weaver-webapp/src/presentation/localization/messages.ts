@@ -2834,6 +2834,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
   "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
+  "ui.find.replaceTitle": msg({ id: "ui.find.replaceTitle", message: "Use this game?" }),
+  "ui.find.replaceBody": msg({
+    id: "ui.find.replaceBody",
+    message:
+      "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both then use the game you picked.",
+  }),
+  "ui.find.replaceConfirm": msg({ id: "ui.find.replaceConfirm", message: "Replace the ROM" }),
   "ui.find.resetTitle": msg({ id: "ui.find.resetTitle", message: "Reset and use this game?" }),
   "ui.find.resetBody": msg({
     id: "ui.find.resetBody",

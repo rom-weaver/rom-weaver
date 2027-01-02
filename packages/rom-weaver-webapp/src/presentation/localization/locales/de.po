@@ -1225,6 +1225,11 @@ msgstr "{page} enthält bereits ein ROM oder einen Patch oder Weave, der das ben
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceBody"
+msgstr "{page} enthält bereits ein ROM. Ersetze nur das ROM, um deine Patches zu behalten, oder setze zurück, um die ganze Seite zu leeren. In beiden Fällen wird dann das gewählte Spiel verwendet."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.drop.chooseFilesHint"
 msgstr "{page} kann nicht alle hinzugefügten Dateien verwenden. Wähle aus, welche mitkommen sollen."
 
@@ -8975,6 +8980,11 @@ msgstr "Original-ROM ersetzen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceConfirm"
+msgstr "ROM ersetzen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.add.replaceOrPatches"
 msgstr "ROM ersetzen oder Patches hinzufügen"
 
@@ -11807,6 +11817,11 @@ msgstr "Kopie des Servers verwenden"
 #: src/presentation/localization/messages.ts
 msgid "ui.result.useFilesInApply"
 msgstr "Diese in Anwenden verwenden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.replaceTitle"
+msgstr "Dieses Spiel verwenden?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
