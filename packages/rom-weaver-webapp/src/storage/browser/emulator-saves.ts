@@ -2417,6 +2417,8 @@ type EmulatorSaveSession = {
   conflictId?: string;
   /** The player's latest write, which can still be running when the player is removed. */
   write?: Promise<boolean>;
+  /** The place that this player returns to, from the answer with its save until it gets the place. */
+  place?: Uint8Array;
 };
 
 /** Settles once the save of the last removed player is stored. A new player MUST NOT read its save before that. */
@@ -2590,6 +2592,8 @@ const replyToPlayer = (
     ...(slot ? { slot } : {}),
     // The player takes no stop state while it plays a save that is not stored.
     ...(kind === "load-sram" && savePreviews.has(session.gameId) ? { preview: true } : {}),
+    // The place comes in a message of its own. Until then, a state of this player would hold the game's start.
+    ...(kind === "load-sram" && session.place ? { returnsToPlace: true } : {}),
   });
 
 const answerSaveRequest = async (
@@ -2598,7 +2602,10 @@ const answerSaveRequest = async (
   { slot, history }: { slot?: number; history?: boolean } = {},
 ) => {
   const { gameId } = session;
-  const reply = (data: Uint8Array | null) => replyToPlayer(session, { data, kind, slot });
+  const reply = (data: Uint8Array | null) => {
+    if (kind === "load-sram") session.place = copyBytes(session.events.takeResumeState?.());
+    replyToPlayer(session, { data, kind, slot });
+  };
   if (kind === "load-sram") {
     resetUnstoredSession(session);
     if (gameId === PS2_MEMORY_CARD_ID) {
@@ -2944,8 +2951,9 @@ const keepEmulatorPlaceApart = async (gameId: string, data: Uint8Array): Promise
 };
 
 const sendResumeState = async (session: EmulatorSaveSession) => {
-  const data = copyBytes(session.events.takeResumeState?.());
+  const data = session.place;
   if (!data) return;
+  delete session.place;
   // Loading it brings the older save memory back.
   if (await isOutdatedPlace(session, data)) session.keepsApart = true;
   postToSession(session, { data, gameId: session.gameId, kind: "load-state", resume: true, source: MESSAGE_SOURCE });

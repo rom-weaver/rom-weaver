@@ -404,6 +404,34 @@ describe("a Resume", () => {
     expect(player.canStop()).toBe(true);
   });
 
+  it("gives no state between its save and its place, which would hold the game's start", async () => {
+    const posts = vi.fn();
+    await importSave([1, 2]);
+    const player = await play({
+      prepare: () => {
+        const source = document.querySelector("iframe")?.contentWindow as Window;
+        const post = source.postMessage.bind(source) as (...args: unknown[]) => void;
+        source.postMessage = (...args: unknown[]) => {
+          posts(args[0]);
+          post(...args);
+        };
+      },
+      takeResumeState: () => new Uint8Array([7, 7]),
+    });
+    expect(posts.mock.calls.map(([message]) => message)).toMatchObject([
+      { kind: "load-sram", returnsToPlace: true },
+      { kind: "load-state", resume: true },
+    ]);
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.canStop()).toBe(true);
+
+    await player.send({ data: new Uint8Array([1, 2]), kind: "load-sram", returnsToPlace: true });
+    expect(player.canStop()).toBe(false);
+    await player.send({ data: new Uint8Array([7, 7]), kind: "load-state", resume: true });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.canStop()).toBe(true);
+  });
+
   const PLACE = new Uint8Array(64).fill(7);
   /** A core that gives its state, and drops this many of the states it gets. */
   const dropLoads = (count: number) => (player: ReturnType<typeof attachPlayer>) => {

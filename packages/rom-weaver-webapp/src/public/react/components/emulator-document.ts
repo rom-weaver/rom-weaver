@@ -1083,10 +1083,12 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         let isPreview = false;
         let resuming = false;
+        // The page said that a place to return to follows the save.
+        let awaitsPlace = false;
         let unpacking = 0;
         // A state taken now would hold a preview or a blank game. During a Resume or a load, it would hold the wrong place.
         window.__romWeaverCanStop = () =>
-          saveLoaded && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
+          saveLoaded && !awaitsPlace && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
         // Stop keeps a GameCube or Wii state compressed with gzip, which ends with the unpacked length.
         const isPacked = (bytes) =>
           ${core === "dolphin"} && bytes.length > 4 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -1179,6 +1181,7 @@ ${TAKE_CORE_STATE_SCRIPT}
         // A core can ignore a state and say nothing about it, as smsplus does until it has given one. So this compares
         // the game with the place once frames advance, and loads the place again when the game did not go there.
         const resume = (bytes) => {
+          awaitsPlace = false;
           const failed = (error) => {
             console.error("Could not resume the game", error);
             resuming = false;
@@ -1266,6 +1269,7 @@ ${TAKE_CORE_STATE_SCRIPT}
         );
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
+          if (event.data.kind === "load-sram") awaitsPlace = !!event.data.returnsToPlace;
           if (event.data.kind === "load-sram" && onPreBootSram) {
             onPreBootSram(toBytes(event.data.data), !!event.data.preview);
             return;
