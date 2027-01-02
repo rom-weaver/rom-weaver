@@ -825,52 +825,6 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
   position: relative;
   z-index: 3;
 }
-/* The search strip's sample lookup is a plain underlined link in the thread
-   colour; the walkthrough's chip is a list row (see .hero-help above). */
-.rw-app .sample-tutorial-start-chip:where(.identify-search-sample) {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 44px;
-  padding: 8px 4px;
-  font-size: 0.95rem;
-  font-weight: 650;
-  color: var(--thread-text);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-decoration-color: color-mix(in oklab, var(--thread) 50%, transparent);
-  text-underline-offset: 4px;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-  transition: text-decoration-color 0.15s;
-}
-.rw-app .sample-tutorial-start-chip:where(.identify-search-sample):active {
-  text-decoration-color: currentColor;
-}
-@media (hover: hover) {
-  .rw-app .sample-tutorial-start-chip:where(.identify-search-sample):hover {
-    text-decoration-color: currentColor;
-  }
-}
-@media (max-width: 720px), (max-width: 860px) and (max-height: 520px) {
-  .rw-app .sample-tutorial-start-chip:where(.identify-search-sample) {
-    gap: 3px;
-    padding-inline: 1px;
-    font-size: clamp(0.56rem, 2.65vw, 0.82rem);
-    white-space: nowrap;
-  }
-}
-/* The beacon dot beside the search sample, pinging twice on arrival. */
-.rw-app .sample-tutorial-start-knot {
-  flex: none;
-  width: 9px;
-  height: 9px;
-  background: var(--thread);
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px color-mix(in oklab, var(--thread) 22%, transparent);
-  animation: tutorial-knot-ping 1.2s ease-out 2;
-}
 @media (max-width: 720px) and (max-height: 800px) {
   .rw-app .simple-hero .drop.hero > .hero-lead {
     gap: 6px;
@@ -898,30 +852,9 @@ html[data-onboarding-enabled="false"] .rw-app .first-weave-demo {
     padding-block: 4px;
   }
 }
-@keyframes tutorial-knot-ping {
-  0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--thread) 60%, transparent);
-  }
-  70% {
-    box-shadow: 0 0 0 9px color-mix(in oklab, var(--thread) 0%, transparent);
-  }
-  100% {
-    box-shadow: 0 0 0 4px color-mix(in oklab, var(--thread) 22%, transparent);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .rw-app .sample-tutorial-start-knot {
-    animation: none;
-  }
-  .rw-app .sample-tutorial-start-caret {
-    transition: none;
-  }
 }
 /* A drag gesture owns the hero - the chip yields until the files land. */
-.rw-app .step-body:has(.drop.dragging) .sample-tutorial-start-chip {
-  pointer-events: none;
-  opacity: 0;
-}
 .rw-app .sample-tutorial-start-pop {
   position: absolute;
   bottom: calc(100% + 8px);

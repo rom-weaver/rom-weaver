@@ -988,8 +988,8 @@ test("the hero help links wrap instead of overflowing in a long locale", async (
     await expect
       .poll(() => {
         const row = document.querySelector(".simple-hero .hero-help-links");
-        const overflow = [...row.children].map(
-          (child) => child.getBoundingClientRect().right - row.getBoundingClientRect().right,
+        const overflow = [...row.querySelectorAll(".hero-help-copy")].map(
+          (copy) => copy.scrollWidth - copy.clientWidth,
         );
         return Math.max(...overflow);
       })

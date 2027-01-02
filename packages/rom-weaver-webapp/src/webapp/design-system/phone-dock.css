@@ -45,11 +45,6 @@
     min-height: max(260px, calc(100vh - var(--hero-chrome) - var(--hero-search-h) - var(--hero-trim)));
   }
 
-  .rw-app .sample-tutorial-start-knot {
-    width: 0.6em;
-    height: 0.6em;
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--thread) 22%, transparent);
-  }
   /* 16px is the iOS floor: a smaller focused input makes Safari zoom the page
      and leave it clipped on the right. */
   .rw-app .identify-search-input {
