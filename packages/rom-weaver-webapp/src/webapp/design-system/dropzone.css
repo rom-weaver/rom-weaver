@@ -123,7 +123,7 @@
   transition: transform 0.2s ease;
 }
 @media (hover: hover) {
-  .rw-app .drop.hero:hover .main.bead {
+  .rw-app .drop.hero:hover:where(:not(:has(.single-file:hover))) .main.bead {
     --bead-lift: -2px;
     --bead-rim: 70%;
     --bead-halo: 0.55;
@@ -132,7 +132,7 @@
 }
 /* Touch devices need active feedback because they lack hover. */
 .rw-app .drop.hero:focus-within .main.bead,
-.rw-app .drop.hero:active .main.bead {
+.rw-app .drop.hero:active:where(:not(:has(.single-file:active))) .main.bead {
   --bead-lift: -2px;
   --bead-rim: 70%;
   --bead-halo: 0.55;
@@ -147,14 +147,14 @@
   /* Keep the arming color cues, drop the movement. */
   .rw-app .drop.hero .main.bead,
   .rw-app .drop.hero:focus-within .main.bead,
-  .rw-app .drop.hero:active .main.bead,
+  .rw-app .drop.hero:active:where(:not(:has(.single-file:active))) .main.bead,
   .rw-app .drop.hero.dragging .main.bead {
     --bead-lift: 0px;
     --bead-scale: 1;
     --bead-glyph: 0px;
   }
   @media (hover: hover) {
-    .rw-app .drop.hero:hover .main.bead {
+    .rw-app .drop.hero:hover:where(:not(:has(.single-file:hover))) .main.bead {
       --bead-lift: 0px;
       --bead-scale: 1;
       --bead-glyph: 0px;
@@ -637,15 +637,11 @@
 /* On iPhone and iPad the one-file link sits under a wide add button. */
 @supports (-webkit-touch-callout: none) {
   .rw-app .simple-hero .drop.hero .fell:has(> .single-file) {
-    flex-wrap: wrap;
+    flex-direction: column;
     gap: 6px;
-    justify-content: center;
   }
   .rw-app .simple-hero .drop.hero .fell > .main.bead:has(+ .single-file) {
-    flex: 0 1 360px;
-  }
-  .rw-app .simple-hero .drop.hero .fell > .single-file {
-    flex-basis: 100%;
+    width: min(100%, 360px);
   }
 }
 .rw-app .drop:not(.hero) > .single-file {
@@ -660,11 +656,11 @@
 .rw-app .simple-hero .drop.hero:has(.single-file :focus) .main.bead {
   outline: 0;
 }
-.rw-app .simple-hero .drop.hero:active .main.bead {
+.rw-app .simple-hero .drop.hero:active:where(:not(:has(.single-file:active))) .main.bead {
   background: color-mix(in oklab, var(--thread) 85%, var(--ink));
 }
 @media (hover: hover) {
-  .rw-app .simple-hero .drop.hero:hover .main.bead {
+  .rw-app .simple-hero .drop.hero:hover:where(:not(:has(.single-file:hover))) .main.bead {
     background: color-mix(in oklab, var(--thread) 85%, var(--ink));
   }
 }

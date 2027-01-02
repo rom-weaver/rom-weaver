@@ -134,6 +134,8 @@ describe("on iPhone and iPad", () => {
     expect(add.left).toBeGreaterThanOrEqual(zone.left);
     expect(add.right).toBeLessThanOrEqual(zone.right);
     expect(single.height).toBeGreaterThanOrEqual(44);
+    // Blank space beside the link MUST NOT open the one-file picker.
+    expect(single.width).toBeLessThan(add.width);
   });
 
   test("puts the button under the add row once files are added", async () => {
