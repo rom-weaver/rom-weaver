@@ -454,7 +454,7 @@ const makeCursor = (fileName: string, sha256: string, size: number, lastModified
   syncedAt: Date.now(),
 });
 
-/** `waits` is set for a changed disk save that a running game keeps from replacing the browser's. */
+/** `waits` marks a changed disk save the running game keeps from replacing the browser's. */
 type PartOutcome = { conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean; waits?: boolean };
 
 const pushPartToDisk = async ({
@@ -501,8 +501,8 @@ const pullPartFromDisk = async ({
   replacesPlayer: boolean;
   target: SavePartTarget;
 }): Promise<PartOutcome> => {
-  // A running player holds its save in memory, so the file waits for the next launch. Asked here and not before the
-  // file is read, as a player can start or save meanwhile.
+  // A running player holds its save in memory; the file waits for the next launch. Check here, not before the
+  // file is read: a player can start or save meanwhile.
   if (target.part === "sram" && !replacesPlayer && isEmulatorSaveInPlayer(meta.saveId)) {
     return { meta, pulled: false, waits: true };
   }

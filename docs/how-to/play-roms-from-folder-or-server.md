@@ -35,7 +35,7 @@ To play from a different folder, select **Change folder**. **Forget folder** rem
 Select **Choose saves folder** and pick a subfolder or another folder. Do not pick the ROMs folder itself or a folder above it. Then:
 
 - Keep **Sync saves with this folder** checked to sync saves to that folder. For most games, it writes in-game saves as `<game>.srm` and save-state slots 1–9 as `<game>.slot<N>.state`. They go in the same subfolders as the ROM. If another ROM already synced under `<game>`, the new one uses a longer name, so it does not overwrite those saves. PlayStation 2 games sync only their shared `ps2-memory-card.ps2` at the saves folder's root. A GameCube game syncs its whole memory card as `<game>.srm`. All PSP games share one memory stick, which syncs as `psp-memory-stick.zip` at the saves folder's root.
-- Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside ROM Weaver. A running game keeps its in-game save: if that save changed in the folder, ROM Weaver loads it the next time you play the game from that folder.
+- Select **Sync now** to reconcile the saves folder with browser saves. Use it after reconnecting or changing saves outside ROM Weaver. A running game in this browser tab keeps its in-game save. A changed folder save loads the next time you play the game from the folder.
 - Select **Reconnect saves folder** if the browser asks for access again.
 - **Disconnect saves folder** stops syncing and removes stored access and sync metadata for that folder. It leaves the files on disk.
 

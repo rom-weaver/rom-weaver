@@ -1314,7 +1314,6 @@ describe("Sync now while a game runs", () => {
     expect((await listEmulatorSaves()).some(({ gameId }) => gameId.startsWith(`${saveId}-conflict`))).toBe(false);
     expect(await diskSave(make, file)).toBe(2);
     expect(conflictFiles()).toHaveLength(1);
-    // The difference is still reported.
     expect((await syncAllMappedLocalFolderSaves()).status).toBe("conflict");
     session.unregister();
   });
