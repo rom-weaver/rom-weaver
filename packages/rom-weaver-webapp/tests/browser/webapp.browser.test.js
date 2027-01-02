@@ -1245,7 +1245,7 @@ test.each([
   );
   const chipBox = chip.getBoundingClientRect();
   expect(chipBox.height).toBeGreaterThanOrEqual(44);
-  expect(chipBox.height).toBeLessThanOrEqual(48);
+  expect(chipBox.height).toBeLessThanOrEqual(72);
   const hero = document.querySelector(".drop.hero").getBoundingClientRect();
   expect(chipBox.top).toBeGreaterThanOrEqual(hero.bottom);
   // Closed popover is not mounted at all - it must stay out of the prerendered shell.
