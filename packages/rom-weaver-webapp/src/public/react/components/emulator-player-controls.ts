@@ -5,6 +5,7 @@
 
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import type { EmulatorCheatEntry, EmulatorControlsMap } from "../../../storage/browser/emulator-settings-schema.ts";
+import { NETPLAY_SCRIPT } from "./emulator-netplay-script.ts";
 import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
 
 type EmulatorSettingsOptionChange = { kind: "option"; name: string; value: string };
@@ -309,20 +310,24 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS player state", error);
           }
         };
-        // The game alone. On a portrait canvas, RetroArch draws it at the top (video_top_portrait_viewport).
-        // EmulatorJS's own screenshot is a centred crop. It cuts the picture in half and adds the black below it.
+        // Where the game is on the canvas: left, top, width and height. On a portrait canvas, RetroArch draws it at the
+        // top (video_top_portrait_viewport). EmulatorJS's own screenshot is a centred crop. It cuts the picture in half
+        // and adds the black below it.
+        const gameArea = () => {
+          const canvas = emulator.frontend.canvas;
+          const rotated = parseInt(emulator.getSettingValue("videoRotation") || 0, 10) % 2 === 1;
+          const coreAspect = emulator.gameManager.getVideoDimensions("aspect") || 4 / 3;
+          const aspect = rotated ? 1 / coreAspect : coreAspect;
+          const width = Math.min(canvas.width, canvas.height * aspect);
+          const height = width / aspect;
+          const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
+          return [(canvas.width - width) / 2, top, width, height];
+        };
         const copyGame = () =>
           new Promise((resolve, reject) => {
             requestAnimationFrame(() => {
               try {
-                const canvas = emulator.frontend.canvas;
-                const rotated = parseInt(emulator.getSettingValue("videoRotation") || 0, 10) % 2 === 1;
-                const coreAspect = emulator.gameManager.getVideoDimensions("aspect") || 4 / 3;
-                const aspect = rotated ? 1 / coreAspect : coreAspect;
-                const width = Math.min(canvas.width, canvas.height * aspect);
-                const height = width / aspect;
-                const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
-                resolve(drawScaled(canvas, [(canvas.width - width) / 2, top, width, height], 1));
+                resolve(drawScaled(emulator.frontend.canvas, gameArea(), 1));
               } catch (error) {
                 reject(error);
               }
@@ -382,6 +387,7 @@ ${PLAYER_MENU_SCRIPT}
             Promise.resolve().then(take),
             new Promise((resolve) => setTimeout(resolve, 2000)),
           ]).catch(() => undefined);
+${NETPLAY_SCRIPT}
         const saveState = async (slot) => {
           let data;
           try {

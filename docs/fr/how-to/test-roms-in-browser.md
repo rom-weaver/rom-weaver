@@ -13,6 +13,7 @@ Testez vos jeux avant de les télécharger. Les sauvegardes restent locales sur 
 - [Sauvegardes et enregistrement](#sauvegardes-et-enregistrement)
 - [Exporter et restaurer une sauvegarde](#exporter-et-restaurer-une-sauvegarde)
 - [Plein écran et autres fonctions](#plein-%C3%A9cran-et-autres-fonctions)
+- [Jouer avec un ami](#jouer-avec-un-ami)
 - [Audio MSU-1, serveur et stockage](#audio-msu-1-serveur-et-stockage)
 
 <!-- END doctoc -->
@@ -99,6 +100,20 @@ Sélectionnez **Full** dans la barre du lecteur pour passer en plein écran, et 
 Sélectionnez **Choisir une autre ROM** pour remplacer le jeu actuel. Sélectionnez **Stop** dans la barre du lecteur pour arrêter le jeu. ROM Weaver conserve votre position et la sauvegarde du jeu, et garde la ROM : **Resume** vous ramène au même endroit, **Start from the beginning** relance le jeu. Après avoir rechargé ou fermé la page, ajoutez à nouveau la même ROM pour retrouver **Resume**.
 
 Un jeu en pause de plus de 128 Mio, comme une image de disque, se ferme lorsqu'une autre action commence, par exemple Appliquer ou Compresser. Il se ferme aussi lorsque vous ajoutez plus de 1 Gio de fichiers d'un coup sur une autre page. Une bannière sur les autres pages prévient tant qu'un tel jeu est en pause. La sauvegarde du jeu est conservée, mais la progression depuis la dernière sauvegarde du jeu est perdue ; rechargez le jeu pour continuer.
+
+## Jouer avec un ami
+
+Deux personnes peuvent jouer au même jeu par internet. Le jeu tourne sur votre appareil. L'autre personne le voit en vidéo et joue en tant que joueur 2 ; elle n'a donc besoin d'aucune ROM. Cette fonction est en alpha et peut ne pas marcher sur tous les appareils ou réseaux.
+
+1. Ouvrez **Paramètres** et activez **Activer les outils alpha**.
+2. Lancez un jeu à deux joueurs.
+3. Sélectionnez **Menu**. Sous **Play**, trouvez **Jouer avec un ami (alpha)** et sélectionnez **Inviter**.
+4. Envoyez le lien affiché sous le lecteur. Gardez la page ouverte et visible : en arrière-plan, le jeu se met en pause.
+5. L'autre personne ouvre le lien et sélectionne **Rejoindre**. Elle n'a pas besoin d'activer les outils alpha.
+
+Sélectionnez **Arrêter le partage** pour terminer. Redémarrer ou arrêter le jeu coupe aussi la connexion.
+
+Si la connexion échoue, essayez un autre réseau, comme le Wi-Fi de la maison. Certains réseaux mobiles, d'entreprise et d'hôtel refusent une connexion directe. [Playing with a friend](../../legal/privacy.md#playing-with-a-friend) (en anglais) indique quelles données sont visibles.
 
 ## Audio MSU-1, serveur et stockage
 

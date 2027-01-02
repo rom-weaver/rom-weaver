@@ -59,6 +59,7 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
   };
   const folders = new Set<string>();
   const window = { EJS_emulator: Object.assign(emulator, { gameManager: { functions, Module } }) } as unknown as {
+    __romWeaverHoldsPicture?: boolean;
     __romWeaverOwnStates: OwnStates;
   };
   runInNewContext(PS2_STATE_SCRIPT, {
@@ -86,6 +87,7 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
     setState: (value: number) => {
       state = value;
     },
+    window,
   };
 };
 
@@ -121,6 +123,17 @@ describe("the PlayStation 2 core's own states", () => {
     writeCard(3);
     expect(await ownStates.take()).toBe(SAVED);
     expect(emulator.paused).toBe(true);
+  });
+
+  it("holds a friend's picture until its card is written", async () => {
+    const { ownStates, window, writeCard } = startCore();
+    await ownStates.take();
+    expect(window.__romWeaverHoldsPicture).toBeUndefined();
+    writeCard(3);
+    const taken = ownStates.take();
+    expect(window.__romWeaverHoldsPicture).toBe(true);
+    await taken;
+    expect(window.__romWeaverHoldsPicture).toBe(false);
   });
 
   it("runs the game without sound or buttons until its card is written", async () => {

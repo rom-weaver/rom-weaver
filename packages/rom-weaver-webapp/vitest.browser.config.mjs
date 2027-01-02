@@ -168,7 +168,8 @@ export default mergeConfig(baseConfig, {
   // Missing assets MUST return 404 so browser tests cannot parse the app shell as data.
   appType: "mpa",
   optimizeDeps: {
-    include: ["@bjorn3/browser_wasi_shim"],
+    // Vite reloads the page for a dependency that it finds while a test runs.
+    include: ["@bjorn3/browser_wasi_shim", "trystero"],
   },
   plugins: [serveGeneratedRootIconAssets, serveFirstSampleAssets, serveTestIdentifyAssets, serveEmulatorJsAssets()],
   publicDir: fileURLToPath(new URL("./src/assets/app/root", import.meta.url)),

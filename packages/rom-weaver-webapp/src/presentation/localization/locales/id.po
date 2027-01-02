@@ -1536,7 +1536,7 @@ msgstr "Menambahkan tautan seperti “Patch ROM latihan” di bawah area letak y
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "settings.alphaToolsHelp"
-msgstr "Menambahkan fitur yang belum selesai: menyimpan ke server WebDAV. Mungkin tidak berfungsi."
+msgstr "Menambahkan fitur yang belum selesai: menyimpan ke server WebDAV dan bermain online bersama teman. Mungkin tidak berfungsi."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3382,6 +3382,141 @@ msgstr "Mengonversi…"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.copied"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.title"
+msgstr "Main bersama teman (alfa)"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.note"
+msgstr "Teman Anda melihat game sebagai video dan bermain sebagai pemain 2. Ia tidak memerlukan ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.invite"
+msgstr "Undang"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.end"
+msgstr "Berhenti berbagi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.link"
+msgstr "Tautan undangan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.copy"
+msgstr "Salin tautan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.share"
+msgstr "Bagikan tautan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.privacy"
+msgstr "Anda dan teman Anda dapat melihat alamat IP satu sama lain. Server relai publik membantu browser kalian saling menemukan. Setelah itu, game dikirim langsung di antara kalian."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.failed"
+msgstr "Browser ini tidak dapat membagikan game."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.joined"
+msgstr "Teman Anda bergabung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.left"
+msgstr "Teman Anda keluar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.unreachable"
+msgstr "Kalian saling menemukan, tetapi kedua jaringan tidak mengizinkan koneksi langsung. Coba jaringan lain di salah satu sisi, misalnya data seluler."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.offline"
+msgstr "Tidak ada server relai yang menjawab. Periksa koneksi internet Anda. Halaman ini terus mencoba."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.waiting"
+msgstr "Kirim tautan ini ke teman Anda dan biarkan halaman ini terbuka. Siapa pun yang memiliki tautan dapat bergabung."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.connected"
+msgstr "Teman Anda terhubung sebagai pemain 2."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.host.lost"
+msgstr "Teman Anda keluar. Ia dapat kembali dengan tautan yang sama."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.title"
+msgstr "Teman Anda mengajak Anda bermain"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.intro"
+msgstr "Game berjalan di perangkat teman Anda. Anda melihatnya sebagai video dan bermain sebagai pemain 2. Anda tidak memerlukan ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.join"
+msgstr "Gabung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.decline"
+msgstr "Nanti saja"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.leave"
+msgstr "Keluar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.game"
+msgstr "Game teman Anda"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.sound"
+msgstr "Nyalakan suara"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.waiting"
+msgstr "Mencari teman Anda. Game harus terbuka di layarnya."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.connected"
+msgstr "Anda adalah pemain 2."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.full"
+msgstr "Orang lain sudah bergabung ke game ini."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.netplay.guest.lost"
+msgstr "Game teman Anda hilang. Game kembali sendiri jika halamannya hanya berada di latar belakang."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -11,6 +11,7 @@ Jogue ROMs locais e jogos com patch no navegador com o emulador integrado do ROM
 - [Saves e gravação](#saves-e-grava%C3%A7%C3%A3o)
 - [Exportar e restaurar saves](#exportar-e-restaurar-saves)
 - [Tela cheia e outros recursos](#tela-cheia-e-outros-recursos)
+- [Jogar com um amigo](#jogar-com-um-amigo)
 - [MSU-1, servidores e armazenamento](#msu-1-servidores-e-armazenamento)
 
 <!-- END doctoc -->
@@ -97,6 +98,20 @@ Selecione **Ampliar** na barra do player para entrar em tela cheia, e **Sair** p
 Selecione **Escolher outra ROM** para substituir o jogo atual. Selecione **Parar** na barra do player para parar o jogo. O ROM Weaver guarda sua posição e o save do jogo e mantém a ROM: selecione **Continuar** para voltar ao mesmo ponto ou **Começar do início** para reiniciar o jogo. Depois de recarregar ou fechar a página, adicione a mesma ROM para ter **Continuar** de novo.
 
 Um jogo pausado com mais de 128 MiB, como uma imagem de disco, fecha quando outra ação começa, por exemplo Aplicar ou Compactar. Ele também fecha se você adicionar mais de 1 GiB de arquivos de uma vez em outra página. Um aviso nas outras páginas alerta enquanto esse jogo está pausado. O save do jogo é mantido, mas o progresso desde o último salvamento se perde; carregue o jogo de novo para continuar.
+
+## Jogar com um amigo
+
+Duas pessoas podem jogar o mesmo jogo pela internet. O jogo roda no seu dispositivo. A outra pessoa o vê como vídeo e joga como jogador 2, então não precisa de nenhuma ROM. Este é um recurso alfa e pode não funcionar em todos os dispositivos ou redes.
+
+1. Abra **Configurações** e ative **Ativar ferramentas alfa**.
+2. Inicie um jogo para dois jogadores.
+3. Selecione **Menu**. Em **Jogo**, encontre **Jogar com um amigo (alfa)** e selecione **Convidar**.
+4. Envie o link que aparece abaixo do player. Mantenha a página aberta e visível: em segundo plano, o jogo pausa.
+5. A outra pessoa abre o link e seleciona **Entrar**. Ela não precisa ativar as ferramentas alfa.
+
+Selecione **Parar de compartilhar** para encerrar. Reiniciar ou parar o jogo também encerra a conexão.
+
+Se não conseguirem se conectar, tentem outra rede, como o Wi-Fi de casa. Algumas redes móveis, de empresas e de hotéis recusam uma conexão direta. [Playing with a friend](../../legal/privacy.md#playing-with-a-friend) (em inglês) explica quais dados ficam visíveis.
 
 ## MSU-1, servidores e armazenamento
 

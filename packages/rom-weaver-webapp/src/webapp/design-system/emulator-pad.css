@@ -115,14 +115,14 @@
   width: 100%;
   padding-block-end: var(--emulator-pad-band);
 }
-.rw-app .emulator-player-frame[data-pad="below"] iframe {
+.rw-app .emulator-player-frame[data-pad="below"] :is(iframe, video) {
   height: calc(100% - var(--emulator-pad-band));
 }
 .rw-app .emulator-player-frame[data-pad="sides"] {
   width: 100%;
   padding-block-end: 0;
 }
-.rw-app .emulator-player-frame[data-pad="sides"] iframe {
+.rw-app .emulator-player-frame[data-pad="sides"] :is(iframe, video) {
   left: var(--emulator-pad-gutter);
   width: calc(100% - 2 * var(--emulator-pad-gutter));
 }

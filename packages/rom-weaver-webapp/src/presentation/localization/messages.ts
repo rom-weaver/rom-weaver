@@ -956,6 +956,65 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.play": msg({ id: "ui.player.play", message: "Play" }),
   "ui.player.pause": msg({ id: "ui.player.pause", message: "Pause" }),
   "ui.player.copied": msg({ id: "ui.player.copied", message: "Copied" }),
+  "ui.netplay.title": msg({ id: "ui.netplay.title", message: "Play with a friend (alpha)" }),
+  "ui.netplay.note": msg({
+    id: "ui.netplay.note",
+    message: "Your friend sees the game as video and plays as player 2. They need no ROM.",
+  }),
+  "ui.netplay.invite": msg({ id: "ui.netplay.invite", message: "Invite" }),
+  "ui.netplay.end": msg({ id: "ui.netplay.end", message: "Stop sharing" }),
+  "ui.netplay.link": msg({ id: "ui.netplay.link", message: "Invite link" }),
+  "ui.netplay.copy": msg({ id: "ui.netplay.copy", message: "Copy link" }),
+  "ui.netplay.share": msg({ id: "ui.netplay.share", message: "Share link" }),
+  "ui.netplay.privacy": msg({
+    id: "ui.netplay.privacy",
+    message:
+      "You and your friend can see each other's IP address. Public relay servers help your browsers find each other. Then the game goes straight between you.",
+  }),
+  "ui.netplay.failed": msg({ id: "ui.netplay.failed", message: "This browser could not share the game." }),
+  "ui.netplay.joined": msg({ id: "ui.netplay.joined", message: "Your friend joined" }),
+  "ui.netplay.left": msg({ id: "ui.netplay.left", message: "Your friend left" }),
+  "ui.netplay.unreachable": msg({
+    id: "ui.netplay.unreachable",
+    message:
+      "You found each other, but your two networks do not allow a direct connection. Try another network, such as mobile data, on one side.",
+  }),
+  "ui.netplay.offline": msg({
+    id: "ui.netplay.offline",
+    message: "No relay server answered. Check your internet connection. This page keeps trying.",
+  }),
+  "ui.netplay.host.waiting": msg({
+    id: "ui.netplay.host.waiting",
+    message: "Send this link to your friend and keep this page open. Anyone with the link can join.",
+  }),
+  "ui.netplay.host.connected": msg({
+    id: "ui.netplay.host.connected",
+    message: "Your friend is connected as player 2.",
+  }),
+  "ui.netplay.host.lost": msg({
+    id: "ui.netplay.host.lost",
+    message: "Your friend left. They can come back with the same link.",
+  }),
+  "ui.netplay.guest.title": msg({ id: "ui.netplay.guest.title", message: "Your friend invites you to play" }),
+  "ui.netplay.guest.intro": msg({
+    id: "ui.netplay.guest.intro",
+    message: "The game runs on your friend's device. You see it as video and play as player 2. You need no ROM.",
+  }),
+  "ui.netplay.guest.join": msg({ id: "ui.netplay.guest.join", message: "Join" }),
+  "ui.netplay.guest.decline": msg({ id: "ui.netplay.guest.decline", message: "Not now" }),
+  "ui.netplay.guest.leave": msg({ id: "ui.netplay.guest.leave", message: "Leave" }),
+  "ui.netplay.guest.game": msg({ id: "ui.netplay.guest.game", message: "Your friend's game" }),
+  "ui.netplay.guest.sound": msg({ id: "ui.netplay.guest.sound", message: "Turn on sound" }),
+  "ui.netplay.guest.waiting": msg({
+    id: "ui.netplay.guest.waiting",
+    message: "Looking for your friend. Their game has to be open on their screen.",
+  }),
+  "ui.netplay.guest.connected": msg({ id: "ui.netplay.guest.connected", message: "You are player 2." }),
+  "ui.netplay.guest.full": msg({ id: "ui.netplay.guest.full", message: "Someone else has already joined this game." }),
+  "ui.netplay.guest.lost": msg({
+    id: "ui.netplay.guest.lost",
+    message: "Your friend's game is gone. It comes back by itself if their page was only in the background.",
+  }),
   "ui.player.betaNotice.summary": msg({
     id: "ui.player.betaNotice.summary",
     message: "{system} support is in beta",
@@ -2552,7 +2611,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "settings.alphaToolsHelp": msg({
     id: "settings.alphaToolsHelp",
-    message: "Adds an unfinished feature: saving to a WebDAV server. It may not work.",
+    message: "Adds unfinished features: saving to a WebDAV server and playing with a friend online. They may not work.",
   }),
   "settings.keepTestedRomsHelp": msg({
     id: "settings.keepTestedRomsHelp",

@@ -77,6 +77,8 @@ type MenuContext = {
   stopped: boolean;
   restart: (fromPointer: boolean) => void;
   toggleFullscreen: () => void;
+  /** Unset while the alpha tools are off. */
+  netplay: { isHosting: boolean; toggle: (fromPointer: boolean) => void } | undefined;
   slotSize: SlotSize;
   setSlotSize: (size: SlotSize) => void;
   aspectRatio: EmulatorAspectRatio;
@@ -233,6 +235,21 @@ const speedRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
   return rows;
 };
 
+const netplayRows = ({ localizer, netplay }: MenuContext): MenuRow[] => {
+  if (!netplay) return [];
+  const text = localizer.message.bind(localizer);
+  return [
+    {
+      ...action(
+        { ejsName: "Netplay", key: "netplay", label: text("ui.netplay.title"), tab: "play" },
+        text(netplay.isHosting ? "ui.netplay.end" : "ui.netplay.invite"),
+        netplay.toggle,
+      ),
+      note: text("ui.netplay.note"),
+    },
+  ];
+};
+
 const playRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
   const { localizer, player, fullscreen } = context;
   const text = localizer.message.bind(localizer);
@@ -265,6 +282,7 @@ const playRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
       ),
       needsGame: false,
     },
+    ...netplayRows(context),
     ...speedRows(context, settings),
     {
       control: { checked: player?.muted === true, kind: "toggle", onChange: (on) => context.send("mute", on) },

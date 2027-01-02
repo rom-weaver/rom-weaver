@@ -22,7 +22,7 @@ const PS2_STATE_SCRIPT = `
         };
         const wait = () => new Promise((resolve) => setTimeout(resolve, ${STATE_POLL_MS}));
         const isWritingCard = () => core().HEAPU8[core()._pcsx2web_memcard_status()] & ${CARD_STATUS_BUSY};
-        // Returns a function that restores sound and input.
+        // Returns a function that restores sound, input and the picture that a friend gets.
         const hush = () => {
           const { functions, Module } = window.EJS_emulator.gameManager;
           const { simulateInput } = functions;
@@ -33,7 +33,9 @@ const PS2_STATE_SCRIPT = `
           const gains = (Module.AL?.currentCtx?.sources ?? []).map(({ gain }) => gain.gain);
           const volumes = gains.map((gain) => gain.value);
           for (const gain of gains) gain.value = 0;
+          window.__romWeaverHoldsPicture = true;
           return () => {
+            window.__romWeaverHoldsPicture = false;
             functions.simulateInput = simulateInput;
             gains.forEach((gain, index) => {
               gain.value = volumes[index];

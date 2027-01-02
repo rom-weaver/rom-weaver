@@ -8,6 +8,7 @@ Your files stay on your device. ROM Weaver does the work in your browser instead
 - [What happens to your files](#what-happens-to-your-files)
 - [What your browser stores](#what-your-browser-stores)
 - [What the app downloads](#what-the-app-downloads)
+- [Playing with a friend](#playing-with-a-friend)
 - [Browser agents and MCP](#browser-agents-and-mcp)
 - [Links to other sites](#links-to-other-sites)
 - [How to clear everything](#how-to-clear-everything)
@@ -65,6 +66,17 @@ If you connect your own server, your browser contacts it only when you browse, s
 It reads and writes copies of your saves, save states, and emulator settings there.
 
 A search reads the names of all your folders and files. It keeps them in memory until you reload the page. The user name and password go to that server and nowhere else.
+
+## Playing with a friend
+
+[Playing with a friend](../how-to/test-roms-in-browser.md#play-with-a-friend) is an alpha feature and is off by default. Nothing below happens until you select **Invite**, or open an invite link and select **Join**.
+
+- **Your friend** receives the picture and sound of your game as a live video. You receive the buttons they press. Your friend's page also learns which console it is, to show the right buttons. Your ROM, its name, and your saves are not sent. Everything goes directly from one browser to the other, encrypted, and not through a ROM Weaver server.
+- **IP addresses:** a direct connection shows each of you the other's IP address. Share the link only with someone you trust with it. Anyone who has the link can try to join.
+- **Public relays** introduce the two browsers. They are Nostr servers that other people run. Each one sees your IP address and encrypted messages under a random room name.
+- **STUN servers** of Cloudflare and Google tell your browser its own public address. They see your IP address, as any website does.
+
+The browser stores nothing about the game you shared or the friend you played with.
 
 ## Browser agents and MCP
 

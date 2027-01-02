@@ -88,7 +88,7 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
 
 - [Play a game](how-to/test-roms-in-browser.md), or [use cheats](how-to/use-browser-cheats.md)
 - Play by console: [PS2](how-to/play-ps2-games-browser.md), [GameCube and Wii](how-to/play-gamecube-wii-games-browser.md), [3DS](how-to/play-3ds-roms-browser.md)
-- [Play from a folder or your own server](how-to/play-roms-from-folder-or-server.md)
+- [Play from a folder or your own server](how-to/play-roms-from-folder-or-server.md), or [with a friend online](how-to/test-roms-in-browser.md#play-with-a-friend)
 - [Save, load, and back up your progress](how-to/emulator-saves-browser.md)
 - [Test a patched game](how-to/test-patched-roms-browser.md)
 - [Edit a save](how-to/edit-game-saves.md), [start a fresh one](how-to/create-game-saves-browser.md), or [convert one for another emulator](how-to/convert-game-saves-browser.md)

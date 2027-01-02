@@ -496,7 +496,7 @@
   margin-inline: var(--safe-l) var(--safe-r);
 }
 /* Absolute so the frame's reserved band counts as emulator surface, not padding. */
-.rw-app .emulator-player-frame iframe {
+.rw-app .emulator-player-frame :is(iframe, video) {
   position: absolute;
   inset: 0;
   display: block;
@@ -917,4 +917,40 @@
   width: 18px;
   height: 18px;
   color: var(--verified);
+}
+/* Under the player while its game is shared, and where a friend joins one. */
+.rw-app .netplay-panel {
+  display: grid;
+  gap: var(--sp-s);
+  justify-items: start;
+  padding: var(--sp-m);
+  background: var(--plate);
+  border-block-start: 1px solid var(--seam);
+}
+.rw-app .netplay-panel > * {
+  margin: 0;
+}
+.rw-app .netplay-note {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.rw-app :is(.netplay-invite, .netplay-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-s);
+}
+.rw-app .netplay-invite {
+  inline-size: 100%;
+}
+.rw-app .netplay-invite .input {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+}
+.rw-app :is(.netplay-invite, .netplay-actions) .btn {
+  min-block-size: 44px;
+}
+/* The workflow's own controls lie over the top of the panel, where the first step leaves room for them. */
+.rw-app .netplay-guest {
+  margin-block-start: calc(var(--step-lead, 0px) + var(--step-pt, 0px) + 2.5rem);
+  margin-block-end: var(--sp-m);
 }

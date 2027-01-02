@@ -11,6 +11,7 @@ Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator bawaan R
 - [Save dan penyimpanan](#save-dan-penyimpanan)
 - [Ekspor dan pulihkan save](#ekspor-dan-pulihkan-save)
 - [Layar penuh dan fitur lain](#layar-penuh-dan-fitur-lain)
+- [Main bersama teman](#main-bersama-teman)
 - [MSU-1, server, dan penyimpanan](#msu-1-server-dan-penyimpanan)
 
 <!-- END doctoc -->
@@ -97,6 +98,20 @@ Pilih **Full** di bilah pemutar untuk masuk layar penuh, dan **Exit** untuk kelu
 Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi.
 
 Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, tetapi kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
+
+## Main bersama teman
+
+Dua orang dapat memainkan satu gim lewat internet. Gim berjalan di perangkat Anda. Teman Anda melihatnya sebagai video dan bermain sebagai pemain 2, jadi ia tidak memerlukan ROM. Ini fitur alfa dan mungkin tidak berfungsi di setiap perangkat atau jaringan.
+
+1. Buka **Pengaturan** dan nyalakan **Aktifkan alat alfa**.
+2. Mulai gim untuk dua pemain.
+3. Pilih **Menu**. Di bawah **Play**, cari **Main bersama teman (alfa)** dan pilih **Undang**.
+4. Kirim tautan di bawah pemutar kepada teman Anda. Biarkan halaman tetap terbuka dan terlihat: di latar belakang, gim dijeda.
+5. Teman Anda membuka tautan dan memilih **Gabung**. Ia tidak perlu menyalakan alat alfa.
+
+Pilih **Berhenti berbagi** untuk mengakhiri. Memulai ulang atau menghentikan gim juga memutus koneksi.
+
+Jika tidak dapat terhubung, coba jaringan lain, misalnya Wi-Fi rumah. Sebagian jaringan seluler, kantor, dan hotel menolak koneksi langsung. [Playing with a friend](../../legal/privacy.md#playing-with-a-friend) (bahasa Inggris) menjelaskan data apa yang terlihat.
 
 ## MSU-1, server, dan penyimpanan
 

@@ -103,6 +103,7 @@ import {
   TestNotices,
 } from "./emulator-test-view-parts.tsx";
 import { resolveGuidedSampleHref } from "./guided-sample-start.ts";
+import { NetplayInvite } from "./netplay-guest.tsx";
 import { useRomWeaverAssetBaseUrl, useRomWeaverSettings, useUiLocalizer } from "./settings-context.tsx";
 import { createLogger } from "../../lib/logging.ts";
 import { getErrorCode } from "../../presentation/errors.ts";
@@ -1562,6 +1563,7 @@ const EmulatorTestView = ({
   return (
     <div className="emulator-test-view">
       {candidateSelectionDialog}
+      <NetplayInvite active={active} touch={isCoarsePointer()} />
       {sampleTutorialActive ? (
         <SampleTutorial
           download={{ href: resolveAssetUrl(assetBaseUrl, TEST_SAMPLE_ASSET), name: TEST_SAMPLE_ASSET }}
