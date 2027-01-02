@@ -1518,7 +1518,7 @@ impl CreateEncodeProgress<'_> {
             .emit_band(self.band_start, self.band_end, completed, total);
     }
 
-    /// Splits the band at `share`, so a pass over the original can report before the diff.
+    /// Splits the band in two. The first part is `share` of its width.
     fn split(&self, share: f64) -> (Self, Self) {
         let middle = self.band_start + (self.band_end - self.band_start) * share;
         let part = |band_start, band_end| CreateEncodeProgress {

@@ -6,7 +6,7 @@ use crate::test_support::TestDir;
 const WINDOW: usize = 64 * 1024;
 const MAX_SOURCE: u64 = WINDOW as u64 * SOURCE_WINDOW_FACTOR;
 
-/// Bytes that don't repeat, so a patch can only be small by copying them from the original.
+/// Bytes that never repeat. A patch is small only by copying them from the original.
 fn noise(len: usize, mut state: u64) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(len + 8);
     while bytes.len() < len {
@@ -115,7 +115,7 @@ fn a_patch_stays_small_when_a_block_moves_far_away() {
 
 #[test]
 fn a_patch_stays_small_when_blocks_meet_inside_a_planning_chunk() {
-    // The junction of the moved block falls inside a chunk, with either block making up most of it.
+    // The junction of the moved block falls inside a chunk. Either block fills most of it.
     for past_chunk in [WINDOW / 3, 2 * WINDOW / 3] {
         let third = 20 * WINDOW + past_chunk;
         let original = noise(3 * third, 11);

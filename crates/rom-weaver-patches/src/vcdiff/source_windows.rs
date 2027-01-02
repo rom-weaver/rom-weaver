@@ -1,14 +1,5 @@
-//! Picks the part of the original file that each VCDIFF window copies from.
-//!
-//! A window can copy from one contiguous range of the original. Data that moved, for example after
-//! an insertion or in a rebuilt disc, sits at another offset there. Reading the original at the
-//! window's own offset would store that data in the patch again.
-//!
-//! [`MovedDataIndex`] samples the original by content: a rolling hash picks the same positions in
-//! both files wherever the data sits. [`WindowPlanner`] looks up the samples of each target chunk
-//! and grows a window while one bounded source range serves all of its chunks. A chunk whose parts
-//! come from places too far apart for one window is cut between them. A wrong choice costs
-//! patch size only, because the match engine compares the real bytes.
+//! Picks the original range each VCDIFF window copies from.
+//! A wrong pick only costs patch size, because the match engine compares the real bytes.
 
 use std::collections::{HashMap, VecDeque, hash_map::Entry};
 
@@ -67,7 +58,7 @@ impl Sampler {
         for (index, byte) in bytes.iter().enumerate() {
             let previous = hash;
             hash = (hash << 1).wrapping_add(GEAR[usize::from(*byte)]);
-            // A run of one byte value keeps its hash, so only its first position counts.
+            // After 64 bytes of one value the hash stops changing. Skip those positions.
             if hash <= limit && hash != previous {
                 let end = self.consumed + index as u64 + 1;
                 if end >= SAMPLE_BYTES {
@@ -171,7 +162,6 @@ impl SourceSpan {
     }
 }
 
-/// One window ready to encode: the source bytes, their offset, and the target bytes.
 pub(super) struct PlannedWindow {
     pub(super) source_offset: u64,
     pub(super) source: Vec<u8>,
@@ -286,8 +276,8 @@ impl<'a> WindowPlanner<'a> {
         samples
     }
 
-    /// Queues the chunk at target offset `start` with its source range, in two or more parts when
-    /// one window cannot reach all of its data.
+    /// Queues the chunk at `start` with its source range.
+    /// Splits it into parts when one window cannot reach all its data.
     fn plan_chunk(
         &mut self,
         mut chunk: Vec<u8>,
@@ -371,8 +361,7 @@ impl<'a> WindowPlanner<'a> {
         )
     }
 
-    /// The main distance and one whose data sits elsewhere in the chunk and too far away in the
-    /// original for one window, in target order.
+    /// The main distance and one part too far away for one window, in target order.
     fn find_junction<'s>(
         &self,
         shifts: &'s [ShiftVotes],
@@ -395,8 +384,8 @@ impl<'a> WindowPlanner<'a> {
         })
     }
 
-    /// The offset in the chunk at which to switch from the distance of `before` to that of `after`:
-    /// the one with the most bytes equal to the original.
+    /// The chunk offset where the distance switches from `before` to `after`.
+    /// It picks the offset with the most bytes equal to the original.
     fn junction_offset(
         &mut self,
         chunk: &[u8],
