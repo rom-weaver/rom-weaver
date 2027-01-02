@@ -102,7 +102,7 @@ type FindSources = {
 const versionKey = (match: ParsedIdentifyTitleMatch) =>
   `${match.database}/${match.name}/${match.variant}/${match.region || ""}/${match.revision || ""}`;
 
-/** The rows of a game search: a checksum's or a chosen title's releases, else the titles found. */
+/** A game search shows a checksum's releases or a chosen title's releases. Otherwise it shows the titles found. */
 const gameEntries = (
   {
     checksum,

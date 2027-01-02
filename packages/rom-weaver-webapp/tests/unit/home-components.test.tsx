@@ -307,7 +307,9 @@ describe("HomePage", () => {
     );
     expect(container.querySelector(".home-pick")?.textContent).toBe("Choose files");
     expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(true);
-    expect(container.querySelector(".single-file")?.textContent).toBe("Choose single file");
+    expect(container.querySelector(".single-file")?.textContent).toBe(
+      "Pick just one fileFiles reopens in the same folder",
+    );
     const single = container.querySelector(".single-file input") as HTMLInputElement;
     expect(single.multiple).toBe(false);
     fireEvent.change(single, { target: { files: [new File(["rom"], "game.sfc")] } });

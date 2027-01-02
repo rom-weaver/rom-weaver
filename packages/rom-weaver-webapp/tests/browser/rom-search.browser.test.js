@@ -128,7 +128,7 @@ test("the page's search is a button that opens Find with the page's chip and the
   expect(getField().tagName).toBe("BUTTON");
   expect(getField().textContent).toBe("Search by checksum or game name");
   expect(document.querySelector("#rom-weaver-rom-search-form input")).toBeNull();
-  // It wears the app's plain button look: not a text field's, and not the hero's accent.
+  // It wears the app's plain button look, not a text field's or the hero's accent.
   const plain = document.createElement("button");
   plain.className = "btn";
   getField().parentElement.append(plain);

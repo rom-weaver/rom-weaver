@@ -413,7 +413,7 @@ for (const [width, height] of [
       status: "matched",
     });
     await page.viewport(width, height);
-    // Only the form is measured: the shell header mounted bare has none of the app's layout around it.
+    // Only the form is measured. The shell header mounted bare has none of the app's layout around it.
     unmountFind();
     await mountIdentifyForm();
     await selectRom("collection.zip");

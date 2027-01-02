@@ -524,7 +524,7 @@ const useManualRomLookup = (
   useEffect(() => {
     if (!romLookupRequest) return;
     replacementRef.current = undefined;
-    // The ROM can leave while the question is open, and then there is nothing to wait for.
+    // If the ROM leaves while the question is open, there is nothing to wait for.
     if (romLookupRequest.takeReplaceRom?.() && !canSearchRomRef.current) {
       replacementRef.current = romLookupRequest.result;
       clearRomInputRef.current?.();

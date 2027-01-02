@@ -231,7 +231,6 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
               </label>
               <SingleFilePicker
                 accept={anyFileAccept}
-                label="ui.drop.chooseSingle"
                 multiple
                 onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
               />

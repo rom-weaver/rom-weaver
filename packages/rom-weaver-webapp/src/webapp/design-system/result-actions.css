@@ -167,6 +167,31 @@
 .rw-app .result-jobs-row > div > .weave-job.is-open > .cks-body {
   margin-block-end: var(--sp-s);
 }
+/* A described job is a full row: its name over one line saying what the download is. */
+.rw-app .result-jobs-row > div > .weave-job.is-described > .cks-head {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  padding-block: 7px;
+  text-align: start;
+}
+.rw-app .result-jobs-row > div > .weave-job.is-described > .cks-head .lab {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  white-space: normal;
+}
+/* Among full rows an open body stays under its own head, not under the last one. */
+.rw-app .result-jobs-row:has(.is-described) > div > .weave-job > .cks-body {
+  order: 0;
+}
+.rw-app .result-job-desc {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.rw-app .result-jobs-title.is-heading {
+  flex: 0 0 100%;
+}
 .rw-app .result-job-title {
   margin: 0;
   font-size: 0.94rem;
@@ -178,7 +203,7 @@
 }
 @container result-actions (max-width: 560px) {
   .rw-app .fit-full,
-  .rw-app .result-jobs-title {
+  .rw-app .result-jobs-title:not(.is-heading) {
     display: none;
   }
   .rw-app .fit-short {

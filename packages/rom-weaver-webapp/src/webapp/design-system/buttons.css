@@ -136,24 +136,44 @@
   flex: none;
   color: var(--thread-text);
 }
-/* The second add-files button. Only iPhone and iPad support -webkit-touch-callout, so only they show it,
-   from the first paint of the prerendered page. */
-.rw-app .btn.single-file {
+/* Only iPhone and iPad support -webkit-touch-callout, so only they show the link.
+   The prerendered page has it from first paint. */
+.rw-app .single-file {
   display: none;
-  height: auto;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  align-items: center;
+  justify-content: center;
   min-height: 48px;
   padding: var(--sp-xs) var(--sp-m);
-  font-size: 0.88rem;
-  background: var(--plate);
-  border-radius: var(--r-m);
+  text-align: center;
+  cursor: pointer;
 }
-.rw-app .btn.single-file:has(:focus-visible) {
+.rw-app .single-file[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+.rw-app .single-file-action {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rw-app .single-file-why {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+.rw-app .single-file:active .single-file-action {
+  color: var(--thread-text);
+}
+.rw-app .single-file:has(:focus-visible) {
   outline: 2px solid var(--thread-text);
   outline-offset: 2px;
 }
 @supports (-webkit-touch-callout: none) {
-  .rw-app .btn.single-file {
-    display: inline-flex;
+  .rw-app .single-file {
+    display: flex;
   }
 }
 /* The finished run scrolls this button into view (see `RunButton`); the margin is

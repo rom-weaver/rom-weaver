@@ -830,6 +830,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Combined"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Combined patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -1806,7 +1816,7 @@ msgstr "Add MSU-1 pack"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr "Add one original ROM to create a combined patch."
+msgstr "Add one original ROM to create a single patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1820,8 +1830,8 @@ msgstr "Add several patches to apply them in order, or add supported cheat codes
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Add single file"
+msgid "ui.drop.pickSingle"
+msgstr "Pick just one file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3255,8 +3265,8 @@ msgstr "Choose saves folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Choose single file"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Files reopens in the same folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3462,16 +3472,6 @@ msgstr "Combine the enabled patches and cheats into one patch for the original R
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr "Combine the patches into one patch for the original ROM."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Combined"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Combined patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4095,13 +4095,13 @@ msgstr "Creating {name}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
-msgstr "Creating combined patch…"
+msgid "ui.cheats.creatingPatch"
+msgstr "Creating patch…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr "Creating patch…"
+msgid "ui.combinedPatch.working"
+msgstr "Creating single patch…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4571,7 +4571,7 @@ msgstr "Download {name} again"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr "Download a combined patch"
+msgstr "Download a single patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5112,6 +5112,11 @@ msgstr "Esc or ✕ leaves the guide."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Every result is a new file."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Everything merged into one file that other patchers can apply."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8090,6 +8095,11 @@ msgstr "Patches and cheats"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Patches and settings. The recipient opens it in ROM Weaver and can toggle each one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
 msgstr "Patches apply from the top of the list down; switch one off to leave it out. The practice patches turn HELLO into ROM and WORLD into WEAVER, and both were made for the original ROM, so their order doesn't matter. Cheats join this list and apply like any other patch; leave them off for the expected ROM WEAVER result."
 
@@ -10150,6 +10160,11 @@ msgstr "Share the small patch instead of the ROM. To change your own copy straig
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Share these patches"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr "Share weave"
 
@@ -10227,6 +10242,11 @@ msgstr "Simple"
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr "Simple"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Single patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

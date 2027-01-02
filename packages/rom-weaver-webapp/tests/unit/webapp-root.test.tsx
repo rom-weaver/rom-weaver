@@ -96,7 +96,7 @@ vi.mock("../../src/webapp/components/shell.tsx", async (importOriginal) => {
   };
 });
 
-// Lets a test report what the Apply form holds without staging files.
+// Reports what the Apply form holds, without staging files.
 vi.mock("../../src/public/react/apply-patch-form.tsx", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../src/public/react/apply-patch-form.tsx")>();
   return {
@@ -430,7 +430,7 @@ describe("the workbench shell", () => {
     expect(leaveFind).toHaveBeenCalledOnce();
     expect(called("onResetView")).toHaveBeenCalledWith("patcher");
     await expectOpened(scope, called);
-    // The reset clears a pending lookup, so the pick has to land after it.
+    // The reset clears a pending lookup, so the pick MUST land after it.
     await waitFor(() => expect(mocks.romLookupRequest).toBeDefined());
   });
 

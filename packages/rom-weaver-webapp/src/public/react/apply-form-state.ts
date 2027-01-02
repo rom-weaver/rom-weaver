@@ -163,7 +163,7 @@ export const resolveExpectedRom = ({
     Object.keys(expectedRomChecks?.checksums || {}).length || typeof expectedRomChecks?.size === "number"
   );
   const awaitsRom = romInputs.length === 0;
-  // A weave or patch that names a ROM still does so once the staged one is gone.
+  // A weave or patch still names its ROM after the staged one is gone.
   const namedWithoutRom = weaveExpectedRomChecks ?? parseChainInputExpectation(patches, disabledPatchFlags);
   const namesRom = !!(
     Object.keys(namedWithoutRom?.checksums || {}).length || typeof namedWithoutRom?.size === "number"

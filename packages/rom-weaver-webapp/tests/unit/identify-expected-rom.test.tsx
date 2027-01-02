@@ -38,7 +38,7 @@ beforeEach(() => {
   mockedLookup.mockResolvedValue({ matches: [MATCH], status: "matched" });
 });
 
-/** Presses the form's search field, then hands back what Find would for a picked checksum hit. */
+/** Presses the form's search field. It then hands back what Find would for a picked checksum hit. */
 const searchChecksum = async (container: HTMLElement, hash: string) => {
   const request = openFindFromField();
   expect(request.scope).toBe("identify");
