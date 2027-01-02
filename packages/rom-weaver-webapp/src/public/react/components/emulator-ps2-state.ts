@@ -2,17 +2,15 @@ const CORE_RUNNING = 2;
 const STATE_POLL_MS = 50;
 const STATE_LIMIT_MS = 30_000;
 const CARD_STATUS_BUSY = 1;
-// Keeps this wait and the state within the time that Stop gives a player to answer.
+// The card and state waits MUST total less than Stop's answer limit.
 const CARD_LIMIT_MS = 20_000;
 const PAD_PORTS = 2;
 /** RetroPad buttons and both sticks. */
 const PAD_INPUTS = 24;
 
 /**
- * Declares `window.__romWeaverOwnStates` in a PlayStation 2 player.
- *
- * EmulatorJS reads a state in one call, which the PS2 core does not support. The core's own thread writes and reads
- * a `.p2s` file while the game goes on. The file holds no memory card. The core takes one request at a time.
+ * Declares `window.__romWeaverOwnStates`, because EmulatorJS cannot read a PS2 state in one call.
+ * The core's thread writes `.p2s` files without memory cards, one at a time.
  */
 const PS2_STATE_SCRIPT = `
       (() => {
@@ -24,7 +22,7 @@ const PS2_STATE_SCRIPT = `
         };
         const wait = () => new Promise((resolve) => setTimeout(resolve, ${STATE_POLL_MS}));
         const isWritingCard = () => core().HEAPU8[core()._pcsx2web_memcard_status()] & ${CARD_STATUS_BUSY};
-        // The game runs on without sound, and no button reaches it. Returns a function that ends this.
+        // Returns a function that restores sound and input.
         const hush = () => {
           const { functions, Module } = window.EJS_emulator.gameManager;
           const { simulateInput } = functions;
@@ -42,8 +40,8 @@ const PS2_STATE_SCRIPT = `
             });
           };
         };
-        // The core refuses a state for some seconds after a card write. It counts them only while the game runs, so a
-        // pause would never end. The page shows a still picture meanwhile.
+        // After a card write, the core refuses states until the game runs some seconds.
+        // So this wait runs the game behind a still picture.
         const finishCardWrite = async () => {
           if (!isWritingCard()) return;
           const emulator = window.EJS_emulator;

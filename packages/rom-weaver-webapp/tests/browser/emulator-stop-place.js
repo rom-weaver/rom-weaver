@@ -3,8 +3,8 @@ import { expect } from "vitest";
 import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { readEmulatorStopState, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 
-// Stop and Resume on a running game. A Resume that does nothing leaves the page unchanged. So these checks mark the
-// console's memory in the stored place. They then look for the mark in the game that Resume starts.
+// A Resume that does nothing leaves the page unchanged.
+// So these checks mark the stored place and look for the mark after Resume.
 
 export const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const stoppedView = () => document.querySelector(".emulator-stopped");
@@ -81,13 +81,7 @@ export const expectResumeReturnsToPlace = async (id, { reopen, timeout }) => {
 export const NOISE_BYTES = 256 * 1024;
 const PAGE_BYTES = 4096;
 
-/**
- * For a core that packs its states, so that a mark can't be found in one. Noise does not compress. So noise in the
- * console's memory makes each later state larger, also the ones that the resumed game gives.
- * `programAddress` and `unusedAddress` are the console's own addresses of the test program and of memory that nothing
- * uses. The core holds other copies of the program, such as the file that it read, and noise near those breaks it. The
- * console's memory is the one that starts on a page.
- */
+/** Fills unused console memory with noise, so the packed state stays large. Skips other copies of the test program. */
 export const fillUnusedMemory = (memory, { program, programAddress, unusedAddress }) => {
   const noise = new Uint8Array(NOISE_BYTES);
   for (let at = 0; at < noise.length; at += 65_536) crypto.getRandomValues(noise.subarray(at, at + 65_536));

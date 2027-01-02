@@ -65,7 +65,7 @@ const StoppedView = ({
   );
 };
 
-/** Lies over a player that still works on its place, so the game looks paused. */
+/** Covers the player while it saves its place, so the game looks paused. */
 const SavingView = ({ saving }: { saving: SavingGame | undefined }) => {
   const localizer = useUiLocalizer();
   const picture = usePictureUrl(saving?.picture);
