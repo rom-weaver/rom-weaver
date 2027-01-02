@@ -637,6 +637,34 @@ fn audit_prefers_the_dump_with_the_exact_bytes_to_another_form_of_it() {
 }
 
 #[test]
+fn audit_names_a_cartridge_with_two_forms_after_its_dump() {
+    let fixture = fixture();
+    write_pack(
+        &fixture.pack,
+        "full_file",
+        &[cartridge(
+            "Alpha (U) [!]",
+            &[
+                ("Alpha (USA).sfc", b"alpha rom"),
+                ("Alpha (U) [!].smc", b"headered alpha rom"),
+            ],
+        )],
+    );
+    write(&fixture.roms, "game.sfc", b"alpha rom");
+
+    let json = fixture.audit(&["--rename", "--dry-run"], 0);
+
+    assert_eq!(
+        json["details"]["audit"]["renames"],
+        serde_json::json!([{
+            "from": fixture.roms.join("game.sfc"),
+            "to": fixture.roms.join("Alpha (U) [!].sfc"),
+        }]),
+        "{json}"
+    );
+}
+
+#[test]
 fn audit_checks_every_track_of_a_packed_disc() {
     let data = pseudo_random_bytes(2352 * 16, 3);
     let audio = pseudo_random_bytes(2352 * 8, 4);
@@ -840,6 +868,7 @@ fn audit_rename_keeps_each_files_extension() {
     // Each is in its own folder, as all of them take one name.
     let cases = [
         ("game.nes", "Alpha (USA).nes"),
+        ("game.sfc.zip", "Alpha (USA).zip"),
         ("Game (v1.0).SFC", "Alpha (USA).SFC"),
         ("game.XISO.iso", "Alpha (USA).XISO.iso"),
         ("game", "Alpha (USA)"),
@@ -849,7 +878,11 @@ fn audit_rename_keeps_each_files_extension() {
         ("Game.32x", "Alpha (USA).32x"),
     ];
     for (index, (name, _)) in cases.iter().enumerate() {
-        write(roms, &format!("{index}/{name}"), b"alpha rom");
+        let path = format!("{index}/{name}");
+        write(roms, &path, b"alpha rom");
+        if name.ends_with(".zip") {
+            super::msu1::write_zip(&roms.join(path), &[("a.nes", b"alpha rom")]);
+        }
     }
 
     let json = fixture.audit(&["--rename"], 0);
@@ -954,6 +987,41 @@ fn audit_keeps_the_name_of_each_part_of_a_set() {
             "{name}: {json}"
         );
     }
+}
+
+#[test]
+fn audit_keeps_the_name_of_a_split_wbfs_but_not_of_its_neighbor() {
+    let fixture = fixture();
+    let roms = &fixture.roms;
+    let iso = build_test_gamecube_iso(2048);
+    write_pack(
+        &fixture.pack,
+        "full_file",
+        &[cartridge("Alpha (USA)", &[("Alpha (USA).iso", &iso)])],
+    );
+    let temp = setup_temp_dir();
+    let source = temp.child("disc.iso");
+    fs::write(source.path(), &iso).expect("iso");
+    let wbfs = temp.child("disc.wbfs");
+    write_wbfs_fixture_from_iso(source.path(), wbfs.path());
+    let wbfs = fs::read(wbfs.path()).expect("wbfs");
+    for (name, partner) in [("0", "game.wbf1"), ("1", "other.wbf1")] {
+        write(roms, &format!("{name}/Game.wbfs"), &wbfs);
+        write(roms, &format!("{name}/{partner}"), b"partner");
+    }
+
+    let json = fixture.audit(&["--rename"], 0);
+
+    assert_eq!(
+        names(roms),
+        [
+            "0/Game.wbfs",
+            "0/game.wbf1",
+            "1/Alpha (USA).wbfs",
+            "1/other.wbf1"
+        ],
+        "{json}"
+    );
 }
 
 #[test]

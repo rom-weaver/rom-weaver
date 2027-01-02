@@ -175,15 +175,11 @@ fn dump_tag_code(tag: &str) -> Option<&'static str> {
 }
 
 /// Whether a GoodTools or TOSEC tag marks a bad dump: `b`, `b1`, `ba`, `b1+C`, `b corrupt file`.
-/// [`dump_tag_code`] also gives `b` to words that start with it, such as `[basic]` and `[budget]`.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn is_bad_dump_tag(tag: &str) -> bool {
     let Some(rest) = tag.strip_prefix('b') else {
         return false;
     };
-    if dump_tag_code(tag) != Some("b") {
-        return false;
-    }
     let numbered = rest.trim_start_matches(|c: char| c.is_ascii_digit());
     let ends_the_code = |text: &str| text.is_empty() || text.starts_with(['+', ' ', '_', 'C']);
     // The tenth and later bad dumps are lettered: `ba`, `bb`.

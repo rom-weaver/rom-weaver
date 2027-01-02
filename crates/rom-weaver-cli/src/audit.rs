@@ -5,7 +5,7 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use super::identify_command::{
-    DiscTitles, IdentifyFileOptions, IdentifyPackRequest, IdentifyPackSources,
+    DiscTitles, IdentifyComponent, IdentifyFileOptions, IdentifyPackRequest, IdentifyPackSources,
 };
 use super::identify_name_search::is_bad_dump_tag;
 use super::playlist::file_name_of;
@@ -357,14 +357,14 @@ fn lone_track_stem(path: &Path, result: &IdentifyResult) -> Option<String> {
         .matches
         .iter()
         .find_map(|found| {
-            let payload_files = found
+            // A record with no sheet may hold two forms of one cartridge, not two tracks.
+            let is_disc = found
                 .expected_components
                 .iter()
-                .filter(|component| !component.is_disc_sheet())
-                .count();
+                .any(IdentifyComponent::is_disc_sheet);
             // The built-in data marks a track by its scope, and may list only one of them.
             found.expected_components.iter().find(|component| {
-                (payload_files > 1 || component.hash_scope.as_deref() == Some("track_file"))
+                (is_disc || component.hash_scope.as_deref() == Some("track_file"))
                     && component.size == size
                     && component.crc32.as_ref() == Some(crc32)
             })
