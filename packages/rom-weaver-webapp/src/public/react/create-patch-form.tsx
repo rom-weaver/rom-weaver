@@ -73,6 +73,7 @@ import {
   routeByOrder,
   selectRomDropCandidate,
 } from "./unified-drop-routing.ts";
+import { useIndexingProgressProps } from "./use-indexing-progress-props.ts";
 import { useRunIdentifiedTitle } from "./use-run-identified-title.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import {
@@ -1324,7 +1325,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
     setQueued: setCreateQueued,
   });
 
-  const progressProps = toWorkflowFileProgressProps(progress);
+  const progressProps = useIndexingProgressProps(progress);
   const waitingProgressProps = toWorkflowFileProgressProps(createWaitingWorkflowProgress());
   const cancelCreateOutputProgress = () => cancelOutputProgress(busy);
   const getSourceProgress = (role: "modified" | "original") => {

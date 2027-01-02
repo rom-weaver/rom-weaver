@@ -6025,6 +6025,11 @@ msgstr "Enthält Emulator-Einstellungen. Vorhandene Überschreibungen pro System
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.indexingPatchData"
+msgstr "Patchdaten werden indiziert…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.inherit"
 msgstr "Geerbt ({value})"
 

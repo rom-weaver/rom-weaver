@@ -11,6 +11,7 @@ import { recordRunSteps } from "./run-steps.ts";
 const mocks = vi.hoisted(() => ({
   ingest: vi.fn(),
   keptBytes: 0,
+  progress: undefined as ((event: object) => void) | undefined,
   loading: undefined as Promise<void> | undefined,
   run: vi.fn(),
   saveAs: vi.fn(),
@@ -52,7 +53,9 @@ class FakeWorkflow {
   getModified = () => this.sources.get("modified") ?? null;
   getOriginal = () => this.sources.get("original") ?? null;
   off = () => undefined;
-  on = () => undefined;
+  on = (_type: string, listener: (event: object) => void) => {
+    mocks.progress = listener;
+  };
   run = async () => ({ output: await mocks.run() });
   setInput = (source: File) => this.stage("input", source);
   setMode = async () => undefined;
@@ -207,3 +210,34 @@ it.each(FORMS.slice(0, 2))(
     expect(onError).toHaveBeenCalledOnce();
   },
 );
+
+describe("Create while the engine sorts the BPS index", () => {
+  it("swaps the stalled percentage for an indexing meter and a running clock", async () => {
+    mocks.run.mockReturnValue(new Promise(() => undefined));
+    const [, runLabel, form] = FORMS[0];
+    const { press, view } = await renderReady(runLabel, form);
+    await press(runLabel);
+    await waitFor(() => expect(mocks.run).toHaveBeenCalled());
+    const report = (label: string, percent: number) =>
+      act(async () => mocks.progress?.({ label, percent, role: "worker", stage: "create", workflow: "create" }));
+    const panel = () => view.container.querySelector(".runprog") as HTMLElement;
+    const meter = () => panel().querySelector(".meter")?.className;
+    vi.useFakeTimers();
+    try {
+      await report("indexing BPS copy candidates", 3);
+      expect(panel().textContent).toContain("Indexing patch data");
+      expect(panel().textContent).toContain("0:00");
+      expect(meter()).toContain("indet");
+      await act(async () => vi.advanceTimersByTime(65_000));
+      // A later indexing event is the same step, so the clock keeps counting.
+      await report("indexing BPS copy candidates", 40);
+      expect(panel().textContent).toContain("1:05");
+      await report("creating BPS patch", 41);
+      expect(panel().textContent).toContain("41%");
+      expect(panel().textContent).not.toContain("1:05");
+      expect(meter()).not.toContain("indet");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
