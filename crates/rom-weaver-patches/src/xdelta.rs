@@ -59,6 +59,10 @@ mod core;
 use self::core::*;
 pub use self::core::{VcdiffPatchHandler, apply_patch_bytes, vcdiff_output_size};
 
+#[path = "vcdiff/source_windows.rs"]
+mod source_windows;
+use self::source_windows::*;
+
 #[path = "vcdiff/xdelta_secondary.rs"]
 mod xdelta_secondary;
 use self::xdelta_secondary::*;

@@ -1,0 +1,333 @@
+//! Picks the part of the original file that each VCDIFF window copies from.
+//!
+//! A window can copy from one contiguous range of the original. Data that moved, for example after
+//! an insertion or in a rebuilt disc, sits at another offset there. Reading the original at the
+//! window's own offset would store that data in the patch again.
+//!
+//! [`MovedDataIndex`] samples the original by content: a rolling hash picks the same positions in
+//! both files wherever the data sits. [`WindowPlanner`] looks up the samples of each target chunk
+//! and grows a window while one bounded source range serves all of its chunks. A wrong choice costs
+//! patch size only, because the match engine compares the real bytes.
+
+use std::collections::{HashMap, VecDeque, hash_map::Entry};
+
+use super::*;
+
+/// Target bytes that share one source choice. Windows start and end on these boundaries.
+const PLAN_CHUNK_BYTES: usize = 256 * 1024;
+/// Largest source range of one window, as a multiple of the target window size.
+const SOURCE_WINDOW_FACTOR: u64 = 2;
+/// Average distance between two samples. Larger originals use a longer distance.
+const MIN_SAMPLE_SPACING_BITS: u32 = 12;
+/// Bounds the index memory: an original never gets more expected samples than this.
+const MAX_EXPECTED_SAMPLES: u64 = 1 << 20;
+/// A rolling hash covers this many bytes, one per bit of the hash.
+const SAMPLE_BYTES: u64 = u64::BITS as u64;
+/// Marks a sample that occurs at several places, so it says nothing about where data moved from.
+const AMBIGUOUS: u64 = u64::MAX;
+
+/// One random number per byte value (splitmix64).
+const GEAR: [u64; 256] = {
+    let mut table = [0_u64; 256];
+    let mut state = 0_u64;
+    let mut byte = 0;
+    while byte < table.len() {
+        state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
+        let mut mixed = state;
+        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        table[byte] = mixed ^ (mixed >> 31);
+        byte += 1;
+    }
+    table
+};
+
+/// Finds the sampled positions of one file, which arrives in consecutive pieces.
+struct Sampler {
+    hash: u64,
+    consumed: u64,
+    spacing_bits: u32,
+}
+
+impl Sampler {
+    const fn new(spacing_bits: u32) -> Self {
+        Self {
+            hash: 0,
+            consumed: 0,
+            spacing_bits,
+        }
+    }
+
+    /// Calls `sample(hash, end)` for each sampled position; `end` is the file offset after the
+    /// hashed bytes.
+    fn update(&mut self, bytes: &[u8], mut sample: impl FnMut(u64, u64)) {
+        let limit = u64::MAX >> self.spacing_bits;
+        let mut hash = self.hash;
+        for (index, byte) in bytes.iter().enumerate() {
+            let previous = hash;
+            hash = (hash << 1).wrapping_add(GEAR[usize::from(*byte)]);
+            // A run of one byte value keeps its hash, so only its first position counts.
+            if hash <= limit && hash != previous {
+                let end = self.consumed + index as u64 + 1;
+                if end >= SAMPLE_BYTES {
+                    sample(hash, end);
+                }
+            }
+        }
+        self.hash = hash;
+        self.consumed += bytes.len() as u64;
+    }
+}
+
+/// Where the sampled contents of the original sit.
+pub(super) struct MovedDataIndex {
+    ends: HashMap<u64, u64>,
+    spacing_bits: u32,
+}
+
+impl MovedDataIndex {
+    /// Reads the original once. `progress` gets the bytes read so far.
+    pub(super) fn build<R: Read>(
+        source: &mut R,
+        source_len: u64,
+        cancel: &rom_weaver_core::CancellationToken,
+        mut progress: impl FnMut(u64),
+    ) -> Result<Self> {
+        let spacing_bits = source_len
+            .div_ceil(MAX_EXPECTED_SAMPLES)
+            .next_power_of_two()
+            .trailing_zeros()
+            .max(MIN_SAMPLE_SPACING_BITS);
+        let mut sampler = Sampler::new(spacing_bits);
+        let mut ends = HashMap::new();
+        let mut buffer = vec![0_u8; PLAN_CHUNK_BYTES];
+        loop {
+            cancel.check()?;
+            let read = rom_weaver_core::read_full(source, &mut buffer)?;
+            if read == 0 {
+                break;
+            }
+            sampler.update(&buffer[..read], |hash, end| match ends.entry(hash) {
+                Entry::Vacant(entry) => {
+                    entry.insert(end);
+                }
+                Entry::Occupied(mut entry) => {
+                    entry.insert(AMBIGUOUS);
+                }
+            });
+            progress(sampler.consumed);
+        }
+        debug!(
+            source_len,
+            spacing_bits,
+            samples = ends.len(),
+            "VCDIFF create: indexed the original for moved data"
+        );
+        Ok(Self { ends, spacing_bits })
+    }
+
+    fn find(&self, hash: u64) -> Option<u64> {
+        self.ends
+            .get(&hash)
+            .copied()
+            .filter(|end| *end != AMBIGUOUS)
+    }
+}
+
+/// A byte range of the original; empty when `start == end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SourceSpan {
+    start: u64,
+    end: u64,
+}
+
+impl SourceSpan {
+    const fn len(self) -> u64 {
+        self.end - self.start
+    }
+
+    /// The range from `start` to `end` in target offsets, moved by `shift` and cut to the original.
+    fn shifted(start: u64, end: u64, shift: i64, source_len: u64) -> Self {
+        let start = start.saturating_add_signed(shift).min(source_len);
+        let end = end.saturating_add_signed(shift).min(source_len);
+        Self {
+            start,
+            end: end.max(start),
+        }
+    }
+
+    fn union(self, other: Self) -> Self {
+        if self.len() == 0 {
+            return other;
+        }
+        if other.len() == 0 {
+            return self;
+        }
+        Self {
+            start: self.start.min(other.start),
+            end: self.end.max(other.end),
+        }
+    }
+}
+
+/// One window ready to encode: the source bytes, their offset, and the target bytes.
+pub(super) struct PlannedWindow {
+    pub(super) source_offset: u64,
+    pub(super) source: Vec<u8>,
+    pub(super) target: Vec<u8>,
+}
+
+/// Samples of one chunk that moved by the same distance.
+struct ShiftVotes {
+    shift: i64,
+    votes: usize,
+    first_end: u64,
+    last_end: u64,
+}
+
+/// Splits the target into windows and reads the source range of each one.
+pub(super) struct WindowPlanner<'a> {
+    source: File,
+    target: BufReader<File>,
+    source_len: u64,
+    window_size: usize,
+    index: Option<&'a MovedDataIndex>,
+    sampler: Sampler,
+    target_offset: u64,
+    /// How far the last recognized chunk moved. A chunk with no samples is expected to follow it.
+    shift: i64,
+    /// The chunk that did not fit the previous window.
+    pending: VecDeque<(SourceSpan, Vec<u8>)>,
+}
+
+impl<'a> WindowPlanner<'a> {
+    pub(super) fn new(
+        source_path: &Path,
+        target_path: &Path,
+        source_len: u64,
+        window_size: usize,
+        index: Option<&'a MovedDataIndex>,
+    ) -> Result<Self> {
+        Ok(Self {
+            source: File::open(source_path)?,
+            target: BufReader::with_capacity(NATIVE_CHUNK_SIZE, File::open(target_path)?),
+            source_len,
+            window_size,
+            index,
+            sampler: Sampler::new(
+                index.map_or(MIN_SAMPLE_SPACING_BITS, |index| index.spacing_bits),
+            ),
+            target_offset: 0,
+            shift: 0,
+            pending: VecDeque::new(),
+        })
+    }
+
+    /// The next window, or `None` after the last one.
+    pub(super) fn next_window(&mut self) -> Result<Option<PlannedWindow>> {
+        let max_source = (self.window_size as u64).saturating_mul(SOURCE_WINDOW_FACTOR);
+        let Some((mut span, mut target)) = self.next_chunk()? else {
+            return Ok(None);
+        };
+        while target.len() < self.window_size {
+            let Some((chunk_span, chunk)) = self.next_chunk()? else {
+                break;
+            };
+            let union = span.union(chunk_span);
+            if union.len() > max_source || target.len() + chunk.len() > self.window_size {
+                self.pending.push_back((chunk_span, chunk));
+                break;
+            }
+            span = union;
+            target.extend_from_slice(&chunk);
+        }
+        let source_bytes = usize::try_from(span.len()).map_err(|_| {
+            RomWeaverError::Validation("source window exceeded addressable memory".into())
+        })?;
+        let source =
+            read_source_window(&mut self.source, span.start, source_bytes, self.source_len)?;
+        Ok(Some(PlannedWindow {
+            source_offset: span.start,
+            source,
+            target,
+        }))
+    }
+
+    fn next_chunk(&mut self) -> Result<Option<(SourceSpan, Vec<u8>)>> {
+        if let Some(chunk) = self.pending.pop_front() {
+            return Ok(Some(chunk));
+        }
+        let mut chunk = vec![0_u8; PLAN_CHUNK_BYTES.min(self.window_size)];
+        let read = read_next_chunk(&mut self.target, &mut chunk)?;
+        if read == 0 {
+            return Ok(None);
+        }
+        let start = self.target_offset;
+        self.target_offset = checked_add(start, read as u64, "encoded target offset")?;
+        let span = self.choose_span(&chunk, start);
+        Ok(Some((span, chunk)))
+    }
+
+    /// The source range for the chunk at target offset `start`.
+    fn choose_span(&mut self, chunk: &[u8], start: u64) -> SourceSpan {
+        let end = start + chunk.len() as u64;
+        let Some(index) = self.index else {
+            return SourceSpan::shifted(start, end, 0, self.source_len);
+        };
+        let mut samples = Vec::new();
+        self.sampler.update(chunk, |hash, target_end| {
+            if let Some(source_end) = index.find(hash) {
+                samples.push((
+                    source_end.cast_signed() - target_end.cast_signed(),
+                    target_end,
+                ));
+            }
+        });
+        let shifts = rank_shifts(samples, self.shift);
+        if let Some(best) = shifts.first() {
+            self.shift = best.shift;
+        }
+        let mut span = SourceSpan::shifted(start, end, self.shift, self.source_len);
+        // Other parts of the chunk can come from elsewhere. Take those in while they stay close.
+        let margin = SAMPLE_BYTES + (2 << index.spacing_bits);
+        for other in shifts.iter().skip(1) {
+            let part = SourceSpan::shifted(
+                other.first_end.saturating_sub(margin).max(start),
+                (other.last_end + margin).min(end),
+                other.shift,
+                self.source_len,
+            );
+            let union = span.union(part);
+            if union.len() <= self.window_size as u64 {
+                span = union;
+            }
+        }
+        span
+    }
+}
+
+/// Groups the samples by how far they moved, most samples first. A tie keeps the distance closest
+/// to `expected`.
+fn rank_shifts(mut samples: Vec<(i64, u64)>, expected: i64) -> Vec<ShiftVotes> {
+    samples.sort_unstable();
+    let mut shifts: Vec<ShiftVotes> = samples
+        .chunk_by(|left, right| left.0 == right.0)
+        .map(|group| ShiftVotes {
+            shift: group[0].0,
+            votes: group.len(),
+            first_end: group[0].1,
+            last_end: group[group.len() - 1].1,
+        })
+        .collect();
+    shifts.sort_by_key(|group| {
+        (
+            std::cmp::Reverse(group.votes),
+            group.shift.abs_diff(expected),
+        )
+    });
+    shifts
+}
+
+#[cfg(test)]
+#[path = "../../tests/unit/vcdiff_source_windows.rs"]
+mod tests;

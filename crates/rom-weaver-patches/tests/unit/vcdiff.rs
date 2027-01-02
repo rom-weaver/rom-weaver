@@ -4743,13 +4743,19 @@ fn xdelta_create_with_two_secondary_candidates_reports_the_diff_and_recode_bands
 
 #[test]
 fn xdelta_create_with_one_secondary_candidate_reports_progress_for_each_window() {
-    // Two windows (8 MiB, then the rest): the first covers 8 / 9.03 of the 35-percent diff band,
-    // and the single LZMA candidate then reports each window in turn.
+    // Reading the original for moved data takes the first quarter of the 35-percent diff band.
+    // Two windows (8 MiB, then the rest) share what is left: the first covers 8 / 9.03 of it.
+    // The single LZMA candidate then reports each window in turn.
     let (source, target) = generated_large_streaming_source_and_target();
     let (context, sink) = recording_context(1);
     let context = context.with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::Lzma);
     let percents = create_percents(&crate::xdelta::XDELTA, &context, &sink, (&source, &target));
-    assert_eq!(percents, vec![31.0, 35.0, 65.0, 95.0, 98.0]);
+    assert_eq!(
+        percents,
+        vec![
+            0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 32.0, 35.0, 65.0, 95.0, 98.0
+        ]
+    );
 }
 
 /// A window whose three sections sit back to back, each filled from `sections`, plus the
