@@ -34,8 +34,8 @@ function fixture(t, { materialized = true, extraFiles = false } = {}) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const source = join(root, "archive/upstream/src");
   const cache = join(root, "cache");
-  const queue = join(root, QUEUE_ROOT, "nod");
-  const destination = join(root, "crates/rom-weaver-containers/src/nod");
+  const queue = join(root, QUEUE_ROOT, "xdvdfs");
+  const destination = join(root, "crates/rom-weaver-containers/src/xdvdfs");
   for (const directory of [
     source,
     cache,
@@ -55,7 +55,7 @@ function fixture(t, { materialized = true, extraFiles = false } = {}) {
   writeFileSync(join(cache, `${digest}.tar.gz`), readFileSync(archive));
   const manifest = {
     version: 1,
-    name: "nod",
+    name: "xdvdfs",
     source: {
       url: "https://example.invalid/source.tar.gz",
       revision: "pinned",
@@ -63,7 +63,7 @@ function fixture(t, { materialized = true, extraFiles = false } = {}) {
       format: "tar",
       root: "upstream/src",
     },
-    destination: "crates/rom-weaver-containers/src/nod",
+    destination: "crates/rom-weaver-containers/src/xdvdfs",
     materialized,
     preserve: ["VERSION"],
     patches: [
@@ -87,7 +87,7 @@ function fixture(t, { materialized = true, extraFiles = false } = {}) {
   const options = {
     root,
     command: "check",
-    name: "nod",
+    name: "xdvdfs",
     offline: true,
     cache,
     backupRoot: join(root, "backups"),
@@ -215,8 +215,8 @@ test("conflict inspection retains pristine and partially replayed source on requ
   const retained = f.messages
     .find((line) => line.startsWith("replay files: "))
     .slice("replay files: ".length);
-  assert.equal(readFileSync(join(retained, "nod/pristine/value.txt"), "utf8"), "original\n");
-  assert.equal(readFileSync(join(retained, "nod/patched/value.txt"), "utf8"), "original\n");
+  assert.equal(readFileSync(join(retained, "xdvdfs/pristine/value.txt"), "utf8"), "original\n");
+  assert.equal(readFileSync(join(retained, "xdvdfs/patched/value.txt"), "utf8"), "original\n");
 });
 
 test("offline check reports an uncached archive without attempting downloads", async (t) => {

@@ -17,7 +17,7 @@
   - [The SDK encoder is native-only](#the-sdk-encoder-is-native-only)
   - [Which platforms get the assembly decode loop](#which-platforms-get-the-assembly-decode-loop)
 - [`chd-rs`, inlined into `rom-weaver-containers`](#chd-rs-inlined-into-rom-weaver-containers)
-- [`nod`, inlined into `rom-weaver-containers`](#nod-inlined-into-rom-weaver-containers)
+- [`nod`, now rom-weaver's own code](#nod-now-rom-weavers-own-code)
 - [`xdvdfs`, inlined into `rom-weaver-containers`](#xdvdfs-inlined-into-rom-weaver-containers)
   - [Why it is not a crates.io dependency](#why-it-is-not-a-cratesio-dependency)
   - [Going back to upstream when a release lands](#going-back-to-upstream-when-a-release-lands)
@@ -40,15 +40,16 @@ That has one consequence worth stating plainly: vendoring someone else's crate a
 
 ## What is vendored
 
-| Code                                                        | Form              | Packaged as                     | Reason                                                                        |
-| ----------------------------------------------------------- | ----------------- | ------------------------------- | ----------------------------------------------------------------------------- |
-| `crates/rom-weaver-containers/libarchive/vendor/libarchive` | Inlined C sources | part of `rom-weaver-containers` | Pristine upstream sources; the build applies the tracked patch queue          |
-| `crates/rom-weaver-containers/lzma-sdk/vendor/C`            | Inlined C sources | part of `rom-weaver-containers` | 7-Zip's LZMA1/LZMA2 coders, used by the 7z reader and native writer           |
-| `crates/rom-weaver-containers/src/chd_rs`                   | Inlined module    | part of `rom-weaver-containers` | CHD reader and writer, carrying encoder patches not yet upstream              |
-| `crates/rom-weaver-containers/src/nod`                      | Inlined module    | part of `rom-weaver-containers` | GameCube/Wii disc support without publishing a renamed `rom-weaver-nod` crate |
-| `crates/rom-weaver-containers/src/xdvdfs`                   | Inlined module    | part of `rom-weaver-containers` | Upstream's published `write` feature forces `wax`                             |
+| Code                                                        | Form              | Packaged as                     | Reason                                                               |
+| ----------------------------------------------------------- | ----------------- | ------------------------------- | -------------------------------------------------------------------- |
+| `crates/rom-weaver-containers/libarchive/vendor/libarchive` | Inlined C sources | part of `rom-weaver-containers` | Pristine upstream sources; the build applies the tracked patch queue |
+| `crates/rom-weaver-containers/lzma-sdk/vendor/C`            | Inlined C sources | part of `rom-weaver-containers` | 7-Zip's LZMA1/LZMA2 coders, used by the 7z reader and native writer  |
+| `crates/rom-weaver-containers/src/chd_rs`                   | Inlined module    | part of `rom-weaver-containers` | CHD reader and writer, carrying encoder patches not yet upstream     |
+| `crates/rom-weaver-containers/src/xdvdfs`                   | Inlined module    | part of `rom-weaver-containers` | Upstream's published `write` feature forces `wax`                    |
 
 Everything else that was once vendored has gone back upstream: `qbsdiff` now comes from crates.io, and the `akv` wrapper was removed outright. That is the preferred outcome whenever upstream can serve the need. Inlining is the fallback for when it cannot, and a published fork is the last resort.
+
+GameCube and Wii disc support started as a copy of `nod` and is now [rom-weaver's own code](#nod-now-rom-weavers-own-code).
 
 No vendored dependency has its own `rom-weaver-*` package.
 
@@ -61,7 +62,7 @@ mise exec -- node scripts/emulator-7z/build.mjs
 
 ## Patch queues and updates
 
-The five modified dependencies have ordered patch queues under `crates/rom-weaver-containers/vendor-patches/<name>/`. Each `manifest.json` pins an upstream archive, revision, SHA-256, extraction rules, and destination. Its ordered `patches` entries explain each change, its upstream status, and relevant checks. The `nod` and `xdvdfs` queue READMEs record coverage limits.
+The four modified dependencies have ordered patch queues under `crates/rom-weaver-containers/vendor-patches/<name>/`. Each `manifest.json` pins an upstream archive, revision, SHA-256, extraction rules, and destination. Its ordered `patches` entries explain each change, its upstream status, and relevant checks. The `xdvdfs` queue README records coverage limits.
 
 Generic fixes use the `source` stage. Project adaptations use `integration`; build-only changes use `build`, `wasm`, or `arm64`. Keep import rewriting, disabled features, and formatting in integration patches so generic fixes remain readable against upstream. Give each integration concern its own patch, so reviewers can tell mechanical rewrites and formatting from hand edits. Project-owned C bridges and shims stay separate, with copy/append adapters recorded in the manifest where applicable.
 
@@ -79,12 +80,12 @@ Check every queue against its pinned upstream source:
 npm run vendor:check
 ```
 
-Archives are cached under `$XDG_CACHE_HOME/rom-weaver/vendor-sources`, falling back to `~/.cache/rom-weaver/vendor-sources`. Every use verifies the archive checksum. After the first download, `npm run vendor:check -- --offline` checks without network access. Add a dependency name such as `nod` to select one queue.
+Archives are cached under `$XDG_CACHE_HOME/rom-weaver/vendor-sources`, falling back to `~/.cache/rom-weaver/vendor-sources`. Every use verifies the archive checksum. After the first download, `npm run vendor:check -- --offline` checks without network access. Add a dependency name such as `xdvdfs` to select one queue.
 
 To update a dependency, change its manifest's upstream revision, archive URL, root directory, and verified SHA-256. Run its check command and resolve each reported patch conflict. Add `--keep-work` to retain the extracted, pristine, and partially patched trees; the command prints their location. Remove a patch only after verifying upstream includes its required behavior. A successfully replayed queue may still differ from the committed source until refresh runs:
 
 ```bash
-npm run vendor:refresh -- nod
+npm run vendor:refresh -- xdvdfs
 ```
 
 Refresh verifies and replays the complete selected queues before replacing source trees. It saves replaced trees under `$XDG_STATE_HOME/agents/backups/rom-weaver/dependency-refresh`, falling back to `~/.local/state/agents/backups/rom-weaver/dependency-refresh`, and prints the backup path. Backups are retained. Check and refresh reject source checksum mismatches, incompatible patch context, unsafe paths, and symbolic links.
@@ -217,27 +218,27 @@ When a chd-rs release contains the source patches, replace the copy with the reg
 2. Replace `pub mod chd_rs;` with a re-export of the dependency, then remove `crates/rom-weaver-containers/src/chd_rs/` and the dependencies only it used.
 3. Run `cargo test --workspace`, the CHD `cli_smoke` tests, and `cargo publish --workspace --locked --dry-run --no-verify --allow-dirty` before deleting this section.
 
-## `nod`, inlined into `rom-weaver-containers`
+## `nod`, now rom-weaver's own code
 
-GameCube and Wii disc support comes from [encounter/nod](https://github.com/encounter/nod) (MIT OR Apache-2.0). The source lives at `crates/rom-weaver-containers/src/nod/`, with both upstream license files beside it, and is exposed internally as `rom_weaver_containers::nod`.
+GameCube and Wii disc support lives at `crates/rom-weaver-containers/src/nod/` and is exposed internally as `rom_weaver_containers::nod`. It was adapted from [encounter/nod](https://github.com/encounter/nod) (MIT OR Apache-2.0) at the commit in `src/nod/NOD_VERSION`.
 
-The inlined copy is adapted from [encounter/nod](https://github.com/encounter/nod) and is intentionally self-contained; no nod checkout is required to build or publish rom-weaver.
+Change it like any other module in the crate. It has no patch queue, and nothing compares it with upstream. Both upstream license files MUST stay beside the source, and `scripts/gen-third-party-licenses.mjs` MUST keep listing them, because most of the code is still upstream's.
 
-`src/nod/NOD_VERSION` points to `vendor-patches/nod/manifest.json`. That manifest pins the upstream source and both license files. Its source patches capture the local behavior, including preloader read-ahead, Wii FST alignment, partition bounds, DOL/FST arithmetic, GCZ geometry (including sub-sector block sizes, which are read as whole sectors), and NFS sparse-sector handling.
+These are the main differences from that commit:
 
-Integration patches adapt nod to this workspace, one concern per patch. They cover workspace codec backends, WASI path resolution, Python binding removal, crate/doctest paths, rustfmt, lint allowances, dead-code cleanup, test hooks, and bug fixes. Generic changes stay ahead of formatting and inlining so they remain easy to review.
+- **Bounds on untrusted sizes:** DOL sections, the apploader, FST nodes, H3 tables, GCZ geometry, and CISO block sizes are checked before they are used.
+- **Wii hashes:** reads and extracts check the H0 to H3 hashes of real sectors, including the first group and the last sector of a group. A mismatch is reported in the disc's summary.
+- **Wii layout:** the FST is padded to four bytes, and a partition without a stored size ends at an absolute disc sector.
+- **GCZ:** files with blocks smaller than a sector open, as Dolphin's tool writes them.
+- **NFS:** sparse sectors read as zeros.
+- **Preloader:** the read-ahead depth doesn't depend on the number of threads, and the cache has room for the groups in flight.
+- **Memory:** the WIA and RVZ LZMA dictionary is at most the size of a group.
+- **Codecs:** only the Rust AES and digest backends remain, Deflate goes through the workspace's `flate2`, and paths resolve on WASI.
+- **Removed:** the Python bindings.
 
-Use `npm run vendor:check -- nod` to reconstruct the module and compare every source byte. Use the [shared refresh workflow](#patch-queues-and-updates) to update it. A nod fork checkout and manual source synchronization are no longer required.
+The reason for each change up to January 2027 is in its patch file, in the Git history of `crates/rom-weaver-containers/vendor-patches/nod/`.
 
-When a published nod version contains the needed API and feature support, replace the copy with the registry crate:
-
-1. Verify the release contains the required Rust disc reader/writer APIs and compression/threading features.
-2. Add the released `nod` version to `[workspace.dependencies]` and make it a dependency of `rom-weaver-containers`.
-3. Replace `pub mod nod;` with a re-export of the dependency so the public `rom_weaver_containers::nod` path remains stable.
-4. Remove `crates/rom-weaver-containers/src/nod/` and its copied license files, then remove any dependencies used only by the inlined implementation.
-5. Run `cargo test --workspace` and `cargo publish --workspace --locked --dry-run --no-verify --allow-dirty` before deleting this section.
-
-The inlined module drops nod's Python bindings and OpenSSL backend because rom-weaver only uses the Rust disc reader/writer API. Keeping the source inside the containers crate avoids creating a `rom-weaver-nod` package for upstream code.
+To take a fix from upstream, port the change by hand and add a test for it. Upstream's [releases](https://github.com/encounter/nod/releases) and [commits](https://github.com/encounter/nod/commits/main) show what is new.
 
 ## `xdvdfs`, inlined into `rom-weaver-containers`
 
@@ -247,7 +248,7 @@ Xbox XISO support comes from [antangelo/xdvdfs](https://github.com/antangelo/xdv
 
 Use `npm run vendor:check -- xdvdfs` to verify reconstruction. The published archive omits its license file, so refresh preserves the existing `LICENSE` alongside the version note.
 
-Two things make a diff against upstream awkward. Upstream 0.8.3 is edition 2021 and this workspace is edition 2024, so neither side parses under the other's edition and each has to be formatted under its own. And unlike nod, formatting is _not_ a source of noise here - neither project has a `rustfmt.toml`, so both already use stable defaults.
+Two things make a diff against upstream awkward. Upstream 0.8.3 is edition 2021 and this workspace is edition 2024, so neither side parses under the other's edition and each has to be formatted under its own. Formatting is _not_ a source of noise here - neither project has a `rustfmt.toml`, so both already use stable defaults.
 
 ### Why it is not a crates.io dependency
 
