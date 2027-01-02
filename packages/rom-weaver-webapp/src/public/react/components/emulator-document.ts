@@ -850,7 +850,7 @@ const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: strin
   picodrive: { extension: ".srm", folder: "PicoDrive" },
 };
 
-/** The smsplus core ignores every state until it has given one, and says nothing about it. */
+/** The smsplus core ignores every state until it has given one. It reports no error. */
 const beforeStateLoad = (core: string) =>
   core === "segaMS"
     ? `

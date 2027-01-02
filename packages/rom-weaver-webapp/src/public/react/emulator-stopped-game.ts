@@ -26,7 +26,7 @@ type PlayerWindow = Window & {
   /** False until the player has loaded its save and the place it returns to. */
   __romWeaverCanStop?: () => boolean;
   __romWeaverTakeStopState?: () => TakenState | null;
-  /** For a state that takes a while, such as one to compress. Only Stop asks for one. */
+  /** For a state that takes a while, such as one to compress. */
   __romWeaverPackStopState?: () => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
   /** A core that saves states in its own way. EmulatorJS then reports that it has none. */
   __romWeaverOwnStates?: object;

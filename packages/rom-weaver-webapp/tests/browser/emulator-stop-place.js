@@ -2,8 +2,8 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { expect } from "vitest";
 import { readEmulatorStopState, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 
-// Stop and Resume on a running game. The page stays the same after a Resume that did nothing, so these checks mark the
-// console's memory in the stored place, and look for the mark in the game that Resume starts.
+// Stop and Resume on a running game. A Resume that does nothing leaves the page unchanged. So these checks mark the
+// console's memory in the stored place. They then look for the mark in the game that Resume starts.
 
 export const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const stoppedView = () => document.querySelector(".emulator-stopped");
@@ -30,7 +30,7 @@ export const resumeGame = async (timeout) => {
 
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
 const MIN_RUN = MARK.length + 8;
-/** A core can own memory that no load brings back, so the mark goes to more than one place. */
+/** A core can own memory that no load brings back. So the mark goes to several places. */
 const MARKED_RUNS = 3;
 
 export const indexOfBytes = (bytes, part) => {
@@ -40,7 +40,7 @@ export const indexOfBytes = (bytes, part) => {
   return -1;
 };
 
-/** The middle of the longest runs of zeros, which is memory that the test program leaves alone. */
+/** The middle of the longest runs of zeros. The test program leaves that memory alone. */
 const unusedMemory = (state) => {
   const runs = [];
   let start = 0;

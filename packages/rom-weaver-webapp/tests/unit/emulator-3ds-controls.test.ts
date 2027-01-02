@@ -93,6 +93,21 @@ describe("3DS touch controls", () => {
     expect(player.enableMouseLock).toBe(false);
     expect(player.getSettingValue("keyboardInput")).toBe("disabled");
     expect(player.getSettingValue("ff-ratio")).toBe("stored ff-ratio");
+    expect(window.EJS_hideSettings).toEqual(expect.arrayContaining([
+      "ejs_threads",
+      "lockMouse",
+      "keyboardInput",
+      "rewindEnabled",
+      "rewind-granularity",
+    ]));
+  });
+
+  it("keeps rewind off whatever is stored, and offers no setting for it", () => {
+    const { window } = startInput();
+    const player = { getSettingValue: () => "enabled", rewindEnabled: true };
+    window.EJS_emulator = player;
+    player.rewindEnabled = true;
+    expect(player.rewindEnabled).toBe(false);
     expect(window.EJS_hideSettings).toEqual([
       "ejs_threads",
       "lockMouse",
