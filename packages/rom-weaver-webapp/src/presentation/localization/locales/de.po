@@ -9750,6 +9750,11 @@ msgstr "App wird gespeichert: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saving"
+msgstr "Deine Stelle wird gespeichert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saving"
 msgstr "Wird gespeichert …"
 

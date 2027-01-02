@@ -42,6 +42,8 @@ In **Save states**:
 
 The emulator's state hotkeys use the same slots.
 
+PlayStation 2 games have no slots. **Stop** still keeps your place. Nintendo 3DS states do not load yet, so save inside the game.
+
 A message confirms each save, load, delete, and restart. Select **Undo** in it to go back. A message with **Undo** stays until you close it. It also goes away when you do something else that can be undone, or save over the slot that it restores. A restart with another save, or an imported save, removes it too.
 
 **Undo** after a load or a restart drops the progress made since.
@@ -73,7 +75,7 @@ Each game has one current auto save, apart from its nine slots, and can also kee
 
 - **PSP, GameCube, and Wii:** there are no auto saves while you play. You get one as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
 - **GameCube and Wii:** the auto save takes a few seconds after you hide the tab or open another page. Stay away from the game until then. Before you close the tab or choose another ROM, select **Stop**.
-- **PlayStation 2:** there are no save states, so save inside the game.
+- **PlayStation 2:** only **Stop** keeps your place. There are no auto saves as you play or leave, so save inside the game.
 - **Nintendo 3DS:** save states do not load yet, so there are no auto saves as you play or leave. Save inside the game.
 
 If you start from the beginning, the auto save that you did not use stays. Find it in **Save states** as **Earlier auto save**. It stays until you start over again from a newer one.

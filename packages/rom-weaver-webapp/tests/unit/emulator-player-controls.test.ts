@@ -438,6 +438,36 @@ describe("player controls frame script", () => {
     });
   });
 
+  it("takes the place from a core that saves states in its own way, once that core runs", async () => {
+    const player = startControls();
+    let isRunning = false;
+    const take = vi.fn(() => Promise.resolve(new Uint8Array([7])));
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => isRunning, take };
+    expect(player.stopState()).toBeNull();
+    expect(player.packStopState()).toBeNull();
+    isRunning = true;
+    expect(await player.packStopState()?.data).toEqual(new Uint8Array([7]));
+    expect(take).toHaveBeenCalledOnce();
+  });
+
+  it("takes no auto save from such a core, whose state only Stop can wait for", () => {
+    const player = startControls();
+    const take = vi.fn();
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState(() => true)).toBeNull();
+    expect(take).not.toHaveBeenCalled();
+  });
+
+  it("takes no place from such a core before the game is at its own", () => {
+    const player = startControls({ canStop: false });
+    const take = vi.fn();
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState()).toBeNull();
+    expect(take).not.toHaveBeenCalled();
+  });
+
   it("turns slow motion on and off, and reports it", async () => {
     const player = startControls();
     await player.command("slow-motion", true);

@@ -895,6 +895,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.player.stopSave.confirm": msg({ id: "ui.player.stopSave.confirm", message: "Auto save and stop" }),
   "ui.player.stopSave.skip": msg({ id: "ui.player.stopSave.skip", message: "Stop without it" }),
+  "ui.player.saving": msg({ id: "ui.player.saving", message: "Saving your place" }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
     id: "ui.player.stopped.saved",

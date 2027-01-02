@@ -403,6 +403,42 @@ describe("Stop", () => {
     });
   });
 
+  describe("on PlayStation 2, where all games share one memory card", () => {
+    const CARD = "ps2-memory-card";
+    /** Stops a game whose core saves states in its own way. */
+    const stopPs2 = async (place: unknown) => {
+      act(() => addEntry(entry({ core: "tabstationtoo", fileName: "game.iso", id: "ps2" })));
+      openView();
+      const { frame } = await play(() => null, "game.iso");
+      Object.assign(frame.contentWindow as Window, {
+        EJS_emulator: { gameManager: { supportsStates: () => false } },
+        __romWeaverOwnStates: {},
+        __romWeaverPackStopState: () => place,
+      });
+      pressStop();
+      await waitFor(() => expect(frame.isConnected).toBe(false));
+    };
+
+    it("keeps the place under the disc, not under the card", async () => {
+      await stopPs2({
+        data: Promise.resolve(new Uint8Array([5, 6])),
+        gameLabel: "game.iso",
+        gameName: CARD,
+        thumbnail: Promise.resolve(undefined),
+      });
+      expect(await findResume()).toBeTruthy();
+      expect(await readEmulatorStopState(SHA1)).toMatchObject({ data: new Uint8Array([5, 6]) });
+      expect((await readEmulatorSave(SHA1))?.gameName).not.toBe(CARD);
+      expect((await readEmulatorSave(CARD))?.stop).toBeUndefined();
+    });
+
+    it("does not say that the system keeps no places when the core was not ready for one", async () => {
+      await stopPs2(null);
+      await waitFor(() => expect(document.querySelector(".emulator-stopped")).toBeTruthy());
+      expect(screen.queryByText(/This system cannot save your place/)).toBeNull();
+    });
+  });
+
   it("keeps the game running when its in-game save cannot be stored, until Stop is pressed again", async () => {
     openView();
     const { frame, player } = await play();
@@ -413,6 +449,29 @@ describe("Stop", () => {
     expect(frame.isConnected).toBe(true);
     pressStop();
     await waitFor(() => expect(frame.isConnected).toBe(false));
+  });
+
+  it("shows a still picture and says that it saves while the place takes a while", async () => {
+    let endPlace: (place: Uint8Array) => void = () => undefined;
+    openView();
+    const { frame } = await play(() => null);
+    Object.assign(frame.contentWindow as Window, {
+      __romWeaverPackStopState: () => ({
+        data: new Promise((resolve) => (endPlace = resolve)),
+        gameLabel: "game.sfc",
+        gameName: SHA1,
+        thumbnail: Promise.resolve(new Uint8Array([1])),
+      }),
+    });
+    expect(screen.queryByText("Saving your place")).toBeNull();
+    pressStop();
+    await settle();
+    expect(document.querySelector(".emulator-saving[role=status]")?.textContent).toContain("Saving your place");
+    expect(document.querySelector(".emulator-saving > img")).toBeTruthy();
+    expect(frame.isConnected).toBe(true);
+    endPlace(new Uint8Array([5]));
+    expect(await findResume()).toBeTruthy();
+    expect(document.querySelector(".emulator-saving")).toBeNull();
   });
 
   describe("when another game replaces one that still compresses its place", () => {
@@ -448,6 +507,7 @@ describe("Stop", () => {
 
     it("stops the next game at once", async () => {
       const { next } = await replaceStoppingGame();
+      expect(document.querySelector(".emulator-saving")).toBeNull();
       pressStop();
       expect(await findResume()).toBeTruthy();
       expect(next.frame.isConnected).toBe(false);

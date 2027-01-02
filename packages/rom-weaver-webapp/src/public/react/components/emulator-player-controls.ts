@@ -443,6 +443,11 @@ ${TAKE_CORE_STATE_SCRIPT}
         // The same call on a core whose state is compressed. Its data is a promise. Stop takes over from a call under
         // way. A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
         window.__romWeaverPackStopState = (isWanted) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            const isReady = !isWanted && emulator && window.__romWeaverCanStop() && ownStates.isRunning();
+            return isReady ? stopPlace(ownStates.take()) : null;
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
           if (isWanted && packs) return null;
           packs += 1;

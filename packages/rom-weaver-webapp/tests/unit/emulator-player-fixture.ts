@@ -240,6 +240,8 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserS
     },
     emulator,
     gameManager,
+    /** The `window` that the script runs in. */
+    frameWindow: scope.window,
     /** The visitor leaves the page. It gives whether EmulatorJS, which would reset the game, hears of it. */
     leavePage: () => {
       let isHeard = true;
