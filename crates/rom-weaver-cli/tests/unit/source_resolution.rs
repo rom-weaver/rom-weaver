@@ -638,6 +638,23 @@ fn resolving_a_candidate_applies_the_ignore_then_kind_filters() {
 }
 
 #[test]
+fn named_candidates_win_and_unmatched_names_keep_them_all() {
+    let keep = |select: &[&str]| {
+        let select = select.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let candidates = vec![candidate("disc.bin", false), candidate("disc.cue", false)];
+        CliApp::prefer_named_candidates(Path::new("disc.chd"), candidates, &select)
+            .into_iter()
+            .map(|candidate| candidate.display_name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keep(&["disc.cue"]), ["disc.cue"]);
+    assert_eq!(keep(&["disc.*"]), ["disc.bin", "disc.cue"]);
+    assert_eq!(keep(&[]), ["disc.bin", "disc.cue"]);
+    // The archive spells this name `di:sc.bin`, but the extracted file does not.
+    assert_eq!(keep(&["di:sc.bin"]), ["disc.bin", "disc.cue"]);
+}
+
+#[test]
 fn cleanup_removes_directories_and_files_and_ignores_what_is_gone() {
     let dir = scratch_dir("cleanup");
     let nested = dir.join("staged/deeper");

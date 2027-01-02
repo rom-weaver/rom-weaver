@@ -43,7 +43,7 @@ A checksum is a digital fingerprint of a file's exact contents (such as a CRC32,
 - A BPS or UPS patch stores built-in checksums, so Apply blocks **Apply & download** on the wrong ROM. With a UPS patch, an already patched ROM also matches and switches back to the original ROM, so check **Patch result** inside **Properties** on the patch card against the author's checksum.
 - An IPS patch stores no checksums, and some xdelta patches include a built-in check for the original ROM while others do not. If **Properties** says **Ready, not checked**, open **Properties** on the patch card, pick the checksum type from **Add** beside **Input**, and paste the author's value so Apply checks your ROM first. If the author gives no checksum, match the region and revision by hand.
 
-When the author's checksum matches your ROM, the patch card shows **Matches the ROM**. On a mismatch, Apply says **This patch needs a different ROM**. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists wrong region, revision, trim, header, or earlier edits. Do not bypass the check to repair a mismatch.
+When the author's checksum matches your ROM, the patch card shows **Matches the ROM**. On a mismatch, Apply says **This patch needs a different ROM**. Many Pokémon GBA ROM hacks require a specific revision, such as FireRed v1.0 rather than v1.1. [Fix a source ROM checksum mismatch](fix-checksum-errors.md) lists wrong region, revision, trim, header, or earlier edits. Do not bypass the check to repair a mismatch.
 
 ## Archives, trimming, and headers
 

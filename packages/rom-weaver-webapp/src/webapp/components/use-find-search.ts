@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { MIN_QUERY_LENGTH, ROM_LOOKUP_MESSAGES, useRomLookup } from "../../public/react/use-rom-lookup.ts";
 import { type FindEntry, type FindIndex, type FindResult, gameEntries, searchFind } from "../find-index.ts";
-import { type FindScope, splitScopeKeyword } from "../find-scope.ts";
+import { type FindScope, type ScopedFindRequest, splitScopeKeyword } from "../find-scope.ts";
 import { useServerFindEntries } from "../find-server.ts";
 
 /** Games Find lists beside the tools, settings and guides. */
@@ -11,7 +11,7 @@ const UNSCOPED_GAME_LIMIT = 4;
 const SCOPED_GAME_PAGE = 10;
 const NO_ENTRIES: readonly FindEntry[] = [];
 
-type FindSearchRequest = { id: number; scope: FindScope; query?: string };
+type FindSearchRequest = { id: number; scope: FindScope; query?: string; label?: ScopedFindRequest["label"] };
 
 const asResults = (entries: readonly FindEntry[]): FindResult[] =>
   entries.map((entry) => ({ entry, score: Number.MAX_SAFE_INTEGER }));

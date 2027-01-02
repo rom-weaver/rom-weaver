@@ -254,6 +254,39 @@ fn ties_choose_the_first_copy_and_damaged_backups_are_read_only() {
 }
 
 #[test]
+fn an_edit_without_two_valid_copies_names_the_games_of_the_save() {
+    for title in Title::ALL {
+        let games = match title {
+            Title::Diamond | Title::Pearl => "Pokémon Diamond or Pearl",
+            Title::Platinum => "Pokémon Platinum",
+            Title::HeartGold | Title::SoulSilver => "Pokémon HeartGold or SoulSilver",
+        };
+        let handler = handler(title);
+        let identity = handler.definitions().remove(0).identity;
+        let (main, _, _, _, _) = title.layout();
+        let mut damaged = fixture(title, 10, 11);
+        damaged[COPY_SIZE + main - 2] ^= 1;
+        let mut missing = fixture(title, 10, 11);
+        missing[COPY_SIZE..].fill(0xff);
+        for bytes in [damaged, missing] {
+            let edit = SaveEdit {
+                field: "trainer.money".into(),
+                value: SaveValue::U32(1),
+            };
+            let error = handler
+                .apply(&input(title, bytes), &identity, &[edit], false)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                error.contains(&format!("two valid {games} save copies")),
+                "{}: {error}",
+                title.id()
+            );
+        }
+    }
+}
+
+#[test]
 fn version_checks_dry_runs_and_crc_vector_match_the_format() {
     assert_eq!(crc16(b"123456789"), 0x29b1);
     let title = Title::SoulSilver;

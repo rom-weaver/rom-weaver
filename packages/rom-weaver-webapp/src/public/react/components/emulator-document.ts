@@ -18,6 +18,7 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
@@ -830,6 +831,11 @@ ${KEEP_LENT_CONTEXT_OPEN}
 
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
+/** How often a Resume loads a state that the core drops. */
+const MAX_RESUME_LOADS = 4;
+const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
+/** Counters and timers match a state by chance. Fewer bytes than this do not show whether the game loaded it. */
+const MIN_TELLING_BYTES = 32;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
 const CORE_START_WAIT_MS = 60_000;
@@ -848,6 +854,13 @@ const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: strin
   mednafen_ngp: { extension: ".flash", folder: "Beetle NeoPop" },
   picodrive: { extension: ".srm", folder: "PicoDrive" },
 };
+
+/** The smsplus core ignores every state until it has given one. It reports no error. */
+const beforeStateLoad = (core: string) =>
+  core === "segaMS"
+    ? `
+          manager.getState();`
+    : "";
 
 /** Systems whose EmulatorJS core list can select a core in `PRE_BOOT_SAVES`. */
 const PRE_BOOT_SAVE_SYSTEMS: ReadonlySet<string> = new Set(["ngp", "sega32x", "segaMD", "segaMS"]);
@@ -1070,10 +1083,12 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         let isPreview = false;
         let resuming = false;
+        // The page said that a place to return to follows the save.
+        let awaitsPlace = false;
         let unpacking = 0;
         // A state taken now would hold a preview or a blank game. During a Resume or a load, it would hold the wrong place.
         window.__romWeaverCanStop = () =>
-          saveLoaded && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
+          saveLoaded && !awaitsPlace && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
         // Stop keeps a GameCube or Wii state compressed with gzip, which ends with the unpacked length.
         const isPacked = (bytes) =>
           ${core === "dolphin"} && bytes.length > 4 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -1107,23 +1122,51 @@ ${TAKE_CORE_STATE_SCRIPT}
           setTimeout(remove, 5000);
           if (saveCheck) saveCheck.stateLoaded();
         };
-        const loadPackedState = async (bytes) => {
+        const loadOwnState = async (bytes) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (!(await waitForCore(ownStates.isRunning, ${CORE_START_WAIT_MS}))) throw new Error("The core did not start");
+          await ownStates.load(bytes);
+        };
+        const loadLater = async (load, bytes) => {
           unpacking += 1;
           try {
-            await loadUnpacked(bytes);
+            await load(bytes);
           } finally {
             unpacking -= 1;
           }
         };
         const loadState = (bytes) => {
-          if (isPacked(bytes)) return loadPackedState(bytes);
-          window.EJS_emulator.gameManager.loadState(bytes);
+          if (window.__romWeaverOwnStates) return loadLater(loadOwnState, bytes);
+          if (isPacked(bytes)) return loadLater(loadUnpacked, bytes);
+          const manager = window.EJS_emulator.gameManager;${beforeStateLoad(core)}
+          manager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
           return undefined;
         };
-        // loadState reports no success. The page hears of a Resume once frames advance after it.
-        const awaitResumedFrames = (manager) => {
-          resuming = true;
+        // The state on screen now, to compare with \`place\`. Some cores give none, and a large one is not worth a copy.
+        const copyState = (manager, place) => {
+          if (isPacked(place) || place.length > ${MAX_CHECKED_STATE_BYTES}) return undefined;
+          try {
+            const state = new Uint8Array(manager.getState());
+            return state.length === place.length ? state : undefined;
+          } catch {
+            return undefined;
+          }
+        };
+        // Whether the game left \`before\` for \`place\`. The bytes that both share tell nothing. It gives undefined when the
+        // others are too few to tell, as in a game that does almost nothing.
+        const hasGoneTo = (place, before, now) => {
+          let gone = 0;
+          let telling = 0;
+          for (let index = 0; index < place.length; index += 1) {
+            if (place[index] === before[index]) continue;
+            if (now[index] !== place[index] && now[index] !== before[index]) continue;
+            telling += 1;
+            gone += now[index] === place[index] ? 1 : -1;
+          }
+          return telling < ${MIN_TELLING_BYTES} ? undefined : gone >= 0;
+        };
+        const whenFramesAdvance = (manager, run) => {
           let frame = manager.getFrameNum();
           let advances = 0;
           const timer = setInterval(() => {
@@ -1132,29 +1175,57 @@ ${TAKE_CORE_STATE_SCRIPT}
             frame = next;
             if (advances < ${RESUMED_FRAME_ADVANCES}) return;
             clearInterval(timer);
-            resuming = false;
-            request("resumed");
+            run();
           }, 100);
         };
+        // A core can ignore a state and say nothing about it, as smsplus does until it has given one. So this compares
+        // the game with the place once frames advance, and loads the place again when the game did not go there.
         const resume = (bytes) => {
-          if (!saveLoaded) {
-            request("resume-failed");
-            return;
-          }
+          awaitsPlace = false;
           const failed = (error) => {
             console.error("Could not resume the game", error);
+            resuming = false;
             request("resume-failed");
           };
-          const wait = () => awaitResumedFrames(window.EJS_emulator.gameManager);
-          let loading;
-          try {
-            loading = loadState(bytes);
-          } catch (error) {
-            failed(error);
+          if (!saveLoaded) {
+            failed("The save did not load");
             return;
           }
-          if (loading) loading.then(wait, failed);
-          else wait();
+          const manager = window.EJS_emulator.gameManager;
+          let loads = 0;
+          const check = (before) => {
+            const now = copyState(manager, bytes);
+            // A core that gave no state before its first frame gives one for the next load.
+            const isThere = now && (before ? hasGoneTo(bytes, before, now) : false);
+            // The place can also be still on its way. Loading it again only takes the game back a few frames.
+            if (now && !isThere && loads < ${MAX_RESUME_LOADS}) {
+              load();
+              return;
+            }
+            if (isThere === false) {
+              failed("The core did not load the state");
+              return;
+            }
+            resuming = false;
+            // The dolphin core has started before it gets a state. Any other core that gives none to compare can have ignored it.
+            window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: isThere === true || isPacked(bytes) }, "*");
+          };
+          const load = () => {
+            loads += 1;
+            const before = copyState(manager, bytes);
+            const wait = () => whenFramesAdvance(manager, () => check(before));
+            let loading;
+            try {
+              loading = loadState(bytes);
+            } catch (error) {
+              failed(error);
+              return;
+            }
+            if (loading) loading.then(wait, failed);
+            else wait();
+          };
+          resuming = true;
+          load();
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -1185,8 +1256,20 @@ ${TAKE_CORE_STATE_SCRIPT}
           emulator.pause();
           window.__romWeaverVisibilityPaused = true;
         };
+        // EmulatorJS resets the core before its page goes away. The page's own auto save comes after that, and would hold
+        // a game that starts over. The reset would also hit a visitor who chooses to stay.
+        window.addEventListener(
+          "beforeunload",
+          (event) => {
+            event.stopImmediatePropagation();
+            const emulator = window.EJS_emulator;
+            if (emulator && emulator.started && saveLoaded) emulator.gameManager.saveSaveFiles();
+          },
+          true,
+        );
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
+          if (event.data.kind === "load-sram") awaitsPlace = !!event.data.returnsToPlace;
           if (event.data.kind === "load-sram" && onPreBootSram) {
             onPreBootSram(toBytes(event.data.data), !!event.data.preview);
             return;
@@ -1657,6 +1740,14 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
+const ps2PlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PS2_CONTROLS}</script>${
+      headless
+        ? ""
+        : `
+    <script>${PS2_STATE_SCRIPT}</script>`
+    }`;
+
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
   const saveId = options.saveId || gameName;
   return `
@@ -1668,10 +1759,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
     <script>${createFast7zScript()}</script>
     <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
-      core === PS2_CORE
-        ? `
-    <script>${PS2_CONTROLS}</script>`
-        : ""
+      core === PS2_CORE ? ps2PlayerScripts(options) : ""
     }${
       options.headless
         ? ""

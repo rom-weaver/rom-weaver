@@ -105,7 +105,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 
 | Console | What is different |
 | --- | --- |
-| [PlayStation 2](play-ps2-games-browser.md) | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
+| [PlayStation 2](play-ps2-games-browser.md) | Beta. All games share one memory card. Stop keeps your place. Save state slots, rewind, fast forward, and slow motion are not available. |
 | [Nintendo 3DS](play-3ds-roms-browser.md) | Beta. Needs a decrypted ROM. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
 | [GameCube](play-gamecube-wii-games-browser.md) | Add a disc image (`.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`) or a standalone GameCube program (`.dol` file). |
 | [Wii](play-gamecube-wii-games-browser.md) | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
@@ -166,16 +166,18 @@ A narrow player shows fewer buttons. The other actions are in **Menu**.
 
 Select **Choose another ROM** to replace the current game.
 
-Select **Stop** in the player bar to stop the game. ROM Weaver stores your place and the in-game save, and keeps the ROM:
+Select **Stop** in the player bar to stop the game. ROM Weaver auto saves your place, stores the in-game save, and keeps the ROM:
 
 - Select **Resume** to return to the same place.
 - Select **Start from the beginning** to start the game again.
 
-After you reload or close the page, add the same ROM to get **Resume** back. The next **Stop** replaces the stored place. A system without save states offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
+After you reload or close the page, add the same ROM to get **Resume** back. A game whose core has no state support offers only **Start from the beginning**. Select **Stop** again on a stopped game, and confirm, to close it.
+
+You also get **Resume** back when you leave a game without **Stop**. See [Go back to a game you left](emulator-saves-browser.md#go-back-to-a-game-you-left), or [choose when it auto saves](emulator-saves-browser.md#choose-when-it-auto-saves).
 
 The game pauses when you leave the Emulator page or hide the browser tab. It resumes when you return.
 
-A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, but progress since the last in-game save is lost. Load the game again to continue.
+A paused game larger than 128 MiB, such as a disc image, closes when another action starts, for example Apply or Compress. It also closes when you add more than 1 GiB of files at once on another page. This frees memory for that work. A banner on the other pages warns while such a game is paused. ROM Weaver stores the game's in-game save when it pauses, and your place too if [it auto saves for that system](emulator-saves-browser.md#go-back-to-a-game-you-left). Otherwise, progress since the last in-game save is lost. Load the game again to continue.
 
 ## Console notes
 

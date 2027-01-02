@@ -572,7 +572,13 @@ const IdentifyForm = ({
   useEffect(() => {
     if (lookupRequest?.result) applyLookupRef.current(lookupRequest.result);
   }, [lookupRequest]);
-  useEffect(() => onLookupResultChange?.(romLookup.result), [onLookupResultChange, romLookup.result]);
+  // Only changes are reported: the empty result at mount would clear the game picked on Apply.
+  const reportedResultRef = useRef(romLookup.result);
+  useEffect(() => {
+    if (reportedResultRef.current === romLookup.result) return;
+    reportedResultRef.current = romLookup.result;
+    onLookupResultChange?.(romLookup.result);
+  }, [onLookupResultChange, romLookup.result]);
   const [entries, setEntries] = useState<IdentifyEntry[]>([]);
   const handledDropRef = useRef(0);
   /* Every state write is gated on the entry's abort controller. A run that was

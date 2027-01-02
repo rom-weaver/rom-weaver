@@ -711,6 +711,14 @@ fn lzari_follows_the_reference_encoder() {
     assert_eq!(lzari::decode(&packed, expected.len()).unwrap(), expected);
     assert!(lzari::decode(&packed[..20], expected.len()).is_none());
     assert_eq!(lzari::decode(&packed, 0), Some(Vec::new()));
+
+    // Truncated data still yields its leading bytes.
+    let mut cut = lzari::Unpacker::new(&packed[..20], expected.len()).unwrap();
+    assert_eq!(&cut.first(10).unwrap()[..10], &expected[..10]);
+    assert!(cut.first(expected.len()).is_none());
+    let mut whole = lzari::Unpacker::new(&packed, expected.len()).unwrap();
+    assert!(whole.first(expected.len() + 1).is_none());
+    assert_eq!(whole.finish().unwrap(), expected);
 }
 
 fn exported_directory(bytes: &[u8]) -> Ps2Directory {

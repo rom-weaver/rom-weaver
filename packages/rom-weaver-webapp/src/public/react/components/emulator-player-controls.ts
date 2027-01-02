@@ -40,6 +40,7 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  canRewind: boolean;
   /** The browser has MediaRecorder. */
   canRecord: boolean;
   disc: number;
@@ -271,6 +272,7 @@ ${PLAYER_MENU_SCRIPT}
         };
         // The app page puts a stand-in object in place of a missing MediaRecorder.
         const canRecord = () => typeof window.MediaRecorder === "function";
+        // A core without a feature hides EmulatorJS's setting for it. Use hidesSetting: the tagging script wraps the list's includes().
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -283,11 +285,8 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
-            canChangeSpeed: !Array.prototype.includes.call(
-              (emulator.config && emulator.config.hideSettings) || [],
-              "fastForward",
-            ),
+            canChangeSpeed: !hidesSetting(emulator, "fastForward"),
+            canRewind: !hidesSetting(emulator, "rewindEnabled"),
             canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
@@ -354,6 +353,8 @@ ${PLAYER_MENU_SCRIPT}
             );
           });
         const takeGamePicture = async () => encodeGame(await copyGame());
+        // At the core's own size, which is quicker while the game runs on.
+        const takeSmallPicture = async () => encodeGame(await copyGame(), { upscale: 0 });
         // The core writes its own picture only while it runs. A paused game runs until the picture is there.
         const takeCorePicture = async () => {
           const wasPaused = emulator.paused;
@@ -398,38 +399,69 @@ ${PLAYER_MENU_SCRIPT}
           post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
         };
         const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();
-        const stopPlace = (data) => {
-          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
+        const stopPlace = (data, takePicture = takeGamePicture) => {
+          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
         };
         // The page calls this as it removes the player. It MUST wait for the picture first.
-        window.__romWeaverTakeStopState = () => {
+        window.__romWeaverTakeStopState = (hasSmallPicture) => {
           if (${packsStopState} || !hasStopState()) return null;
-          return stopPlace(new Uint8Array(emulator.gameManager.getState()));
+          const data = new Uint8Array(emulator.gameManager.getState());
+          return stopPlace(data, hasSmallPicture ? takeSmallPicture : takeGamePicture);
         };
 ${TAKE_CORE_STATE_SCRIPT}
         // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies made
         // on the way can crash a phone's tab. This compresses it a part at a time, straight out of the core's memory.
-        const packState = async () => {
+        // The core frees that memory at its next state, so a newer call ends this one before it reads on.
+        let packTurn = 0;
+        let packs = 0;
+        let ownState = Promise.resolve();
+        const packState = async (isWanted) => {
+          packTurn += 1;
+          const turn = packTurn;
           const core = emulator.gameManager.Module;
           const state = takeCoreState(core);
           if (!state) throw new Error("The core gave no state");
           const { address, size } = state;
           const gzip = new CompressionStream("gzip");
           const packed = new Response(gzip.readable).arrayBuffer();
+          // A call that ends early never waits for this.
+          packed.catch(() => {});
           const writer = gzip.writable.getWriter();
           const part = 4 * 1024 * 1024;
           // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
           for (let at = address; at < address + size; at += part) {
+            if (turn !== packTurn || !isWanted()) {
+              void writer.abort().catch(() => {});
+              throw new Error("The state is no longer wanted");
+            }
             await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
           }
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // The same call for Stop on a core whose state is compressed. Its data is a promise.
-        window.__romWeaverPackStopState = () => {
+        // The same call on a core whose state takes a while. Its data is a promise. Stop takes over from a call under way.
+        // A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
+        window.__romWeaverPackStopState = (isWanted) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            if (!emulator || !window.__romWeaverCanStop() || !ownStates.isRunning() || (isWanted && packs)) return null;
+            packs += 1;
+            // Such a core takes one request at a time.
+            ownState = ownState.then(() => ownStates.take(isWanted));
+            const data = ownState.finally(() => {
+              packs -= 1;
+            });
+            ownState = ownState.catch(() => undefined);
+            return stopPlace(data);
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
-          return stopPlace(packState());
+          if (isWanted && packs) return null;
+          packs += 1;
+          const data = packState(isWanted || (() => true)).finally(() => {
+            packs -= 1;
+          });
+          return stopPlace(data);
         };
         let activityPostedAt = -Infinity;
         // A mouse over the frame sends the app no events of its own. The app's fullscreen bar hides without them.

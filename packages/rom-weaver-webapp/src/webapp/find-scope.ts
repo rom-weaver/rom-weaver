@@ -18,6 +18,8 @@ const FIND_SCOPES = Object.keys(FIND_SCOPE_LABELS) as FindScope[];
 /** A page's search button asking Find to open with its chip. */
 type ScopedFindRequest = {
   scope: FindScope;
+  /** Names the chip when the asking page is not the scope's own, such as Weave. */
+  label?: "ui.nav.short.weave";
   /** Text the search opens filled with, such as the sample checksum. */
   query?: string;
   /** Hands the picked game to the lookup that asked. Without one, the picked game goes by its scope. */

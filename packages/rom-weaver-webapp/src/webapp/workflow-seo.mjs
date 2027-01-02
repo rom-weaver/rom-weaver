@@ -229,7 +229,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   patcher: Object.freeze({
     description:
-      "Drop a ROM and IPS patch together in your browser without uploads. Try sample files. Add supported cheat codes, or apply BPS, UPS, xdelta, and PPF.",
+      "Free online ROM patcher for BPS, IPS, UPS, xdelta, and PPF (ZIP, 7z, RAR supported). Add supported cheat codes. Try sample files. No uploads.",
     slug: "apply-rom-patches",
     title: `ROM Patcher Online: BPS, IPS, UPS, xdelta & PPF | ${SITE_NAME}`,
   }),
@@ -259,7 +259,7 @@ const WORKFLOW_SEO_ROUTES = Object.freeze({
   }),
   test: Object.freeze({
     description:
-      "Emulate ROMs with EmulatorJS: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket, and more. No uploads.",
+      "Free online ROM emulator in your browser: play NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, and more locally. No uploads.",
     slug: "rom-emulator",
     title: `ROM Emulator Online: Play and Test ROMs | ${SITE_NAME}`,
   }),

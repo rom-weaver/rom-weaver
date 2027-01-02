@@ -77,6 +77,15 @@ it("offers the optional ROM drop zone beside a checksum match", async () => {
   expect(container.querySelector(".ghost-steps")).toBeNull();
 });
 
+it("reports nothing to Apply until there is a result", async () => {
+  const onLookupResultChange = vi.fn();
+  const { container } = render(<IdentifyForm onLookupResultChange={onLookupResultChange} />);
+
+  expect(onLookupResultChange).not.toHaveBeenCalled();
+  await searchChecksum(container, "abcd1234");
+  expect(onLookupResultChange).toHaveBeenCalledOnce();
+});
+
 it("accepts the exact Find record and exposes it for Apply", async () => {
   const onLookupResultChange = vi.fn();
   const { container } = render(

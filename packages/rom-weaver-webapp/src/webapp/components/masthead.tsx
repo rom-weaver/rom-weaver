@@ -382,6 +382,7 @@ const Masthead = ({
     if (menuRoute.current === route) return;
     menuRoute.current = route;
     setMenuOpen(false);
+    setFindOpen(false);
   }, [currentEntry, currentTab, docsSlug]);
   useEffect(() => {
     if (currentTab !== "docs") return;

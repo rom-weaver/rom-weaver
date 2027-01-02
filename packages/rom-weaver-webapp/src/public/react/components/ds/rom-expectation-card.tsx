@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { Fragment, type ReactNode, useRef } from "react";
+import { createContext, Fragment, type ReactNode, useContext, useRef } from "react";
 import { identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
@@ -423,6 +423,9 @@ const RomExpectationCard = ({
   );
 };
 
+/** Set on the Weave page, whose search takes Apply's scope but names itself on the chip. */
+const WeaveSearchContext = createContext(false);
+
 /**
  * The button that opens Find for this run's ROM, with this page's chip, and feeds `lookup`.
  * Variants: `hero` for empty input steps, `section` beside the empty ROM prompt, and `compact` to
@@ -447,10 +450,17 @@ const RomSearchButton = ({
   const buttonId = `${idPrefix}-search`;
   const questionId = `${buttonId}-question`;
   const openRef = useRef<HTMLButtonElement>(null);
+  const onWeave = useContext(WeaveSearchContext);
   const openFind = (query?: string) => {
     const trigger = openRef.current;
     if (!trigger) return;
-    requestFind({ deliver: lookup.selectResult, scope, trigger, ...(query ? { query } : {}) });
+    requestFind({
+      deliver: lookup.selectResult,
+      scope,
+      trigger,
+      ...(query ? { query } : {}),
+      ...(onWeave ? { label: "ui.nav.short.weave" as const } : {}),
+    });
   };
   const compact = variant === "compact";
   return (
@@ -487,6 +497,7 @@ const RomSearchButton = ({
 };
 
 export {
+  WeaveSearchContext,
   compareRomExpectation,
   discSetProps,
   expectedChecksFor,

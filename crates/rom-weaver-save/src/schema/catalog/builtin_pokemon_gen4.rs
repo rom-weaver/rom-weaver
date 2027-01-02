@@ -1,7 +1,7 @@
 use super::*;
 use pokemon_tables::{
     FieldTable, KANTO_BADGES, MAX_MONEY, MONEY_MESSAGE, at_most, battle_points_check, equals,
-    failure, flat_place, gender_check, play_time_checks, recovery, recovery_outcome, save_layout,
+    failure, gender_check, play_time_checks, recovery, recovery_outcome, save_layout,
 };
 
 const SAVE_SIZE: usize = 524288;
@@ -13,6 +13,8 @@ const MAX_COINS: i64 = 50000;
 
 /// What one pair of games stores differently from the others.
 struct Tables {
+    /// The message for a save with a missing or damaged copy, which names the games.
+    needs_two_copies: &'static str,
     family: &'static str,
     trainer: usize,
     battle_points: usize,
@@ -28,6 +30,7 @@ const SINNOH_BADGES: [&str; 8] = [
 ];
 
 static DIAMOND_PEARL: Tables = Tables {
+    needs_two_copies: "normal edits need two valid Pokémon Diamond or Pearl save copies",
     family: "pokemon-gen4-dppt",
     trainer: 116,
     battle_points: 26104,
@@ -37,6 +40,7 @@ static DIAMOND_PEARL: Tables = Tables {
 };
 
 static PLATINUM: Tables = Tables {
+    needs_two_copies: "normal edits need two valid Pokémon Platinum save copies",
     family: "pokemon-gen4-dppt",
     trainer: 120,
     battle_points: 29236,
@@ -46,6 +50,7 @@ static PLATINUM: Tables = Tables {
 };
 
 static HEARTGOLD_SOULSILVER: Tables = Tables {
+    needs_two_copies: "normal edits need two valid Pokémon HeartGold or SoulSilver save copies",
     family: "pokemon-gen4-hgss",
     trainer: 116,
     battle_points: 23480,
@@ -58,7 +63,7 @@ static HEARTGOLD_SOULSILVER: Tables = Tables {
 
 impl Tables {
     fn fields(&self) -> Vec<FieldDefinition> {
-        let table = FieldTable { place: &flat_place };
+        let table = FieldTable::WHOLE_SAVE;
         let trainer = self.trainer;
         let mut fields = Vec::from(table.trainer_ids(trainer));
         fields.extend([
@@ -187,7 +192,7 @@ impl Tables {
                     empty_top_level_reasons: true,
                 }),
                 checks: self.checks(),
-                recovery: Some(two_copy_recovery()),
+                recovery: Some(two_copy_recovery(self.needs_two_copies)),
                 ..Default::default()
             },
             ..GameDefinition::new(id.into(), name.into(), "nds".into(), SAVE_SIZE)
@@ -196,13 +201,10 @@ impl Tables {
 }
 
 /// Edits MUST have both copies of the save.
-fn two_copy_recovery() -> runtime::Recovery {
+fn two_copy_recovery(needs_two_copies: &'static str) -> runtime::Recovery {
     let blocking = |outcome| runtime::RecoveryOutcome {
         disable_editing: true,
-        edit_error: Some(failure(
-            "save_integrity_partial",
-            "normal edits need two valid Pokémon HeartGold or SoulSilver save copies",
-        )),
+        edit_error: Some(failure("save_integrity_partial", needs_two_copies)),
         ..outcome
     };
     runtime::Recovery {

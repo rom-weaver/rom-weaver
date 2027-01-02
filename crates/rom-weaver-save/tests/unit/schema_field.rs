@@ -73,7 +73,6 @@ fn a_presentation_bounds_its_warnings_and_choices() {
     let presented = |warnings: usize, choices: usize| FieldBehavior {
         presentation: Some(Presentation {
             section_id: 0,
-            offset: 0,
             kind: None,
             constraints: Some(SaveConstraint {
                 min: None,

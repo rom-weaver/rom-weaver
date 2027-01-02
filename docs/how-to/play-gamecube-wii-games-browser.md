@@ -59,7 +59,7 @@ GameCube and Wii handle saves differently in the browser:
 
 - **GameCube saves:** Stored in the player's own per-region memory card folder. ISO, GCM, RVZ, WIA, GCZ, and CISO copies of the same disc share one save ID, so compressing or extracting a disc keeps your progress.
 - **Load a GameCube save:** Drop a `.gci`, `.gcs`, MaxDrive `.sav`, `.gcp`, or a Dolphin raw card named `MemoryCardA*.raw` or `MemoryCardB*.raw` (such as `MemoryCardA.USA.raw`; other `.raw` names are treated as disc tracks) onto the Emulator with or before your disc. If the player's card already holds a save with the same name, the dropped file plays as a preview without replacing your stored save.
-- **Sync and states:** Local-folder sync writes a GameCube game's memory card as `<game>.srm`, and **Stop** compresses the large save state automatically so you can **Resume**.
+- **Sync and states:** Local-folder sync writes a GameCube game's memory card as `<game>.srm`, and **Stop** compresses the large save state automatically so you can **Resume**. On a computer, hiding the tab [auto saves your place](emulator-saves-browser.md#go-back-to-a-game-you-left) the same way.
 - **Wii saves:** Wii stores each save as a folder in console storage, so Wii saves cannot be loaded or imported.
 
 See [Save, load, and back up emulator saves](emulator-saves-browser.md) for backup steps, or [Edit GameCube saves](edit-gamecube-saves-browser.md) to edit 34 supported GameCube games.

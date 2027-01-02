@@ -286,9 +286,6 @@ pub struct SaveField {
     pub id: String,
     pub label: String,
     pub section_id: u8,
-    #[serde(skip)]
-    #[cfg_attr(feature = "typescript-types", ts(skip))]
-    pub offset: u16,
     pub kind: SaveFieldKind,
     pub value: SaveValue,
     pub editable: bool,
