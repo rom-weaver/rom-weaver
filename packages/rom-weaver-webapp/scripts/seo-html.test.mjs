@@ -691,6 +691,19 @@ test("localized workflow metadata stays within SEO title and description limits"
   }
 });
 
+test("extract and patcher descriptions preserve core conversion and format keywords in every locale", () => {
+  for (const localeCode of ["en", ...WORKFLOW_LOCALES.map((locale) => locale.code)]) {
+    const extract = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.extract, localeCode);
+    for (const token of ["RVZ", "CHD", "ISO"]) {
+      assert.ok(extract.description.includes(token), `${localeCode}/extract-files misses ${token}`);
+    }
+    const patcher = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, localeCode);
+    for (const token of ["BPS", "IPS", "UPS", "xdelta", "PPF"]) {
+      assert.ok(patcher.description.includes(token), `${localeCode}/apply-rom-patches misses ${token}`);
+    }
+  }
+});
+
 test("localized workflow pages carry hreflang, localized Open Graph, structured data, and social cards", () => {
   const shell = routeShell.replace("</head>", '<meta property="og:locale" content="en_US">\n</head>');
   for (const locale of WORKFLOW_LOCALES) {

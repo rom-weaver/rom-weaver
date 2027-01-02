@@ -1,6 +1,6 @@
 # Convert CHD to ISO, BIN/CUE, or GDI online
 
-Unpack a CHD disc image into ISO, BIN/CUE, or GDI locally in your browser with no uploads or account needed.
+Convert PS2, PSP, PS1, or Dreamcast CHD files to ISO, BIN/CUE, or GDI online. No chdman install is needed, and files stay local.
 
 DVDs unpack to ISO. CDs unpack to BIN/CUE. Dreamcast GD-ROMs unpack to BIN/CUE by default, or to GDI when **Split BIN by track** is on.
 

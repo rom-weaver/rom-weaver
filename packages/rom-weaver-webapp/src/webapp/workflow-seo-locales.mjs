@@ -43,7 +43,7 @@ Convierte RVZ a ISO y CHD a ISO, BIN/CUE o GDI localmente en tu navegador. Extra
 Identificador de ROMs y sumas de verificación | ROM Weaver
 Identifica ROMs o compara hashes CRC32, MD5 y SHA-1 con volcados conocidos. Encuentra juegos, regiones y revisiones, y revisa trucos. Sin subidas.
 Parcheador de ROM online: BPS, IPS, UPS y PPF | ROM Weaver
-Suelta una ROM y un parche IPS juntos en tu navegador sin subidas. Prueba archivos de ejemplo. Añade trucos compatibles o aplica BPS, UPS, xdelta y PPF.
+Parcheador de ROM online gratis para BPS, IPS, UPS, xdelta y PPF (admite ZIP, 7z y RAR). Añade trucos compatibles o prueba ejemplos. Sin subidas.
 Recorta ROMs online: NDS, GBA, 3DS y Xbox | ROM Weaver
 Recorta el relleno no usado de ROMs NDS, GBA, 3DS y XISO de Xbox, o restaura el relleno al tamaño completo, localmente en tu navegador. Sin subidas.
 Deshaz parches PPF online | ROM Weaver
@@ -53,7 +53,7 @@ Crea una lista M3U para un juego multidisco localmente. Renombra los discos, ord
 Editor de partidas: Pokémon, Zelda y más | ROM Weaver
 Edita partidas compatibles, incluidas Pokémon, Zelda y Super Mario World, localmente en tu navegador. Las sumas se recalculan al exportar. Sin subidas.
 Emulador de ROM online: juega y prueba ROMs | ROM Weaver
-Emula ROMs con EmulatorJS: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket y más. Sin subidas.
+Emulador de ROM online gratis en tu navegador: juega NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn y más localmente. Sin subidas.
 Aplica códigos de trucos a ROMs online | ROM Weaver
 Aplica códigos de truco compatibles a archivos ROM localmente en tu navegador y descarga la ROM modificada. Sin subidas ni cuenta.
 Crea parches de ROM desde códigos de truco | ROM Weaver
@@ -79,7 +79,7 @@ RVZ zu ISO und CHD zu ISO, BIN/CUE oder GDI lokal im Browser umwandeln. ZIP-, 7z
 ROM-Identifikator & Prüfsummenprüfer online | ROM Weaver
 Identifiziere ROMs oder prüfe CRC32-, MD5- und SHA-1-Hashes gegen bekannte Dumps. Finde Spiele, Regionen, Revisionen und Cheat-Codes. Ohne Upload.
 ROM-Patcher online: BPS, IPS, UPS & PPF | ROM Weaver
-ROM und IPS-Patch ohne Upload im Browser ablegen. Beispieldateien testen. Unterstützte Cheat-Codes hinzufügen oder BPS, UPS, xdelta und PPF anwenden.
+Kostenloser Online-ROM-Patcher für BPS, IPS, UPS, xdelta und PPF (ZIP, 7z, RAR). Cheat-Codes hinzufügen oder Beispieldateien testen. Ohne Upload.
 ROMs online kürzen: NDS, GBA, 3DS & Xbox | ROM Weaver
 Ungenutztes Padding aus Nintendo DS-, GBA-, 3DS- und Xbox-XISO-ROMs entfernen oder Padding auf volle Größe wiederherstellen, lokal im Browser. Ohne Upload.
 PPF-Patches online rückgängig machen | ROM Weaver
@@ -89,7 +89,7 @@ Erstelle eine M3U-Playlist für ein Multi-Disc-Spiel lokal im Browser. Benenne D
 Savegame-Editor online: Pokémon, Zelda & mehr | ROM Weaver
 Bearbeite unterstützte Spielstände wie Pokémon, Zelda und Super Mario World lokal im Browser. Prüfsummen werden beim Export neu berechnet. Ohne Upload.
 ROM-Emulator online: ROMs spielen & testen | ROM Weaver
-ROMs mit EmulatorJS emulieren: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket und mehr. Ohne Upload.
+Kostenloser Online-ROM-Emulator im Browser: spiele NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn und mehr lokal. Ohne Upload.
 Cheat-Codes online auf ROMs anwenden | ROM Weaver
 Unterstützte Cheat-Codes lokal im Browser auf ROM-Dateien anwenden und die geänderte ROM herunterladen. Ohne Upload und ohne Konto.
 ROM-Patches aus Cheat-Codes erstellen | ROM Weaver
@@ -115,7 +115,7 @@ Converta RVZ para ISO e CHD para ISO, BIN/CUE ou GDI localmente no navegador. Ex
 Identificador de ROM e verificador de hash | ROM Weaver
 Identifique ROMs ou confira hashes CRC32, MD5 e SHA-1 com dumps conhecidos. Encontre jogos, regiões, revisões e códigos de trapaça. Sem uploads.
 Patcher de ROM online: BPS, IPS, UPS e PPF | ROM Weaver
-Solte uma ROM e um patch IPS juntos no navegador sem uploads. Teste arquivos de exemplo. Adicione códigos de trapaça ou aplique BPS, UPS, xdelta e PPF.
+Patcher de ROM online grátis para BPS, IPS, UPS, xdelta e PPF (suporta ZIP, 7z e RAR). Adicione códigos de trapaça ou teste exemplos. Sem uploads.
 Corte ROMs online: NDS, GBA, 3DS e Xbox | ROM Weaver
 Corte o preenchimento não usado de ROMs NDS, GBA, 3DS e XISO de Xbox, ou restaure ao tamanho completo, localmente no navegador. Sem uploads.
 Desfaça patches PPF online | ROM Weaver
@@ -125,7 +125,7 @@ Crie uma playlist M3U para um jogo multi-disco localmente. Renomeie os discos, o
 Editor de saves: Pokémon, Zelda e mais | ROM Weaver
 Edite saves compatíveis, incluindo Pokémon, Zelda e Super Mario World, localmente no navegador. Checksums são recalculados ao exportar. Sem uploads.
 Emulador de ROM online: jogue e teste ROMs | ROM Weaver
-Emule ROMs com EmulatorJS: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket e mais. Sem uploads.
+Emulador de ROM online grátis no navegador: jogue NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn e mais localmente. Sem uploads.
 Aplique códigos de trapaça em ROMs online | ROM Weaver
 Aplique códigos de trapaça compatíveis em arquivos ROM localmente no navegador e baixe a ROM modificada. Sem uploads ou conta.
 Crie patches de ROM a partir de códigos | ROM Weaver
@@ -147,11 +147,11 @@ Kompres ISO atau BIN/CUE ke CHD atau PBP, ISO ke CSO, ZSO, atau RVZ, dan ROM 3DS
 Konversi ROM online: CHD, RVZ, ISO & Z3DS | ROM Weaver
 Ubah cakram ke CHD, RVZ, PBP, CSO, atau ZSO, ekstrak CHD, RVZ, Z3DS, dan arsip ke berkas mentah, dan konversi save di browser. Tanpa unggahan.
 Konverter RVZ ke ISO & CHD ke ISO | ROM Weaver
-Ekstrak berkas dari arsip ZIP, 7z, dan RAR, citra cakram CHD dan RVZ, serta ROM 3DS Z3DS atau ZCCI secara lokal di browser. Tanpa unggahan.
+Ubah RVZ ke ISO dan CHD ke ISO, BIN/CUE, atau GDI secara lokal di browser. Ekstrak arsip ZIP, 7z, RAR serta ROM 3DS Z3DS atau ZCCI. Tanpa unggahan.
 Pengenal ROM & pemeriksa checksum online | ROM Weaver
 Kenali ROM atau cocokkan hash CRC32, MD5, dan SHA-1 dengan dump dikenal. Temukan game, wilayah, revisi, dan kode cheat. Tanpa unggahan.
 Patch ROM online: BPS, IPS, UPS & PPF | ROM Weaver
-Letakkan ROM dan patch IPS bersama di browser tanpa unggahan. Coba berkas contoh. Tambahkan kode cheat atau terapkan BPS, UPS, xdelta, dan PPF.
+Patcher ROM online gratis untuk BPS, IPS, UPS, xdelta, dan PPF (mendukung ZIP, 7z, RAR). Tambahkan kode cheat atau coba berkas contoh. Tanpa unggahan.
 Pangkas ROM online: NDS, GBA, 3DS & Xbox | ROM Weaver
 Pangkas padding tak terpakai dari ROM NDS, GBA, 3DS, dan XISO Xbox, atau kembalikan ke ukuran penuh, secara lokal di browser. Tanpa unggahan.
 Batalkan patch PPF online | ROM Weaver
@@ -161,7 +161,7 @@ Buat playlist M3U untuk game multi-cakram secara lokal di browser. Ganti nama ca
 Editor save: Pokémon, Zelda & lainnya | ROM Weaver
 Edit save game yang didukung, termasuk Pokémon, Zelda, dan Super Mario World, secara lokal di browser. Checksum dihitung ulang saat ekspor. Tanpa unggahan.
 Emulator ROM online: mainkan & uji ROM | ROM Weaver
-Emulasikan ROM dengan EmulatorJS: NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, dan banyak lagi. Tanpa unggahan.
+Emulator ROM online gratis di browser: mainkan NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, dan lainnya lokal. Tanpa unggahan.
 Terapkan kode cheat ke ROM online | ROM Weaver
 Terapkan kode cheat yang didukung ke berkas ROM secara lokal di browser dan unduh ROM yang dimodifikasi. Tanpa unggahan atau akun.
 Buat patch ROM dari kode cheat | ROM Weaver
@@ -183,12 +183,12 @@ Compressez ISO ou BIN/CUE en CHD ou PBP, ISO en CSO, ZSO ou RVZ et ROM 3DS en Z3
 Convertir des ROM : CHD, RVZ, ISO et Z3DS | ROM Weaver
 Convertissez vos disques en CHD, RVZ, PBP, CSO ou ZSO, extrayez CHD, RVZ, Z3DS et archives, et convertissez vos sauvegardes en ligne. Sans envoi.
 Convertisseur RVZ en ISO et CHD en ISO | ROM Weaver
-Extrayez des fichiers d'archives ZIP, 7z et RAR, d'images disque CHD et RVZ et de ROM 3DS Z3DS ou ZCCI localement dans votre navigateur. Sans envoi.
+Convertissez RVZ en ISO et CHD en ISO, BIN/CUE ou GDI localement dans le navigateur. Extrayez ZIP, 7z, RAR et ROM 3DS Z3DS ou ZCCI. Sans envoi.
 Identifiant de ROM et vérificateur de hash | ROM Weaver
 Identifiez une ROM ou vérifiez les hachages CRC32, MD5 et SHA-1 avec des dumps connus. Trouvez jeux, régions, révisions et codes de triche. Sans envoi.
 Patcheur ROM en ligne : BPS, IPS, UPS et PPF | ROM Weaver
-Déposez ROM et patch IPS dans le navigateur sans envoi. Essayez des fichiers d'exemple. Ajoutez des codes de triche ou appliquez BPS, UPS, xdelta et PPF.
-Compresser des ROM : NDS, GBA, 3DS et Xbox | ROM Weaver
+Patcheur ROM en ligne gratuit pour BPS, IPS, UPS, xdelta et PPF (ZIP, 7z, RAR pris en charge). Ajoutez des codes de triche ou testez. Sans envoi.
+Rogner des ROM : NDS, GBA, 3DS et Xbox | ROM Weaver
 Supprimez le remplissage inutilisé des ROM NDS, GBA, 3DS et XISO Xbox, ou restaurez-le à taille complète, localement dans le navigateur. Sans envoi.
 Annuler des patchs PPF en ligne | ROM Weaver
 Annulez un patch PPF3 avec ses octets d'origine et téléchargez la ROM restaurée localement. Nécessite le patch exact avec données d'annulation. Sans envoi.
@@ -197,7 +197,7 @@ Créez une playlist M3U pour un jeu multi-disques dans le navigateur. Renommez l
 Éditeur de sauvegardes : Pokémon et Zelda | ROM Weaver
 Modifiez des sauvegardes, dont Pokémon, Zelda et Super Mario World, dans le navigateur. Les checksums sont recalculés à l'export. Sans envoi.
 Émulateur ROM en ligne : jouer et tester | ROM Weaver
-Émulez des ROM avec EmulatorJS : NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn, Atari, PC Engine, Neo Geo Pocket et plus. Sans envoi.
+Émulateur ROM en ligne gratuit : jouez à NES, SNES, GBA, N64, DS, 3DS, GameCube, Wii, PS1, PS2, PSP, Saturn et plus localement. Sans envoi.
 Appliquer des codes de triche aux ROM en ligne | ROM Weaver
 Appliquez des codes de triche compatibles à des fichiers ROM localement dans le navigateur et téléchargez la ROM modifiée. Sans envoi ni compte.
 Créer un patch ROM depuis des codes de triche | ROM Weaver

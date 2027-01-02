@@ -4645,6 +4645,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.patchGbaGuide": msg({ id: "ui.hero.patchGbaGuide", message: "Patch Game Boy Advance ROMs" }),
   "ui.hero.patchSnesGuide": msg({ id: "ui.hero.patchSnesGuide", message: "Patch SNES ROMs" }),
+  "ui.hero.patchNesGuide": msg({ id: "ui.hero.patchNesGuide", message: "Patch NES ROMs" }),
   "ui.hero.patchDsGuide": msg({ id: "ui.hero.patchDsGuide", message: "Patch Nintendo DS ROMs" }),
   "ui.hero.patchPs1Guide": msg({ id: "ui.hero.patchPs1Guide", message: "Patch PlayStation 1 games" }),
   "ui.hero.savePokemonGuide": msg({ id: "ui.hero.savePokemonGuide", message: "Edit Pokémon saves" }),
