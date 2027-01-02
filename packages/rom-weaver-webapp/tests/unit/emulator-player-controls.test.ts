@@ -438,6 +438,44 @@ describe("player controls frame script", () => {
     });
   });
 
+  it("takes the place from a core that saves states in its own way, once that core runs", async () => {
+    const player = startControls();
+    let isRunning = false;
+    const take = vi.fn(() => Promise.resolve(new Uint8Array([7])));
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => isRunning, take };
+    expect(player.stopState()).toBeNull();
+    expect(player.packStopState()).toBeNull();
+    isRunning = true;
+    expect(await player.packStopState()?.data).toEqual(new Uint8Array([7]));
+    expect(take).toHaveBeenCalledOnce();
+  });
+
+  it("asks such a core for one state at a time, and lets Stop wait for its own", async () => {
+    const player = startControls();
+    const answers: ((state: Uint8Array) => void)[] = [];
+    const take = vi.fn(() => new Promise<Uint8Array>((resolve) => answers.push(resolve)));
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    const own = player.packStopState(() => true)?.data;
+    const stop = player.packStopState()?.data;
+    expect(player.packStopState(() => true)).toBeNull();
+    await Promise.resolve();
+    expect(take).toHaveBeenCalledOnce();
+    answers[0]?.(new Uint8Array([1]));
+    expect(await own).toEqual(new Uint8Array([1]));
+    await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
+    answers[1]?.(new Uint8Array([2]));
+    expect(await stop).toEqual(new Uint8Array([2]));
+  });
+
+  it("takes no place from such a core before the game is at its own", () => {
+    const player = startControls({ canStop: false });
+    const take = vi.fn();
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState()).toBeNull();
+    expect(take).not.toHaveBeenCalled();
+  });
+
   it("turns slow motion on and off, and reports it", async () => {
     const player = startControls();
     await player.command("slow-motion", true);

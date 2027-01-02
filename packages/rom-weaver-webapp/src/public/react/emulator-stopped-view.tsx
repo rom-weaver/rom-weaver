@@ -1,8 +1,10 @@
 import { Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { join } from "./components/ds/cx.ts";
+import { FileProgress } from "./components/ds/feedback.tsx";
 import { usePictureUrl } from "./emulator-picture-url.ts";
 import { formatAge } from "./emulator-save-age.ts";
-import type { StoppedGame } from "./emulator-stopped-game.ts";
+import type { SavingGame, StoppedGame } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
 /** Per outcome, what to say with an in-game save and what to say without one. */
@@ -88,4 +90,17 @@ const StoppedView = ({
   );
 };
 
-export { StoppedView };
+/** Covers the player while it saves its place, so the game looks paused. */
+const SavingView = ({ saving }: { saving: SavingGame | undefined }) => {
+  const localizer = useUiLocalizer();
+  const picture = usePictureUrl(saving?.picture);
+  if (!saving) return null;
+  return (
+    <div className={join("emulator-saving", picture && "has-picture")} role="status">
+      {picture ? <img alt="" src={picture} /> : null}
+      <FileProgress indeterminate label={localizer.message("ui.player.saving")} percent={undefined} value="" />
+    </div>
+  );
+};
+
+export { SavingView, StoppedView };

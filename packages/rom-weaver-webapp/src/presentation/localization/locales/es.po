@@ -9750,6 +9750,11 @@ msgstr "Guardando la aplicación: {percent} %"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.saving"
+msgstr "Guardando tu posición"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.saving"
 msgstr "Guardando…"
 

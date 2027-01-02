@@ -416,6 +416,7 @@ ${TAKE_CORE_STATE_SCRIPT}
         // The core frees that memory at its next state, so a newer call ends this one before it reads on.
         let packTurn = 0;
         let packs = 0;
+        let ownState = Promise.resolve();
         const packState = async (isWanted) => {
           packTurn += 1;
           const turn = packTurn;
@@ -440,9 +441,21 @@ ${TAKE_CORE_STATE_SCRIPT}
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // The same call on a core whose state is compressed. Its data is a promise. Stop takes over from a call under
-        // way. A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
+        // The same call on a core whose state takes a while. Its data is a promise. Stop takes over from a call under way.
+        // A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
         window.__romWeaverPackStopState = (isWanted) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            if (!emulator || !window.__romWeaverCanStop() || !ownStates.isRunning() || (isWanted && packs)) return null;
+            packs += 1;
+            // Such a core takes one request at a time.
+            ownState = ownState.then(() => ownStates.take(isWanted));
+            const data = ownState.finally(() => {
+              packs -= 1;
+            });
+            ownState = ownState.catch(() => undefined);
+            return stopPlace(data);
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
           if (isWanted && packs) return null;
           packs += 1;
