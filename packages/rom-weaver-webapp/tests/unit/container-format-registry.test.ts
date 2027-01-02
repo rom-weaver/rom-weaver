@@ -10,6 +10,7 @@ import {
   isArchiveCompressionFormat,
   isCompressionFormat,
   isRomSpecificCompressionFormat,
+  normalizeRomSpecificExtractedFileName,
   ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRATIONS,
   ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY,
   resolveAutomaticCompressionFormat,
@@ -200,5 +201,32 @@ describe("resolveAutomaticCompressionFormat", () => {
     expect(resolve({ ...bin, hasDiscEvidence: true, sourceSize: 100 })).toBe("zip");
     expect(resolve({ ...bin, hasDiscEvidence: false, sourceSize: 2352 * 10 })).toBe("zip");
     expect(resolve({ ...bin, sourceSize: 2352 * 10 })).toBe("zip");
+  });
+});
+
+describe("names a worker gave an extracted file", () => {
+  it.each([
+    ["game.zcci", undefined, "dump.cci"],
+    ["game.zcia", undefined, "dump.cia"],
+    ["game.z3ds", "NCSD", "dump.cci"],
+    ["game.z3ds", undefined, "dump.3ds"],
+  ])("takes the z3ds subtype of %s (%s) over the worker's extension", (fileName, underlyingMagic, expected) => {
+    const source = { fileName, metadata: { underlyingMagic } };
+    expect(normalizeRomSpecificExtractedFileName("z3ds", "  dump.bin ", source)).toBe(expected);
+  });
+
+  it.each(["", "   ", null, undefined])("names a z3ds file after its source when the worker gave %j", (fileName) => {
+    expect(normalizeRomSpecificExtractedFileName("z3ds", fileName, { fileName: "game.zcia" })).toBe("game.cia");
+  });
+
+  it("keeps another format's worker name, trimmed", () => {
+    expect(normalizeRomSpecificExtractedFileName("rvz", "  dump.bin ", { fileName: "game.rvz" })).toBe("dump.bin");
+  });
+
+  it.each(["", "   ", null, undefined])("names another format's file after its source for %j", (fileName) => {
+    const source = { fileName: "game.rvz" };
+    const expected = getRomSpecificExtractedFileName("rvz", source);
+    expect(expected).toMatch(/^game\./);
+    expect(normalizeRomSpecificExtractedFileName("rvz", fileName, source)).toBe(expected);
   });
 });

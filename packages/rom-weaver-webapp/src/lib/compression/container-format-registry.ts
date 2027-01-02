@@ -138,6 +138,25 @@ const getZ3dsExtractedFileName = (source: ByteProbeableSource): string => {
   return replaceFileNameExtension(source.fileName || "input.z3ds", getZ3dsExtractedExtension(source));
 };
 
+const normalizeZ3dsExtractedFileName = (
+  fileName: string | number | boolean | null | undefined,
+  source: ByteProbeableSource,
+): string => {
+  const normalizedFileName = String(fileName || "").trim();
+  const extractedExtension = getFileNameExtension(getZ3dsExtractedFileName(source));
+  if (!(normalizedFileName && extractedExtension)) return getZ3dsExtractedFileName(source);
+  return replaceFileNameExtension(normalizedFileName, extractedExtension);
+};
+
+const normalizeRomSpecificExtractedFileName = (
+  format: RomSpecificCompressionFormat,
+  fileName: string | number | boolean | null | undefined,
+  source: ByteProbeableSource,
+): string => {
+  if (format === "z3ds") return normalizeZ3dsExtractedFileName(fileName, source);
+  return String(fileName || "").trim() || getRomSpecificExtractedFileName(format, source);
+};
+
 const getGeneratedContainer = (
   format: ContainerCompressionFormat,
 ): { defaultOutput: GeneratedContainerDefaultOutput; magic: readonly number[] } => {
@@ -421,6 +440,7 @@ export {
   isArchiveCompressionFormat,
   isCompressionFormat,
   isRomSpecificCompressionFormat,
+  normalizeRomSpecificExtractedFileName,
   ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRATIONS,
   ROM_SPECIFIC_COMPRESSION_FORMAT_REGISTRY,
   resolveAutomaticCompressionFormat,
