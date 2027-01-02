@@ -232,6 +232,9 @@ opt-level = 3
 [profile.dev.package."simd-adler32"]
 opt-level = 3
 
+[profile.dev.package.suffix_array]
+opt-level = 3
+
 [profile.dev.package."twox-hash"]
 opt-level = 3
 

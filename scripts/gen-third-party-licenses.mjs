@@ -105,6 +105,12 @@ const NO_ATTRIBUTION_FILE_RE = /(0bsd|cc0|mit[-_ ]?0|unlicense|wtfpl|public[-_ ]
 // These licenses do not require retaining copyright or attribution notices.
 // Expressions containing any other identifier are kept conservatively.
 const NO_ATTRIBUTION_LICENSES = new Set(["0BSD", "CC0-1.0", "MIT-0", "Unlicense", "WTFPL"]);
+// C code that a -sys crate compiles in carries its own notices, relative to the crate.
+const BUNDLED_C_NOTICE_FILES = {
+  "libmimalloc-sys": ["mimalloc/LICENSE"],
+  // The copyright line is in the README; the LICENSE file is the plain Apache-2.0 text.
+  "libsais-sys": ["libsais/LICENSE", "libsais/README.md"],
+};
 
 const [outputDirInput, targetArg, targetValue] = process.argv.slice(2);
 const target = targetArg === "--target" ? targetValue : (targetArg ?? "all");
@@ -469,10 +475,8 @@ function findLicenseFiles(row) {
       break;
     }
   }
-  if (row.pkg?.name === "libmimalloc-sys") {
-    // The bundled C allocator has a separate copyright notice.
-    const crateDir = path.dirname(row.pkg.manifest_path);
-    found.push(path.join(crateDir, "mimalloc/LICENSE"));
+  for (const file of BUNDLED_C_NOTICE_FILES[row.pkg?.name] ?? []) {
+    found.push(path.join(path.dirname(row.pkg.manifest_path), file));
   }
   found.sort((a, b) => path.basename(a).localeCompare(path.basename(b)));
   return found;
