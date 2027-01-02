@@ -1785,8 +1785,8 @@ msgstr "Añade varios parches para aplicarlos en orden, o añade trucos compatib
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Añadir un solo archivo"
+msgid "ui.drop.pickSingle"
+msgstr "Elegir solo un archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3220,8 +3220,8 @@ msgstr "Elegir carpeta de partidas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Elegir un solo archivo"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Archivos vuelve a abrir la misma carpeta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

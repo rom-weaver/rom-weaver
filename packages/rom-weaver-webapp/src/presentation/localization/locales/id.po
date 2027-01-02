@@ -1515,8 +1515,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Tambahkan satu berkas"
+msgid "ui.drop.pickSingle"
+msgstr "Pilih satu file saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2950,8 +2950,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Pilih satu berkas"
+msgid "ui.drop.pickSingleWhy"
+msgstr "File membuka folder yang sama lagi"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
