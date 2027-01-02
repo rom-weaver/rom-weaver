@@ -17,6 +17,9 @@ describe("readChecksumText", () => {
     [MD5.replace(/(.{8})/gu, "$1 "), MD5],
     [`SHA-1 ${SHA1}`, SHA1],
     [`sha1:${SHA1}`, SHA1],
+    [`MD5SUM: ${MD5}`, MD5],
+    [`SHA1SUM: ${SHA1}`, SHA1],
+    [`MD5Checksum: ${MD5}`, MD5],
   ])("reads the digest in %j", (text, digest) => {
     expect(readChecksumText(text)).toBe(digest);
   });

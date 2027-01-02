@@ -153,8 +153,9 @@ const describeError = (error: unknown, fallback: string) => (error instanceof Er
 /**
  * The file-free way to answer "which ROM do I need": one text box that takes a
  * checksum or a game name. The text decides the route - 8, 32, or 40 hex
- * characters, with or without a label, is a checksum the router sends to its packs; anything else is a
- * name the title index answers across every platform, and choosing a title
+ * characters, with or without a label, is a checksum the router sends to its packs; other hex text of
+ * eight or more characters is a wrong length; anything else is a name the title index answers across
+ * every platform, and choosing a title
  * lists its releases from that platform's pack. Either route ends in the same
  * expected-ROM result. Typing waits for a pause before searching. Releases
  * MUST remain choices until the user selects their expected checksums.
