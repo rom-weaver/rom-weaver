@@ -308,3 +308,24 @@ fn n64_repair_writes_the_cic_6102_checksums() {
     assert!(repair() == HeaderRepairStatus::Repaired);
     let _ = fs::remove_dir_all(directory);
 }
+
+/// A homebrew test image can be the 512-byte header alone.
+#[test]
+fn an_nds_image_of_only_the_header_gets_its_header_checksum() {
+    let dir = scratch_dir("nds-header-only");
+    let path = dir.join("rom.nds");
+    let mut expected = vec![0_u8; 0x200];
+    expected[0xC0..0xC4].copy_from_slice(&GBA_HEADER_MAGIC[..4]);
+    fs::write(&path, &expected).expect("NDS header");
+    let checksum = CliApp::nds_crc16(&expected[..0x15E]);
+    expected[0x15E..0x160].copy_from_slice(&checksum.to_le_bytes());
+
+    let outcome = CliApp::repair_checksum_file_in_place(&path, Some(&path)).expect("repair");
+    assert!(
+        outcome.repaired_profiles.contains(&"nds"),
+        "{:?}",
+        outcome.repaired_profiles
+    );
+    assert_eq!(fs::read(&path).expect("repaired header"), expected);
+    fs::remove_dir_all(dir).expect("cleanup");
+}

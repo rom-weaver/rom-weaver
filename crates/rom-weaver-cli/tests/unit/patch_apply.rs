@@ -2497,3 +2497,31 @@ fn a_second_size_requirement_must_agree_with_the_first() {
     );
     assert_eq!(expected, Some(16));
 }
+
+#[test]
+fn a_second_checksum_requirement_must_agree_with_the_first() {
+    let merge = |crc32: &str, expected: &mut BTreeMap<String, String>| {
+        app()
+            .merge_expected_input_requirements(
+                "patch-apply",
+                "patch file name",
+                &FilenameRequirements {
+                    checksums: BTreeMap::from([("crc32".to_string(), crc32.to_string())]),
+                    size: None,
+                },
+                expected,
+                &mut None,
+                None,
+            )
+            .map(|report| report.label)
+    };
+    let mut expected = BTreeMap::new();
+    assert_eq!(merge("deadbeef", &mut expected), None);
+    assert_eq!(merge("deadbeef", &mut expected), None);
+    let conflict = merge("a684c7c6", &mut expected).expect("a conflicting checksum fails");
+    assert!(
+        conflict.contains("input crc32 a684c7c6 but deadbeef was already requested"),
+        "{conflict}"
+    );
+    assert_eq!(expected["crc32"], "deadbeef");
+}

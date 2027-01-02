@@ -222,12 +222,10 @@ fn compressor_round_trips_every_supported_algorithm() {
 
 #[test]
 fn compressor_bails_instead_of_erroring_when_output_does_not_fit() {
-    // BZIP2 is absent on purpose: `bzip2_api::compress` calls BZ2_bzCompress
-    // again after the output buffer is exhausted, and libbzip2 answers
-    // BZ_SEQUENCE_ERROR, so that codec reports an error instead of bailing.
     let input = incompressible(16 * 1024);
     for compression in [
         Compression::Deflate(6),
+        Compression::Bzip2(9),
         Compression::Zstandard(3),
         Compression::Lzma(1),
         Compression::Lzma2(1),
@@ -324,6 +322,41 @@ fn bzip2_decompress_rejects_data_that_is_not_a_bzip2_stream() {
     let mut out = vec![0u8; 256];
     let error = bzip2_api::decompress(&[0xffu8; 32], &mut out).expect_err("not a bzip2 stream");
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
+}
+
+/// The input spans several bzip2 blocks. The buffer ends before, at, or after the stream.
+#[test]
+fn bzip2_compress_finishes_exactly_when_the_stream_fits() {
+    // A finish loop that never stops would hang the run instead of failing it.
+    let _deadline =
+        crate::test_support::Deadline::start("bzip2 compress", std::time::Duration::from_secs(60));
+    let input = incompressible(250_000);
+    let mut stream = Vec::with_capacity(2 * input.len());
+    assert!(bzip2_api::compress(&input, 1, &mut stream).expect("compresses"));
+    let mut restored = vec![0u8; input.len()];
+    bzip2_api::decompress(&stream, &mut restored).expect("decompresses");
+    assert!(restored == input);
+
+    let size = stream.len();
+    for (capacity, fits) in [
+        (0, false),
+        (1, false),
+        (size / 2, false),
+        (size - 1, false),
+        (size, true),
+        (size + 1, true),
+    ] {
+        let mut out = Vec::with_capacity(capacity);
+        assert_eq!(out.capacity(), capacity);
+        let finished = bzip2_api::compress(&input, 1, &mut out).expect("no error");
+        assert_eq!(finished, fits, "{capacity} of {size} bytes");
+        assert!(out == if fits { stream.as_slice() } else { &[] });
+    }
+    for (capacity, fits) in [(0, false), (64, true)] {
+        let mut out = Vec::with_capacity(capacity);
+        let finished = bzip2_api::compress(&[], 1, &mut out).expect("no error");
+        assert_eq!(finished, fits, "empty input, {capacity} bytes");
+    }
 }
 
 #[test]

@@ -43,11 +43,12 @@ const COMPRESSION_PROFILE_LEVELS = {
     number
   >,
 };
-const CODEC_ALIASES = Object.fromEntries(
+/** Every codec by its name and its aliases. */
+const CODECS_BY_NAME: ReadonlyMap<string, CompressionCodecMetadataEntry> = new Map(
   Object.entries(GENERATED_CODECS).flatMap(([codec, metadata]) =>
-    metadata.aliases.map((alias) => [alias.toLowerCase(), codec]),
+    [codec, ...metadata.aliases].map((name) => [name.toLowerCase(), metadata] as const),
   ),
-) as Record<string, string>;
+);
 
 const normalizeGeneratedCompressionProfile = (
   value: string | number | boolean | null | undefined,
@@ -68,38 +69,20 @@ const normalizeGeneratedCompressionProfile = (
 
 const getGeneratedCompressionProfileLabel = (profile: string | null | undefined): string => {
   const normalized = normalizeGeneratedCompressionProfile(profile);
-  return COMPRESSION_METADATA.profiles.find((candidate) => candidate.name === normalized)?.label || "Max";
+  return COMPRESSION_PROFILE_LABELS[COMPRESSION_PROFILE_NAMES.indexOf(normalized)] as string;
 };
 
-const normalizeGeneratedCompressionCodecName = (codec: string | null | undefined): string => {
-  const normalized =
-    String(codec || "")
-      .trim()
-      .toLowerCase()
-      .split(":")[0] || "";
-  if (!normalized) return "";
-  if (Object.hasOwn(GENERATED_CODECS, normalized)) return normalized;
-  return CODEC_ALIASES[normalized] || normalized;
-};
-
+/** The codec a `name:level` setting names. An absent codec is unknown, like a misspelt one. */
 const getGeneratedCompressionCodecMetadata = (
   codec: string | null | undefined,
-): CompressionCodecMetadataEntry | null => {
-  const normalized = normalizeGeneratedCompressionCodecName(codec);
-  return normalized ? (GENERATED_CODECS[normalized] ?? null) : null;
-};
-
-const getGeneratedCompressionCodecLevel = (codec: string | null | undefined): CompressionCodecLevelRange | null =>
-  getGeneratedCompressionCodecMetadata(codec)?.level ?? null;
+): CompressionCodecMetadataEntry | undefined =>
+  CODECS_BY_NAME.get(String(codec).trim().toLowerCase().split(":")[0] as string);
 
 const getGeneratedCompressionCodecLevelMax = (codec: string | null | undefined): number | null =>
-  getGeneratedCompressionCodecLevel(codec)?.max ?? null;
+  getGeneratedCompressionCodecMetadata(codec)?.level?.max ?? null;
 
 const getGeneratedCompressionCodecLevelMin = (codec: string | null | undefined): number | null =>
-  getGeneratedCompressionCodecLevel(codec)?.min ?? null;
-
-const getGeneratedCompressionCodecProfileKind = (codec: string | null | undefined): string =>
-  getGeneratedCompressionCodecMetadata(codec)?.profileKind || "standard";
+  getGeneratedCompressionCodecMetadata(codec)?.level?.min ?? null;
 
 const getGeneratedCompressionCodecField = (fieldKey: string): CompressionCodecFieldMetadataEntry | null =>
   GENERATED_CODEC_FIELDS[fieldKey] ?? null;
@@ -120,18 +103,16 @@ const getGeneratedCompressionCodecFieldDefault = (fieldKey: string): string => {
   return field?.defaultCodecs || field?.defaultCodec || "";
 };
 
+/** A profile's level for a codec or a profile kind (`zstd`, `standard`, `none`). `zstd` is both. */
 const getGeneratedCompressionProfileLevel = (
   profile: string | number | boolean | null | undefined,
   codecOrProfileKind: string | null | undefined,
 ): number => {
-  const normalizedProfile = normalizeGeneratedCompressionProfile(profile);
-  const kind =
-    codecOrProfileKind === "zstd" || codecOrProfileKind === "standard" || codecOrProfileKind === "none"
-      ? codecOrProfileKind
-      : getGeneratedCompressionCodecProfileKind(codecOrProfileKind);
-  return kind === "zstd"
-    ? COMPRESSION_PROFILE_LEVELS.zstd[normalizedProfile]
-    : COMPRESSION_PROFILE_LEVELS.standard[normalizedProfile];
+  const levels =
+    getGeneratedCompressionCodecMetadata(codecOrProfileKind)?.profileKind === "zstd"
+      ? COMPRESSION_PROFILE_LEVELS.zstd
+      : COMPRESSION_PROFILE_LEVELS.standard;
+  return levels[normalizeGeneratedCompressionProfile(profile)];
 };
 
 export {

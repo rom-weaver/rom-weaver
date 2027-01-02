@@ -835,3 +835,7 @@ impl Read for ArchiveDataReader<'_> {
             .map_err(|error| io::Error::other(error.to_string()))
     }
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/libarchive_read.rs"]
+mod tests;

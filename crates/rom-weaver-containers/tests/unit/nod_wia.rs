@@ -775,14 +775,8 @@ fn read_block_rejects_rvz_group_data_left_unconsumed() {
     );
 }
 
-#[test]
-fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
-    const FILE_BYTES: usize = 0x1000;
-    let mut disc = vec![0u8; 10 * SECTOR_SIZE];
-    fill_junk_sectors(&mut disc, 8..10, *b"RWTE");
-    disc[9 * SECTOR_SIZE..][..FILE_BYTES].fill(0xA5);
-    let group = &disc[8 * SECTOR_SIZE..];
-
+/// Packs `group`, which starts at sector 8 of a disc. `RWTE` seeds the disc's junk.
+fn rvz_pack(group: &[u8], file_end: usize) -> Option<Bytes> {
     let inner = crate::nod::read::DiscReader::new_stream(
         Box::new(gamecube_iso_fixture()),
         &crate::nod::read::DiscOptions::default(),
@@ -800,7 +794,7 @@ fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
         junk_info: Arc::new([JunkInfo {
             start_sector: 0,
             end_sector: 10,
-            file_ends: [(9 * SECTOR_SIZE + FILE_BYTES) as u64].into(),
+            file_ends: [file_end as u64].into(),
             disc_id: *b"RWTE",
             disc_num: 0,
         }]),
@@ -810,9 +804,33 @@ fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
         section_offset: 8 * SECTOR_SIZE as u64,
         ..raw_data_group_info(group.len() as u32)
     };
-    let packed = processor
-        .try_rvz_pack(group, &info)
-        .expect("the group holds junk");
+    processor.try_rvz_pack(group, &info)
+}
+
+#[test]
+fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
+    const FILE_BYTES: usize = 0x1000;
+    let mut disc = vec![0u8; 10 * SECTOR_SIZE];
+    fill_junk_sectors(&mut disc, 8..10, *b"RWTE");
+    disc[9 * SECTOR_SIZE..][..FILE_BYTES].fill(0xA5);
+    let group = &disc[8 * SECTOR_SIZE..];
+
+    let packed = rvz_pack(group, 9 * SECTOR_SIZE + FILE_BYTES).expect("the group holds junk");
     // Two junk runs, each a length and a seed, around the stored file.
     assert_eq!(packed.len(), 2 * (4 + SEED_SIZE_BYTES) + 4 + FILE_BYTES);
+}
+
+/// Storing a junk run needs its seed and length. A run no longer than those stays unchanged.
+#[test]
+fn rvz_pack_leaves_a_junk_run_that_its_seed_would_not_shorten() {
+    for (run, is_packed) in [(SEED_SIZE_BYTES + 4, false), (SEED_SIZE_BYTES + 5, true)] {
+        let mut disc = vec![0u8; 10 * SECTOR_SIZE];
+        fill_junk_sectors(&mut disc, 8..9, *b"RWTE");
+        let group = &mut disc[8 * SECTOR_SIZE..9 * SECTOR_SIZE];
+        for byte in &mut group[run..] {
+            *byte = !*byte;
+        }
+        let packed = rvz_pack(group, 9 * SECTOR_SIZE);
+        assert_eq!(packed.is_some(), is_packed, "{run} bytes");
+    }
 }

@@ -697,15 +697,24 @@ fn block_cache_readers_reject_reads_past_the_file() {
     );
     assert!(reader.read_exact_at(u64::MAX, &mut output).is_err());
 
-    let shared = SharedBlockCacheReader::open(&temp_file, 16, 2).expect("shared reader");
-    let shared_error = shared
-        .read_exact_at(60, &mut output)
+    let shared = Arc::new(SharedBlockCacheReader::open(&temp_file, 16, 2).expect("shared reader"));
+    // A read that gets past the bounds check would wait for bytes that never come.
+    let (done, finished) = std::sync::mpsc::channel();
+    let past_end = Arc::clone(&shared);
+    std::thread::spawn(move || done.send(past_end.read_exact_at(60, &mut [0u8; 8])));
+    let shared_error = finished
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the read returns")
         .expect_err("a read past the end must fail");
     assert_eq!(
         shared_error.to_string(),
         "validation failed: read range exceeds file bounds (offset=60, len=8)"
     );
     shared.read_exact_at(0, &mut []).expect("empty read");
+    shared
+        .read_exact_at(56, &mut output)
+        .expect("a read up to the end");
+    assert_eq!(output, payload[56..]);
 
     fs::remove_file(&temp_file).expect("cleanup temp file");
 }

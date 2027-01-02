@@ -795,6 +795,17 @@ fn save_inspect_get_and_export_schema_share_generic_fields() {
     ))
     .unwrap();
     assert!(inspect_human.contains("Trainer"));
+    // A heading starts each run of fields of one group.
+    let groups: Vec<&str> = fields
+        .iter()
+        .map(|field| field["id"].as_str().unwrap().split('.').next().unwrap())
+        .collect();
+    let trainer_runs = groups
+        .chunk_by(|left, right| left == right)
+        .filter(|run| run[0] == "trainer")
+        .count();
+    let headings = inspect_human.lines().filter(|line| *line == "Trainer");
+    assert_eq!(headings.count(), trainer_runs, "{inspect_human}");
     assert!(inspect_human.contains("Money"));
     let get_human = String::from_utf8(command_stdout(
         &["save", "get", save.to_str().unwrap(), "trainer.money"],

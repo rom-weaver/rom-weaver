@@ -2639,6 +2639,10 @@ fn streaming_create_compares_a_second_chunk_when_the_original_ends_inside_it() {
 
 #[test]
 fn create_output_is_identical_at_every_thread_count() {
+    finishes_within_deadline(check_create_output_at_every_thread_count);
+}
+
+fn check_create_output_at_every_thread_count() {
     // The changed span straddles the scan chunk boundary and is one byte
     // longer than a record, with an unchanged byte near its end, so record
     // splitting must not depend on how the scan was chunked.

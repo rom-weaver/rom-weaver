@@ -243,6 +243,21 @@ mod platform {
             }
         }
     }
+
+    #[cfg(test)]
+    #[cfg(any(target_os = "linux", target_os = "android", target_os = "macos"))]
+    mod tests {
+        use super::extended_attributes;
+
+        #[test]
+        fn attributes_that_cannot_be_listed_are_not_reported_as_none_set() {
+            let temp = assert_fs::TempDir::new().expect("temp dir");
+            let file = temp.path().join("save.bin");
+            assert_eq!(extended_attributes(&file), None, "the file is missing");
+            std::fs::write(&file, b"save").expect("file");
+            assert!(extended_attributes(&file).is_some());
+        }
+    }
 }
 
 #[cfg(not(all(unix, not(target_family = "wasm"))))]
