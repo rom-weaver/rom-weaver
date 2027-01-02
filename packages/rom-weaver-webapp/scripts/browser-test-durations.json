@@ -40,6 +40,7 @@
   "emulator-gamecube-stop.browser.test.js": 53.5,
   "emulator-msu1.browser.test.js": 23.1,
   "emulator-pbp.browser.test.js": 19.9,
+  "emulator-ps2-stop.browser.test.js": 15.9,
   "emulator-ps2.browser.test.js": 32.4,
   "emulator-save-session.browser.test.js": 8,
   "emulator-saves.browser.test.js": 6.2,
