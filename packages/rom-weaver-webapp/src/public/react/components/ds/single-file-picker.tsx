@@ -13,11 +13,8 @@ type SingleFilePickerProps = {
 };
 
 /**
- * A link on iPhone and iPad that picks one file. Files reopens there at the last folder after a
- * single-file pick, but was seen to forget it after a pick with `multiple`, and a page cannot set the folder.
- *
- * It renders on every device and buttons.css shows it only on iPhone and iPad. The prerendered page then has
- * it from the first paint, and hydration changes nothing. A label opens its input before hydration too.
+ * A link that picks one file, which buttons.css shows only on iPhone and iPad.
+ * Files keeps the last folder after such a pick, but was seen to forget it after a `multiple` one.
  */
 const SingleFilePicker = ({ accept, disabled, multiple, onBrowseStart, onFiles }: SingleFilePickerProps) => {
   const localizer = useUiLocalizer();

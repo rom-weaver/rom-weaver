@@ -125,8 +125,8 @@
   font-size: 1.125rem;
   font-weight: 750;
 }
-/* The link that picks one file. Only iPhone and iPad support -webkit-touch-callout, so only they show it,
-   from the first paint of the prerendered page. */
+/* Only iPhone and iPad support -webkit-touch-callout, so only they show the link.
+   The prerendered page has it from first paint. */
 .rw-app .single-file {
   display: none;
   flex-direction: column;

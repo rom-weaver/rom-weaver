@@ -14,7 +14,7 @@
   align-items: center;
   margin-bottom: var(--sp-m);
 }
-/* On iPhone and iPad the one-file link sits under the button, as in the drop zones. */
+/* On iPhone and iPad the one-file link sits under the button. */
 @supports (-webkit-touch-callout: none) {
   .rw-app .docs-convert-pick:has(> .single-file) {
     flex-direction: column;
