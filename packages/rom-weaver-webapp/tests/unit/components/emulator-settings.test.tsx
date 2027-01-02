@@ -162,6 +162,19 @@ describe("EmulatorSettingsSection", () => {
     expect(stored().games[sha1]?.options?.vsync).toBeUndefined();
   });
 
+  it("offers no rewind setting or rewind key for the 3DS", () => {
+    renderSection();
+    chooseScope("System");
+    changeSelect("System", "3ds");
+    openControls();
+    expect(screen.getByText("Fast forward", { selector: "strong" })).toBeTruthy();
+    expect(screen.queryByText("Rewind", { selector: "strong" })).toBeNull();
+    expect(screen.queryByLabelText("Rewind")).toBeNull();
+    expect(screen.queryByLabelText("Rewind step")).toBeNull();
+    changeSelect("System", "snes");
+    expect(screen.getByLabelText("Rewind step")).toBeTruthy();
+  });
+
   it("shows an empty hint when there are no saved games", () => {
     renderSection();
     chooseScope("Game");

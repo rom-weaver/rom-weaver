@@ -45,7 +45,7 @@ const button = (name) => screen.getByRole("button", { hidden: true, name });
 
 const COMPRESSED_STATES = new Set(["3ds", "dolphin", PS2_CORE]);
 
-const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Each case is a core, a file name, its builder and the least share of the picture in a second colour. */
 export const testCoreControls = (cases, bootTimeoutMs) =>
@@ -113,8 +113,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       expect(within(view).queryByRole("button", { hidden: true, name: "Resume" }), view.textContent).not.toBeNull();
       expect(currentPlayer()).toBeFalsy();
 
-      // GameCube and PS2 compress their states and have tests of their own. The 3DS core refuses to load every state, so
-      // its place is not checked here.
+      // Each of these compresses its state, and has a test of its own.
       if (COMPRESSED_STATES.has(core)) return;
       const reopen = () => {
         closeGame();

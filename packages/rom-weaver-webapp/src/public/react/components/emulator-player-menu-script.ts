@@ -1,3 +1,5 @@
+import { REWIND_INPUT } from "../../../storage/browser/emulator-settings-schema.ts";
+
 /**
  * The frame half of the app's player menu. EmulatorJS builds its settings, control and cheat menus, and their state, in
  * the frame. This script reads them as plain data for the app to draw. It also applies the app's choices.
@@ -98,8 +100,12 @@ const TAG_PLAYER_SETTINGS = `
         });
       })();`;
 
-/** Declares `createPlayerMenu(getEmulator)` inside the player controls script. */
+/** Declares `hidesSetting` and `createPlayerMenu(getEmulator)` inside the player controls script. */
 const PLAYER_MENU_SCRIPT = `
+        // TAG_PLAYER_SETTINGS wraps the list's own includes() to name rows, so this MUST NOT call it.
+        const hidesSetting = (emulator, name) =>
+          Array.prototype.includes.call((emulator.config && emulator.config.hideSettings) || [], name);
+
         const createPlayerMenu = (getEmulator, { showSaveInterval = false, onControlsChanged, onCheatsChanged } = {}) => {
           const PLAYERS = 4;
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
@@ -208,7 +214,11 @@ const PLAYER_MENU_SCRIPT = `
                   .filter((setting) => showSaveInterval || setting.name !== "save-save-interval")
                   .map(({ buttons, ...setting }) => setting),
               })),
-              controls: controlRows('[data-index="0"]').map((row) => {
+              // EmulatorJS lists the rewind key also for a core that hides the rewind setting.
+              controls: controlRows('[data-index="0"]').filter((row) => !(
+                Number(row.getAttribute("data-id")) === ${REWIND_INPUT} &&
+                hidesSetting(emulator, "rewindEnabled")
+              )).map((row) => {
                 const id = Number(row.getAttribute("data-id"));
                 return {
                   id,
