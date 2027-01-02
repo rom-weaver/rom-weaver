@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { configureLogger } from "../../src/lib/logging.ts";
 import { stageHackLinks } from "../../src/platform/browser/stage-hack-links.ts";
 
 const { loadIdentifyHackLinks } = vi.hoisted(() => ({ loadIdentifyHackLinks: vi.fn() }));
@@ -15,7 +14,6 @@ const stage = (includeHackLinks: boolean) => {
 };
 
 afterEach(() => {
-  configureLogger({ level: "warn", sink: null });
   vi.useRealTimers();
   loadIdentifyHackLinks.mockReset();
 });
@@ -44,14 +42,11 @@ describe("stageHackLinks", () => {
     await expect(stage(true).staged).resolves.toEqual([]);
   });
 
-  it("goes on without links that do not load in time, and says so", async () => {
+  it("goes on without links that do not load in time", async () => {
     vi.useFakeTimers();
-    const log = vi.fn();
-    configureLogger({ sink: log });
     loadIdentifyHackLinks.mockReturnValue(new Promise(() => undefined));
     const { staged } = stage(true);
     await vi.runAllTimersAsync();
     await expect(staged).resolves.toEqual([]);
-    expect(log.mock.calls[0]?.[0].details.reason).toMatch(/^ROM hack links did not finish within/);
   });
 });

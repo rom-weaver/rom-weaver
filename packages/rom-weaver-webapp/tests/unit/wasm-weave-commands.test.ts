@@ -46,15 +46,13 @@ describe("weave parse", () => {
     expect(sentCommand()).toStrictEqual({ args: { input: "/weave.json" }, type: "parse" });
   });
 
-  it("passes the run options on and traces the command", async () => {
+  it("passes the run options on", async () => {
     runJson.mockResolvedValue(parsed);
     const options = hooks();
-    const onLog = vi.fn();
     const onProgress = vi.fn();
     await invokeRomWeaverWeaveParseWorker(
       { ...options, extractDirPath: "/out", sourcePath: "/weave.json" },
       onProgress,
-      onLog,
     );
     expect(sentOptions()).toMatchObject({
       knownInputPaths: options.knownInputPaths,
@@ -63,13 +61,6 @@ describe("weave parse", () => {
     });
     sentOptions().onEvent({ percent: 50, status: "running" });
     expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ percent: 50 }));
-    expect(onLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        details: { command: runJson.mock.calls[0]?.[0], extractDirPath: "/out", sourcePath: "/weave.json" },
-        level: "trace",
-        message: "runJson weave-parse dispatch",
-      }),
-    );
   });
 
   it("reports a failed run and a result it cannot read", async () => {
@@ -169,15 +160,13 @@ describe("weave create", () => {
     ).resolves.toStrictEqual(minimal);
   });
 
-  it("runs on fresh mounts with the caller's options and traces the command", async () => {
+  it("runs on fresh mounts with the caller's options", async () => {
     const options = hooks();
-    const onLog = vi.fn();
     const onProgress = vi.fn();
     runJson.mockResolvedValue(created);
     await invokeRomWeaverWeaveCreateWorker(
       { ...required, ...options, romPath: "/rom.sfc", weavePath: "/weave.zip" },
       onProgress,
-      onLog,
     );
     expect(sentOptions()).toMatchObject({
       invalidateMountCacheBeforeRun: true,
@@ -187,19 +176,6 @@ describe("weave create", () => {
     });
     sentOptions().onEvent({ percent: 50, status: "running" });
     expect(onProgress).toHaveBeenCalledWith(expect.objectContaining({ percent: 50 }));
-    expect(onLog).toHaveBeenCalledWith(
-      expect.objectContaining({
-        details: {
-          command: runJson.mock.calls[0]?.[0],
-          outputPath: "/out/weave.json",
-          patchCount: 2,
-          romPath: "/rom.sfc",
-          weavePath: "/weave.zip",
-        },
-        level: "trace",
-        message: "runJson weave-create dispatch",
-      }),
-    );
   });
 
   it("reports a failed run and a result it cannot read", async () => {

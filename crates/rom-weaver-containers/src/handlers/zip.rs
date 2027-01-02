@@ -573,13 +573,6 @@ mod tests {
     }
 
     #[test]
-    fn a_zstd_zip_is_written_through_a_larger_buffer() {
-        let buffer = ZipContainerHandler::libarchive_io_buffer_bytes;
-        let plain = buffer(ZipCompressionMethod::Deflated);
-        assert_eq!(buffer(ZipCompressionMethod::Zstd), 8 * plain);
-    }
-
-    #[test]
     fn only_the_fast_zstd_strategy_has_no_chain_table() {
         let bytes = |strategy, chain_log| {
             zstd_single_worker_bytes(

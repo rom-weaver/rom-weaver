@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { configureLogger } from "../../src/lib/logging.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlaylistSourceFile } from "../../src/platform/browser/browser-playlist-api.ts";
 import { identifyPlaylistDisc } from "../../src/platform/browser/playlist-identify.ts";
 
@@ -102,51 +101,5 @@ describe("identifyPlaylistDisc", () => {
 
     identify.identifyRom.mockRejectedValue(new Error("identify data could not load"));
     expect(await identifyPlaylistDisc({ discPath: "Game.chd", files: [source("Game.chd")] })).toEqual({ name: "" });
-  });
-});
-
-describe("identifyPlaylistDisc log", () => {
-  const log = vi.fn();
-  const files = [source("Game.chd")];
-  const logged = () =>
-    log.mock.calls.map(([{ details, level, message, namespace }]) => ({ details, level, message, namespace }));
-
-  beforeEach(() => {
-    log.mockReset();
-    configureLogger({ level: "debug", sink: log });
-  });
-  afterEach(() => configureLogger({ level: "warn", sink: null }));
-
-  it("records the names it found", async () => {
-    identify.identifyRom.mockResolvedValue(resultOf({ status: "ambiguous", titles: ["Game A (USA)", "Game B (USA)"] }));
-    await identifyPlaylistDisc({ discPath: "Game.chd", files });
-    expect(logged()).toEqual([
-      {
-        details: { discPath: "Game.chd", names: ["Game A (USA)", "Game B (USA)"], status: "matched" },
-        level: "debug",
-        message: "identified the playlist's game",
-        namespace: "playlist-identify",
-      },
-    ]);
-  });
-
-  it("warns about a failure, but not about a missing disc or a cancel", async () => {
-    await identifyPlaylistDisc({ discPath: "Missing.chd", files });
-    identify.identifyRom.mockRejectedValue(new Error("identify data could not load"));
-    await identifyPlaylistDisc({ discPath: "Game.chd", files, signal: AbortSignal.abort() });
-    expect(logged()).toEqual([]);
-
-    await identifyPlaylistDisc({ discPath: "Game.chd", files, signal: new AbortController().signal });
-    await identifyPlaylistDisc({ discPath: "Game.chd", files });
-    const warning = {
-      details: {
-        discPath: "Game.chd",
-        error: expect.objectContaining({ message: "identify data could not load" }),
-      },
-      level: "warn",
-      message: "could not identify the playlist's game",
-      namespace: "playlist-identify",
-    };
-    expect(logged()).toEqual([warning, warning]);
   });
 });

@@ -74,30 +74,66 @@ const prepareCreateSource = (
   );
 };
 
-const createCompressedPatchOutput = (
-  { options, runtime }: CreateContext,
-  patchFile: PatchFileInstance,
-  format: string,
-  compression: Parameters<typeof createSingleFileArchiveOutput>[0]["compression"],
-) =>
-  createSingleFileArchiveOutput({
-    compression,
-    entryFile: patchFile,
-    entryNameDetailKey: "patchEntryName",
-    fallbackEntryName: patchFile.fileName || `patch.${format}`,
-    options,
-    runtime,
-    trace: (operation, details) => traceWorkflowStageBlock(options, "compress", "output", operation, details),
-    unsupportedRuntimeMessage: "Patch output compression requires the rom-weaver wasm runtime",
-  });
+type WorkerCreateResult = Awaited<ReturnType<NonNullable<WorkflowRuntime["patch"]["createPatch"]>>>;
 
-const resolveCreateOutput = (
-  { compression: requestedCompression }: NonNullable<CreateOptions["output"]>,
-  requestedFileName: string,
-  original: CreateSourceInput,
-  modified: CreateSourceInput | undefined,
-  format: string,
-) => {
+const compressCreateResult = async (
+  { options, runtime }: CreateContext,
+  {
+    basePatchFileName,
+    compression,
+    format,
+    result,
+  }: {
+    basePatchFileName: string;
+    compression: ReturnType<typeof getArchiveOutputCompression>;
+    format: string;
+    result: WorkerCreateResult;
+  },
+): Promise<CreatePatchResult> => {
+  if (compression === "none") return result;
+  const patchFile = await createPatchFileFromPublicOutput(result.output, basePatchFileName, {
+    materializeBlob: false,
+    preferExternalFilePath: true,
+  });
+  const output = await disposeOutputOnFailure(result.output, () =>
+    createSingleFileArchiveOutput({
+      compression,
+      entryFile: patchFile,
+      entryNameDetailKey: "patchEntryName",
+      fallbackEntryName: patchFile.fileName || `patch.${format}`,
+      options,
+      runtime,
+      trace: (operation, details) => traceWorkflowStageBlock(options, "compress", "output", operation, details),
+      unsupportedRuntimeMessage: "Patch output compression requires the rom-weaver wasm runtime",
+    }),
+  );
+  const compressionTimeMs = roundElapsedMs(output.timing);
+  return {
+    format,
+    output,
+    ...(result.warnings?.length ? { warnings: result.warnings } : {}),
+    sizeSummary: {
+      ...result.sizeSummary,
+      ...(compressionTimeMs === undefined ? {} : { compressionTimeMs }),
+      outputSize: output.size,
+      rawSize: patchFile.fileSize,
+    },
+  };
+};
+
+const resolveCreateOutput = ({
+  format,
+  modified,
+  original,
+  requestedCompression,
+  requestedFileName,
+}: {
+  format: string;
+  modified: CreateSourceInput | undefined;
+  original: CreateSourceInput;
+  requestedCompression: NonNullable<CreateOptions["output"]>["compression"];
+  requestedFileName: string;
+}) => {
   const defaultPatchFileName = getDefaultCreatePatchOutputFileName(
     getWorkflowSourceFileName(modified ?? original, modified ? "modified.bin" : "original.bin"),
     format,
@@ -122,8 +158,7 @@ const getCodeArgs = (input: CreatePatchInput, codes: string[]) => ({
 
 const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRuntime): Promise<CreatePatchResult> => {
   const options = input.options || {};
-  const outputOptions = options.output ?? {};
-  const requestedFileName = requireOutputName(outputOptions.outputName);
+  const requestedFileName = requireOutputName(options.output?.outputName);
   const format = options.format || "bps";
   const context: CreateContext = { options, runtime };
   const createPatchCapability = runtime.patch.createPatch;
@@ -142,13 +177,13 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
     const modified = codes.length
       ? undefined
       : await prepareCreateSource(context, input.modified as SourceRef, "modified", input.selectedModifiedEntryName);
-    const { basePatchFileName, compression } = resolveCreateOutput(
-      outputOptions,
-      requestedFileName,
-      original,
-      modified,
+    const { basePatchFileName, compression } = resolveCreateOutput({
       format,
-    );
+      modified,
+      original,
+      requestedCompression: options.output?.compression,
+      requestedFileName,
+    });
     // Embed the source crc32 into the patch file name via Rust `--checksum-name`
     // (the engine owns the parse/embed; see patch_filename_checksum.rs) so
     // checksumless formats round trip a "right ROM?" guard back into apply/validate.
@@ -182,26 +217,7 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
         }),
       () => ({ codeCount: codes.length, patchType: format, worker: true }),
     );
-    if (compression === "none") return result;
-    const patchFile = await createPatchFileFromPublicOutput(result.output, basePatchFileName, {
-      materializeBlob: false,
-      preferExternalFilePath: true,
-    });
-    const output = await disposeOutputOnFailure(result.output, () =>
-      createCompressedPatchOutput(context, patchFile, format, compression),
-    );
-    const compressionTimeMs = roundElapsedMs(output.timing);
-    return {
-      format,
-      output,
-      ...(result.warnings?.length ? { warnings: result.warnings } : {}),
-      sizeSummary: {
-        ...result.sizeSummary,
-        ...(compressionTimeMs === undefined ? {} : { compressionTimeMs }),
-        outputSize: output.size,
-        rawSize: patchFile.fileSize,
-      },
-    };
+    return compressCreateResult(context, { basePatchFileName, compression, format, result });
   }
 
   throw new Error("Patch creation requires the rom-weaver wasm runtime");

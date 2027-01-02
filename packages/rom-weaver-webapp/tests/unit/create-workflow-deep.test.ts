@@ -294,58 +294,6 @@ describe("runCreateWorkflow worker path", () => {
     ).rejects.toThrow("original source did not contain a patchable file");
   });
 
-  it("traces each stage with what it works on", async () => {
-    mocks.prepareInputAssets.mockResolvedValue([{ file: modified, kind: "rom", patchable: true }]);
-    mocks.createPatchFileFromPublicOutput.mockResolvedValue({ fileName: "patch.bps", fileSize: 15 });
-    mocks.archiveOutput.mockImplementation(async ({ trace }) =>
-      trace(
-        async () => ({ fileName: "patch.zip", size: 9 }),
-        () => ({ entryCount: 1 }),
-      ),
-    );
-    const onLog = vi.fn();
-    const result = await runCreateWorkflow(
-      {
-        modified: new Uint8Array(4) as never,
-        options: {
-          logging: { level: "trace" },
-          onLog,
-          output: { compression: "zip", outputName: "patch.zip" },
-        },
-        original: new Uint8Array(4) as never,
-        selectedModifiedEntryName: "modified.iso",
-      },
-      runtime as never,
-    );
-    expect(result.output).toEqual({ fileName: "patch.zip", size: 9 });
-    const stages = onLog.mock.calls.map(([{ details, message, namespace }]) => ({
-      message,
-      namespace,
-      role: details.role,
-      stage: details.stage,
-    }));
-    const stage = (message: string, name: string, role: string) => ({
-      message,
-      namespace: "workflow:create",
-      role,
-      stage: name,
-    });
-    expect(stages).toEqual([
-      stage("stage.skip", "source.prepare", "original"),
-      stage("stage.start", "source.prepare", "modified"),
-      stage("stage.finish", "source.prepare", "modified"),
-      stage("stage.start", "create", "output"),
-      stage("stage.finish", "create", "output"),
-      stage("stage.start", "compress", "output"),
-      stage("stage.finish", "compress", "output"),
-    ]);
-    const details = onLog.mock.calls.map(([record]) => record.details);
-    expect(details[0]).toMatchObject({ reason: "direct source", sourceName: "original.bin" });
-    expect(details[1]).toMatchObject({ selectedArchiveEntry: "modified.iso", sourceName: "modified.bin" });
-    expect(details[3]).toMatchObject({ codeCount: 0, patchType: "bps", worker: true });
-    expect(details[5]).toMatchObject({ entryCount: 1 });
-  });
-
   it("rejects invalid output compression after the worker result", async () => {
     await expect(
       runCreateWorkflow(

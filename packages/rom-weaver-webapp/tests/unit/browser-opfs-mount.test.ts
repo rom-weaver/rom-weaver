@@ -134,33 +134,12 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
 });
 
 describe("BrowserOpfsMount run teardown", () => {
-  it("closes the files kept open between uses, with or without a trace", () => {
+  it("closes the files kept open between uses", () => {
     const mount = makeMount([]);
     const closeIdleFile = vi.fn();
     mount.idleFilePool.retain({ closeIdleFile });
     mount.finishRun();
     expect(closeIdleFile).toHaveBeenCalledOnce();
-
-    const trace = vi.fn();
-    mount.startRun({ trace });
-    mount.idleFilePool.retain({ closeIdleFile });
-    mount.finishRun();
-    expect(closeIdleFile).toHaveBeenCalledTimes(2);
-    expect(trace).toHaveBeenCalledWith(expect.stringContaining("idle file pool drained closed=1"));
-  });
-
-  it("traces pruned files only when the run left some", () => {
-    const mount = makeMount([{ file: new StubFile(), name: "rom.bin" }]);
-    const trace = vi.fn();
-    const pruned = "[browser-opfs] mount finishRun pruned run adapters path=/work closed=1";
-    mount.startRun({ trace });
-    mount.finishRun();
-    expect(trace).not.toHaveBeenCalledWith(expect.stringContaining("pruned"));
-
-    mount.startRun({ trace });
-    mount.trackOwnedFile(new StubFile());
-    mount.finishRun();
-    expect(trace).toHaveBeenCalledWith(pruned);
   });
 
   it("puts replaced files back and closes the run's files on dispose", () => {

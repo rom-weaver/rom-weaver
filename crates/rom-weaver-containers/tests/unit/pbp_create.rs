@@ -140,7 +140,7 @@ fn create_pbp(
     request: &ContainerCreateRequest,
     context: &OperationContext,
 ) -> Result<OperationReport> {
-    let _deadline = Deadline::start("a pbp create");
+    let _deadline = Deadline::start("a pbp create", std::time::Duration::from_secs(60));
     PbpContainerHandler.create(request, context)
 }
 

@@ -1,16 +1,15 @@
 //! Test-only helpers shared by the unit suites.
 
 use std::{
-    fs,
-    io::{self, Write as _},
+    fs, io,
     ops::Deref,
     path::{Path, PathBuf},
-    sync::{
-        atomic::{AtomicUsize, Ordering},
-        mpsc,
-    },
-    time::Duration,
+    sync::atomic::{AtomicUsize, Ordering},
 };
+
+#[path = "../../rom-weaver-patches/tests/support/deadline.rs"]
+mod deadline;
+pub(crate) use deadline::Deadline;
 
 /// A scratch directory removed when the guard drops, with unique paths per test.
 pub(crate) struct TempDir(PathBuf);
@@ -88,29 +87,6 @@ impl Drop for TempPath {
             let _ = fs::remove_dir_all(&self.0);
         } else {
             let _ = fs::remove_file(&self.0);
-        }
-    }
-}
-
-/// Ends the test process when it is not dropped in time. A loop that stops advancing would hang
-/// its test thread, and enough of them would keep every later test from starting.
-pub(crate) struct Deadline {
-    /// Dropping it disconnects the channel, which ends the wait.
-    _finished: mpsc::Sender<()>,
-}
-
-impl Deadline {
-    pub(crate) fn start(work: &'static str) -> Self {
-        let (finished, wait) = mpsc::channel();
-        std::thread::spawn(move || {
-            if wait.recv_timeout(Duration::from_secs(60)) == Err(mpsc::RecvTimeoutError::Timeout) {
-                // Written to the real stderr: libtest captures `eprintln!` and the exit discards it.
-                let _ = writeln!(io::stderr(), "{work} did not finish within 60 seconds");
-                std::process::exit(101);
-            }
-        });
-        Self {
-            _finished: finished,
         }
     }
 }

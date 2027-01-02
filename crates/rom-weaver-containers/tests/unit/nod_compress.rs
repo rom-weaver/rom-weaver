@@ -328,7 +328,8 @@ fn bzip2_decompress_rejects_data_that_is_not_a_bzip2_stream() {
 #[test]
 fn bzip2_compress_finishes_exactly_when_the_stream_fits() {
     // A finish loop that never stops would hang the run instead of failing it.
-    let _deadline = crate::test_support::Deadline::start("bzip2 compress");
+    let _deadline =
+        crate::test_support::Deadline::start("bzip2 compress", std::time::Duration::from_secs(60));
     let input = incompressible(250_000);
     let mut stream = Vec::with_capacity(2 * input.len());
     assert!(bzip2_api::compress(&input, 1, &mut stream).expect("compresses"));
