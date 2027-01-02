@@ -46,7 +46,7 @@ Leave **Include ROM in weave** unchecked for a patch-only release (each player a
 
 To test the patched game before sharing, expand the **Patched ROM** drawer under **Weave**. Changing the format inside **Patched ROM** also updates the **Weave** format (**.7z** sets **.7z**; any other choice resets **Weave** to **.zip**), so recheck the **Weave** format before sharing.
 
-On **Apply**, you can export a weave by expanding **Weave file**. On **Create**, it appears in [Patches & cheats mode](create-rom-patches.md#build-from-patches-and-cheats). If you want one merged patch file instead of a weave, expand **Combined patch** on Apply or Weave.
+On **Apply**, you can export a weave by expanding **Weave file**. On **Create**, it appears in [Patches & cheats mode](create-rom-patches.md#build-from-patches-and-cheats). If you want one merged patch file instead of a weave, expand **Single patch** on Apply or Weave.
 
 All files stay on your device. Patch-only weaves store ROM checksums (digital fingerprints) to verify the player's file, never the ROM itself.
 

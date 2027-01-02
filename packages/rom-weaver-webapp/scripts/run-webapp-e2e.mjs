@@ -17,6 +17,7 @@ import { buildStoredZip } from "../tests/wasm/stored-zip-fixture.mjs";
 import { chooseFilesByKeyboard, runAccessibleNavigationAudit, tabTo } from "./accessible-navigation-audit.mjs";
 import { summarizeCssCoverage } from "./css-coverage.mjs";
 import { createGuidedLoadingAudit } from "./guided-loading-audit.mjs";
+import { runLeftGameJourney } from "./left-game-journey.mjs";
 import { mapConcurrently } from "./map-concurrently.mjs";
 import {
   runChecksumJourney,
@@ -1962,6 +1963,9 @@ const main = async () => {
         );
         await scenario("Save Editor exact edit/reopen", (createContext) =>
           runSaveEditorJourney(createContext, journeysBaseUrl),
+        );
+        await scenario("closed tab keeps the place of its game", (createContext) =>
+          runLeftGameJourney(createContext, journeysBaseUrl),
         );
       }
       if (RUN_ARCHIVE_JOURNEY) {

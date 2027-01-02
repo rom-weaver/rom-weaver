@@ -47,7 +47,6 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
       </label>
       <SingleFilePicker
         accept={accept}
-        label="ui.drop.chooseSingle"
         multiple={conversion.multiple}
         onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
       />

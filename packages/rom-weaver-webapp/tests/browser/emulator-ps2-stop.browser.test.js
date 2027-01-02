@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
 import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
@@ -26,6 +26,7 @@ const BOOT_TIMEOUT_MS = 90_000;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   closeGame();
   await deleteEmulatorSave(CHECKSUM);
 });
@@ -92,6 +93,24 @@ test(
     expect(resumed.EJS_emulator.gameManager.Module.FS.readdir("/states")).toEqual([".", ".."]);
   },
   BOOT_TIMEOUT_MS * 3,
+);
+
+test(
+  "a PS2 game whose page was hidden keeps its place",
+  async () => {
+    openGame(new File([await (await fetch(teapotUrl)).blob()], "teapot.chd"));
+    const player = await reachRunningPlace();
+    // A game that only just started has no place worth keeping.
+    await expect
+      .poll(() => player.EJS_emulator.gameManager.getFrameNum(), { timeout: BOOT_TIMEOUT_MS })
+      .toBeGreaterThan(600);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => readEmulatorStopState(CHECKSUM), { timeout: 30_000 }).toMatchObject({ isAuto: true });
+    const { data } = await readEmulatorStopState(CHECKSUM);
+    expect(packedMemorySize(data)).toBeGreaterThan(0);
+  },
+  BOOT_TIMEOUT_MS * 2,
 );
 
 /** The console's memory card says that the game still writes to it, for as long as the test wants. */

@@ -111,6 +111,7 @@ const APPLY_FORMAT_GUIDES = [
   { path: "docs/patch-3ds-roms", label: "ui.hero.patch3dsGuide" },
   { path: "docs/patch-gba-roms", label: "ui.hero.patchGbaGuide" },
   { path: "docs/patch-snes-roms", label: "ui.hero.patchSnesGuide" },
+  { path: "docs/patch-nes-roms", label: "ui.hero.patchNesGuide" },
   { path: "docs/patch-ds-roms", label: "ui.hero.patchDsGuide" },
   { path: "docs/patch-ps1-games", label: "ui.hero.patchPs1Guide" },
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },

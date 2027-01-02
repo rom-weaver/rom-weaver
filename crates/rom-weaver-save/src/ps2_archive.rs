@@ -194,25 +194,26 @@ fn read_max(bytes: &[u8]) -> Option<Ps2Directory> {
     if size > MAX_UNPACKED {
         return None;
     }
+    let directory = entry_name(bytes, MAX_DIRECTORY_NAME)?;
     // Some writers store the unpacked size where the packed one belongs, so neither is trusted.
-    let data = lzari::decode(packed, size)?;
+    // Unpack only what the next file needs, so truncated data fails early.
+    let mut unpacker = lzari::Unpacker::new(packed, size)?;
     let mut files = Vec::new();
     let mut offset = 0;
     for _ in 0..count {
-        let length = u32_at(&data, offset)? as usize;
-        let name = entry_name(&data, offset + 4)?;
+        let header = unpacker.first(offset + MAX_FILE_HEADER_SIZE)?;
+        let length = u32_at(header, offset)? as usize;
+        let name = entry_name(header, offset + 4)?;
         offset += MAX_FILE_HEADER_SIZE;
-        let file = data.get(offset..offset.checked_add(length)?)?;
+        let end = offset.checked_add(length)?;
+        let file = unpacker.first(end)?.get(offset..end)?;
         files.push((default_entry(ENTRY_FILE, name, length), file.to_vec()));
         offset = (offset + length + MAX_ALIGNMENT_OFFSET).next_multiple_of(MAX_ALIGNMENT)
             - MAX_ALIGNMENT_OFFSET;
     }
+    unpacker.finish()?;
     Some(Ps2Directory {
-        entry: default_entry(
-            ENTRY_DIRECTORY,
-            entry_name(bytes, MAX_DIRECTORY_NAME)?,
-            count,
-        ),
+        entry: default_entry(ENTRY_DIRECTORY, directory, count),
         files,
     })
 }

@@ -211,6 +211,10 @@ const CHD_CAPABLE_CORES: ReadonlySet<string> = new Set(["psx", "segaMD", PS2_COR
 const CORES_WITHOUT_SAVE_LIST: ReadonlySet<string> = new Set(["3ds", "dolphin", "psp", PS2_CORE]);
 const coreKeepsSaveList = (core: string) => !CORES_WITHOUT_SAVE_LIST.has(core);
 
+/** Cores whose save state is tens of megabytes or more. Taking one would halt the running game for a moment. */
+const CORES_WITH_LARGE_STATES: ReadonlySet<string> = new Set([N3DS_CORE, "dolphin", "psp", PS2_CORE]);
+const coreHasLargeState = (core: string) => CORES_WITH_LARGE_STATES.has(core);
+
 /**
  * Cores that play a disc plain and compressed, so both use one save. A PlayStation 2 game
  * is left out, because every one of them saves to the same memory card.
@@ -487,6 +491,7 @@ const prefetchEmulatorAssets = (core?: string, options?: { fdsBios?: boolean }):
 export {
   N3DS_CORE,
   PS2_CORE,
+  coreHasLargeState,
   coreKeepsSaveList,
   coreReadsChd,
   coreReadsZ3ds,

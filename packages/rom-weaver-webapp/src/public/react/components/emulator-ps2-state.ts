@@ -74,9 +74,11 @@ const PS2_STATE_SCRIPT = `
         };
         window.__romWeaverOwnStates = {
           isRunning,
-          take: async () => {
+          // With isWanted, the page takes it by itself. That call MUST NOT make the game look paused.
+          take: async (isWanted) => {
             const { FS } = core();
             try {
+              if (isWanted && isWritingCard()) throw new Error("The PS2 game still writes its memory card");
               await finishCardWrite();
               await run("pcsx2web_save_state");
               return FS.readFile(path);
