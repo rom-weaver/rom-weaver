@@ -18,7 +18,7 @@ const playerFiles = async () => {
   return player;
 };
 
-/** The SHA-256 of every file under `emulatorjs/data/`: the pinned downloads and the player built from this source. */
+/** SHA-256 of every file under `emulatorjs/data/`: pinned downloads and the locally built player. */
 export const readEmulatorJsHashes = async () => {
   const built = Object.entries(await playerFiles()).map(([relativePath, bytes]) => [relativePath, sha256(bytes)]);
   return Object.fromEntries(
@@ -168,7 +168,7 @@ export const serveEmulatorJsAssets = () => {
   };
 };
 
-/** Runs as the build closes, where other plugins read its output, so it MUST NOT wait for anything. */
+/** Runs as the build closes, while other plugins read its output. It MUST NOT wait for anything. */
 export const copyEmulatorJsAssets = (distDir) => {
   if (!player) throw new Error("rom-weaver-emulatorjs: readEmulatorJsHashes() MUST build the player first");
   const outputDir = path.join(distDir, "emulatorjs");

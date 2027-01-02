@@ -53,8 +53,8 @@ const gamepadOption = (text: string, value: string): HTMLOptionElement => {
 type SettingRow = { select: (value: string) => void };
 
 /**
- * The frame's own elements: the picture, the text shown while a game loads, and the menus. The page draws every menu
- * itself. It reads these from the frame and presses their rows, so they are built but never shown.
+ * The frame's own elements: the picture, the loading text and the menus. The page draws every menu itself.
+ * It reads these from the frame and presses their rows. They are built but never shown.
  */
 class Frontend {
   readonly canvas = element("canvas", "ejs_canvas");
@@ -125,7 +125,7 @@ class Frontend {
       // iPadOS has no pointer lock.
       if (player.enableMouseLock && !player.paused) void canvas.requestPointerLock?.();
     });
-    // A light gun uses the mouse's back and forward buttons. They must not leave the page.
+    // A light gun uses the mouse's back and forward buttons. They MUST NOT leave the page.
     for (const type of ["mousedown", "mouseup", "auxclick"] as const) {
       elements.main.addEventListener(type, (event) => {
         if (!player.lightgunActive || event.button < 3) return;

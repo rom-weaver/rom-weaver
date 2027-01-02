@@ -30,7 +30,7 @@ const isCompressedOnTheFly = (filePath) => {
   return extension === "" || ON_THE_FLY_EXTENSIONS.has(extension);
 };
 
-/** Bytes a client downloads for text that the host compresses on the fly, never above the raw size. */
+/** Download bytes for text that the host compresses on the fly. Never above the raw size. */
 export const expectedTextTransferBytes = (bytes) =>
   Math.min(
     bytes.length,

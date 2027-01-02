@@ -1,7 +1,4 @@
-/**
- * Starts the player in the game's frame. The page sets `EJS_*` globals first. Its scripts can put a wrapper in place of
- * the player's module through `EJS_paths`, and hook the finished player as it is set on `window.EJS_emulator`.
- */
+/** Starts the player in the game's frame, which the page's scripts may wrap through `EJS_paths`. */
 
 import type { Player } from "./player.ts";
 import type { PlayerConfig } from "./types.ts";

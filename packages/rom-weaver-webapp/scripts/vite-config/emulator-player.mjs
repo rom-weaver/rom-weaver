@@ -8,7 +8,7 @@ import { rootDir } from "./paths.mjs";
 export const emulatorPlayerSourceDir = path.join(rootDir, "src", "emulator-player");
 const shadersDir = path.join(emulatorPlayerSourceDir, "shaders");
 
-/** The output's names are those of the EmulatorJS files that it replaced, so offline copies update in place. */
+/** The outputs reuse the replaced EmulatorJS file names. Offline copies thus update in place. */
 const ENTRIES = { "emulator.min.js": "index.ts", "loader.js": "loader.ts" };
 
 const bundle = async (fileName, entry, format) => {

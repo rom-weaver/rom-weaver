@@ -265,7 +265,7 @@ class GameManager {
     return this.functions.getCoreOptions();
   }
 
-  /** The core's options with their descriptions, or null for a core that only has the older list. */
+  /** The core's options and descriptions. Null for a core with only the older list. */
   getCoreOptionsJSON(): { options: CoreOption[] } | null {
     if (!this.Module._get_core_options_json) return null;
     try {

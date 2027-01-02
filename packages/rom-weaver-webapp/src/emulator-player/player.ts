@@ -1,7 +1,4 @@
-/**
- * The emulator player that runs inside the game's frame. It began as EmulatorJS's (GPL-3.0), and keeps the names that
- * the cores and the page's frame scripts use on `window.EJS_emulator`. The page draws every control around the game.
- */
+/** Player for the game's frame, based on EmulatorJS (GPL-3.0) and keeping its `window.EJS_emulator` names. */
 
 import {
   EMULATOR_DEFAULT_CONTROLS,
@@ -286,8 +283,8 @@ class Player {
   }
 
   /**
-   * Gives a file as `{ data: { files } }`, or -1 for one that did not arrive. The page's scripts replace this to answer
-   * for the game and for the archive decoder, and read the arguments by position.
+   * Gives a file as `{ data: { files } }`, or -1 for one that did not arrive. The page's scripts replace this method.
+   * Their version answers for the game and the archive decoder. It reads the arguments by position.
    */
   async downloadFile(...request: DownloadRequest): Promise<Download | -1> {
     const [path, , onProgress, isWholeUrl = false, , isAlwaysArchive = false, , staysPacked = false] = request;

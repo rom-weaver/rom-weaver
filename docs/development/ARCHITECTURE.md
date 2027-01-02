@@ -207,7 +207,7 @@ The [webapp integration guide](../hosting/webapp-integration.md) documents URL a
 
 - **Save engine.** `crates/rom-weaver-save/src/` owns save containers, formats, the typed schema catalog, and layout conversion. The CLI `save` command and the browser Save Editor use the same Rust handlers. See [Save Editor development](save-editor.md).
 - **Identify.** `scripts/build-identify-index.mjs` builds RWFP1 packs from pinned Libretro and OpenGood data. The CLI (`identify_command.rs`, `identify_database.rs`) and the webapp read the same Brotli assets. See [ROM identify data](identify-data.md).
-- **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed. Its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores in its own player (`src/emulator-player`). See [Native emulator runtime](emulator-runtime.md).
+- **Emulation.** `rom-weaver test` boots a ROM with a separate RetroArch and libretro runtime that the CLI does not embed. Its code is in `rom_test` and `emulator_runtime` in `crates/rom-weaver-cli`. The webapp's Emulator page runs self-hosted EmulatorJS cores in its own player (`packages/rom-weaver-webapp/src/emulator-player`). See [Native emulator runtime](emulator-runtime.md).
 - **MCP and discovery.** `packages/rom-weaver-webapp/functions/` holds the Cloudflare Pages Functions. `mcp.js` passes requests to `src/webapp/mcp-server.mjs`, which only searches the documentation and lists formats. Static and Docker deployments do not serve it.
 
 ## Build graph

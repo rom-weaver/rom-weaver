@@ -48,7 +48,7 @@ const fetchFromServer = async (url: string, onProgress?: ProgressListener): Prom
   return { bytes: await readBody(response, onProgress), filename };
 };
 
-/** The page can answer the request for the game itself, and keeps track of the exact buffer it gave. */
+/** The page can answer the game request itself. It tracks the exact buffer it gave. */
 const fetchFromPage = async (url: string): Promise<DownloadedFile> => {
   const response = await fetch(url);
   const bytes = new Uint8Array(await response.arrayBuffer());

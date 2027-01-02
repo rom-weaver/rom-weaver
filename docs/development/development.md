@@ -135,9 +135,9 @@ See the [WASM runtime notes](../../packages/rom-weaver-webapp/src/wasm/README.md
 
 ### Change the emulator player
 
-The player that runs inside a game's frame is in `packages/rom-weaver-webapp/src/emulator-player/`. It began as EmulatorJS's, and keeps the names that the cores and the frame scripts use on `window.EJS_emulator`. The app draws every menu and button around the game.
+The player that runs inside a game's frame is in `packages/rom-weaver-webapp/src/emulator-player/`. It began as EmulatorJS's player. The cores and frame scripts use its names on `window.EJS_emulator`, which it keeps. The app draws every menu and button around the game.
 
-`scripts/vite-config/emulator-player.mjs` bundles it as `emulatorjs/data/loader.js` and `emulatorjs/data/emulator.min.js`. The dev server and the browser tests serve those from memory, so there is no build step to run. A shader downloads only when a player picks it.
+`scripts/vite-config/emulator-player.mjs` bundles it as `emulatorjs/data/loader.js` and `emulatorjs/data/emulator.min.js`. The dev server and browser tests serve those from memory. There is no build step to run. A shader downloads only when a player picks it.
 
 ### Update the stock EmulatorJS files
 
