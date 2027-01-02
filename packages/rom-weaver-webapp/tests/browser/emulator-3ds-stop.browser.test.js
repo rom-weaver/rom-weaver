@@ -84,7 +84,7 @@ test(
     openGame();
     const { gameManager, rewindEnabled } = (await reachPlace(BOOT_TIMEOUT_MS)).EJS_emulator;
     expect(rewindEnabled).toBe(false);
-    expect(document.querySelector('.emulator-bar button[aria-label="Rewind"]')).toBeNull();
+    expect(document.querySelector('.emulator-bar button[aria-label="Rewind (hold)"]')).toBeNull();
     await pause(3000);
     const emptySize = gameManager.getState().byteLength;
     fillMemory(gameManager, program);

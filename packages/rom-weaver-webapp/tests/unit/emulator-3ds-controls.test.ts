@@ -93,6 +93,12 @@ describe("3DS touch controls", () => {
     expect(player.enableMouseLock).toBe(false);
     expect(player.getSettingValue("keyboardInput")).toBe("disabled");
     expect(player.getSettingValue("ff-ratio")).toBe("stored ff-ratio");
-    expect(window.EJS_hideSettings).toEqual(["ejs_threads", "lockMouse", "keyboardInput"]);
+    expect(window.EJS_hideSettings).toEqual([
+      "ejs_threads",
+      "lockMouse",
+      "keyboardInput",
+      "rewindEnabled",
+      "rewind-granularity",
+    ]);
   });
 });

@@ -1,6 +1,10 @@
 import { Gamepad2, Keyboard, RotateCcw, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { EMULATOR_KEY_MAP, systemSupportsRewind } from "../../storage/browser/emulator-settings-schema.ts";
+import {
+  EMULATOR_KEY_MAP,
+  REWIND_INPUT,
+  systemSupportsRewind,
+} from "../../storage/browser/emulator-settings-schema.ts";
 import type { PadSystem } from "./emulator-pad-layouts.ts";
 import { join } from "./components/ds/cx.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -317,8 +321,6 @@ const toControlButtons = (seeds: readonly ButtonSeed[]): EmulatorControlButton[]
     id,
     label,
   }));
-
-const REWIND_INPUT = 28;
 
 /** The button rows EmulatorJS's controls menu shows for a system. */
 const emulatorControlsForSystem = (system?: PadSystem | null): EmulatorControlButton[] => {
