@@ -384,12 +384,20 @@ const useStoppedGame = ({
   const resumeRef = useRef<{ data: Uint8Array; entryId: string; stopKey: string; revision: number }>(undefined);
   // An Undo runs a callback from before the restarts in between.
   const revisionRef = useLatestRef(revision);
-  /** `playerEntryId` is the game of the player that asks. */
-  const takeResumeState = (playerEntryId: string | undefined) => {
+  const heldForThisGame = () => {
     const held = resumeRef.current;
     // A save chosen after the state was, restarts the player and takes its place.
     const isForThisGame = held?.entryId === entryId && held?.stopKey === stopKey && held?.revision === revision;
-    if (!(held && isForThisGame && held.entryId === playerEntryId)) return undefined;
+    return isForThisGame ? held : undefined;
+  };
+  /** Call this as a player is added. With no state to return to it starts from boot, whatever restarted it. */
+  const onPlayerAdded = () => {
+    if (stopKey && !heldForThisGame()) releaseEmulatorPlace(stopKey);
+  };
+  /** `playerEntryId` is the game of the player that asks. */
+  const takeResumeState = (playerEntryId: string | undefined) => {
+    const held = heldForThisGame();
+    if (!(held && held.entryId === playerEntryId)) return undefined;
     resumeRef.current = undefined;
     return held.data;
   };
@@ -445,6 +453,7 @@ const useStoppedGame = ({
         ? pauseForAnswer(frameRef.current)
         : undefined,
     checking: needsCheck,
+    onPlayerAdded,
     onPlayerRemoved,
     resume: resumeShown,
     /** The next player returns to this state. It also leaves the stopped view. */

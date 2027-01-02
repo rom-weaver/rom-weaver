@@ -743,6 +743,7 @@ describe("player menu save states", () => {
   it("offers no Undo after it loads a place older than the stored save", async () => {
     saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
     saved.keepApart.mockResolvedValueOnce(true);
+    saved.release.mockClear();
     const bar = startBar({ storageEnabled: true });
     (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({
       data: new Uint8Array([4]),
@@ -754,6 +755,8 @@ describe("player menu save states", () => {
       expect(bar.sent.some((message) => (message as { kind?: string }).kind === "load-state")).toBe(true),
     );
     expect(saved.keepApart).toHaveBeenCalled();
+    // The game still leaves the stored place, so its next auto save keeps it.
+    await waitFor(() => expect(saved.release).toHaveBeenCalled());
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 

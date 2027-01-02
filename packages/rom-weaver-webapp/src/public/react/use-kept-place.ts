@@ -10,6 +10,7 @@ import { coreHasLargeState, N3DS_CORE } from "./components/emulatorjs.ts";
 import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { getEmulatorSessionState } from "./emulator-session-store.ts";
 import { hasStartedGame, playerWindow, type PlayerWindow } from "./emulator-stopped-game.ts";
+import { useLatestRef } from "./use-latest-ref.ts";
 import type { PlayerStatus } from "./use-player-status.ts";
 
 const logger = createLogger("kept-place");
@@ -17,7 +18,7 @@ const logger = createLogger("kept-place");
 /** A game that only showed its title has no place worth keeping. This is about ten seconds of play. */
 const MIN_NEW_GAME_FRAMES = 600;
 const CHECK_INTERVAL_MS = 5000;
-/** The least time between two places of a running game, per 8 MB of its state, so a large state does not wear out storage. */
+/** The least time between two places of a running game, per 8 MiB of its state, so a large state does not wear out storage. */
 const MIN_KEEP_INTERVAL_MS = 60_000;
 const INTERVAL_STATE_BYTES = 8 * 1024 * 1024;
 /** An in-game save makes the last place an older one, so the next comes this much sooner. */
@@ -103,9 +104,9 @@ const keepState = (keeping: Keeping, isLeaving: boolean): boolean => {
   return true;
 };
 
-/** A state that takes seconds to compress is kept only while the page stays hidden. */
-const keepPackedState = (keeping: Keeping) => {
-  const packing = keeping.player.__romWeaverPackStopState?.(() => document.hidden);
+/** A state that takes seconds to compress is kept only while the visitor stays away from the game. */
+const keepPackedState = (keeping: Keeping, isAway: () => boolean) => {
+  const packing = keeping.player.__romWeaverPackStopState?.(isAway);
   if (!packing) return;
   void packing.data
     .then((data) => {
@@ -132,6 +133,7 @@ const useKeptPlace = ({
 }: KeptPlaceOptions) => {
   const { preferences } = usePlayerPreferences();
   const places = useRef(new WeakMap<Window, PlayerPlaces>());
+  const activeRef = useLatestRef(active);
   const isLarge = core !== undefined && coreHasLargeState(core);
   // A crashed game could give a broken state. The 3DS core gives states, but loads none.
   const canSave = playerStatus?.phase !== "crashed" && core !== N3DS_CORE && !(isLarge && touch);
@@ -148,20 +150,24 @@ const useKeptPlace = ({
   const keep = useCallback(
     (isLeaving: boolean) => {
       const player = playerWindow(frameRef.current);
-      if (!(isOn && player && saveId && stopKey && hasStartedGame(frameRef.current))) return;
+      const ids = saveId && stopKey ? { saveId, stopKey } : undefined;
+      const isRunning = hasStartedGame(frameRef.current);
+      if (!(isOn && isRunning && player && ids)) return;
       const known = placesOf(player);
       try {
-        const frame = findNewPlace(player, known, stopKey);
+        const frame = findNewPlace(player, known, ids.stopKey);
         if (frame === undefined) return;
-        const keeping = { frame, ids: { saveId, stopKey }, known, player };
-        if (!keepState(keeping, isLeaving) && isLeaving) keepPackedState(keeping);
+        const keeping = { frame, ids, known, player };
+        if (!keepState(keeping, isLeaving) && isLeaving) {
+          keepPackedState(keeping, () => document.hidden || !activeRef.current);
+        }
       } catch (error) {
         // A core that gives no state is asked again only as the visitor leaves.
         known.isSlow = true;
         report(error);
       }
     },
-    [frameRef, isOn, placesOf, saveId, stopKey],
+    [activeRef, frameRef, isOn, placesOf, saveId, stopKey],
   );
 
   useEffect(() => {

@@ -818,7 +818,7 @@ const EmulatorTestView = ({
   }, [currentGame, romSha1, saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const stoppedGameRef =
-    useRef<Pick<ReturnType<typeof useStoppedGame>, "onPlayerRemoved" | "takeResumeState">>(undefined);
+    useRef<Pick<ReturnType<typeof useStoppedGame>, "onPlayerAdded" | "onPlayerRemoved" | "takeResumeState">>(undefined);
   const keepPlaceRef = useRef<ReturnType<typeof useKeptPlace>>(undefined);
   // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
   const [isLoadSlow, setLoadSlow] = useState(false);
@@ -830,6 +830,7 @@ const EmulatorTestView = ({
       // A new frame, such as a retry, has only begun to load.
       setLoadSlow(false);
       forgetSaveLoadFailure();
+      stoppedGameRef.current?.onPlayerAdded();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
         onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),

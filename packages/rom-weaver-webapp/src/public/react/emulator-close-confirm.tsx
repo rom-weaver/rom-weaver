@@ -73,6 +73,8 @@ const useCloseConfirm = ({
   const losesPlace = Boolean(stopped?.resume) && !asking?.isStored;
   const lostOrNone = losesPlace ? "ui.player.close.held" : "ui.player.close.plain";
   const answer = (savesPlace: boolean) => {
+    // A Stop that fails leaves the game as it found it, so the dialog's pause ends first.
+    waiting?.goOn();
     setWaiting(undefined);
     void stop({ savesPlace });
   };

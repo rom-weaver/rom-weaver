@@ -193,11 +193,13 @@ const usePlayerStateActions = ({
   const loadData = useCallback(
     (data: Uint8Array, message: string, canUndo = true) => {
       if (stopped) return resumeWith(data);
+      // With or without an Undo, the game goes somewhere else.
+      releasePlace();
       const undo = canUndo ? returnTo() : undefined;
       postState(data);
       return showToast(message, undo);
     },
-    [postState, resumeWith, returnTo, showToast, stopped],
+    [postState, releasePlace, resumeWith, returnTo, showToast, stopped],
   );
   const loadSlot = useCallback(
     (slot: number, focus?: boolean) => {

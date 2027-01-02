@@ -917,6 +917,29 @@ describe("Stop that asks about its auto save", () => {
     expect(document.querySelector(".emulator-stopped")).toBeNull();
   });
 
+  it("lets the game run on when its Stop fails after the answer", async () => {
+    setEmulatorPlayerPreferences({ stopSave: "ask" });
+    openView();
+    const { frame, player } = await play();
+    const game = {
+      paused: false,
+      pause: () => {
+        game.paused = true;
+      },
+      play: () => {
+        game.paused = false;
+      },
+    };
+    (frame.contentWindow as Window & Record<string, unknown>).EJS_emulator = game;
+    player.saveInGame([2, 3]);
+    pressStop();
+    await settle();
+    storage.failOpens(1);
+    answer("Auto save and stop");
+    expect(await screen.findByText("The game is still running.")).toBeTruthy();
+    expect(game.paused).toBe(false);
+  });
+
   it("asks nothing when the core has no save states", async () => {
     await ask({ gameManager: { supportsStates: () => false } });
     expect(question()).toBeNull();

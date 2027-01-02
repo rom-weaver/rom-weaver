@@ -9,6 +9,7 @@ Saves stay in this browser unless you export or sync them. To change what is ins
 
 - [Save and load your place](#save-and-load-your-place)
 - [Go back to a game you left](#go-back-to-a-game-you-left)
+  - [Choose when it auto saves](#choose-when-it-auto-saves)
 - [Start a hack with the original game's save](#start-a-hack-with-the-original-games-save)
 - [Load a save from another emulator](#load-a-save-from-another-emulator)
 - [Export and restore a save](#export-and-restore-a-save)
@@ -66,12 +67,12 @@ ROM Weaver auto saves your place when you select **Stop**, and when you leave a 
 1. Load the same ROM in the Emulator. **Auto save** shows how old it is.
 2. Select **Resume**. Or select **Start from the beginning** to start the game from its in-game save.
 
-ROM Weaver auto saves when you hide or close the tab, open another page, or choose another ROM. It also does so every minute while you play, and soon after you save inside the game. If the browser closes the page without warning, you thus lose about a minute at most. A large save state, such as a Nintendo 64 one, is auto saved less often. A game that ran for less than about ten seconds gets no auto save.
+ROM Weaver auto saves when you hide or close the tab, open another page, or choose another ROM. It also does so while you play, every minute unless you [choose another interval](#choose-when-it-auto-saves), and sooner after you save inside the game. If the browser closes the page without warning, you lose what you played since the last auto save. A large save state, such as a Nintendo 64 one, is auto saved less often. If your device takes more than 50 milliseconds to capture a save state, the game would visibly stall. The timed auto saves then stop until the game restarts, and only leaving the game or **Stop** auto saves. A game that ran for less than about ten seconds gets no auto save.
 
-Each game has one auto save, apart from its nine slots. Some systems have limits:
+Each game has one current auto save, apart from its nine slots, and can also keep one earlier auto save. Some systems have limits:
 
 - **PSP, GameCube, and Wii:** there are no auto saves while you play. You get one as you leave, and only on a computer. On a phone or tablet, select **Stop** before you leave.
-- **GameCube and Wii:** the auto save takes a few seconds after you hide the tab. Before you close the tab, select **Stop**.
+- **GameCube and Wii:** the auto save takes a few seconds after you hide the tab or open another page. Stay away from the game until then. Before you close the tab or choose another ROM, select **Stop**.
 - **PlayStation 2:** there are no save states, so save inside the game.
 - **Nintendo 3DS:** save states do not load yet, so there are no auto saves as you play or leave. Save inside the game.
 

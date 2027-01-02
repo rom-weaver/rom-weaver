@@ -31,6 +31,67 @@ const StoredPlaceNotes = ({ stored }: { stored: NonNullable<StoppedGame["stored"
   );
 };
 
+/** What was saved, and what to know before going back to it. */
+const StoppedNotes = ({ stopped }: { stopped: StoppedGame }) => {
+  const localizer = useUiLocalizer();
+  const { kind, stored } = stopped;
+  // From an earlier visit that no Stop ended.
+  const isOffer = kind === "saved" && stored?.isAuto === true;
+  // Read once: the age is that of the moment the view opened.
+  const [now] = useState(Date.now);
+  const [withSave, withoutSave] = STOPPED_MESSAGES[kind];
+  const showsAge = isOffer || kind === "skipped";
+  return (
+    <>
+      <h3>{localizer.message(isOffer ? "ui.player.autoSave" : "ui.player.stopped.title")}</h3>
+      {isOffer ? null : <p>{localizer.message(stopped.hasInGameSave ? withSave : withoutSave)}</p>}
+      {stored && showsAge ? (
+        <p>
+          {localizer.message("ui.player.stopped.lastAutoSave", {
+            age: formatAge(stored.savedAt, now, localizer.locale),
+          })}
+        </p>
+      ) : null}
+      {stored ? <StoredPlaceNotes stored={stored} /> : null}
+      {isUnstoredPlace(stopped) ? <p>{localizer.message("ui.player.stopped.held")}</p> : null}
+    </>
+  );
+};
+
+/** The ways back into the game. The first one takes the focus. */
+const StoppedActions = ({
+  canResume,
+  onResume,
+  onStartOver,
+}: {
+  canResume: boolean;
+  onResume: () => void;
+  onStartOver: () => void;
+}) => {
+  const localizer = useUiLocalizer();
+  const mainRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="emulator-stopped-actions">
+      {canResume ? (
+        <button className="btn primary" onClick={onResume} ref={mainRef} type="button">
+          <Play aria-hidden="true" />
+          {localizer.message("ui.player.resume")}
+        </button>
+      ) : null}
+      <button
+        className={canResume ? "btn" : "btn primary"}
+        onClick={onStartOver}
+        ref={canResume ? undefined : mainRef}
+        type="button"
+      >
+        <RotateCcw aria-hidden="true" />
+        {localizer.message("ui.player.stopped.startOver")}
+      </button>
+    </div>
+  );
+};
+
 /** The picture's place after Stop: what was saved, and the ways back into the game. */
 const StoppedView = ({
   stopped,
@@ -41,48 +102,13 @@ const StoppedView = ({
   onResume: () => void;
   onStartOver: () => void;
 }) => {
-  const localizer = useUiLocalizer();
-  const mainRef = useRef<HTMLButtonElement>(null);
-  const { kind, thumbnail, resume, stored } = stopped;
-  // From an earlier visit that no Stop ended.
-  const isOffer = kind === "saved" && stored?.isAuto === true;
-  // Read once: the age is that of the moment the view opened.
-  const [now] = useState(Date.now);
-  const picture = usePictureUrl(thumbnail);
-  const [withSave, withoutSave] = STOPPED_MESSAGES[kind];
-  useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
+  const picture = usePictureUrl(stopped.thumbnail);
   return (
     <div className="emulator-stopped">
       {picture ? <img alt="" src={picture} /> : null}
       <div className="emulator-stopped-card">
-        <h3>{localizer.message(isOffer ? "ui.player.autoSave" : "ui.player.stopped.title")}</h3>
-        {isOffer ? null : <p>{localizer.message(stopped.hasInGameSave ? withSave : withoutSave)}</p>}
-        {stored && (isOffer || kind === "skipped") ? (
-          <p>
-            {localizer.message("ui.player.stopped.lastAutoSave", {
-              age: formatAge(stored.savedAt, now, localizer.locale),
-            })}
-          </p>
-        ) : null}
-        {stored ? <StoredPlaceNotes stored={stored} /> : null}
-        {isUnstoredPlace(stopped) ? <p>{localizer.message("ui.player.stopped.held")}</p> : null}
-        <div className="emulator-stopped-actions">
-          {resume ? (
-            <button className="btn primary" onClick={onResume} ref={mainRef} type="button">
-              <Play aria-hidden="true" />
-              {localizer.message("ui.player.resume")}
-            </button>
-          ) : null}
-          <button
-            className={resume ? "btn" : "btn primary"}
-            onClick={onStartOver}
-            ref={resume ? undefined : mainRef}
-            type="button"
-          >
-            <RotateCcw aria-hidden="true" />
-            {localizer.message("ui.player.stopped.startOver")}
-          </button>
-        </div>
+        <StoppedNotes stopped={stopped} />
+        <StoppedActions canResume={Boolean(stopped.resume)} onResume={onResume} onStartOver={onStartOver} />
       </div>
     </div>
   );

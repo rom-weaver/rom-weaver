@@ -5,6 +5,7 @@ import {
   addEntry,
   disposeEntry,
   getEmulatorSessionState,
+  restartCurrentGameWithSave,
   type EmulatorSessionEntry,
 } from "../../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
@@ -13,6 +14,7 @@ import {
   configureEmulatorSaveStorage,
   importEmulatorSavePart,
   keepEmulatorPlace,
+  listEmulatorRecentSaves,
   readEmulatorEarlierPlace,
   readEmulatorSave,
   readEmulatorStopState,
@@ -216,8 +218,16 @@ describe("leaving a running game", () => {
     expect(game.takes).toBe(0);
   });
 
-  it("keeps a compressed place while the page stays hidden", async () => {
-    render(view());
+  it.each([
+    ["the page stays hidden", () => setHidden(true), () => setHidden(false)],
+    [
+      "another workflow tab stays open",
+      (show: (active: boolean) => void) => show(false),
+      (show: (active: boolean) => void) => show(true),
+    ],
+  ])("keeps a compressed place while %s", async (_case, leave, comeBack) => {
+    const { rerender } = render(view());
+    const show = (active: boolean) => rerender(view(active));
     const { frame, state } = await play();
     let isWanted: (() => boolean) | undefined;
     Object.assign(frame.contentWindow as Window, {
@@ -227,11 +237,11 @@ describe("leaving a running game", () => {
       },
       __romWeaverTakeStopState: () => null,
     });
-    setHidden(true);
+    leave(show);
     await settle();
     expect(isWanted?.()).toBe(true);
     expect(await place()).toEqual([7, 7]);
-    setHidden(false);
+    comeBack(show);
     expect(isWanted?.()).toBe(false);
   });
 
@@ -272,6 +282,27 @@ describe("a game started over from its kept place", () => {
     });
     render(view());
     fireEvent.click(await screen.findByRole("button", { hidden: true, name: "Start from the beginning" }));
+    await play();
+    setHidden(true);
+    await settle();
+    expect(await place()).toEqual([PLAYED & 0xff]);
+    expect((await readEmulatorEarlierPlace(SHA1))?.data).toEqual(new Uint8Array([5]));
+  });
+
+  it("leaves that place readable when a resumed game starts again from boot", async () => {
+    await keepEmulatorPlace({
+      data: new Uint8Array([5]),
+      gameId: SHA1,
+      gameName: SHA1,
+      label: "game.sfc",
+      saveId: SHA1,
+    });
+    render(view());
+    fireEvent.click(await resumeButton());
+    await play();
+    // As a loaded save file does. A retry and new settings also add a player that holds no state.
+    act(() => restartCurrentGameWithSave(getEmulatorSessionState().currentGameId as string));
+    await settle();
     await play();
     setHidden(true);
     await settle();
@@ -351,6 +382,21 @@ describe("a running game", () => {
     expect(game.takes).toBe(1);
     await pass(10_000);
     expect(game.takes).toBe(2);
+  });
+
+  it("lists no recent save at a timed auto save, and lists it as the visitor leaves", async () => {
+    render(view());
+    const { game, player } = await play();
+    const listed = async () => (await listEmulatorRecentSaves(SHA1)).map(({ data }) => Array.from(data));
+    player.saveInGame([4, 5]);
+    await pass(5000);
+    expect(game.takes).toBe(1);
+    expect(Array.from((await readEmulatorSave(SHA1))?.sram ?? [])).toEqual([4, 5]);
+    expect(await listed()).not.toContainEqual([4, 5]);
+    game.frames += 1;
+    setHidden(true);
+    await settle();
+    expect(await listed()).toContainEqual([4, 5]);
   });
 
   it("has it kept as often as the visitor chose", async () => {

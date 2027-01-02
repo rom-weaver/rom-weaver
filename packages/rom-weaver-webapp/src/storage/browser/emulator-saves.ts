@@ -1682,7 +1682,8 @@ const keepEmulatorPlace = async (kept: KeptPlace): Promise<void> => {
   if (!saveStorageEnabled) return;
   const session = players.get(saveId);
   const held = session?.stored?.sram;
-  const flush = session && startSaveFlush(session);
+  // A game that runs on can change its save at each auto save, which would push every older save off the recent list.
+  const flush = session && startSaveFlush(session, { lists: kept.isLeaving ?? false });
   const build = emulatorBuild();
   const stop: EmulatorStopStateMeta = {
     auto: true,
@@ -2898,13 +2899,14 @@ const getRunningSaveId = (gameId: string): string => {
 };
 
 /** Takes what a running player holds and starts to store it. */
-const startSaveFlush = (session: EmulatorSaveSession) => {
+const startSaveFlush = (session: EmulatorSaveSession, { lists = true } = {}) => {
   if (!(saveStorageEnabled && isCurrentSession(session))) return undefined;
   const player = session.source as Window & { __romWeaverTakeSave?: () => EmulatorSaveMessage | null };
   const message = player.__romWeaverTakeSave?.();
   if (!message) return undefined;
   // In the write order, so a save that arrives meanwhile is compared with this one.
-  const write = storeFinalSave(message, session);
+  // Without `history` the save is stored and stays unlisted.
+  const write = storeFinalSave(lists ? message : { ...message, history: false }, session);
   session.write = write;
   return { message, write };
 };
