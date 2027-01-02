@@ -12,6 +12,7 @@ import {
   isEmulatorUiOptionKey,
   resolveEmulatorSettings,
   resolveInheritedControls,
+  systemSupportsRewind,
   type CachedCoreOption,
   type EmulatorSettingsScope,
   type EmulatorControlsMap,
@@ -92,6 +93,9 @@ const optionScopeFor = (
   const routed = name === "save-save-interval" && selected === "global" && system === "ps2" ? "system" : selected;
   return emulatorSettingsScopeFor(routed, system, checksum);
 };
+
+const usesRewind = (system: PadSystem, { options }: ResolvedEmulatorSettings) =>
+  systemSupportsRewind(system) && options.rewindEnabled === "enabled";
 
 const saveControlEdits = (scope: EmulatorSettingsScope, edits: EmulatorControlsMap, meta: EmulatorGameMeta) => {
   let store = readEmulatorSettings();
@@ -466,7 +470,7 @@ const EmulatorPlayerBar = ({
   const reported = player !== undefined;
   const settingsRestartNeeded =
     resolved.aspectRatio !== game.launchedAspectRatio ||
-    (resolved.options.rewindEnabled === "enabled") !== (launchedRef.current.options.rewindEnabled === "enabled");
+    usesRewind(system, resolved) !== usesRewind(system, launchedRef.current);
   useEffect(() => {
     if (!reported || askedMenuRef.current) return;
     askedMenuRef.current = true;

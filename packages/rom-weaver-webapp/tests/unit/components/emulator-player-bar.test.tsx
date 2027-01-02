@@ -256,6 +256,13 @@ describe("player menu", () => {
     expect(screen.queryByRole("switch", { name: "Rewind" })).toBeNull();
   });
 
+  it("leaves out only rewind for a core that can't rewind", () => {
+    startBar({}, { canRewind: false });
+    expect(screen.queryByRole("button", { name: "Fast forward" })).not.toBeNull();
+    press("button", "Menu");
+    expect(screen.queryByRole("switch", { name: /^Rewind/ })).toBeNull();
+  });
+
   it("closes on Escape, and on a second press of its button", () => {
     const bar = startBar();
     press("button", "Menu");
@@ -1145,6 +1152,15 @@ describe("player settings bridge", () => {
         },
       ],
     });
+  });
+
+  it("asks for no restart when Rewind changes under a Nintendo 3DS game", () => {
+    startBar({}, {}, { core: "3ds" });
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+    });
+    press("button", "Menu");
+    expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
   });
 
   it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {

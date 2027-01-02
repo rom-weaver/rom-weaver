@@ -209,7 +209,7 @@ const speedRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
     ...settings.pick("sm-ratio", at("ui.player.setting.slowRatio", "ui.player.setting.timesSlower")),
   ];
   // The other speed rows are EmulatorJS's own, which such a core hides. This one is the app's.
-  if (player?.canChangeSpeed !== false) {
+  if (player?.canChangeSpeed !== false && player?.canRewind !== false) {
     rows.push({
       ...at("ui.player.bar.rewind", "ui.player.setting.rewindNote"),
       control: { checked: context.rewind, kind: "toggle", onChange: context.setRewind },
