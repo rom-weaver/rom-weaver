@@ -910,6 +910,7 @@ pub(crate) mod playstation_card;
 pub(crate) mod pokemon_3ds;
 pub(crate) mod pokemon_box;
 pub(crate) mod pokemon_colosseum;
+pub(crate) mod pokemon_game_boy_tables;
 mod pokemon_gamecube;
 pub(crate) mod pokemon_generation_i;
 pub(crate) mod pokemon_generation_ii;
