@@ -1649,8 +1649,6 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     // Only the PS2 core depends on EmulatorJS's own save interval.
     showSaveInterval: core === PS2_CORE,
     packsStopState: core === "dolphin",
-    // The 3DS state grows after launch, so the rewind buffer holds only the launch state.
-    ignoresRewind: core === "3ds",
     inputRemap: INPUT_REMAPS[core],
   });
 

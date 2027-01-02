@@ -70,6 +70,8 @@ const EMULATOR_SM_RATIOS = [
   "9.5",
   "10.0",
 ] as const;
+/** The 3DS state grows after launch, so rewind could only return to the launch state. */
+export const systemSupportsRewind = (system?: PadSystem | null): boolean => system !== "3ds";
 const EMULATOR_REWIND_GRANULARITIES = ["1", "3", "6", "12", "25", "50", "100"] as const;
 const EMULATOR_VIDEO_ROTATIONS = ["0", "1", "2", "3"] as const;
 

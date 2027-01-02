@@ -77,14 +77,14 @@ test(
 );
 
 test(
-  "holding rewind in a 3DS game keeps the game where it is",
+  "a 3DS game has no rewind, also with the setting on",
   async () => {
     const { program, openGame } = testGame();
-    // The core reads this setting at launch.
     setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
     openGame();
     const { gameManager, rewindEnabled } = (await reachPlace(BOOT_TIMEOUT_MS)).EJS_emulator;
-    expect(rewindEnabled).toBe(true);
+    expect(rewindEnabled).toBe(false);
+    expect(document.querySelector('.emulator-bar button[aria-label="Rewind"]')).toBeNull();
     await pause(3000);
     const emptySize = gameManager.getState().byteLength;
     fillMemory(gameManager, program);

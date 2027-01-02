@@ -40,6 +40,7 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  canRewind: boolean;
   /** The browser has MediaRecorder. */
   canRecord: boolean;
   disc: number;
@@ -141,7 +142,6 @@ const createPlayerControlsScript = ({
   gameLabelLiteral,
   showSaveInterval,
   packsStopState = false,
-  ignoresRewind = false,
   inputRemap,
 }: {
   gameIdLiteral: string;
@@ -149,15 +149,11 @@ const createPlayerControlsScript = ({
   showSaveInterval: boolean;
   /** The state is too large to keep as it is, so only Stop takes one, compressed. */
   packsStopState?: boolean;
-  /** Drop the rewind input, for a core whose rewind buffer only holds the state at launch. */
-  ignoresRewind?: boolean;
   /** RetroPad inputs translated before reaching the core and pad-lights, for cores whose scheme differs. */
   inputRemap?: Readonly<Record<number, number>>;
 }) => `
       (() => {
         const channel = "rom-weaver-emulator";
-        // EmulatorJS's own rewind input, which runs only while held.
-        const REWIND_INPUT = 28;
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
         const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
@@ -276,6 +272,9 @@ ${PLAYER_MENU_SCRIPT}
         };
         // The app page puts a stand-in object in place of a missing MediaRecorder.
         const canRecord = () => typeof window.MediaRecorder === "function";
+        // A core without a feature hides EmulatorJS's setting for it. The list's own includes() names rows.
+        const hidesSetting = (name) =>
+          Array.prototype.includes.call((emulator.config && emulator.config.hideSettings) || [], name);
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -288,11 +287,8 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
-            canChangeSpeed: !Array.prototype.includes.call(
-              (emulator.config && emulator.config.hideSettings) || [],
-              "fastForward",
-            ),
+            canChangeSpeed: !hidesSetting("fastForward"),
+            canRewind: !hidesSetting("rewindEnabled"),
             canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
@@ -470,7 +466,8 @@ ${TAKE_CORE_STATE_SCRIPT}
             emulator.isSlowMotion = !!value;
             emulator.gameManager.toggleSlowMotion(value ? 1 : 0);
           },
-          rewind: (value) => emulator.gameManager.simulateInput(0, REWIND_INPUT, value ? 1 : 0),
+          // Button 28 is EmulatorJS's rewind input, which runs only while held.
+          rewind: (value) => emulator.gameManager.simulateInput(0, 28, value ? 1 : 0),
           "rewind-setting": (value) => {
             emulator.frontend.changeSettingOption("rewindEnabled", value ? "enabled" : "disabled");
             emulator.saveSettings();
@@ -672,7 +669,6 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.simulateInput = function (port, index, value) {
               const remapped = inputRemap && Object.hasOwn(inputRemap, index) ? inputRemap[index] : index;
               const sentValue = remapped !== index ? (value ? 1 : 0) : value;
-              if (${ignoresRewind} && index === REWIND_INPUT) return;
               // Inputs from 24 up are EmulatorJS's own, such as rewind.
               if (watchPad && port === 0 && remapped < 24 && lit.has(remapped) !== !!sentValue) {
                 if (sentValue) lit.add(remapped);

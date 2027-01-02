@@ -1,6 +1,6 @@
 import { Gamepad2, Keyboard, RotateCcw, Trash2, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useState } from "react";
-import { EMULATOR_KEY_MAP } from "../../storage/browser/emulator-settings-schema.ts";
+import { EMULATOR_KEY_MAP, systemSupportsRewind } from "../../storage/browser/emulator-settings-schema.ts";
 import type { PadSystem } from "./emulator-pad-layouts.ts";
 import { join } from "./components/ds/cx.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
@@ -312,15 +312,19 @@ const SYSTEM_BUTTONS: Partial<Record<PadSystem, readonly ButtonSeed[]>> = {
 };
 
 const toControlButtons = (seeds: readonly ButtonSeed[]): EmulatorControlButton[] =>
-  [...seeds, ...HOTKEY_BUTTONS].map(([id, label]) => ({
+  seeds.map(([id, label]) => ({
     canAutofire: !ANALOG_CONTROL_IDS.has(id),
     id,
     label,
   }));
 
+const REWIND_INPUT = 28;
+
 /** The button rows EmulatorJS's controls menu shows for a system. */
-const emulatorControlsForSystem = (system?: PadSystem | null): EmulatorControlButton[] =>
-  toControlButtons((system && SYSTEM_BUTTONS[system]) || FALLBACK_BUTTONS);
+const emulatorControlsForSystem = (system?: PadSystem | null): EmulatorControlButton[] => {
+  const hotkeys = systemSupportsRewind(system) ? HOTKEY_BUTTONS : HOTKEY_BUTTONS.filter(([id]) => id !== REWIND_INPUT);
+  return toControlButtons([...((system && SYSTEM_BUTTONS[system]) || FALLBACK_BUTTONS), ...hotkeys]);
+};
 
 const ControlRow = ({
   active,

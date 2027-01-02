@@ -44,6 +44,7 @@ import {
   type EmulatorOptionMap,
   type EmulatorSettingsScope,
   type EmulatorSettingsStore,
+  systemSupportsRewind,
 } from "../../storage/browser/emulator-settings-schema.ts";
 import {
   replaceEmulatorControls,
@@ -345,7 +346,10 @@ const AspectRatioRow = ({ context, localizer }: { context: ScopeContext; localiz
 };
 
 const VideoSection = ({ context, localizer }: { context: ScopeContext; localizer: Localizer }) => {
-  const descriptors = buildVideoDescriptors(localizer);
+  const rewindOnly = ["rewindEnabled", "rewind-granularity"];
+  const descriptors = buildVideoDescriptors(localizer).filter(
+    ({ name }) => systemSupportsRewind(context.system) || !rewindOnly.includes(name),
+  );
   const renderRow = (descriptor: OptionDescriptor) => (
     <VideoOptionRow context={context} descriptor={descriptor} key={descriptor.name} localizer={localizer} />
   );

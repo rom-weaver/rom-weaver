@@ -207,6 +207,7 @@ describe("player controls frame script", () => {
     Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
     await player.command("menu-data");
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: true } });
   });
 
   it.each([
