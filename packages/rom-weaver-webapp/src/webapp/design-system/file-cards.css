@@ -837,7 +837,6 @@
    vertically. It shows only while the box is empty, so typed text never runs
    under it. The inset keeps its text about as far from the box's end as
    the placeholder sits from its start. */
-/* A plain underlined link in the thread colour. */
 .rw-app .identify-search-sample {
   position: absolute;
   inset-inline-end: 10px;

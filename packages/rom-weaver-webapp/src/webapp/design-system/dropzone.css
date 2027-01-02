@@ -659,9 +659,7 @@
   font-size: 0.88rem;
   font-weight: 400;
 }
-/* Under the hero: "New here?" labels one bordered list holding the sample
-   walkthrough, the guides and the format list, all in one row style. The list
-   has no overflow clip so the walkthrough menu can open above its row. */
+/* The list has no overflow clip so the walkthrough menu can open above its row. */
 .rw-app .hero-help {
   width: min(100% - 2 * var(--pad), 34rem);
   margin: 8px auto var(--sp-s);
