@@ -315,7 +315,7 @@ fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) 
     }
 }
 
-/// Fills every item list and checks that each item reports the byte that holds its value.
+/// Fills every item list, then checks that each item reports the byte holding its value.
 #[test]
 fn every_item_reports_the_byte_that_holds_it() {
     for (id, family) in [
