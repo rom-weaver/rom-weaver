@@ -176,7 +176,7 @@ fn check_sheet_is_not_a_link(source: &Path) -> Result<()> {
 /// Refuse to move a file out of a folder it cannot be deleted from. A dry run calls this, so it
 /// asks without creating a file. Elsewhere the rename itself fails and the run is undone.
 #[cfg(unix)]
-fn check_can_be_removed(source: &Path) -> Result<()> {
+fn check_can_be_removed(source: &Path, remedy: &str) -> Result<()> {
     use std::os::unix::ffi::OsStrExt;
     let folder = weave_apply::parent_dir(source);
     let name = std::ffi::CString::new(folder.as_os_str().as_bytes())
@@ -186,7 +186,7 @@ fn check_can_be_removed(source: &Path) -> Result<()> {
         return Ok(());
     }
     Err(RomWeaverError::Validation(format!(
-        "`{}` cannot be moved: `{}` is not writable: {}; use --mode copy",
+        "`{}` cannot be moved: `{}` is not writable: {}; {remedy}",
         source.display(),
         folder.display(),
         io::Error::last_os_error()
@@ -196,6 +196,29 @@ fn check_can_be_removed(source: &Path) -> Result<()> {
 /// Refuse a plan that would lose a file, before anything changes, and mark the targets [`apply`]
 /// may replace. `force` is `None` for a command without `--force`.
 pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>) -> Result<()> {
+    check_with_remedy(ops, mode, force, "use --mode copy")
+}
+
+/// Like [`check`], for the moves of a command that has neither `--mode` nor `--force`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn check_renames_in_place(ops: &mut [FileOp]) -> Result<()> {
+    check_with_remedy(
+        ops,
+        TransferMode::Move,
+        None,
+        "make the folder writable, then run again",
+    )
+}
+
+fn check_with_remedy(
+    ops: &mut [FileOp],
+    mode: TransferMode,
+    force: Option<bool>,
+    read_only_remedy: &str,
+) -> Result<()> {
+    // Only Unix asks in advance whether a folder lets a file leave.
+    #[cfg(not(unix))]
+    let _ = read_only_remedy;
     check_targets_are_unique(ops)?;
     let changes = changes(ops, mode)?;
     let sources: Vec<&Path> = changes
@@ -217,7 +240,7 @@ pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>)
         for source in &sources {
             check_sheet_is_not_a_link(source)?;
             #[cfg(unix)]
-            check_can_be_removed(source)?;
+            check_can_be_removed(source, read_only_remedy)?;
         }
         for op in &changes {
             check_relative_link_still_resolves(op)?;

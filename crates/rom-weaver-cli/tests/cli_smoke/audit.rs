@@ -383,6 +383,8 @@ fn audit_renames_a_disc_with_its_tracks_and_sheet() {
 
         let audit = &json["details"]["audit"];
         assert_eq!(audit["matched"], 1, "{json}");
+        // The `.sbi` goes with its disc; it is not a ROM of its own.
+        assert_eq!(audit["unknown"], 0, "{json}");
         let disc = &audit["files"].as_array().expect("files")[0];
         assert_eq!(disc["tracks"].as_array().expect("tracks").len(), 2);
         assert_eq!(
@@ -479,6 +481,14 @@ fn audit_keeps_names_that_other_files_depend_on() {
     let json = fixture.audit(&["--rename"], 0);
 
     assert_eq!(tree(roms), before, "{json}");
+    let unread = json["details"]["audit"]["files"]
+        .as_array()
+        .expect("files")
+        .iter()
+        .find(|file| Path::new(file["path"].as_str().expect("path")).ends_with("unread/game.cue"))
+        .expect("the unread sheet");
+    let note = unread["note"].as_str().expect("note");
+    assert!(note.contains("could not read the disc sheet"), "{note}");
     let warnings = json["warnings"].to_string();
     for reason in [
         "two disc sheets name the same track file",
@@ -651,9 +661,15 @@ fn audit_checks_every_track_of_a_packed_disc() {
         write(&source, "1.bin", &data);
         write(&source, "2.bin", audio);
         write(&source, "d.cue", cue("1.bin", "2.bin").as_bytes());
+        write(&source, "d.sbi", b"sbi");
         let sheet = source.join("d.cue");
         compress(std::slice::from_ref(&sheet), &format!("{stem}.chd"));
-        let files = [sheet, source.join("1.bin"), source.join("2.bin")];
+        let files = [
+            sheet,
+            source.join("1.bin"),
+            source.join("2.bin"),
+            source.join("d.sbi"),
+        ];
         compress(&files, &format!("{stem}.zip"));
     }
 
@@ -673,4 +689,288 @@ fn audit_checks_every_track_of_a_packed_disc() {
         names(&fixture.roms),
         ["Disc (USA).chd", "Disc (USA).zip", "wrong.chd", "wrong.zip"]
     );
+}
+
+/// A Redump DAT ZIP, which lists a disc's `.cue` beside its tracks.
+fn write_redump_zip(path: &Path, game: &str, files: &[(&str, &[u8])]) {
+    let roms: String = files
+        .iter()
+        .map(|(name, bytes)| {
+            let algorithms = ["crc32", "md5", "sha1"].map(str::to_string);
+            let mut hashes = StreamingChecksum::new(&algorithms)
+                .expect("algorithms")
+                .expect("streaming");
+            hashes.update(bytes).expect("update");
+            let hashes = hashes.finalize().expect("finalize");
+            format!(
+                "<rom name=\"{name}\" size=\"{}\" crc=\"{}\" md5=\"{}\" sha1=\"{}\"/>",
+                bytes.len(),
+                hashes["crc32"],
+                hashes["md5"],
+                hashes["sha1"]
+            )
+        })
+        .collect();
+    let dat = format!(
+        "<?xml version=\"1.0\"?><datafile><header><name>Sony - PlayStation</name></header><game name=\"{game}\">{roms}</game></datafile>"
+    );
+    super::msu1::write_zip(path, &[("psx.dat", dat.as_bytes())]);
+}
+
+#[test]
+fn audit_matches_discs_and_lone_tracks_from_a_redump_dat() {
+    let fixture = fixture();
+    let sheet = cue("Disc (USA) (Track 1).bin", "Disc (USA) (Track 2).bin");
+    let archive = fixture.pack.with_file_name("redump.zip");
+    write_redump_zip(
+        &archive,
+        "Disc (USA)",
+        &[
+            ("Disc (USA).cue", sheet.as_bytes()),
+            BOTH_TRACKS[0],
+            BOTH_TRACKS[1],
+        ],
+    );
+    let database = fixture.pack.with_file_name("database");
+    let database = database.to_str().expect("utf-8");
+    run_single_json_event(
+        &[
+            "database",
+            "install",
+            "--from",
+            archive.to_str().expect("utf-8"),
+            "--database-dir",
+            database,
+            "--json",
+        ],
+        0,
+    );
+    let roms = &fixture.roms;
+    write_disc(&roms.join("disc"), "game", AUDIO);
+    write(roms, "loose/a.bin", DATA);
+    write(roms, "loose/b.bin", AUDIO);
+
+    let json = run_single_json_event(
+        &[
+            "audit",
+            roms.to_str().expect("utf-8"),
+            "--database-dir",
+            database,
+            "--system",
+            "psx",
+            "--rename",
+            "--json",
+        ],
+        0,
+    );
+
+    assert_eq!(json["details"]["audit"]["matched"], 3, "{json}");
+    assert_eq!(
+        names(roms),
+        [
+            "disc/Disc (USA) (Track 1).bin",
+            "disc/Disc (USA) (Track 2).bin",
+            "disc/Disc (USA).cue",
+            "loose/Disc (USA) (Track 1).bin",
+            "loose/Disc (USA) (Track 2).bin",
+        ]
+    );
+}
+
+#[test]
+fn audit_reports_the_bad_dump_tags_only() {
+    let bad = [
+        "b",
+        "b1",
+        "b10",
+        "ba",
+        "b1C",
+        "b1+C",
+        "b1+2C",
+        "b corrupt file",
+    ];
+    let good = [
+        "!",
+        "a1",
+        "o1",
+        "h1",
+        "BF",
+        "basic",
+        "budget",
+        "bootleg",
+        "background blue",
+    ];
+    let fixture = fixture();
+    let tags: Vec<&str> = bad.iter().chain(&good).copied().collect();
+    let dumps: Vec<(String, String)> = tags
+        .iter()
+        .enumerate()
+        .map(|(index, tag)| (format!("Game {index:02} [{tag}]"), format!("rom {index}")))
+        .collect();
+    let files: Vec<[(&str, &[u8]); 1]> = dumps
+        .iter()
+        .map(|(name, bytes)| [(name.as_str(), bytes.as_bytes())])
+        .collect();
+    let records: Vec<Dump> = dumps
+        .iter()
+        .zip(&files)
+        .map(|((name, _), files)| cartridge(name, files))
+        .collect();
+    write_pack(&fixture.pack, "full_file", &records);
+    for (index, (_, bytes)) in dumps.iter().enumerate() {
+        write(&fixture.roms, &format!("{index:02}.nes"), bytes.as_bytes());
+    }
+
+    let json = fixture.audit(&[], 0);
+
+    let statuses: Vec<String> = verdicts(&json)
+        .into_iter()
+        .map(|(_, status, _)| status)
+        .collect();
+    let expected: Vec<&str> = std::iter::repeat_n("bad_dump", bad.len())
+        .chain(std::iter::repeat_n("matched", good.len()))
+        .collect();
+    assert_eq!(statuses, expected, "{json}");
+}
+
+#[test]
+fn audit_rename_keeps_each_files_extension() {
+    let fixture = fixture();
+    let roms = &fixture.roms;
+    // Each is in its own folder, as all of them take one name.
+    let cases = [
+        ("game.nes", "Alpha (USA).nes"),
+        ("Game (v1.0).SFC", "Alpha (USA).SFC"),
+        ("game.XISO.iso", "Alpha (USA).XISO.iso"),
+        ("game", "Alpha (USA)"),
+        ("Dr. Mario", "Alpha (USA)"),
+        ("Game (v1.1).nes", "Alpha (USA).nes"),
+        ("Game part 1.nes", "Alpha (USA).nes"),
+        ("Game.32x", "Alpha (USA).32x"),
+    ];
+    for (index, (name, _)) in cases.iter().enumerate() {
+        write(roms, &format!("{index}/{name}"), b"alpha rom");
+    }
+
+    let json = fixture.audit(&["--rename"], 0);
+
+    let expected: Vec<String> = cases
+        .iter()
+        .enumerate()
+        .map(|(index, (_, renamed))| format!("{index}/{renamed}"))
+        .collect();
+    assert_eq!(names(roms), expected, "{json}");
+}
+
+#[cfg(unix)]
+#[test]
+fn audit_warns_about_a_file_it_cannot_inspect() {
+    let fixture = fixture();
+    std::os::unix::fs::symlink("gone.nes", fixture.roms.join("dangling.nes")).expect("link");
+
+    let json = fixture.audit(&[], 0);
+
+    let warnings = json["warnings"].to_string();
+    assert!(warnings.contains("dangling.nes"), "{warnings}");
+}
+
+#[cfg(unix)]
+#[test]
+fn audit_of_a_read_only_folder_does_not_suggest_a_mode() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = fixture();
+    let folder = fixture.roms.join("locked");
+    write(&folder, "a.nes", b"alpha rom");
+    let set_mode = |mode| {
+        fs::set_permissions(&folder, fs::Permissions::from_mode(mode)).expect("permissions");
+    };
+    set_mode(0o555);
+    // Root writes to a read-only folder, so there is no refusal to check.
+    if fs::write(folder.join("probe"), b"").is_ok() {
+        set_mode(0o755);
+        return;
+    }
+
+    let json = fixture.audit(&["--rename", "--dry-run"], 1);
+    set_mode(0o755);
+
+    let text = json.to_string();
+    assert!(text.contains("is not writable"), "{text}");
+    assert!(!text.contains("--mode"), "{text}");
+}
+
+#[test]
+fn audit_keeps_the_extension_of_a_compressed_tar() {
+    let fixture = fixture();
+    let encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    let mut builder = tar::Builder::new(encoder);
+    let mut header = tar::Header::new_gnu();
+    header.set_size(9);
+    header.set_mode(0o644);
+    builder
+        .append_data(&mut header, "a.nes", &b"alpha rom"[..])
+        .expect("entry");
+    let archive = builder.into_inner().expect("tar").finish().expect("gzip");
+    write(&fixture.roms, "game.tar.gz", &archive);
+
+    let json = fixture.audit(&["--rename"], 0);
+
+    assert_eq!(names(&fixture.roms), ["Alpha (USA).tar.gz"], "{json}");
+}
+
+#[test]
+fn audit_keeps_the_name_of_each_part_of_a_set() {
+    let fixture = fixture();
+    let roms = &fixture.roms;
+    // The part, and the file that shows it is one.
+    let cases = [
+        ("Game.nes.001", None),
+        ("Game.part1.nes", None),
+        ("Game.bin", Some("game.mds")),
+        ("Game.IMG", Some("game.ccd")),
+        ("Game.zip", Some("game.z01")),
+    ];
+    for (index, (name, partner)) in cases.iter().enumerate() {
+        write(roms, &format!("{index}/{name}"), b"alpha rom");
+        if name.ends_with(".zip") {
+            super::msu1::write_zip(
+                &roms.join(format!("{index}/{name}")),
+                &[("a.nes", b"alpha rom")],
+            );
+        }
+        if let Some(partner) = partner {
+            write(roms, &format!("{index}/{partner}"), b"partner");
+        }
+    }
+    let before = tree(roms);
+
+    let json = fixture.audit(&["--rename"], 0);
+
+    assert_eq!(tree(roms), before, "{json}");
+    let warnings = json["warnings"].to_string();
+    for (name, _) in cases {
+        assert!(
+            warnings.contains(&format!("{name}` was not renamed: it is one file of a set")),
+            "{name}: {json}"
+        );
+    }
+}
+
+#[test]
+fn audit_says_why_a_packed_disc_sheet_cannot_be_read() {
+    let fixture = fixture();
+    super::msu1::write_zip(
+        &fixture.roms.join("disc.zip"),
+        &[
+            ("d.bin", DATA),
+            ("d.cue", b"FILE \"\x82\xa0.bin\" BINARY\n"),
+        ],
+    );
+
+    let json = fixture.audit(&[], 0);
+
+    let note = json["details"]["audit"]["files"][0]["note"]
+        .as_str()
+        .expect("note");
+    assert!(note.contains("could not read the disc sheet"), "{note}");
 }

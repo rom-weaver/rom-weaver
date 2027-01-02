@@ -115,18 +115,7 @@ pub(super) fn render_success(
         | "header-add" | "header-repair" => {
             render_emitted_files(surface, event, selection);
         }
-        "patch-create" => {
-            if event
-                .details
-                .as_ref()
-                .and_then(|details| details.get("patch_create_format_candidates"))
-                .is_some()
-            {
-                render_candidates(surface, event);
-            } else {
-                render_emitted_files(surface, event, selection);
-            }
-        }
+        "patch-create" => render_patch_create(surface, event, selection),
         "patch-validate" => label_line(surface, event),
         "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
@@ -152,6 +141,20 @@ pub(super) fn render_success(
         }
         "save-export-schema" => render_save_schema(surface, event),
         _ => render_details_or_label(surface, event),
+    }
+}
+
+/// The formats to choose from, or the patch that was written.
+fn render_patch_create(surface: &Surface, event: &ProgressEvent, selection: &OutputSelection) {
+    let has_candidates = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("patch_create_format_candidates"))
+        .is_some();
+    if has_candidates {
+        render_candidates(surface, event);
+    } else {
+        render_emitted_files(surface, event, selection);
     }
 }
 

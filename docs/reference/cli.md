@@ -600,15 +600,18 @@ Each file gets one status:
 | `ambiguous` | Its checksums belong to dumps with different names. |
 | `unknown` | No dump has its checksums, or it could not be checked. `note` gives the reason when there is one. |
 
-A damaged or changed file is `unknown` unless the data lists that exact copy, because checksums cannot show how close a file is to a good dump. Other GoodTools tags, such as overdump `[o1]` or trainer `[t1]`, count as `matched`. When both the stored bytes and another form of them match, such as the ROM without its copier header, the stored bytes decide.
+A file that matches only in another form, such as without its copier header or with the checksum in its header repaired (`fix-header`), gets that form's status; `variant` names the form. With `--rename`, a `matched` one is renamed, and its bytes stay as they are.
+
+Otherwise a damaged or changed file is `unknown` unless the data lists that exact copy, because checksums cannot show how close a file is to a good dump. Other GoodTools tags, such as overdump `[o1]` or trainer `[t1]`, count as `matched`. When both the stored bytes and another form of them match, such as the ROM without its copier header, the stored bytes decide.
 
 These files are reported together or not at all:
 
-- A `.cue` or `.gdi` and the track files it names are one entry. It is `matched` when its files include every track that the data lists for one title. The built-in data lists only the main data track of most discs, so audio tracks are checked only with an imported Redump pack.
+- A `.cue` or `.gdi` and the track files it names are one entry. It is `matched` when its files include every track that the data lists for one title. The sheet's own text is not compared, because it changes with the track names. The built-in data lists only the main data track of most discs, so audio tracks are checked only with an imported Redump pack.
 - A CHD or archive that holds one disc is unpacked to a temporary folder and checked the same way. An archive that holds several ROMs is `unknown`.
 - One `.bin` that holds several tracks is `unknown`, because the data lists each track by itself.
 - Text, pictures, checksum files, and system files such as `.DS_Store` are skipped and listed in `skipped`.
-- Links to folders are not followed.
+- A `.sbi` that shares its name with another file goes with that file and is not listed.
+- Links to folders are not followed. A file or folder that cannot be read, such as a broken link, gives a warning.
 
 `--rename` keeps each file's extension and changes no file inside an archive. A disc's track files, sheet, and LibCrypt `.sbi` are renamed as [`rename`](#rename) does. A track file with no sheet takes the track's own name, such as `Game (Track 2).bin`. Saves, patches, and playlists that use the old name are not changed.
 

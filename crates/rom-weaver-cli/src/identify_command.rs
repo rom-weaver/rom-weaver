@@ -181,6 +181,17 @@ pub struct IdentifyDatabaseInfo {
     pub canonicalization_profile: Option<String>,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
+impl IdentifyComponent {
+    /// Whether this is the `.cue` or `.gdi` that names a disc's tracks, which Redump lists beside
+    /// them.
+    pub(super) fn is_disc_sheet(&self) -> bool {
+        self.filename
+            .as_deref()
+            .is_some_and(CliApp::is_disc_sheet_file_name)
+    }
+}
+
 /// Component-level evidence behind a set-aware artifact-pack match.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -1312,15 +1323,15 @@ impl CliApp {
         )
     }
 
-    /// Identifies a disc from all its track files at once, each hashed whole. A track that cannot
-    /// be hashed fails with the report `checksum` gives.
+    /// Hash each track file whole, and collect the platforms the tracks look like. A track that
+    /// cannot be hashed fails with the report `checksum` gives.
     #[cfg(not(target_arch = "wasm32"))]
-    pub(super) fn identify_disc_tracks(
+    fn fingerprint_disc_tracks(
         &self,
         tracks: &[PathBuf],
-        packs: &IdentifyPackSources,
         threads: ThreadBudget,
-    ) -> std::result::Result<DiscTitles, Box<OperationReport>> {
+    ) -> std::result::Result<(ArtifactFingerprint, Vec<PlatformCandidate>), Box<OperationReport>>
+    {
         let mut components = Vec::with_capacity(tracks.len());
         let mut candidates: Vec<PlatformCandidate> = Vec::new();
         for (index, track) in tracks.iter().enumerate() {
@@ -1368,6 +1379,19 @@ impl CliApp {
                 filename: Some(track.display().to_string()),
             });
         }
+        Ok((ArtifactFingerprint { components }, candidates))
+    }
+
+    /// Identifies a disc from all its track files at once, each hashed whole. A track that cannot
+    /// be hashed fails with the report `checksum` gives.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn identify_disc_tracks(
+        &self,
+        tracks: &[PathBuf],
+        packs: &IdentifyPackSources,
+        threads: ThreadBudget,
+    ) -> std::result::Result<DiscTitles, Box<OperationReport>> {
+        let (fingerprint, mut candidates) = self.fingerprint_disc_tracks(tracks, threads)?;
         let failed = |error| Box::new(identify_failed_error(error, None));
         if let Some(entry) = &packs.override_entry {
             candidates = vec![PlatformCandidate {
@@ -1377,7 +1401,6 @@ impl CliApp {
             }];
         }
         let (selected, missing_platforms) = packs.select(&candidates).map_err(failed)?;
-        let fingerprint = ArtifactFingerprint { components };
         let mut merged = MergedMatches::default();
         for selected_pack in &selected {
             let IdentifyPackFile::V1(pack) = &selected_pack.pack.file;
@@ -1392,14 +1415,19 @@ impl CliApp {
         }
         // Partial matches mix titles that list fewer tracks than the disc has with titles that
         // list a track the disc lacks. Only the second kind casts doubt on the dump.
+        // A disc sheet is not compared: its text changes with the names of the tracks.
         let (complete, incomplete): (Vec<_>, Vec<_>) =
             merged.matches.into_iter().partition(|found| {
-                found.expected_components.iter().all(|expected| {
-                    fingerprint.components.iter().any(|track| {
-                        track.crc32 == expected.crc32
-                            && (expected.size == 0 || expected.size == track.size)
+                found
+                    .expected_components
+                    .iter()
+                    .filter(|expected| !expected.is_disc_sheet())
+                    .all(|expected| {
+                        fingerprint.components.iter().any(|track| {
+                            track.crc32 == expected.crc32
+                                && (expected.size == 0 || expected.size == track.size)
+                        })
                     })
-                })
             });
         debug!(
             tracks = tracks.len(),

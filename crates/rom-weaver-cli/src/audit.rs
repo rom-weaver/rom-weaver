@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use super::identify_command::{
     DiscTitles, IdentifyFileOptions, IdentifyPackRequest, IdentifyPackSources,
 };
+use super::identify_name_search::is_bad_dump_tag;
 use super::playlist::file_name_of;
 use super::relocate::{self, FileOp, OpContent};
 use super::*;
@@ -80,6 +81,8 @@ struct AuditReport {
 struct AuditSource {
     path: PathBuf,
     tracks: Vec<PathBuf>,
+    /// Why a disc sheet's track files are not known.
+    sheet_error: Option<String>,
 }
 
 /// The files of the folder, sorted into what to audit.
@@ -92,26 +95,48 @@ struct FolderListing {
     fixed_names: HashMap<PathBuf, String>,
 }
 
-/// Every regular file under `folder`, and warnings for the folders that cannot be read. A linked
-/// folder is not followed, since it can lead back here.
+/// The entries of `folder` with what each one is, and a warning for each that cannot be inspected.
+fn inspect_folder(folder: &Path, warnings: &mut Vec<String>) -> Vec<(PathBuf, fs::Metadata)> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => {
+            let error = RomWeaverError::io_path(IoOp::ReadDir, folder, error);
+            warnings.push(format!("skipped a folder: {error}"));
+            return Vec::new();
+        }
+    };
+    let mut inspected = Vec::new();
+    for entry in entries {
+        let path = match entry {
+            Ok(entry) => entry.path(),
+            Err(error) => {
+                let error = RomWeaverError::io_path(IoOp::ReadDir, folder, error);
+                warnings.push(format!("skipped a file: {error}"));
+                continue;
+            }
+        };
+        match fs::metadata(&path) {
+            Ok(metadata) => inspected.push((path, metadata)),
+            Err(error) => {
+                let error = RomWeaverError::io_path(IoOp::Inspect, &path, error);
+                warnings.push(format!("skipped a file: {error}"));
+            }
+        }
+    }
+    inspected
+}
+
+/// Every regular file under `folder`, and warnings for what cannot be read. A linked folder is not
+/// followed, since it can lead back here.
 fn walk_folder(folder: &Path, recursive: bool) -> (Vec<PathBuf>, Vec<String>) {
     let mut files = Vec::new();
     let mut warnings = Vec::new();
     let mut folders = vec![folder.to_path_buf()];
     while let Some(folder) = folders.pop() {
-        let entries = match fs::read_dir(&folder) {
-            Ok(entries) => entries,
-            Err(error) => {
-                let error = RomWeaverError::io_path(IoOp::ReadDir, &folder, error);
-                warnings.push(format!("skipped a folder: {error}"));
-                continue;
-            }
-        };
-        for entry in entries.flatten() {
-            let path = entry.path();
-            if path.is_file() {
+        for (path, metadata) in inspect_folder(&folder, &mut warnings) {
+            if metadata.is_file() {
                 files.push(path);
-            } else if recursive && path.is_dir() && !relocate::is_symlink(&path) {
+            } else if recursive && metadata.is_dir() && !relocate::is_symlink(&path) {
                 folders.push(path);
             }
         }
@@ -121,6 +146,22 @@ fn walk_folder(folder: &Path, recursive: bool) -> (Vec<PathBuf>, Vec<String>) {
             .then_with(|| left.cmp(right))
     });
     (files, warnings)
+}
+
+/// The track files a disc sheet names, or why they cannot be read.
+fn sheet_tracks(sheet: &Path) -> std::result::Result<Vec<PathBuf>, String> {
+    let folder = weave_apply::parent_dir(sheet);
+    let refs = enumerate_disc_sheet_refs(sheet).map_err(|error| error.to_string())?;
+    Ok(refs
+        .referenced_files
+        .iter()
+        .map(|reference| folder.join(reference.replace('\\', "/")))
+        .collect())
+}
+
+fn is_sbi(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("sbi"))
 }
 
 /// Whether `name` is a part of a set whose other files find it by name, going by its own name and
@@ -197,44 +238,39 @@ impl FolderListing {
 
     /// Put each disc sheet's track files with it, so they are checked and renamed together.
     fn group_discs(&mut self, files: Vec<PathBuf>) {
+        // Each track file, and the sheet that names it.
         let mut owners: HashMap<PathBuf, PathBuf> = HashMap::new();
         let mut unread_sheet_folders = HashSet::new();
-        let mut discs: HashMap<PathBuf, Vec<PathBuf>> = HashMap::new();
+        let mut discs = HashMap::new();
         for sheet in files
             .iter()
             .filter(|file| detect_disc_sheet(file).is_some())
         {
-            let folder = weave_apply::parent_dir(sheet);
-            let refs = match enumerate_disc_sheet_refs(sheet) {
-                Ok(refs) => refs.referenced_files,
+            let tracks = sheet_tracks(sheet);
+            match &tracks {
+                Ok(tracks) => self.claim_tracks(sheet, tracks, &mut owners),
                 Err(error) => {
                     self.warnings.push(format!(
                         "could not read the disc sheet `{}`: {error}",
                         sheet.display()
                     ));
-                    unread_sheet_folders.insert(folder);
-                    continue;
-                }
-            };
-            let tracks: Vec<PathBuf> = refs
-                .iter()
-                .map(|reference| folder.join(reference.replace('\\', "/")))
-                .collect();
-            for track in &tracks {
-                let key = fs::canonicalize(track).unwrap_or_else(|_| track.clone());
-                if let Some(other) = owners.insert(key, sheet.clone()) {
-                    let reason = "two disc sheets name the same track file".to_string();
-                    self.fixed_names.insert(other, reason.clone());
-                    self.fixed_names.insert(sheet.clone(), reason);
+                    unread_sheet_folders.insert(weave_apply::parent_dir(sheet));
                 }
             }
             discs.insert(sheet.clone(), tracks);
         }
+        let shared_stems: HashSet<PathBuf> = files
+            .iter()
+            .filter(|file| !is_sbi(file))
+            .map(|file| file.with_extension(""))
+            .collect();
         for file in files {
+            // An `.sbi` goes with the file that shares its name, which renames it.
+            let is_companion = is_sbi(&file) && shared_stems.contains(&file.with_extension(""));
             let is_track = !owners.is_empty()
                 && fs::canonicalize(&file).is_ok_and(|path| owners.contains_key(&path));
-            if is_track && !discs.contains_key(&file) {
-                trace!(track = %file.display(), "audited with its disc sheet");
+            if is_companion || (is_track && !discs.contains_key(&file)) {
+                trace!(file = %file.display(), "audited with its disc");
                 continue;
             }
             if unread_sheet_folders.contains(&weave_apply::parent_dir(&file)) {
@@ -242,28 +278,35 @@ impl FolderListing {
                     "a disc sheet in its folder that cannot be read may name it".to_string()
                 });
             }
+            let (tracks, sheet_error) = match discs.remove(&file) {
+                Some(Ok(tracks)) => (tracks, None),
+                Some(Err(error)) => (Vec::new(), Some(error)),
+                None => (Vec::new(), None),
+            };
             self.sources.push(AuditSource {
-                tracks: discs.remove(&file).unwrap_or_default(),
                 path: file,
+                tracks,
+                sheet_error,
             });
         }
     }
-}
 
-/// Whether a GoodTools or TOSEC tag marks a bad dump: `b`, `b1`, `ba`, `b1+C`, `b corrupt file`.
-/// Other tags start with `b` too, such as `[basic]` and `[budget]`.
-fn is_bad_dump_tag(tag: &str) -> bool {
-    let Some(rest) = tag.strip_prefix('b') else {
-        return false;
-    };
-    let numbered = rest.trim_start_matches(|c: char| c.is_ascii_digit());
-    let ends_the_code = |text: &str| text.is_empty() || text.starts_with(['+', ' ', '_', 'C']);
-    // The tenth and later bad dumps are lettered: `ba`, `bb`.
-    ends_the_code(numbered)
-        || numbered.len() == rest.len()
-            && rest
-                .strip_prefix(|c: char| c.is_ascii_lowercase())
-                .is_some_and(|text| text.is_empty() || text.starts_with('+'))
+    /// Record `sheet` as the owner of `tracks`. A track that two sheets name fixes both sheets.
+    fn claim_tracks(
+        &mut self,
+        sheet: &Path,
+        tracks: &[PathBuf],
+        owners: &mut HashMap<PathBuf, PathBuf>,
+    ) {
+        for track in tracks {
+            let key = fs::canonicalize(track).unwrap_or_else(|_| track.clone());
+            if let Some(other) = owners.insert(key, sheet.to_path_buf()) {
+                let reason = "two disc sheets name the same track file".to_string();
+                self.fixed_names.insert(other, reason.clone());
+                self.fixed_names.insert(sheet.to_path_buf(), reason);
+            }
+        }
+    }
 }
 
 /// Whether the data marks this dump as bad: in its tags, or in brackets in its name, where the
@@ -301,7 +344,7 @@ fn verdict(
     )
 }
 
-/// The name of the database's own file for a lone track file, such as `Game (Track 2)`. Without
+/// The name of the database's own file for one file of several, such as `Game (Track 2)`. Without
 /// it, every track of a disc would take the disc's name.
 fn lone_track_stem(path: &Path, result: &IdentifyResult) -> Option<String> {
     let size = result.components.first()?.size;
@@ -313,11 +356,18 @@ fn lone_track_stem(path: &Path, result: &IdentifyResult) -> Option<String> {
     let file_name = result
         .matches
         .iter()
-        .flat_map(|found| &found.expected_components)
-        .find(|component| {
-            component.hash_scope.as_deref() == Some("track_file")
-                && component.size == size
-                && component.crc32.as_ref() == Some(crc32)
+        .find_map(|found| {
+            let payload_files = found
+                .expected_components
+                .iter()
+                .filter(|component| !component.is_disc_sheet())
+                .count();
+            // The built-in data marks a track by its scope, and may list only one of them.
+            found.expected_components.iter().find(|component| {
+                (payload_files > 1 || component.hash_scope.as_deref() == Some("track_file"))
+                    && component.size == size
+                    && component.crc32.as_ref() == Some(crc32)
+            })
         })?
         .filename
         .as_deref()?;
@@ -479,7 +529,7 @@ fn plan_renames(
         }
     }
     check_new_names_are_free(&ops)?;
-    relocate::check(&mut ops, TransferMode::Move, None)?;
+    relocate::check_renames_in_place(&mut ops)?;
     debug!(files = ops.len(), "planned audit renames");
     Ok(ops)
 }
@@ -707,7 +757,7 @@ impl CliApp {
             source,
             new_stem: None,
         };
-        // A file that cannot be read is not an unknown dump, so it also gets a warning.
+        // A file that cannot be read is reported as unknown. Its note gives the reason.
         if let Some(problem) = std::iter::once(&file.source.path)
             .chain(&file.source.tracks)
             .find_map(|path| {
@@ -737,6 +787,10 @@ impl CliApp {
         threads: ThreadBudget,
         audit: &mut AuditReport,
     ) {
+        if let Some(error) = &file.source.sheet_error {
+            file.note = Some(format!("could not read the disc sheet: {error}"));
+            return;
+        }
         if file.source.tracks.is_empty() {
             file.note = Some("the disc sheet names no track files".to_string());
             return;
@@ -872,18 +926,23 @@ impl CliApp {
             &context,
         )?;
         let listing = FolderListing::read(&folder, true);
-        let titles = match listing.sources.as_slice() {
+        // An unreadable sheet leaves its tracks listed as ROMs of their own.
+        if let Some(error) = listing
+            .sources
+            .iter()
+            .find_map(|source| source.sheet_error.as_ref())
+        {
+            return Err(RomWeaverError::Validation(format!(
+                "could not read the disc sheet: {error}"
+            )));
+        }
+        match listing.sources.as_slice() {
             [disc] if !disc.tracks.is_empty() => self
                 .identify_disc_tracks(&disc.tracks, packs, threads)
                 .map(Some)
                 .map_err(|report| RomWeaverError::Validation(report.label)),
             _ => Ok(None),
-        };
-        // One folder's discs could fill the disk if each waited for the end of the run.
-        if let Err(error) = fs::remove_dir_all(&folder) {
-            warn!(folder = %folder.display(), %error, "could not remove an unpacked disc");
         }
-        titles
     }
 
     /// Rename the files, and report the audit.
@@ -927,7 +986,3 @@ impl CliApp {
         })
     }
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/audit.rs"]
-mod tests;
