@@ -3,7 +3,7 @@ import type { TOOL_LABEL_IDS } from "./tool-label-ids.ts";
 
 type ToolSlug = keyof typeof TOOL_LABEL_IDS;
 
-/** Every tool page by slug, under its group heading. The menu and Home show the groups and tools in this order. */
+/** Tool pages by slug, in display order, under each group heading. */
 const TOOL_GROUPS: readonly { group: Exclude<NavGroup, "project">; slugs: readonly ToolSlug[] }[] = [
   { group: "patches", slugs: ["apply-rom-patches", "create-rom-patch", "weave-rom-patches", "ppf-undo"] },
   { group: "cheats", slugs: ["apply-cheats", "create-rom-cheat-patch"] },
