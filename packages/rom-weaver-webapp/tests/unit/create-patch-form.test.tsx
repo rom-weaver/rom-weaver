@@ -233,7 +233,7 @@ describe("CreatePatchForm", () => {
     expect(container.querySelectorAll(".step-num")).toHaveLength(1);
 
     const chip = container.querySelector(".sample-tutorial-start-chip") as HTMLButtonElement;
-    expect(chip.textContent).toBe("Make a patch from practice ROMs");
+    expect(chip.querySelector(".hero-help-title")?.textContent).toBe("Make a patch from practice ROMs");
     await act(async () => {
       fireEvent.click(chip);
     });

@@ -81,7 +81,7 @@ describe("UnifiedDropZone", () => {
     expect(container.querySelector(".formats")).toBeNull();
     const disclosure = container.querySelector("details.hero-formats-help");
     expect(disclosure?.hasAttribute("open")).toBe(false);
-    expect(disclosure?.querySelector("summary")?.textContent).toBe("Supported formats");
+    expect(disclosure?.querySelector("summary .hero-help-title")?.textContent).toBe("Supported formats");
     expect(disclosure?.textContent).toContain("sfc, nes, iso, bin, gba, nds");
     expect(disclosure?.closest("label")).toBeNull();
   });
@@ -97,11 +97,11 @@ describe("UnifiedDropZone", () => {
       />,
     );
     const help = container.querySelector(".hero-help");
-    const links = help?.querySelector(":scope > .hero-help-links");
+    const links = help?.querySelector(":scope > .hero-help-list > .hero-help-links");
     expect(links?.firstElementChild?.className).toBe("onboarding-probe");
     const guide = links?.querySelector("a.hero-guide");
     expect(guide?.getAttribute("href")).toBe("/docs/apply-rom-patches");
-    expect(guide?.textContent).toBe("Read the Apply guide");
+    expect(guide?.querySelector(".hero-help-title")?.textContent).toBe("Read the Apply guide");
     expect(guide?.closest("label")).toBeNull();
     expect(links?.nextElementSibling?.matches("details.hero-formats-help")).toBe(true);
   });
@@ -116,7 +116,7 @@ describe("UnifiedDropZone", () => {
   it.each(Object.entries(WORKFLOW_GUIDES))("links the %s guide to a published doc", (_workflow, guide) => {
     expect(DOC_SOURCES.some((source) => source.slug === guide.path)).toBe(true);
     const { container } = render(<UnifiedDropZone big guide={guide} onFiles={() => undefined} />);
-    expect(container.querySelector(".hero-guide")?.textContent).toMatch(/^Read the .+ guide$/u);
+    expect(container.querySelector(".hero-guide .hero-help-title")?.textContent).toMatch(/^Read the .+ guide$/u);
   });
 
   it("links every extra workflow guide to a published doc", () => {
@@ -187,7 +187,9 @@ describe("UnifiedDropZone", () => {
       const container = document.createElement("div");
       container.innerHTML = renderToString(zone({ big }));
       const prerendered = container.innerHTML;
-      expect(container.querySelector(".single-file")?.textContent).toBe("Add single file");
+      expect(container.querySelector(".single-file")?.textContent).toBe(
+        "Pick just one fileFiles reopens in the same folder",
+      );
 
       const onRecoverableError = vi.fn();
       const root = await act(async () => hydrateRoot(container, zone({ big }), { onRecoverableError }));
