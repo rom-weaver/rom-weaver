@@ -1294,6 +1294,15 @@ describe("Sync now while a game runs", () => {
     expect(await storedSave(make, saveId)).toBe(2);
   });
 
+  it.each(kinds)("brings the folder's $kind at a launch while the old game still runs", async (kind) => {
+    const { core, file, make } = kind;
+    const { saveId, session } = await startSynced(kind);
+    await writeDisk(file, make(2));
+    await launch(saveId, { core });
+    expect(await storedSave(make, saveId)).toBe(2);
+    session.unregister();
+  });
+
   it.each(kinds)("keeps what the game saves after the sync in its own $kind, not in a second copy", async (kind) => {
     const { file, make } = kind;
     const { saveId, session } = await startSynced(kind);
