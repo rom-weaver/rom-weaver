@@ -97,3 +97,39 @@ test(
   },
   BOOT_TIMEOUT_MS * 3,
 );
+
+/** The console's memory card says that the game still writes to it, for as long as the test wants. */
+const holdCardBusy = ({ Module }) => {
+  const original = Module._pcsx2web_memcard_status;
+  // The status is a pointer to a number whose lowest bit says so. This byte of the program is odd and never changes.
+  const busyAt = indexOfBytes(Module.HEAPU8, PROGRAM) + 2;
+  Module._pcsx2web_memcard_status = () => busyAt;
+  return () => {
+    Module._pcsx2web_memcard_status = original;
+  };
+};
+
+test(
+  "Stop right after a PS2 in-game save looks paused until the memory card is written",
+  async () => {
+    const rom = new File([await (await fetch(teapotUrl)).blob()], "teapot.chd");
+    openGame(rom);
+    const { gameManager } = (await reachRunningPlace()).EJS_emulator;
+    await pause(5000);
+    const volume = gameManager.Module.AL.currentCtx.sources[0].gain.gain;
+    const freeCard = holdCardBusy(gameManager);
+
+    const stopped = stopGame();
+    await expect.poll(() => document.querySelector(".emulator-saving > img"), { timeout: 10_000 }).not.toBeNull();
+    expect(document.querySelector(".emulator-saving").textContent).toContain("Saving your place");
+    expect(volume.value).toBe(0);
+    const frame = gameManager.getFrameNum();
+    await expect.poll(() => gameManager.getFrameNum(), { timeout: 10_000 }).toBeGreaterThan(frame + 10);
+
+    freeCard();
+    await stopped;
+    expect(document.querySelector(".emulator-saving")).toBeNull();
+    expect((await readEmulatorStopState(CHECKSUM)).data.length).toBeGreaterThan(0);
+  },
+  BOOT_TIMEOUT_MS * 2,
+);
