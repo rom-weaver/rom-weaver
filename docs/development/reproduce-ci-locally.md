@@ -234,7 +234,7 @@ npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts
 mise run quality-mutation-webapp 0/64
 ```
 
-Inspect `.agent/quality-mutation/summary.json` and `mutants.out` for surviving locations and timeouts. A timeout is not a test catch. Unviable mutants (ones that fail to compile, such as `Default::default()` for a type without `Default`) are counted under `unviable` but neither catch nor fail the run; a broken baseline build still fails it. Investigate an apparent equivalent survivor before proposing a narrow documented exclusion. Do not relax limits merely to make a run green.
+Inspect `.agent/quality-mutation/summary.json` and `mutants.out` for surviving locations and timeouts. A timeout is not a test catch. A local run fails on either; the nightly sweeps set `QUALITY_MUTATION_GAPS=report` and only list them. Unviable mutants (ones that fail to compile, such as `Default::default()` for a type without `Default`) are counted under `unviable` but neither catch nor fail the run; a broken baseline build still fails it. Investigate an apparent equivalent survivor before proposing a narrow documented exclusion. Do not relax limits merely to make a run green.
 
 Run the independent property checks:
 

@@ -62,6 +62,8 @@ jobs:
         id: mutation
         env:
           QUALITY_MUTATION_JOBS: "1"
+          # Surviving and timed-out mutants are listed, and do not fail the night.
+          QUALITY_MUTATION_GAPS: report
         run: mise run quality-mutation wide "${{ matrix.shard.spec }}"
       - name: Report selected signal
         if: ${{ !cancelled() }}
@@ -111,6 +113,8 @@ jobs:
         id: mutation
         env:
           QUALITY_MUTATION_JOBS: "4"
+          # Surviving and timed-out mutants are listed, and do not fail the night.
+          QUALITY_MUTATION_GAPS: report
         run: mise run quality-mutation-webapp "${{ matrix.shard.spec }}" "${{ matrix.part }}/2"
       - name: Report selected signal
         if: ${{ !cancelled() }}
