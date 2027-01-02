@@ -53,7 +53,7 @@ const reachRunningPlace = async () => {
   return reachPlace(BOOT_TIMEOUT_MS);
 };
 
-/** The size of the console's packed main memory in a PCSX2 state, which is a ZIP. Its list of files is at the end. */
+/** The size of the console's packed main memory in a PCSX2 state. The state is a ZIP, with its list of files at the end. */
 const packedMemorySize = (state) => {
   const name = new TextEncoder().encode("eeMemory.bin");
   const first = indexOfBytes(state, name);

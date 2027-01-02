@@ -105,7 +105,7 @@ The game pauses when you switch away or lock the screen, and carries on when you
 
 | Console | What is different |
 | --- | --- |
-| [PlayStation 2](play-ps2-games-browser.md) | Beta. All games share one memory card. Save states, rewind, fast forward, and slow motion are not available. |
+| [PlayStation 2](play-ps2-games-browser.md) | Beta. All games share one memory card. Stop keeps your place. Save state slots, rewind, fast forward, and slow motion are not available. |
 | [Nintendo 3DS](play-3ds-roms-browser.md) | Beta. Needs a decrypted ROM. Tap or click the lower picture to use the touch screen. See [Nintendo 3DS controls](#nintendo-3ds-controls). |
 | [GameCube](play-gamecube-wii-games-browser.md) | Add a disc image (`.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso`) or a standalone GameCube program (`.dol` file). |
 | [Wii](play-gamecube-wii-games-browser.md) | Beta. No Wii game has been tested yet. Wii saves cannot be loaded or imported. |
