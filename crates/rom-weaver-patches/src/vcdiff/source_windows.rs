@@ -300,6 +300,13 @@ impl<'a> WindowPlanner<'a> {
             let cut = self.junction_offset(&chunk, start, before, after)?;
             let rest = chunk.split_off(cut);
             let cut_end = start + cut as u64;
+            trace!(
+                chunk_start = start,
+                cut,
+                before_shift = before.shift,
+                after_shift = after.shift,
+                "VCDIFF create: cut a chunk at a junction"
+            );
             let (head, tail) = samples
                 .into_iter()
                 .partition(|(_, sample_end)| *sample_end <= cut_end);
@@ -342,6 +349,13 @@ impl<'a> WindowPlanner<'a> {
                 span = union;
             }
         }
+        trace!(
+            chunk_start = start,
+            shift,
+            source_start = span.start,
+            source_end = span.end,
+            "VCDIFF create: chose the source span of a chunk"
+        );
         Ok(span)
     }
 

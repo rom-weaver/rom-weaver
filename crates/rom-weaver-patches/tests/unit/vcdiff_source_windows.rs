@@ -172,6 +172,16 @@ fn a_patch_stays_small_when_a_small_file_loses_its_start() {
 }
 
 #[test]
+fn a_patch_stays_small_when_a_small_original_is_rearranged_into_a_larger_file() {
+    let [repeated, moved, added] =
+        [(WINDOW / 4, 14), (WINDOW / 2, 15), (WINDOW / 8, 16)].map(|(len, seed)| noise(len, seed));
+    let original = [&repeated[..], &repeated, &moved].concat();
+    let modified = [&moved[..], &repeated, &repeated, &added].concat();
+    let size = patch_size(&original, &modified);
+    assert!(size < added.len() + 1000, "{size}");
+}
+
+#[test]
 fn repeated_data_is_found_whether_or_not_it_moved_with_other_data() {
     let [x, y, repeated] = [9, 10, 11].map(|seed| noise(4 * WINDOW, seed));
     let original = [&x[..], &y, &repeated, &repeated].concat();

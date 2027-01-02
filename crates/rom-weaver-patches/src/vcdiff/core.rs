@@ -1633,8 +1633,9 @@ pub(super) fn encode_patch_native(
     let cancel = progress.map_or_else(rom_weaver_core::CancellationToken::new, |progress| {
         progress.progress.context.cancel().clone()
     });
-    // One window covers both files when they are small, so nothing can move out of its reach.
-    let finds_moved_data = source_len > 0 && source_len.max(target_len) > window_size as u64;
+    // Each window reads all of an original that fits in one, so only a larger original needs the
+    // index.
+    let finds_moved_data = source_len > window_size as u64;
     let bands = progress.map(|progress| {
         progress.split(if finds_moved_data {
             INDEX_PROGRESS_SHARE
