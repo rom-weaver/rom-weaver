@@ -273,8 +273,6 @@ ${PLAYER_MENU_SCRIPT}
         // The app page puts a stand-in object in place of a missing MediaRecorder.
         const canRecord = () => typeof window.MediaRecorder === "function";
         // A core without a feature hides EmulatorJS's setting for it. The list's own includes() names rows.
-        const hidesSetting = (name) =>
-          Array.prototype.includes.call((emulator.config && emulator.config.hideSettings) || [], name);
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -287,8 +285,8 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            canChangeSpeed: !hidesSetting("fastForward"),
-            canRewind: !hidesSetting("rewindEnabled"),
+            canChangeSpeed: !hidesSetting(emulator, "fastForward"),
+            canRewind: !hidesSetting(emulator, "rewindEnabled"),
             canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,

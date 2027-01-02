@@ -1154,6 +1154,15 @@ describe("player settings bridge", () => {
     });
   });
 
+  it("asks for no restart when Rewind changes under a Nintendo 3DS game", () => {
+    startBar({}, {}, { core: "3ds" });
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+    });
+    press("button", "Menu");
+    expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
+  });
+
   it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {
     const bar = startBar();
     act(() => {

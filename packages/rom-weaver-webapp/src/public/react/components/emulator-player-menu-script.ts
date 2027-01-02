@@ -100,8 +100,12 @@ const TAG_PLAYER_SETTINGS = `
         });
       })();`;
 
-/** Declares `createPlayerMenu(getEmulator)` inside the player controls script. */
+/** Declares `hidesSetting` and `createPlayerMenu(getEmulator)` inside the player controls script. */
 const PLAYER_MENU_SCRIPT = `
+        // TAG_PLAYER_SETTINGS wraps the list's own includes() to name rows, so this MUST NOT call it.
+        const hidesSetting = (emulator, name) =>
+          Array.prototype.includes.call((emulator.config && emulator.config.hideSettings) || [], name);
+
         const createPlayerMenu = (getEmulator, { showSaveInterval = false, onControlsChanged, onCheatsChanged } = {}) => {
           const PLAYERS = 4;
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
@@ -213,7 +217,7 @@ const PLAYER_MENU_SCRIPT = `
               // EmulatorJS lists the rewind key also for a core that hides the rewind setting.
               controls: controlRows('[data-index="0"]').filter((row) => !(
                 Number(row.getAttribute("data-id")) === ${REWIND_INPUT} &&
-                ((emulator.config && emulator.config.hideSettings) || []).includes("rewindEnabled")
+                hidesSetting(emulator, "rewindEnabled")
               )).map((row) => {
                 const id = Number(row.getAttribute("data-id"));
                 return {
