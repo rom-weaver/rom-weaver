@@ -455,6 +455,10 @@ describe("a Resume", () => {
       takeResumeState: () => new Uint8Array(64).fill(9, 0, 8),
     });
     for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    // The place can be still on its way, so it is loaded again first.
+    expect(player.posted("resumed")).toEqual([]);
+    expect(player.canStop()).toBe(false);
+    for (let frame = 0; frame < 6; frame += 1) player.runFrame();
     expect(player.posted("resume-failed")).toEqual([]);
     expect(player.posted("resumed")).toMatchObject([{ isSure: false }]);
   });

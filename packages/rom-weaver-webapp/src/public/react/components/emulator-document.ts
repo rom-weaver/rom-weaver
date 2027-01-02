@@ -1194,9 +1194,13 @@ ${TAKE_CORE_STATE_SCRIPT}
             const now = copyState(manager, bytes);
             // A core that gave no state before its first frame gives one for the next load.
             const isThere = now && (before ? hasGoneTo(bytes, before, now) : false);
+            // The place can also be still on its way. Loading it again only takes the game back a few frames.
+            if (now && !isThere && loads < ${MAX_RESUME_LOADS}) {
+              load();
+              return;
+            }
             if (isThere === false) {
-              if (loads < ${MAX_RESUME_LOADS}) load();
-              else failed("The core did not load the state");
+              failed("The core did not load the state");
               return;
             }
             resuming = false;
