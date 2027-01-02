@@ -288,6 +288,12 @@ describe("player controls frame script", () => {
     expect(answers).toEqual([expect.objectContaining({ kind: "slot-load-failed", slot: 2 })]);
   });
 
+  it("tells the page that the Load button could not read its slot", async () => {
+    const player = startControls();
+    await player.send({ kind: "load-failed", slot: 3 });
+    expect(player.posted.at(-1)).toMatchObject({ kind: "slot-load-failed", slot: 3 });
+  });
+
   it("shows none of EmulatorJS's own messages, and passes on the slot that its hotkey chose", () => {
     const player = startControls();
     const before = player.posted.length;

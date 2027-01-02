@@ -583,8 +583,8 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
-            if (message.kind === "load-failed" && message.slot === hotkeyLoadSlot) {
-              hotkeyLoadSlot = null;
+            if (message.kind === "load-failed") {
+              if (message.slot === hotkeyLoadSlot) hotkeyLoadSlot = null;
               post("slot-load-failed", { slot: message.slot });
               return;
             }

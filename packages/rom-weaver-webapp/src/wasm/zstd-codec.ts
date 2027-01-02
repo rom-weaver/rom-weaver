@@ -1,3 +1,5 @@
+import { concat } from "../storage/shared/stored-zip.ts";
+
 /** The exports of rom-weaver-zstd.wasm (scripts/wasm/zstd-stream.c). */
 type ZstdExports = {
   memory: WebAssembly.Memory;
@@ -21,16 +23,6 @@ type ZstdCodec = {
 };
 
 const FAILED = -1;
-
-const joinParts = (parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> => {
-  const joined = new Uint8Array(parts.reduce((size, part) => size + part.length, 0));
-  let at = 0;
-  for (const part of parts) {
-    joined.set(part, at);
-    at += part.length;
-  }
-  return joined;
-};
 
 const createZstdCodec = (module: WebAssembly.Module): ZstdCodec => {
   // Only the C library asks for random bytes, to seed a check of its own.
@@ -82,7 +74,7 @@ const createZstdCodec = (module: WebAssembly.Module): ZstdCodec => {
         },
         (piece) => parts.push(piece.slice()),
       );
-      return joinParts(parts);
+      return concat(parts);
     },
     unpack: (bytes) => {
       if (zstd.start_unpacking()) throw new Error("Zstandard could not start.");

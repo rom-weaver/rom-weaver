@@ -116,7 +116,7 @@ The container serves HTTP on port 8080. Put your HTTPS proxy in front of it with
    }
 
    location /rom-weaver/ {
-       client_max_body_size 128m; # Saves uploaded to the server's storage.
+       client_max_body_size 256m; # Saves uploaded to the server's storage, the largest being save states.
        proxy_pass http://127.0.0.1:8080/;
        proxy_redirect default;
        proxy_redirect / /rom-weaver/;

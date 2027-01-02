@@ -432,6 +432,16 @@ describe("a Resume", () => {
     expect(player.canStop()).toBe(true);
   });
 
+  it("takes auto saves again after a place that could not be read", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    await player.send({ data: new Uint8Array([1, 2]), kind: "load-sram", returnsToPlace: true });
+    expect(player.canStop()).toBe(false);
+    await player.send({ data: null, kind: "load-state", resume: true });
+    expect(player.canStop()).toBe(true);
+    expect(player.posted("resume-failed")).toHaveLength(1);
+  });
+
   const PLACE = new Uint8Array(64).fill(7);
   /** A core that gives its state, and drops this many of the states it gets. */
   const dropLoads = (count: number) => (player: ReturnType<typeof attachPlayer>) => {

@@ -16,20 +16,28 @@ const isPackedState = (bytes: Uint8Array): boolean => ZSTD_MAGIC.every((byte, in
 
 /**
  * Runs one job in a worker of its own, which keeps no memory afterwards. The worker takes the request's bytes only once it
- * has loaded, and its answer brings them back.
+ * has loaded, and its answer brings them back. A worker that fails while it holds them rejects.
  */
 const runJob = (request: ZstdRequest) =>
-  new Promise<Extract<ZstdResponse, { kind: "done" }>>((resolve) => {
+  new Promise<Extract<ZstdResponse, { kind: "done" }>>((resolve, reject) => {
     const worker = new Worker(zstdWorkerUrl, { name: "rw-zstd", type: "module" });
     const end = (response: Extract<ZstdResponse, { kind: "done" }>) => {
       worker.terminate();
       resolve(response);
     };
-    const fail = (error: string) => end({ bytes: request.bytes, error, kind: "done" });
+    let isSent = false;
+    const fail = (error: string) => {
+      if (!isSent) return end({ bytes: request.bytes, error, kind: "done" });
+      // The state left with the request, and `request.bytes` is empty now. Storing that would destroy the slot.
+      worker.terminate();
+      reject(new Error(`The Zstandard worker failed. ${error}`));
+    };
     worker.onerror = (event) => fail(event.message || "The Zstandard worker did not start.");
     worker.onmessage = ({ data }: MessageEvent<ZstdResponse>) => {
-      if (data.kind === "ready") worker.postMessage(request, [request.bytes.buffer]);
-      else if (data.kind === "unavailable") fail(data.error);
+      if (data.kind === "ready") {
+        worker.postMessage(request, [request.bytes.buffer]);
+        isSent = true;
+      } else if (data.kind === "unavailable") fail(data.error);
       else end(data);
     };
   });

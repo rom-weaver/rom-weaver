@@ -1187,6 +1187,10 @@ ${TAKE_CORE_STATE_SCRIPT}
             resuming = false;
             request("resume-failed");
           };
+          if (!bytes) {
+            failed("The stored place could not be read");
+            return;
+          }
           if (!saveLoaded) {
             failed("The save did not load");
             return;
@@ -1315,9 +1319,11 @@ ${TAKE_CORE_STATE_SCRIPT}
             isPreview = !!event.data.preview;
             if (!bytes && saveCheck && emulator.gameManager) saveCheck.loaded(null);
           }
-          if (!bytes || !emulator.gameManager) return;
+          // A resume without bytes is one whose stored place could not be read. It still has to end.
+          const isResume = event.data.kind === "load-state" && event.data.resume;
+          if (!(bytes || isResume) || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
-            if (event.data.resume) resume(bytes);
+            if (isResume) resume(bytes);
             else loadState(bytes)?.catch((error) => console.error("Could not load the state", error));
           } else if (event.data.kind === "load-sram") {
             try {

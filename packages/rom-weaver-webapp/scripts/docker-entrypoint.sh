@@ -516,7 +516,12 @@ storage_location() {
   fi
   shift 2
   if [ "$#" -gt 0 ]; then printf '  %s\n' "$@"; fi
-  echo '}'
+  # A GameCube or Wii save state is about 159 MB.
+  printf '%s\n' \
+    '  location ~ \.state$ {' \
+    '    client_max_body_size 256m;' \
+    '  }' \
+    '}'
 }
 
 {
