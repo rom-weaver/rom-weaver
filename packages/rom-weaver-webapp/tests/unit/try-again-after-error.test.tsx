@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   loading: undefined as Promise<void> | undefined,
   run: vi.fn(),
   saveAs: vi.fn(),
+  sourceSize: undefined as number | undefined,
 }));
 vi.mock("../../src/public/react/apply-patch-form.tsx", () => ({ ApplyPatchForm: () => null }));
 vi.mock("../../src/storage/browser/kept-roms.ts", async (importOriginal) => ({
@@ -32,7 +33,7 @@ const readySource = (file: File) => ({
   id: file.name,
   parentCompressions: [],
   selectedCandidateId: "rom",
-  size: 3,
+  size: mocks.sourceSize ?? 3,
   status: "ready",
   warnings: [],
 });
@@ -123,6 +124,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.keptBytes = 100;
   mocks.loading = undefined;
+  mocks.sourceSize = undefined;
   mocks.saveAs.mockResolvedValue(undefined);
   mocks.ingest.mockImplementation(async ({ fileName }: { fileName: string }) => ({
     outputs: [],
@@ -131,6 +133,18 @@ beforeEach(() => {
       ? { assets: [], patches: [{ fileName, format: "ppf", isValidPatch: true }] }
       : { assets: [{ fileName }], patches: [] },
   }));
+});
+
+describe("Create with a pair over the BPS size cap", () => {
+  it.each([
+    [90 * 1024 * 1024, true],
+    [80 * 1024 * 1024, false],
+  ])("says why BPS is left out for %i-byte ROMs: %s", async (sourceSize, noted) => {
+    mocks.sourceSize = sourceSize;
+    const [, runLabel, form] = FORMS[0] as (typeof FORMS)[number];
+    const { view } = await renderReady(runLabel, form);
+    expect(!!view.queryByText("BPS needs files totaling 167.77 MB or less. Use xdelta for these.")).toBe(noted);
+  });
 });
 
 describe.each(FORMS)("%s after a failed run", (_name, runLabel, form) => {

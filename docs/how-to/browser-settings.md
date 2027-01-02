@@ -110,6 +110,8 @@ If you saved into a folder, choose one the browser can write to, or download the
 
 The browser ran out of memory during the job, so it stopped before writing a result.
 
+If you were creating a `.bps` patch, first choose the `.xdelta` format instead and create it again.
+
 1. Close other tabs and apps that use a lot of memory.
 2. Reload ROM Weaver, then run the job again.
 3. On a phone or tablet, try a computer. Mobile browsers allow a page less memory.

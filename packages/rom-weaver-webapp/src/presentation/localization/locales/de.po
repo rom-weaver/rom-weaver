@@ -1395,11 +1395,6 @@ msgstr "Ein PPF3-Patch kann die Originalbytes speichern, die er ersetzt. Dieses 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.wrongRom.crcOnly"
-msgstr "eine ROM mit CRC32 {crc32}"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.apply.drop.info.weave"
 msgstr "Ein ROM-Weaver-Weave ist ein portables Patch-Rezept: ein Index rom-weaver-weave.json, archiviert mit seinen Patches und optional einer ROM."
 
@@ -1407,6 +1402,11 @@ msgstr "Ein ROM-Weaver-Weave ist ein portables Patch-Rezept: ein Index rom-weave
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.inputHandling.weaveIndex"
 msgstr "Ein ROM-Weaver-Weave ist ein Rezept zum Anwenden einer Patch-Kette auf eine ROM. Seine Datei rom-weaver-weave.json ist der erforderliche Index."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.wrongRom.crcOnly"
+msgstr "eine ROM mit CRC32 {crc32}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2315,6 +2315,11 @@ msgstr "BPS-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.bpsSizeCap"
+msgstr "BPS benötigt Dateien mit zusammen höchstens {limit}. Verwende für diese Dateien xdelta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.branch"
 msgstr "Branch"
 
@@ -3050,6 +3055,11 @@ msgstr "Dateien wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.convert.chooseInside"
+msgstr "Dateien darin auswählen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.chooseChecksumFiles"
 msgstr "Dateien für die Prüfsumme wählen"
 
@@ -3417,11 +3427,6 @@ msgstr "Komprimieren und herunterladen"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.containerCompressNote"
 msgstr "Komprimieren kann {formats} schreiben. Die übrigen lassen sich nur extrahieren."
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.compress.xisoTrimNotice"
-msgstr "XISO ist hier kein Ausgabeformat, aber Kürzen kann dieses Xbox-Disc-Image als XISO neu aufbauen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4575,11 +4580,6 @@ msgstr "Lege hier eine ROM und ihre Patches ab: einzelne Dateien, einen Ordner, 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.convert.chooseInside"
-msgstr "Dateien darin auswählen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.convert.drop"
 msgstr "ROM oder Disc-Image ablegen, um sie umzuwandeln"
 
@@ -4852,6 +4852,11 @@ msgstr "Emulator- und Memorycard-Container"
 #: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.controls"
 msgstr "Emulator-Steuerung"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.guidesEmulating"
+msgstr "Emulator-Anleitungen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7100,6 +7105,11 @@ msgstr "Nicht verbunden"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "error.BPS_CREATE_OUT_OF_MEMORY"
+msgstr "Nicht genug Speicher, um diesen BPS-Patch zu erstellen. Wähle das Format .xdelta und versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.faqOriginalAnswer"
 msgstr "Nicht im Browser. Ein Ergebnis wird als neue Datei heruntergeladen."
 
@@ -8075,6 +8085,21 @@ msgstr "Spiele eine ROM mit EmulatorJS im Browser, um zu prüfen, ob ein Spiel o
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.guidePlayRoms"
+msgstr "ROMs spielen und testen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playFolderServerGuide"
+msgstr "Aus Ordner oder vom Server spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playGcWiiGuide"
+msgstr "GameCube- und Wii-Spiele spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.test.tutorial.play.title"
 msgstr "Spiel es"
 
@@ -8095,8 +8120,18 @@ msgstr "Spiele es, wende seine Patches an oder bearbeite das Rezept."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.play3dsGuide"
+msgstr "Nintendo-3DS-ROMs spielen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.setting.playPause"
 msgstr "Abspielen oder pausieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.playPs2Guide"
+msgstr "PS2-Spiele spielen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9165,21 +9200,6 @@ msgstr "ROM-Größe"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.specialOnly"
-msgstr "Nur ROM-spezifisches Format"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
-msgstr "ROM-spezifisches Format, sonst .7z"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.settings.option.defaultCompression.zipSpecial"
-msgstr "ROM-spezifisch, sonst unverpackt oder .zip"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "error.SOURCE_UNSUPPORTED"
 msgstr "ROM Weaver kann diese Art von Datei nicht öffnen."
 
@@ -9250,6 +9270,21 @@ msgstr "ROM Weaver wurde vielleicht aktualisiert, seit du diesen Tab geöffnet h
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.specialOnly"
+msgstr "Nur ROM-spezifisches Format"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.sevenZipSpecial"
+msgstr "ROM-spezifisches Format, sonst .7z"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.settings.option.defaultCompression.zipSpecial"
+msgstr "ROM-spezifisch, sonst unverpackt oder .zip"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.fileTypes.roms"
 msgstr "ROMs"
 
@@ -9317,6 +9352,11 @@ msgstr "Saturn-Backup-RAM, 64-KiB-Dump"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.bar.save"
 msgstr "Sichern"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSavesGuide"
+msgstr "Emulator-Spielstände speichern und sichern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10340,6 +10380,11 @@ msgstr "Projekt fördern"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.emulatorSupportGuide"
+msgstr "Unterstützte emulierte Systeme"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.home.formatsHeading"
 msgstr "Unterstützte Formate"
 
@@ -10522,6 +10567,11 @@ msgstr "Anleitungen nach Aufgabe"
 #: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.details"
 msgstr "Technische Details"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.testPatchedGuide"
+msgstr "Gepatchte ROM testen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -12210,6 +12260,11 @@ msgstr "xdelta-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.compress.xisoTrimNotice"
+msgstr "XISO ist hier kein Ausgabeformat, aber Kürzen kann dieses Xbox-Disc-Image als XISO neu aufbauen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyLookupAnswer"
 msgstr "Ja. Füge eine ROM oder ein Archiv hinzu, um sie mit der lokalen Datenbank abzugleichen. Oder füge eine Prüfsumme ein, um per Hash zu suchen."
 
@@ -12467,48 +12522,3 @@ msgstr "ZIP-Downloads sind in diesem Browser nicht verfügbar."
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.archives"
 msgstr "ZIP, 7z und Weaves"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidesEmulating"
-msgstr "Emulator-Anleitungen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.home.guidePlayRoms"
-msgstr "ROMs spielen und testen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playFolderServerGuide"
-msgstr "Aus Ordner oder vom Server spielen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playGcWiiGuide"
-msgstr "GameCube- und Wii-Spiele spielen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.play3dsGuide"
-msgstr "Nintendo-3DS-ROMs spielen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.playPs2Guide"
-msgstr "PS2-Spiele spielen"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSavesGuide"
-msgstr "Emulator-Spielstände speichern und sichern"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.emulatorSupportGuide"
-msgstr "Unterstützte emulierte Systeme"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.testPatchedGuide"
-msgstr "Gepatchte ROM testen"

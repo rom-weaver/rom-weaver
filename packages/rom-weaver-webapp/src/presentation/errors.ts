@@ -81,7 +81,8 @@ const getUserFacingErrorMessage = (error: unknown, localizer: Localizer = create
   const message = getErrorMessage(error);
   if (code === "INVALID_INPUT" && message.toLowerCase().includes("multi-file output")) return message;
   if (isPatchFileChecksumFailure(getEngineError(error)?.code)) return localizer.message("error.PATCH_FILE_DAMAGED");
-  const messageId = `error.${code}` as MessageId;
+  const isBpsOutOfMemory = code === "OUT_OF_MEMORY" && getErrorDetails(error)?.patchFormat === "bps";
+  const messageId = (isBpsOutOfMemory ? "error.BPS_CREATE_OUT_OF_MEMORY" : `error.${code}`) as MessageId;
   const localized = localizer.message(messageId, getErrorDetails(error));
   return localized === messageId ? getErrorMessage(error) : localized;
 };

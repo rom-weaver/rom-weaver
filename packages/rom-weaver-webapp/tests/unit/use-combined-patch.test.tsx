@@ -14,7 +14,7 @@ import { useCombinedPatch } from "../../src/public/react/use-combined-patch.tsx"
 import { recordRunSteps } from "./run-steps.ts";
 
 vi.mock("../../src/public/react/settings-context.tsx", () => ({
-  useUiLocalizer: () => ({ message: (key: string) => key }),
+  useUiLocalizer: () => ({ formatBytes: (bytes: number) => `${bytes} B`, message: (key: string) => key }),
 }));
 
 const deferred = <T,>() => {
@@ -394,13 +394,23 @@ describe("useCombinedPatch", () => {
     expect(result.current.outputProps.format).not.toBe("bps");
   });
 
+  it.each([
+    [90, true],
+    [80, false],
+  ])("says why BPS is left out for a %i MiB ROM: %s", (romMiB, noted) => {
+    const run = vi.fn<Options["run"]>();
+    const { result } = renderHook(() => useCombinedPatch(options(run, { romSize: romMiB * 1024 * 1024 })));
+    const { container } = render(result.current.outputProps.action);
+    expect(container.textContent?.includes("ui.create.bpsSizeCap")).toBe(noted);
+  });
+
   it("keeps BPS when the unknown final size stays under the pair cap", () => {
     const run = vi.fn<Options["run"]>();
     const { result } = renderHook(() =>
       useCombinedPatch(
         options(run, {
           defaultPatchType: "bps",
-          romSize: 100 * 1024 * 1024,
+          romSize: 80 * 1024 * 1024,
           ...getEnabledPatchTargetSizes([undefined], ["ppf"], new Set(), ["PPF"]),
         }),
       ),
@@ -415,7 +425,7 @@ describe("useCombinedPatch", () => {
       useCombinedPatch(
         options(run, {
           defaultPatchType: "bps",
-          romSize: 120 * 1024 * 1024,
+          romSize: 90 * 1024 * 1024,
           ...getEnabledPatchTargetSizes([60 * 1024 * 1024, undefined], ["bps", "ips"], new Set(), ["BPS", "IPS"]),
         }),
       ),
@@ -430,8 +440,8 @@ describe("useCombinedPatch", () => {
       useCombinedPatch(
         options(run, {
           defaultPatchType: "bps",
-          romSize: 120 * 1024 * 1024,
-          ...getEnabledPatchTargetSizes([100 * 1024 * 1024, undefined], ["bps", "ips"], new Set(), ["BPS", "IPS"]),
+          romSize: 90 * 1024 * 1024,
+          ...getEnabledPatchTargetSizes([80 * 1024 * 1024, undefined], ["bps", "ips"], new Set(), ["BPS", "IPS"]),
         }),
       ),
     );
@@ -453,9 +463,9 @@ describe("useCombinedPatch", () => {
   it.each(["BDF/BSDIFF40", "PPF", "IPS32", "APSGBA", "RUP"])(
     "drops BPS when a growing %s tail follows a shrinking declared patch",
     (format) => {
-      // 120 MiB ROM, a patch shrinking to 60 MiB, then a patch that can grow it to 100 MiB without declaring so.
+      // 90 MiB ROM, a patch shrinking to 60 MiB, then a patch that can grow it to 80 MiB without declaring so.
       expect(
-        bpsOffered(120, getEnabledPatchTargetSizes([60 * MIB, undefined], ["a", "b"], new Set(), ["BPS", format])),
+        bpsOffered(90, getEnabledPatchTargetSizes([60 * MIB, undefined], ["a", "b"], new Set(), ["BPS", format])),
       ).toBe(false);
     },
   );
@@ -466,13 +476,13 @@ describe("useCombinedPatch", () => {
       "PPF",
       "IPS",
     ]);
-    expect(bpsOffered(120, grows)).toBe(false);
+    expect(bpsOffered(90, grows)).toBe(false);
     const growsLast = getEnabledPatchTargetSizes([60 * MIB, undefined, undefined], ["a", "b", "c"], new Set(), [
       "BPS",
       "IPS",
       "BDF/BSDIFF40",
     ]);
-    expect(bpsOffered(120, growsLast)).toBe(false);
+    expect(bpsOffered(90, growsLast)).toBe(false);
   });
 
   it("keeps BPS for a bounded IPS and EBP tail after a shrinking declared patch", () => {
@@ -481,19 +491,19 @@ describe("useCombinedPatch", () => {
       "IPS",
       "EBP",
     ]);
-    expect(bpsOffered(120, bounded)).toBe(true);
+    expect(bpsOffered(90, bounded)).toBe(true);
   });
 
   it("starts a bounded tail from its 16 MiB write ceiling when the declared size is smaller", () => {
-    // 190 MiB ROM + 10 MiB declared fits the cap, but an IPS tail can write up to 16 MiB + 64 KiB.
+    // 150 MiB ROM + 10 MiB declared fits the cap, but an IPS tail can write up to 16 MiB + 64 KiB.
     const tail = getEnabledPatchTargetSizes([10 * MIB, undefined], ["a", "b"], new Set(), ["BPS", "IPS"]);
-    expect(bpsOffered(190, tail)).toBe(false);
-    expect(bpsOffered(180, tail)).toBe(true);
+    expect(bpsOffered(150, tail)).toBe(false);
+    expect(bpsOffered(140, tail)).toBe(true);
   });
 
   it("treats a tail patch of unknown format as able to grow", () => {
     expect(
-      bpsOffered(120, getEnabledPatchTargetSizes([60 * MIB, undefined], ["a", "b"], new Set(), ["BPS", undefined])),
+      bpsOffered(90, getEnabledPatchTargetSizes([60 * MIB, undefined], ["a", "b"], new Set(), ["BPS", undefined])),
     ).toBe(false);
   });
 

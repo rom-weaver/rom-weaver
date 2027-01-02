@@ -182,7 +182,7 @@ export function createCases() {
   }
 
   // 1b. size buckets: the UI narrows the format list by ROM size (ips/ebp vanish at 16 MiB, ...)
-  // bps is withheld once the pair's combined size passes the suffix-index cap the encoder can build.
+  // bps is withheld once the pair's combined size passes the encoder's size cap.
   const bpsCap = ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.limits.bpsMaxCombinedInputBytes;
   const bucket = (id, size, offeredByPolicy, formats) => {
     const wantOffered = offeredByPolicy.filter((name) => name !== "bps" || size * 2 <= bpsCap);
@@ -234,7 +234,7 @@ export function createCases() {
     formats.filter((name) => !ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY.sourceRestrictedFormats.includes(name));
   bucket("16-17mib-medium", 17 << 20, unrestricted(policy.medium), ["bps", "xdelta", "ups", "ppf"]);
   bucket("128-130mib-midlarge", 130 << 20, unrestricted(policy.midLarge), ["xdelta"]);
-  bucket("100mib-bps-under-cap", 100 << 20, unrestricted(policy.medium), ["bps"]);
+  bucket("80mib-bps-at-cap", 80 << 20, unrestricted(policy.medium), ["bps"]);
 
   // 2. formats the registry can create but the Create UI never offers
   for (const format of CREATABLE.filter((name) => !UI_FORMATS.includes(name))) {

@@ -2054,6 +2054,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "This archive is damaged or unsupported. Choose another archive or extract it on your device first.",
   }),
   "ui.errorRecovery.details": msg({ id: "ui.errorRecovery.details", message: "Technical details" }),
+  "ui.create.bpsSizeCap": msg({
+    id: "ui.create.bpsSizeCap",
+    message: "BPS needs files totaling {limit} or less. Use xdelta for these.",
+  }),
   "ui.create.outputHelp": msg({
     id: "ui.create.outputHelp",
     message:
@@ -2106,6 +2110,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "error.NO_SELECTABLE_CANDIDATE": msg({
     id: "error.NO_SELECTABLE_CANDIDATE",
     message: "None of the files you added can be used here.",
+  }),
+  "error.BPS_CREATE_OUT_OF_MEMORY": msg({
+    id: "error.BPS_CREATE_OUT_OF_MEMORY",
+    message: "Not enough memory to create this BPS patch. Choose the .xdelta format and try again.",
   }),
   "error.OUT_OF_MEMORY": msg({
     id: "error.OUT_OF_MEMORY",

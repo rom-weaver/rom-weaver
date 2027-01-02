@@ -13,17 +13,16 @@ use rom_weaver_core::{
 };
 
 use super::{
-    BPS_CREATE_MAX_COMBINED_INPUT_BYTES, BPS_CREATE_MEMORY_LIMIT_BYTES, BPS_MAGIC,
-    BPS_PARALLEL_WRITE_CHUNK_SIZE, BpsAction, BpsApplyProgress, BpsCombinedSuffixMatcher,
-    BpsCreateData, BpsCreateMatch, BpsCreateMode, BpsCreateProgress, BpsPatchHandler,
-    BpsSuffixIndexMode, BpsWritePlan, BpsWritePlanKind, ParsedBpsPatch, PreparedBpsWrite,
-    PreparedBpsWrites, adjust_relative_offset, apply_parallel_bps_writes, apply_patch_actions,
-    apply_patch_actions_in_memory, apply_prepared_bps_writes, bps_create_copy_match_is_worth,
-    bps_create_estimated_low_memory_suffix_bytes, bps_create_estimated_suffix_memory_bytes,
-    bps_create_inputs_fit, bps_create_match_is_worth, bps_create_suffix_index_mode,
-    bps_create_usize_len, bps_parallel_batch_end, bps_varint_len, collect_parallel_bps_write_plans,
-    common_prefix_len, common_prefix_len_limited, compare_bps_suffixes, copy_target_range,
-    crc32_bytes, encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
+    BPS_CREATE_MAX_COMBINED_INPUT_BYTES, BPS_MAGIC, BPS_PARALLEL_WRITE_CHUNK_SIZE, BpsAction,
+    BpsApplyProgress, BpsCombinedSuffixMatcher, BpsCreateData, BpsCreateMatch, BpsCreateMode,
+    BpsCreateProgress, BpsPatchHandler, BpsSuffixIndexMode, BpsWritePlan, BpsWritePlanKind,
+    ParsedBpsPatch, PreparedBpsWrite, PreparedBpsWrites, adjust_relative_offset,
+    apply_parallel_bps_writes, apply_patch_actions, apply_patch_actions_in_memory,
+    apply_prepared_bps_writes, bps_create_copy_match_is_worth, bps_create_inputs_fit,
+    bps_create_match_is_worth, bps_create_suffix_index_mode, bps_create_usize_len,
+    bps_parallel_batch_end, bps_varint_len, collect_parallel_bps_write_plans, common_prefix_len,
+    common_prefix_len_limited, compare_bps_suffixes, copy_target_range, crc32_bytes,
+    encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
     next_bps_sorted_target_len, push_varint, read_bps_create_data, repeated_byte_run_len,
     sort_bps_suffixes, try_reserve_exact, validate_output_file,
 };
@@ -600,15 +599,6 @@ fn create_rejects_inputs_that_exceed_suffix_memory_budget_before_reading() {
         .expect("modified")
         .set_len(sparse_len)
         .expect("modified len");
-    assert!(
-        bps_create_estimated_suffix_memory_bytes(sparse_len, sparse_len).expect("estimate")
-            > u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES)
-    );
-    assert!(
-        bps_create_estimated_low_memory_suffix_bytes(sparse_len, sparse_len).expect("estimate")
-            > u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES)
-    );
-
     let handler = BpsPatchHandler::new(&BPS);
     let error = handler
         .create(
@@ -620,37 +610,27 @@ fn create_rejects_inputs_that_exceed_suffix_memory_budget_before_reading() {
             },
             &test_context_with_threads(&temp, 1),
         )
-        .expect_err("oversized suffix index should fail before reading sparse files");
+        .expect_err("an over-cap pair should fail before reading sparse files");
 
-    assert!(
-        error
-            .to_string()
-            .contains("lower-memory suffix-index memory")
-    );
+    assert!(error.to_string().contains("use xdelta"), "{error}");
 }
 
 #[test]
-fn create_size_cap_is_the_exact_boundary_of_the_suffix_memory_estimate() {
+fn create_size_cap_is_exact_for_every_split_of_the_pair() {
     let cap = BPS_CREATE_MAX_COMBINED_INPUT_BYTES;
-    let limit = u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES);
+    assert_eq!(cap, 167_772_160);
 
-    // The estimate depends only on the combined size, so every split of the cap behaves alike.
     for (source_len, target_len) in [(cap, 0), (cap / 2, cap - cap / 2), (0, cap)] {
         assert!(bps_create_inputs_fit(source_len, target_len));
-        assert!(
-            bps_create_estimated_low_memory_suffix_bytes(source_len, target_len).expect("estimate")
-                <= limit
+        assert_eq!(
+            bps_create_suffix_index_mode(source_len, target_len).expect("cap-sized pair fits"),
+            BpsSuffixIndexMode::LowMemory
         );
-        bps_create_suffix_index_mode(source_len, target_len).expect("cap-sized pair fits");
     }
     for (source_len, target_len) in [(cap + 1, 0), (cap / 2 + 1, cap - cap / 2), (0, cap + 1)] {
         assert!(!bps_create_inputs_fit(source_len, target_len));
-        assert!(
-            bps_create_estimated_low_memory_suffix_bytes(source_len, target_len).expect("estimate")
-                > limit
-        );
         let error = bps_create_suffix_index_mode(source_len, target_len)
-            .expect_err("one byte past the cap exceeds the budget");
+            .expect_err("one byte past the cap is rejected");
         assert!(
             error
                 .to_string()
@@ -693,22 +673,20 @@ fn create_rejects_a_pair_one_byte_over_the_size_cap_before_reading() {
 
 #[test]
 fn create_uses_lower_memory_suffix_lookup_when_reverse_index_exceeds_budget() {
-    let source_len = 64 * 1024 * 1024;
-    let target_len = 64 * 1024 * 1024;
-
-    assert!(
-        bps_create_estimated_suffix_memory_bytes(source_len, target_len).expect("fast estimate")
-            > u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES)
-    );
-    assert!(
-        bps_create_estimated_low_memory_suffix_bytes(source_len, target_len)
-            .expect("low-memory estimate")
-            <= u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES)
-    );
-    assert_eq!(
-        bps_create_suffix_index_mode(source_len, target_len).expect("mode"),
-        BpsSuffixIndexMode::LowMemory
-    );
+    // The reverse index takes 9 bytes per input byte, so 113 MiB would fit 1 GiB only with
+    // nothing else resident.
+    for (total_mib, mode) in [
+        (110, BpsSuffixIndexMode::FastReverse),
+        (113, BpsSuffixIndexMode::LowMemory),
+        (128, BpsSuffixIndexMode::LowMemory),
+    ] {
+        let half = total_mib * 1024 * 1024 / 2;
+        assert_eq!(
+            bps_create_suffix_index_mode(half, half).expect("mode"),
+            mode,
+            "{total_mib} MiB"
+        );
+    }
 }
 
 #[test]
@@ -752,6 +730,48 @@ fn lower_memory_suffix_lookup_matches_reverse_index_candidates() {
             "candidate mismatch at output offset {output_offset}"
         );
     }
+}
+
+#[test]
+fn reindex_releases_the_previous_index_before_sorting() {
+    // The first indexing event of a reindex is emitted just before the sort.
+    struct CancelOnProgress(CancellationToken);
+    impl rom_weaver_core::ProgressSink for CancelOnProgress {
+        fn emit(&self, _event: rom_weaver_core::ProgressEvent) {
+            self.0.cancel();
+        }
+    }
+
+    let temp = TestDir::new();
+    let data = BpsCreateData {
+        bytes: patterned_tail(8192),
+        target_len: 4096,
+        source_len: 4096,
+    };
+    let context = test_context_with_threads(&temp, 1);
+    let mut progress = BpsCreateProgress::new(&context, "BPS", 4096);
+    let mut matcher = BpsCombinedSuffixMatcher::new(
+        &data,
+        BpsSuffixIndexMode::FastReverse,
+        &context,
+        &mut progress,
+    )
+    .expect("matcher");
+
+    let cancel = CancellationToken::new();
+    let cancelling = OperationContext::new(
+        ThreadBudget::Fixed(1),
+        temp.child("cancel-temp"),
+        Arc::new(CancelOnProgress(cancel.clone())),
+        cancel,
+    );
+    let mut progress = BpsCreateProgress::new(&cancelling, "BPS", 4096);
+    matcher
+        .reindex(4096, &cancelling, &mut progress)
+        .expect_err("cancelled before the sort");
+
+    assert_eq!(matcher.sorted.capacity(), 0);
+    assert_eq!(matcher.reverse.capacity(), 0);
 }
 
 #[test]

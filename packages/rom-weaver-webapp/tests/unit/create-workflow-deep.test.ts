@@ -30,6 +30,8 @@ vi.mock("../../src/lib/runtime/public-output-bin-file.ts", () => ({
 vi.mock("../../src/lib/apply/patch-apply-service.ts", () => ({ toPublicOutput: mocks.toPublicOutput }));
 
 import { runCreateWorkflow } from "../../src/lib/create/workflow.ts";
+import { formatCodedErrorForDisplay } from "../../src/presentation/errors.ts";
+import { withRomWeaverFailure } from "../../src/workers/rom-weaver/runner-errors.ts";
 
 const original = { fileName: "original.bin", fileSize: 100, getExtension: () => "bin" };
 const modified = { fileName: "modified.bin", fileSize: 120, getExtension: () => "bin" };
@@ -76,6 +78,23 @@ describe("runCreateWorkflow validation", () => {
 });
 
 describe("runCreateWorkflow worker path", () => {
+  it.each([
+    ["bps", true],
+    ["ups", false],
+  ])("suggests xdelta after an out-of-memory %s create: %s", async (format, suggested) => {
+    const engineFailure = withRomWeaverFailure(new Error("BPS suffix index allocation failed"), {
+      events: [{ error_code: "resource.out_of_memory", label: "failed", status: "failed" }],
+    } as never);
+    runtime.patch.createPatch.mockRejectedValueOnce(engineFailure);
+    const error = await runCreateWorkflow(
+      { original, modified, options: { format, output: { outputName: `patch.${format}` } } } as never,
+      runtime as never,
+    ).catch((reason: unknown) => reason);
+    const message = formatCodedErrorForDisplay(error);
+    expect(message).toContain("OUT_OF_MEMORY");
+    expect(message.includes("Choose the .xdelta format")).toBe(suggested);
+  });
+
   it("creates an uncompressed patch from direct sources with metadata and progress", async () => {
     const onProgress = vi.fn();
     const onLog = vi.fn();
