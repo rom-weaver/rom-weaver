@@ -86,11 +86,16 @@ pub(super) fn find_matches(
     target: &[u8],
 ) -> Vec<Instruction> {
     let matches = Matcher::new(config, source, target).search();
-    to_instructions(
-        &resolve_overlaps(matches),
-        source.len() as u64,
-        target.len(),
-    )
+    let found_count = matches.len();
+    let resolved = resolve_overlaps(matches);
+    trace!(
+        source_len = source.len(),
+        target_len = target.len(),
+        found_count,
+        resolved_count = resolved.len(),
+        "vcdiff window matched"
+    );
+    to_instructions(&resolved, source.len() as u64, target.len())
 }
 
 impl<'a> Matcher<'a> {

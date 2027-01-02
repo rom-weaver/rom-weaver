@@ -1047,6 +1047,37 @@ fn create_vcdiff_patch_round_trips() {
 }
 
 #[test]
+fn created_xdelta_patch_applies_when_source_and_target_copies_are_adjacent() {
+    // The copy of the source's end and the copy of the target's start have adjacent addresses.
+    let input: Vec<u8> = (0..64).collect();
+    let repeated: Vec<u8> = (200..216).collect();
+    let expected = [&repeated[..], &input[32..], &repeated].concat();
+
+    let temp = create_temp_dir();
+    let input_path = temp.join("input.bin");
+    let modified_path = temp.join("modified.bin");
+    let patch_path = temp.join("update.xdelta");
+    fs::write(&input_path, &input).expect("write input");
+    fs::write(&modified_path, &expected).expect("write modified");
+
+    VcdiffPatchHandler::new(&crate::xdelta::XDELTA)
+        .create(
+            &PatchCreateRequest {
+                original: input_path,
+                modified: modified_path,
+                output: patch_path.clone(),
+                format: "xdelta".into(),
+            },
+            &test_context(),
+        )
+        .expect("create xdelta patch");
+
+    let patch = fs::read(patch_path).expect("read patch");
+    let target = crate::xdelta::apply_patch_bytes(&input, &patch).expect("apply created patch");
+    assert_eq!(target, expected);
+}
+
+#[test]
 fn apply_patch_bytes_round_trips_in_memory() {
     finishes_within_deadline(|| {
         let input = b"hello old world, this is the source payload";

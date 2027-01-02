@@ -1904,7 +1904,11 @@ pub(super) fn build_native_window(
     } else {
         let config = config::config_for_level(options.level);
         let raw = find_matches(config, source, target);
-        split_mixed_runs(pipeline::optimize(&raw, target), target)
+        split_invalid_merges(
+            pipeline::optimize(&raw, target),
+            source.len() as u64,
+            target,
+        )
     };
 
     let mut window = WindowEncoder::new(source_window, options.checksum);
@@ -1913,10 +1917,14 @@ pub(super) fn build_native_window(
     assemble_native_sections(sections, options)
 }
 
-/// Splits every `Run` whose target bytes are not all equal into one `Run` per byte value.
-/// `try_coalesce` in oxidelta 0.1.4 (`compress/pipeline.rs`) merges adjacent `Run`s without
-/// comparing their bytes, and a `Run` can only carry one byte.
-fn split_mixed_runs(instructions: Vec<Instruction>, target: &[u8]) -> Vec<Instruction> {
+/// Undoes two merges of `try_coalesce` in oxidelta 0.1.4 (`compress/pipeline.rs`). It joins `Run`s
+/// of different bytes, though a `Run` carries one byte, and it joins a source `Copy` to a target
+/// `Copy`, though a `Copy` MUST NOT cross `source_len`.
+fn split_invalid_merges(
+    instructions: Vec<Instruction>,
+    source_len: u64,
+    target: &[u8],
+) -> Vec<Instruction> {
     let mut result = Vec::with_capacity(instructions.len());
     let mut target_pos = 0_usize;
     for instruction in instructions {
@@ -1927,7 +1935,24 @@ fn split_mixed_runs(instructions: Vec<Instruction>, target: &[u8]) -> Vec<Instru
         let covered = &target[target_pos..target_pos + len];
         target_pos += len;
         if !is_run {
-            result.push(instruction);
+            match instruction {
+                Instruction::Copy { len, addr, mode }
+                    if addr < source_len && addr + u64::from(len) > source_len =>
+                {
+                    let source_part = (source_len - addr) as u32;
+                    result.push(Instruction::Copy {
+                        len: source_part,
+                        addr,
+                        mode,
+                    });
+                    result.push(Instruction::Copy {
+                        len: len - source_part,
+                        addr: source_len,
+                        mode,
+                    });
+                }
+                _ => result.push(instruction),
+            }
             continue;
         }
         result.extend(

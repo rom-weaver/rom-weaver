@@ -98,7 +98,15 @@ fn every_kind_of_target_is_rebuilt() {
 fn other_data_gives_the_same_instructions_as_oxidelta() {
     // No two of these matches share a byte.
     let source = noise(40_000, 4);
-    let target = [&source[5_000..25_000], &[0; 64], &source[..4_000]].concat();
+    let repeated = noise(700, 5);
+    let target = [
+        &source[5_000..25_000],
+        &repeated,
+        &[0; 64],
+        &repeated,
+        &source[..4_000],
+    ]
+    .concat();
     for level in LEVELS {
         let config = config::config_for_level(level);
         let mut engine = MatchEngine::new(config, source.len() as u64, target.len());
@@ -113,37 +121,33 @@ fn other_data_gives_the_same_instructions_as_oxidelta() {
 }
 
 #[test]
-fn a_longer_match_cuts_or_replaces_the_one_before_it() {
-    let source = |start, len, offset| Match {
-        start,
+fn a_match_left_too_short_by_an_overlap_is_dropped() {
+    // Both places are ones that every level indexes.
+    let (first, second) = (1_871, 3_431);
+    let target = noise(40, 6);
+    let copy = |len, addr: usize| Instruction::Copy {
         len,
-        origin: Origin::Source(offset),
+        addr: addr as u64,
+        mode: 0,
     };
-    assert_eq!(
-        resolve_overlaps(vec![source(0, 10, 50), source(8, 30, 90)]),
-        [source(0, 8, 50), source(8, 30, 90)]
-    );
-    assert_eq!(
-        resolve_overlaps(vec![source(0, 10, 50), source(1, 30, 90)]),
-        [source(1, 30, 90)]
-    );
-}
-
-#[test]
-fn a_shorter_match_keeps_what_the_one_before_it_does_not_cover() {
-    let long = Match {
-        start: 0,
-        len: 30,
-        origin: Origin::Run,
-    };
-    let short = |start, len, offset| Match {
-        start,
-        len,
-        origin: Origin::Target(offset),
-    };
-    assert_eq!(
-        resolve_overlaps(vec![long, short(28, 10, 5)]),
-        [long, short(30, 8, 7)]
-    );
-    assert_eq!(resolve_overlaps(vec![long, short(28, 5, 5)]), [long]);
+    let add = |len| Instruction::Add { len };
+    for (second_len, expected) in [
+        // The second match keeps one byte of its own.
+        (20, vec![copy(20, first), add(20)]),
+        // The first match keeps one byte of its own.
+        (30, vec![add(1), copy(30, second), add(9)]),
+    ] {
+        let mut source = noise(5_000, 7);
+        source[first..][..20].copy_from_slice(&target[..20]);
+        source[second..][..second_len].copy_from_slice(&target[1..][..second_len]);
+        // Only these levels still search inside a match of this length.
+        for level in [6, 9] {
+            let config = config::config_for_level(level);
+            assert_eq!(
+                find_matches(config, &source, &target),
+                expected,
+                "level {level}, second match of {second_len} bytes"
+            );
+        }
+    }
 }
