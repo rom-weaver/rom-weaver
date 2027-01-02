@@ -459,7 +459,7 @@ const RomSearchButton = ({
       scope,
       trigger,
       ...(query ? { query } : {}),
-      ...(onWeave ? { label: "ui.nav.short.weave" as const } : {}),
+      ...(onWeave && scope === "apply" ? { label: "ui.nav.short.weave" as const } : {}),
     });
   };
   const compact = variant === "compact";
