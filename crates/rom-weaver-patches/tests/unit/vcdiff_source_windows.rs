@@ -114,6 +114,18 @@ fn a_patch_stays_small_when_a_block_moves_far_away() {
 }
 
 #[test]
+fn a_patch_stays_small_when_blocks_meet_inside_a_planning_chunk() {
+    // The junction of the moved block falls inside a chunk, with either block making up most of it.
+    for past_chunk in [WINDOW / 3, 2 * WINDOW / 3] {
+        let third = 20 * WINDOW + past_chunk;
+        let original = noise(3 * third, 11);
+        let (head, tail) = original.split_at(2 * third);
+        let size = patch_size(&original, &[tail, head].concat());
+        assert!(size < 3000, "{past_chunk}: patch is {size} bytes");
+    }
+}
+
+#[test]
 fn a_patch_stays_small_when_data_is_copied_past_the_end_of_the_original() {
     let original = noise(4 * WINDOW, 5);
     let mut modified = original.clone();
@@ -153,58 +165,41 @@ fn data_found_at_several_places_does_not_move_the_source() {
 }
 
 #[test]
-fn samples_do_not_depend_on_where_the_data_sits_or_how_it_is_read() {
-    let data = noise(4 * WINDOW, 8);
-    let moved = [&noise(777, 9)[..], &data].concat();
-    let sample = |bytes: &[u8], piece: usize| {
-        let mut sampler = Sampler::new(MIN_SAMPLE_SPACING_BITS);
-        let mut found = Vec::new();
-        for part in bytes.chunks(piece) {
-            sampler.update(part, |hash, end| found.push((hash, end)));
-        }
-        found
-    };
-    let plain = sample(&data, WINDOW);
-    assert!(plain.len() > 20, "{}", plain.len());
-    assert_eq!(plain, sample(&data, 1000), "the piece size must not matter");
-    let shifted: Vec<_> = sample(&moved, WINDOW)
-        .into_iter()
-        .filter(|(_, end)| *end >= 777 + SAMPLE_BYTES)
-        .map(|(hash, end)| (hash, end - 777))
-        .collect();
-    assert_eq!(plain, shifted);
+fn a_patch_stays_small_when_a_small_file_loses_its_start() {
+    let original = noise(WINDOW, 8);
+    let size = patch_size(&original, &original[WINDOW / 2..]);
+    assert!(size < WINDOW / 4, "{size}");
 }
 
 #[test]
-fn a_run_of_one_byte_value_gives_at_most_one_sample() {
-    for byte in 0..=u8::MAX {
-        let mut sampler = Sampler::new(0);
-        let mut count = 0;
-        sampler.update(&[byte; 1000], |_, _| count += 1);
-        assert!(count <= 1, "byte {byte}: {count}");
+fn repeated_data_is_found_whether_or_not_it_moved_with_other_data() {
+    let [x, y, repeated] = [9, 10, 11].map(|seed| noise(4 * WINDOW, seed));
+    let original = [&x[..], &y, &repeated, &repeated].concat();
+    let stayed = [&y[..], &x, &repeated, &repeated].concat();
+    let moved = [&[0xA5; WINDOW][..], &original].concat();
+    for (name, modified) in [("stayed", stayed), ("moved", moved)] {
+        let size = patch_size(&original, &modified);
+        assert!(size < WINDOW / 4, "{name}: {size}");
     }
 }
 
 #[test]
-fn the_shift_with_the_most_samples_wins_and_a_tie_keeps_the_expected_one() {
-    let samples = vec![(5, 10), (-3, 20), (5, 30), (-3, 40), (9, 50)];
-    let shifts = |expected| -> Vec<i64> {
-        rank_shifts(samples.clone(), expected)
-            .iter()
-            .map(|votes| votes.shift)
-            .collect()
-    };
-    assert_eq!(shifts(6), [5, -3, 9]);
-    assert_eq!(shifts(-4), [-3, 5, 9]);
-}
-
-#[test]
-fn spans_are_cut_to_the_original_and_join_around_empty_ones() {
-    let span = |start, end| SourceSpan { start, end };
-    assert_eq!(SourceSpan::shifted(10, 20, -15, 100), span(0, 5));
-    assert_eq!(SourceSpan::shifted(90, 120, 5, 100), span(95, 100));
-    assert_eq!(SourceSpan::shifted(200, 220, 0, 100), span(100, 100));
-    assert_eq!(span(0, 5).union(span(8, 9)), span(0, 9));
-    assert_eq!(span(100, 100).union(span(8, 9)), span(8, 9));
-    assert_eq!(span(8, 9).union(span(100, 100)), span(8, 9));
+fn a_window_follows_the_data_that_makes_up_most_of_it() {
+    let original = noise(20 * WINDOW, 13);
+    let eighth = WINDOW / 8;
+    // The two parts are too far apart for one source range. The small one sits inside the large
+    // one, so no single cut separates them.
+    for (small, large) in [(2 * WINDOW, 15 * WINDOW), (15 * WINDOW, 2 * WINDOW)] {
+        let modified = [
+            &original[large..large + 3 * eighth],
+            &original[small..small + 2 * eighth],
+            &original[large + 5 * eighth..large + WINDOW],
+        ]
+        .concat();
+        let (source, _) = plan(&original, &modified).remove(0);
+        assert!(
+            source.start <= large as u64 && (large + WINDOW) as u64 <= source.end,
+            "{source:?}"
+        );
+    }
 }
