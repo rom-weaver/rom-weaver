@@ -1276,7 +1276,7 @@ msgstr "{page} already has a ROM, or a patch or weave that says which ROM it nee
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.replaceBody"
-msgstr "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both then use the game you picked."
+msgstr "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both remove any cheats, then use the game you picked."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -20,6 +20,7 @@ const logger = createLogger("rom-lookup");
 export const MIN_QUERY_LENGTH = 2;
 
 const SEARCH_DELAY_MS = 300;
+const COMPOSING_SEARCH_DELAY_MS = 1500;
 
 /**
  * How many pack records a title's release lookup reads before the exact-title
@@ -323,8 +324,10 @@ const useRomLookup = (
       const isHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH;
       if (isHash && !identifyHashAlgorithm(hex)) return;
       // Composing text stays pending with no timer: nothing has searched it, so nothing failed to match.
-      if (!composing) {
-        timerRef.current = setTimeout(() => void (isHash ? searchHash(hex) : searchName(query)), SEARCH_DELAY_MS);
+      // Android keyboards compose a Latin word until a space, so composing ASCII text searches after a pause.
+      if (!composing || /^[ -~]+$/u.test(query)) {
+        const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
+        timerRef.current = setTimeout(() => void (isHash ? searchHash(hex) : searchName(query)), delay);
       }
       setState((current) => ({ ...current, pending: true }));
     },

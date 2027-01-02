@@ -1006,7 +1006,7 @@ msgstr "{page} contient déjà une ROM, ou un patch ou un weave qui indique la R
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.replaceBody"
-msgstr "{page} contient déjà une ROM. Remplacez uniquement la ROM pour garder vos patchs, ou réinitialisez pour vider toute la page. Dans les deux cas, le jeu choisi est ensuite utilisé."
+msgstr "{page} contient déjà une ROM. Remplacez uniquement la ROM pour garder vos patchs, ou réinitialisez pour vider toute la page. Dans les deux cas, les codes de triche sont supprimés, puis le jeu choisi est utilisé."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

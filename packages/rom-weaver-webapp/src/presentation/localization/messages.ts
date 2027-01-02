@@ -2882,7 +2882,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.find.replaceBody": msg({
     id: "ui.find.replaceBody",
     message:
-      "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both then use the game you picked.",
+      "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both remove any cheats, then use the game you picked.",
   }),
   "ui.find.replaceConfirm": msg({ id: "ui.find.replaceConfirm", message: "Replace the ROM" }),
   "ui.find.resetTitle": msg({ id: "ui.find.resetTitle", message: "Reset and use this game?" }),

@@ -1,5 +1,6 @@
 import type { useCombinedPatch } from "./use-combined-patch.tsx";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { WeaveSearchContext } from "./components/ds/rom-expectation-card.tsx";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import type { WeaveRomExpectation } from "../../lib/weave/weave-session-model.ts";
 import type { BrowserApplyResult } from "../../platform/browser/browser-api.ts";
@@ -1053,73 +1054,75 @@ function ApplyWorkflowFormView({
   );
 
   return (
-    <section className={formReady ? "panel form-ready" : "panel"} id="rom-weaver-container">
-      <ApplyDropStep
-        accept={fileInputAccept.unifiedApply}
-        assetBaseUrl={assetBaseUrl}
-        beforeDropZone={createModeControls}
-        cheatsPage={cheatsPage}
-        dropError={dropError}
-        empty={workflowEmpty}
-        inputId={unifiedInputId}
-        mode={mode}
-        onDropStartedChange={setDropStarted}
-        onFiles={handleUnifiedDropFiles}
-        pendingDrops={pendingDrops}
-        romCount={romInputs.length}
-        romLookup={canSearchRom ? romLookup : undefined}
-        sample={guidedSample}
-      />
-      {workflowEmpty && !createPage ? (
-        <ApplyGhostSteps weavePage={weavePage} />
-      ) : (
-        <>
-          <ApplyRomStep
-            baseConflict={baseConflict}
-            createPage={createPage}
-            expected={{
-              cheatsPage,
-              clearManualRomLookup,
-              expectation: romExpectation,
-              identification: expectedRomIdentification,
-              manualRomLookup,
-              romLookup,
-            }}
-            fault={applyFailed}
-            inputNotice={uiState.inputNotice}
-            onChooseRom={openUnifiedPicker}
-            onDismissInputNotice={dismissSectionNotice("inputNotice")}
-            romInputs={romInputs}
-            romRowDeps={romRowDeps}
-            searchable={canSearchRom}
-            woven={wovenSteps}
-          />
-          {romInputs.length === 1 && cheats
-            ? cheats({ headerStripConflict: cheatHeaderStripConflict, renderStack: renderPatchStep })
-            : renderPatchStep()}
-          <ApplyOutputSteps jobs={outputJobs} mode={mode} onSelectTab={onSelectTab} reviewReady={readyToReview} />
-        </>
-      )}
-
-      {sampleTutorial ? (
-        <ApplySampleTutorial
+    <WeaveSearchContext.Provider value={weavePage}>
+      <section className={formReady ? "panel form-ready" : "panel"} id="rom-weaver-container">
+        <ApplyDropStep
+          accept={fileInputAccept.unifiedApply}
           assetBaseUrl={assetBaseUrl}
+          beforeDropZone={createModeControls}
           cheatsPage={cheatsPage}
-          createPage={createPage}
-          inputs={{
-            loadPractice: guidedSample.loadApplyPractice,
-            loading: sampleLoading,
-            practiceAsked: guidedSample.practiceAsked,
-            ready: sampleTutorialReady,
-            searchShown: canSearchRom,
-            started: !workflowEmpty,
-          }}
-          onClose={closeSampleTutorial}
-          sampleError={guidedSample.sampleError}
-          tutorial={sampleTutorial}
+          dropError={dropError}
+          empty={workflowEmpty}
+          inputId={unifiedInputId}
+          mode={mode}
+          onDropStartedChange={setDropStarted}
+          onFiles={handleUnifiedDropFiles}
+          pendingDrops={pendingDrops}
+          romCount={romInputs.length}
+          romLookup={canSearchRom ? romLookup : undefined}
+          sample={guidedSample}
         />
-      ) : null}
-    </section>
+        {workflowEmpty && !createPage ? (
+          <ApplyGhostSteps weavePage={weavePage} />
+        ) : (
+          <>
+            <ApplyRomStep
+              baseConflict={baseConflict}
+              createPage={createPage}
+              expected={{
+                cheatsPage,
+                clearManualRomLookup,
+                expectation: romExpectation,
+                identification: expectedRomIdentification,
+                manualRomLookup,
+                romLookup,
+              }}
+              fault={applyFailed}
+              inputNotice={uiState.inputNotice}
+              onChooseRom={openUnifiedPicker}
+              onDismissInputNotice={dismissSectionNotice("inputNotice")}
+              romInputs={romInputs}
+              romRowDeps={romRowDeps}
+              searchable={canSearchRom}
+              woven={wovenSteps}
+            />
+            {romInputs.length === 1 && cheats
+              ? cheats({ headerStripConflict: cheatHeaderStripConflict, renderStack: renderPatchStep })
+              : renderPatchStep()}
+            <ApplyOutputSteps jobs={outputJobs} mode={mode} onSelectTab={onSelectTab} reviewReady={readyToReview} />
+          </>
+        )}
+
+        {sampleTutorial ? (
+          <ApplySampleTutorial
+            assetBaseUrl={assetBaseUrl}
+            cheatsPage={cheatsPage}
+            createPage={createPage}
+            inputs={{
+              loadPractice: guidedSample.loadApplyPractice,
+              loading: sampleLoading,
+              practiceAsked: guidedSample.practiceAsked,
+              ready: sampleTutorialReady,
+              searchShown: canSearchRom,
+              started: !workflowEmpty,
+            }}
+            onClose={closeSampleTutorial}
+            sampleError={guidedSample.sampleError}
+            tutorial={sampleTutorial}
+          />
+        ) : null}
+      </section>
+    </WeaveSearchContext.Provider>
   );
 }
 

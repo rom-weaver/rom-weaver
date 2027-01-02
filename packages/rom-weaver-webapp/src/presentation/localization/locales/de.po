@@ -1276,7 +1276,7 @@ msgstr "{page} enthält bereits ein ROM oder einen Patch oder Weave, der das ben
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.replaceBody"
-msgstr "{page} enthält bereits ein ROM. Ersetze nur das ROM, um deine Patches zu behalten, oder setze zurück, um die ganze Seite zu leeren. In beiden Fällen wird dann das gewählte Spiel verwendet."
+msgstr "{page} enthält bereits ein ROM. Ersetze nur das ROM, um deine Patches zu behalten, oder setze zurück, um die ganze Seite zu leeren. In beiden Fällen werden alle Cheats entfernt und dann das gewählte Spiel verwendet."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

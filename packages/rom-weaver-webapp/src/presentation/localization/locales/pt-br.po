@@ -1180,7 +1180,7 @@ msgstr "{page} já tem uma ROM, ou um patch ou weave que informa qual ROM é nec
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.replaceBody"
-msgstr "{page} já tem uma ROM. Substitua só a ROM para manter seus patches, ou redefina para limpar a página inteira. Nos dois casos, o jogo escolhido é usado em seguida."
+msgstr "{page} já tem uma ROM. Substitua só a ROM para manter seus patches, ou redefina para limpar a página inteira. Nos dois casos, as trapaças são removidas e o jogo escolhido é usado em seguida."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

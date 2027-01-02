@@ -1006,7 +1006,7 @@ msgstr "{page} sudah memiliki ROM, atau patch atau weave yang menentukan ROM yan
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.find.replaceBody"
-msgstr "{page} sudah memiliki ROM. Ganti ROM saja untuk mempertahankan patch Anda, atau atur ulang untuk mengosongkan seluruh halaman. Keduanya lalu menggunakan game yang Anda pilih."
+msgstr "{page} sudah memiliki ROM. Ganti ROM saja untuk mempertahankan patch Anda, atau atur ulang untuk mengosongkan seluruh halaman. Keduanya menghapus semua cheat, lalu menggunakan game yang Anda pilih."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

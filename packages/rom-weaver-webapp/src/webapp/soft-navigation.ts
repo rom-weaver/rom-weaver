@@ -16,7 +16,7 @@ const getSoftNavigationUrl = (event: MouseEvent, anchor: HTMLAnchorElement, curr
   return url;
 };
 
-/** Opens an app address through the document's link handler. The open address adds no history entry. */
+/** Opens an app address through the document's link handler, which adds one history entry. The current address adds none. */
 const followAppLink = (href: string) => {
   const anchor = document.createElement("a");
   anchor.href = href;

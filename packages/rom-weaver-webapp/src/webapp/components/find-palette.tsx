@@ -218,8 +218,18 @@ const FindMessage = ({
 };
 
 /** The page the search delivers its game to; a press removes it. */
-const FindChip = ({ localizer, onRemove, scope }: { localizer: Localizer; onRemove: () => void; scope: FindScope }) => {
-  const page = localizer.message(FIND_SCOPE_LABELS[scope]);
+const FindChip = ({
+  label,
+  localizer,
+  onRemove,
+  scope,
+}: {
+  label?: FindSearchRequest["label"] | undefined;
+  localizer: Localizer;
+  onRemove: () => void;
+  scope: FindScope;
+}) => {
+  const page = localizer.message(label ?? FIND_SCOPE_LABELS[scope]);
   return (
     <button
       aria-label={localizer.message("ui.find.removeScope", { page })}
@@ -333,6 +343,8 @@ const useStandaloneDismiss = ({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (paletteRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      // The top bar button toggles Find itself, also when a page's button opened it.
+      if (target instanceof Element && target.closest(".topbar-find")) return;
       onClose();
     };
     document.addEventListener("pointerdown", dismiss);
@@ -392,6 +404,7 @@ const activateResult = ({ entry }: FindResult, context: ActivationContext) => {
 /** The search input with its chip and clear button. */
 const FindBox = ({
   activeIndex,
+  chipLabel,
   find,
   inputId,
   inputRef,
@@ -403,6 +416,7 @@ const FindBox = ({
   statusId,
 }: {
   activeIndex: number;
+  chipLabel: FindSearchRequest["label"] | undefined;
   find: FindSearch;
   inputId: string;
   inputRef: RefObject<HTMLInputElement | null>;
@@ -457,7 +471,7 @@ const FindBox = ({
   return (
     <div className="find-box">
       <Search aria-hidden="true" />
-      {scope ? <FindChip localizer={localizer} onRemove={removeScope} scope={scope} /> : null}
+      {scope ? <FindChip label={chipLabel} localizer={localizer} onRemove={removeScope} scope={scope} /> : null}
       <input
         aria-activedescendant={results.length ? optionId(listId, activeIndex) : undefined}
         aria-autocomplete="list"
@@ -618,6 +632,7 @@ const FindPalette = ({
     >
       <FindBox
         activeIndex={activeIndex}
+        chipLabel={request?.scope === scope ? request?.label : undefined}
         find={find}
         inputId={inputId}
         inputRef={inputRef}
