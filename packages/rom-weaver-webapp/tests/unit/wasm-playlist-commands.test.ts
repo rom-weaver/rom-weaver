@@ -91,6 +91,89 @@ describe("playlist commands", () => {
     },
   );
 
+  it("accepts a plan whose optional details are null or left out", async () => {
+    const plan = {
+      bundle: [{ path: "a", source: null, text: null }],
+      discs: [
+        { game: "G", number: null, path: "a" },
+        { game: "G", number: 2, path: "b" },
+        { game: "G", path: "c" },
+      ],
+      entries: ["a", "b", "c"],
+      file_name: "Game.m3u",
+      renames: [
+        { from: "a", text: null, to: "b" },
+        { from: "c", text: "FILE", to: "d" },
+      ],
+      text: "a\nb\nc\n",
+    };
+    runJson.mockResolvedValue(succeeded(plan));
+    await expect(invokeRomWeaverPlaylistPlan(input)).resolves.toEqual(plan);
+  });
+
+  it.each([
+    { entries: "a" },
+    { entries: ["a", 1] },
+    { file_name: 1 },
+    { text: 1 },
+    { discs: "a" },
+    { discs: [null] },
+    { discs: [{ game: "G" }] },
+    { discs: [{ path: "a" }] },
+    { renames: "a" },
+    { renames: [null] },
+    { renames: [{ from: "a" }] },
+    { renames: [{ to: "b" }] },
+    { renames: [{ from: "a", text: 1, to: "b" }] },
+    { bundle: [null] },
+    { bundle: [{ path: "a" }, { source: "/g/a.cue" }] },
+  ])("rejects a plan with %j", async (part) => {
+    runJson.mockResolvedValue(succeeded({ ...PLAN, ...part }));
+    await expect(invokeRomWeaverPlaylistPlan(input)).rejects.toThrow("The playlist plan is missing or malformed.");
+  });
+
+  it("rejects a run that returned no plan", async () => {
+    for (const result of [succeeded(undefined), { ...succeeded(undefined), events: [{ status: "succeeded" }] }]) {
+      runJson.mockResolvedValue(result);
+      await expect(invokeRomWeaverPlaylistPlan(input)).rejects.toThrow("The playlist plan is missing or malformed.");
+    }
+  });
+
+  it("maps every staged path to itself and each sheet path to its staged file", async () => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    const stagedPaths = { "/g/track 1.bin": "/g/t1" };
+    await invokeRomWeaverPlaylistWrite({
+      inputs: ["/g/a.cue"],
+      knownPaths: ["/g/a.cue"],
+      renameInPlace: true,
+      stagedPaths,
+    });
+    expect(runJson.mock.calls[0]?.[0].command.args).toMatchObject({
+      rename_in_place: true,
+      staged_paths: { "/g/a.cue": "/g/a.cue", "/g/track 1.bin": "/g/t1" },
+    });
+  });
+
+  it("runs without prompts, on fresh mounts, with the caller's hooks", async () => {
+    runJson.mockResolvedValue(succeeded(PLAN));
+    const hooks = { logLevel: "debug", onEvent: vi.fn(), signal: new AbortController().signal };
+    await invokeRomWeaverPlaylistWrite({ ...input, ...hooks });
+    expect(runJson.mock.calls[0]?.[1]).toMatchObject({
+      interactiveSelectionEnabled: false,
+      invalidateMountCacheBeforeRun: true,
+      knownInputPaths: ["/g/a.cue"],
+      log_level: "debug",
+      onEvent: hooks.onEvent,
+      signal: hooks.signal,
+    });
+  });
+
+  it("says which step failed when the engine gives no reason", async () => {
+    runJson.mockResolvedValue({ events: [], exitCode: 1, ok: false, stderr: "" });
+    await expect(invokeRomWeaverPlaylistPlan(input)).rejects.toThrow("Could not plan the playlist.");
+    await expect(invokeRomWeaverPlaylistWrite(input)).rejects.toThrow("Could not write the playlist.");
+  });
+
   it("fails the write when the engine fails", async () => {
     runJson.mockResolvedValue({ events: [], exitCode: 1, ok: false, stderr: "disk full" });
     await expect(invokeRomWeaverPlaylistWrite(input)).rejects.toThrow();

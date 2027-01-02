@@ -378,3 +378,54 @@ fn the_cartridge_header_describes_the_package() {
         package.contents[0].ncch_header[0x100..]
     );
 }
+
+#[test]
+fn a_cci_holds_every_content_at_its_partition() {
+    let temp = scratch_dir();
+    let source = temp.join("game.cia");
+    let game = game();
+    fs::write(&source, game.bytes()).expect("cia fixture");
+    let context = OperationContext::new(
+        rom_weaver_core::ThreadBudget::Fixed(1),
+        temp.to_path_buf(),
+        Arc::new(rom_weaver_core::NoopProgressSink),
+        rom_weaver_core::CancellationToken::new(),
+    );
+    let request = ContainerExtractRequest {
+        source,
+        selections: Vec::new(),
+        kind_filter: rom_weaver_core::ArchiveEntryKindFilter::default(),
+        out_dir: temp.to_path_buf(),
+        split_bin: false,
+        ignore_common_files: false,
+        overwrite: false,
+        parent: None,
+        containing_archive: None,
+    };
+    let mut plan = CiaContainerHandler::plan_extract(&request, &context).expect("plan");
+    let progress = ContainerProgressContext {
+        context: &context,
+        command: "extract",
+        format: "cia",
+        stage: "extract",
+        thread_execution: None,
+    };
+    let mut cci = Vec::new();
+    let warnings = plan
+        .write_cci(&progress, |bytes| {
+            cci.extend_from_slice(bytes);
+            Ok(())
+        })
+        .expect("cci");
+
+    assert_eq!(warnings, Vec::<String>::new());
+    assert_eq!(cci.len() as u64, plan.layout.file_size);
+    for (content, partition) in game.contents.iter().zip(&plan.layout.partitions) {
+        let start = partition.offset as usize * MEDIA_UNIT as usize;
+        assert!(
+            cci[start..][..content.data.len()] == content.data,
+            "content {}",
+            content.index
+        );
+    }
+}

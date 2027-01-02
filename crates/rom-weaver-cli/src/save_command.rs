@@ -1045,3 +1045,7 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
     rom_weaver_core::complete_in_progress_output(path);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/save_command.rs"]
+mod tests;

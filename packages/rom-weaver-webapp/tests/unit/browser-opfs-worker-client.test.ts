@@ -79,6 +79,13 @@ describe("browser OPFS storage worker client", () => {
     expect(worker?.terminated).toBe(true);
   });
 
+  it("names each request it was given no id for after its action", () => {
+    void requestBrowserOpfsStorage({ action: "list" });
+    void requestBrowserOpfsStorage({ action: "remove", filePath: "/work/a" });
+    const ids = FakeWorker.instances[0]?.posted.map(({ message }) => (message as { requestId: string }).requestId);
+    expect(ids).toEqual([expect.stringMatching(/^opfs-list-\d+$/), expect.stringMatching(/^opfs-remove-\d+$/)]);
+  });
+
   it("rejects when Worker support is unavailable", async () => {
     vi.stubGlobal("Worker", undefined);
     await expect(requestBrowserOpfsStorage({ action: "remove", filePath: "/work/file.bin" })).rejects.toThrow(

@@ -287,3 +287,9 @@ fn raw_writes_and_file_placements_share_one_sector_map() {
     assert!(matches!(dev[1], SectorLinearBlockContents::File(_, 0)));
     assert_eq!(dev.len().expect("len"), 2 * SECTOR as u64);
 }
+
+#[test]
+fn a_path_is_built_from_its_named_parts() {
+    assert_eq!(path(&["dir", "", "a.bin"]).as_string(), "/dir/a.bin");
+    assert!(path(&[]).is_root());
+}

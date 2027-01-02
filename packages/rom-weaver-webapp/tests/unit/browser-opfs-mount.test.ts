@@ -1,5 +1,5 @@
 import * as wasiShim from "@bjorn3/browser_wasi_shim";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { BrowserOpfsMount } from "../../src/wasm/browser-opfs-mount.ts";
 import type { OpfsProxyClient } from "../../src/wasm/browser-opfs-proxy-client.ts";
 import type { FileSystemDirectoryHandleLike } from "../../src/wasm/browser-opfs-runtime-types.ts";
@@ -130,5 +130,62 @@ describe("BrowserOpfsMount per-run adapter pruning", () => {
     mount.dispose();
     expect(baseFile.closed).toBe(true);
     expect(mount.ownedFiles).toEqual([]);
+  });
+});
+
+describe("BrowserOpfsMount run teardown", () => {
+  it("closes the files kept open between uses, with or without a trace", () => {
+    const mount = makeMount([]);
+    const closeIdleFile = vi.fn();
+    mount.idleFilePool.retain({ closeIdleFile });
+    mount.finishRun();
+    expect(closeIdleFile).toHaveBeenCalledOnce();
+
+    const trace = vi.fn();
+    mount.startRun({ trace });
+    mount.idleFilePool.retain({ closeIdleFile });
+    mount.finishRun();
+    expect(closeIdleFile).toHaveBeenCalledTimes(2);
+    expect(trace).toHaveBeenCalledWith(expect.stringContaining("idle file pool drained closed=1"));
+  });
+
+  it("traces pruned files only when the run left some", () => {
+    const mount = makeMount([{ file: new StubFile(), name: "rom.bin" }]);
+    const trace = vi.fn();
+    const pruned = "[browser-opfs] mount finishRun pruned run adapters path=/work closed=1";
+    mount.startRun({ trace });
+    mount.finishRun();
+    expect(trace).not.toHaveBeenCalledWith(expect.stringContaining("pruned"));
+
+    mount.startRun({ trace });
+    mount.trackOwnedFile(new StubFile());
+    mount.finishRun();
+    expect(trace).toHaveBeenCalledWith(pruned);
+  });
+
+  it("puts replaced files back and closes the run's files on dispose", () => {
+    const mount = makeMount([{ file: new StubFile(), name: "rom.bin" }]);
+    const original = mount.contents.get("rom.bin");
+    const runFile = new StubFile();
+    mount.startRun({ virtualFiles: [{ path: "/work/rom.bin", source: new Uint8Array([1]) }] });
+    mount.trackOwnedFile(runFile);
+    expect(mount.contents.get("rom.bin")).not.toBe(original);
+
+    mount.dispose();
+    expect(mount.contents.get("rom.bin")).toBe(original);
+    expect(runFile.closed).toBe(true);
+  });
+
+  it("tells sets of writable roots apart", () => {
+    const keyOf = (writableRoots: string[]) =>
+      new BrowserOpfsMount({
+        contents: new Map(),
+        directoryHandle: {} as unknown as FileSystemDirectoryHandleLike,
+        mountPath: "/",
+        ownedFiles: [],
+        proxyClient: {} as unknown as OpfsProxyClient,
+        writableRoots,
+      }).writableRootsKey;
+    expect(keyOf(["/work", "/out"])).not.toBe(keyOf(["/work/out"]));
   });
 });

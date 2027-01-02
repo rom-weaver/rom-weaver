@@ -146,3 +146,16 @@ fn metadata_keeps_an_item_that_ends_with_the_last_byte() {
     bytes.pop();
     assert_eq!(Z3dsMetadata::parse(&bytes).item_names, ["first"]);
 }
+
+#[test]
+fn create_heap_reserve_grows_with_the_context_of_the_level() {
+    let reserve = |level| z3ds_create_heap_reserve(3, level);
+    for (low, high, context_mib) in [(3, 4, 9), (12, 13, 7)] {
+        assert_eq!(
+            reserve(high) - reserve(low),
+            3 * context_mib * 1024 * 1024,
+            "levels {low} and {high}"
+        );
+    }
+    assert_eq!(reserve(4), reserve(12));
+}

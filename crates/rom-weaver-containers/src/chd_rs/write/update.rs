@@ -374,4 +374,36 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn a_legacy_header_names_its_parent() {
+        for (version, offset) in [(3, 100), (4, 68)] {
+            let mut chd = legacy(version);
+            chd[offset..offset + 20].fill(0x44);
+            assert_eq!(
+                open(chd).header().parent_sha1(),
+                Some([0x44; 20]),
+                "version {version}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_legacy_hunk_is_checked_against_the_crc_in_its_map_entry() {
+        // The second hunk repeats the big-endian number 1, and its CRC32 is in its map entry.
+        let hunk = 1u64.to_be_bytes().repeat(512);
+        let crc = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&hunk);
+        for (stored, valid) in [(crc, true), (crc ^ 1, false)] {
+            let mut chd = legacy(4);
+            let entry = 108 + 16;
+            chd[entry + 8..entry + 12].copy_from_slice(&stored.to_be_bytes());
+            let mut read = vec![0; hunk.len()];
+            let result = open(chd)
+                .hunk(1)
+                .unwrap()
+                .read_hunk_in(&mut Vec::new(), &mut read);
+            assert_eq!(result.is_ok(), valid, "{result:?}");
+            assert!(!valid || read == hunk);
+        }
+    }
 }

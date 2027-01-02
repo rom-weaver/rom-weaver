@@ -2200,3 +2200,42 @@ fn a_finished_extract_checksum_is_recorded_for_its_file() {
     assert_eq!(recorded[0].path, path);
     assert_eq!(recorded[0].size_bytes, 9);
 }
+
+#[test]
+fn the_disc_id_of_a_cd_chd_needs_a_full_hunk_after_its_volume_descriptor() {
+    for (frames, has_id) in [(16, false), (32, true)] {
+        let dir = scratch_dir("disc-id");
+        write_file(&dir, "disc.bin", &raw_frames(frames));
+        let sheet = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n";
+        let cue = write_file(&dir, "disc.cue", sheet.as_bytes());
+        let chd = dir.join("disc.chd");
+        ChdContainerHandler
+            .create(&create_request(&cue, &chd), &test_context(&dir))
+            .expect("create cd chd");
+        let id = ChdContainerHandler.read_disc_id(&chd).expect("disc id");
+        assert_eq!(id.is_some(), has_id, "{frames} frames: {id:?}");
+    }
+}
+
+#[test]
+fn a_disc_extract_must_write_a_file_only_when_it_was_narrowed() {
+    let none = Vec::new();
+    let some = vec![PathBuf::from("game.bin")];
+    let result = |filtered, selected, outputs: &[PathBuf]| {
+        let mut request = extract_request(Vec::new(), false);
+        request.kind_filter = ArchiveEntryKindFilter::new(filtered, false);
+        ensure_disc_outputs_produced(&request, selected, outputs, "cd")
+            .map_err(|error| error.to_string())
+    };
+    for (filtered, selected) in [(false, false), (true, false), (false, true)] {
+        assert_eq!(result(filtered, selected, &some), Ok(()));
+    }
+    assert_eq!(result(false, false, &none), Ok(()));
+    let filtered = result(true, false, &none).expect_err("the filter matched nothing");
+    assert!(
+        filtered.contains("no extract entries from `game.chd`"),
+        "{filtered}"
+    );
+    let selected = result(false, true, &none).expect_err("the selection matched nothing");
+    assert!(selected.contains("no extractable cd outputs"), "{selected}");
+}

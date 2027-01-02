@@ -92,15 +92,16 @@ const isSupportedPatchFileSource = (value: unknown): value is DirectSource =>
   isFileSystemFileHandleLike(value) ||
   isVfsFileRef(value);
 
+/** A whole, non-negative size. `Number.isFinite` is false for anything that is not a number. */
 const normalizeSourceSize = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : undefined;
+  Number.isFinite(value) ? Math.max(0, Math.floor(value as number)) : undefined;
 
 const normalizePatchFileSourceRef = (
-  sourceRef: PatchFileSourceRef | null | undefined,
+  sourceRef: { fileName?: unknown; size?: unknown; source: unknown } | null | undefined,
   fallbackFileName?: string,
   fallbackSize?: number,
 ): PatchFileSourceRef | null => {
-  if (!(sourceRef && typeof sourceRef === "object")) return null;
+  if (!sourceRef) return null;
   const directSource = sourceRef.source;
   if (!isSupportedPatchFileSource(directSource)) return null;
   const fileName =
@@ -118,21 +119,16 @@ const normalizePatchFileSourceRef = (
 
 const attachPatchFileSourceRef = (
   file: PatchFileInstance,
-  sourceRef: PatchFileSourceRef | null | undefined,
+  sourceRef: Parameters<typeof normalizePatchFileSourceRef>[0],
 ): PatchFileInstance => {
-  const normalizedSourceRef = normalizePatchFileSourceRef(sourceRef, file.fileName || undefined, file.fileSize);
-  const cleanable = file as CleanablePatchFile;
-  if (normalizedSourceRef) cleanable._sourceRef = normalizedSourceRef;
-  else delete cleanable._sourceRef;
+  (file as CleanablePatchFile)._sourceRef =
+    normalizePatchFileSourceRef(sourceRef, file.fileName, file.fileSize) ?? undefined;
   return file;
 };
 
-const getPatchFileSourceRef = (file: PatchFileInstance, fallbackFileName?: string): PatchFileSourceRef | null =>
-  normalizePatchFileSourceRef(
-    (file as CleanablePatchFile)._sourceRef,
-    file.fileName || fallbackFileName,
-    file.fileSize,
-  );
+// An attached source ref always has its own name.
+const getPatchFileSourceRef = (file: PatchFileInstance): PatchFileSourceRef | null =>
+  normalizePatchFileSourceRef((file as CleanablePatchFile)._sourceRef, file.fileName, file.fileSize);
 
 const clonePatchFile = (file: PatchFileInstance, fileName?: string): PatchFileInstance => {
   const cloned = new PatchFile(file);
@@ -140,11 +136,11 @@ const clonePatchFile = (file: PatchFileInstance, fileName?: string): PatchFileIn
   const original = file as CleanablePatchFile;
   const clonedCleanable = cloned as CleanablePatchFile;
   if (original._browserFileBacked) clonedCleanable._browserFileBacked = true;
-  if (original._cleanup) clonedCleanable._cleanup = original._cleanup;
-  if (original._file) clonedCleanable._file = original._file;
-  if (original._fileHandle) clonedCleanable._fileHandle = original._fileHandle;
+  clonedCleanable._cleanup = original._cleanup;
+  clonedCleanable._file = original._file;
+  clonedCleanable._fileHandle = original._fileHandle;
   if (original._lazyExternalSource) clonedCleanable._lazyExternalSource = true;
-  attachPatchFileSourceRef(cloned, getPatchFileSourceRef(file, cloned.fileName));
+  attachPatchFileSourceRef(cloned, getPatchFileSourceRef(file));
   return cloned;
 };
 
@@ -206,7 +202,6 @@ const createPatchFileSourceRef = (fileName: string, source: DirectSource, size?:
 
 const getExternalPatchFileSource = ({
   blob,
-  directSource,
   fileHandle,
   fileName,
   filePath,
@@ -214,11 +209,10 @@ const getExternalPatchFileSource = ({
   size,
   sourceRef,
 }: {
-  blob?: Blob | null;
-  directSource?: DirectSource | null;
-  fileHandle?: FileSystemFileHandle | null;
+  blob: Blob | null;
+  fileHandle: FileSystemFileHandle | null;
   fileName: string;
-  filePath?: string | null;
+  filePath: string | null;
   options: ExternalSourceOptions;
   size?: number;
   sourceRef?: PatchFileSourceRef | null;
@@ -227,7 +221,6 @@ const getExternalPatchFileSource = ({
   if (blob && options.preferDirectBrowserSource)
     return createPatchFileSourceRef(fileName, toNamedBlobSource(blob, fileName), size);
   if (sourceRef) return sourceRef;
-  if (directSource) return createPatchFileSourceRef(fileName, directSource, size);
   if (blob) return createPatchFileSourceRef(fileName, toNamedBlobSource(blob, fileName), size);
   if (fileHandle) return createPatchFileSourceRef(fileName, fileHandle, size);
   if (filePath) return createPatchFileSourceRef(fileName, filePath, size);
@@ -236,32 +229,30 @@ const getExternalPatchFileSource = ({
 
 const createPatchFileSourceAccess = ({
   blob,
-  directSource,
   fileHandle,
   fileName,
   filePath,
   size,
   sourceRef,
 }: {
-  blob?: Blob | null;
-  directSource?: DirectSource | null;
-  fileHandle?: FileSystemFileHandle | null;
+  blob: Blob | null;
+  fileHandle: FileSystemFileHandle | null;
   fileName: string;
-  filePath?: string | null;
+  filePath: string | null;
   size?: number;
   sourceRef?: PatchFileSourceRef | null;
 }): PatchFileSourceAccess => ({
   ...(size === undefined ? {} : { size }),
   fileName,
-  getBlob: () => (typeof Blob !== "undefined" && blob instanceof Blob ? blob : null),
+  getBlob: () => blob,
   getExternalSource: (options = {}) =>
-    getExternalPatchFileSource({ blob, directSource, fileHandle, fileName, filePath, options, size, sourceRef }),
-  getFileHandle: () => fileHandle || null,
-  getFilePath: () => (filePath ? filePath : null),
+    getExternalPatchFileSource({ blob, fileHandle, fileName, filePath, options, size, sourceRef }),
+  getFileHandle: () => fileHandle,
+  getFilePath: () => filePath,
 });
 
 const readPathSourcePrefix = async (filePath: string, length: number, source?: SourceRef): Promise<Uint8Array> => {
-  const directSource = source === undefined ? undefined : getNamedSource(source);
+  const directSource = getNamedSource(source as SourceRef);
   if (isVfsFileRef(directSource)) {
     const bytes = new Uint8Array(length);
     const bytesRead = await directSource.vfs.read(directSource.path, bytes, { fileOffset: 0, length });
@@ -271,41 +262,26 @@ const readPathSourcePrefix = async (filePath: string, length: number, source?: S
 };
 
 const createSourceAccessFromSource = (source: SourceRef, fallbackFileName?: string): PatchFileSourceAccess => {
-  const fileName =
-    getNamedSourceFileName(source, { fallback: fallbackFileName || "source.bin" }) || fallbackFileName || "source.bin";
-  const sizeValue = getNamedSourceSize(source);
-  const size = normalizeSourceSize(sizeValue);
+  const fallback = fallbackFileName || "source.bin";
+  const fileName = getNamedSourceFileName(source, { fallback }) || fallback;
+  const size = normalizeSourceSize(getNamedSourceSize(source));
   const directSource = getNamedSource(source as Parameters<typeof getNamedSource>[0]) as RuntimeValue;
-  const sourceRef = normalizePatchFileSourceRef(
-    isSupportedPatchFileSource(directSource)
-      ? { fileName, ...(size === undefined ? {} : { size }), source: directSource }
-      : null,
-    fileName,
-    size,
-  );
-  const blob = typeof Blob !== "undefined" && directSource instanceof Blob ? directSource : null;
-  const fileHandle = isFileSystemFileHandleLike(directSource) ? directSource : null;
-  const filePath = getNamedSourcePath(source as Parameters<typeof getNamedSourcePath>[0]) || "";
   return createPatchFileSourceAccess({
-    blob,
-    directSource: sourceRef?.source || null,
-    fileHandle,
+    blob: typeof Blob !== "undefined" && directSource instanceof Blob ? directSource : null,
+    fileHandle: isFileSystemFileHandleLike(directSource) ? directSource : null,
     fileName,
-    filePath,
+    filePath: getNamedSourcePath(source as Parameters<typeof getNamedSourcePath>[0]) || null,
     size,
-    sourceRef,
+    sourceRef: normalizePatchFileSourceRef({ fileName, size, source: directSource }),
   });
 };
 
 const getPatchFileSourceAccess = (file: PatchFileInstance, fallbackFileName?: string): PatchFileSourceAccess => {
   const fileName = file.fileName || fallbackFileName || "source.bin";
-  const size =
-    typeof file.fileSize === "number" && Number.isFinite(file.fileSize)
-      ? Math.max(0, Math.floor(file.fileSize))
-      : undefined;
+  const size = normalizeSourceSize(file.fileSize);
   const fileHandle = getPatchFileHandle(file);
   const blob = getPatchFileBlob(file);
-  const sourceRef = getPatchFileSourceRef(file, fallbackFileName);
+  const sourceRef = getPatchFileSourceRef(file);
   return createPatchFileSourceAccess({
     blob,
     fileHandle,
@@ -339,31 +315,29 @@ const createLazyExternalPatchFile = (fileName: string, options: LazyExternalPatc
     _u8array?: Uint8Array;
   };
   file.fileName = resolvedFileName;
-  file.fileSize =
-    typeof options.size === "number" && Number.isFinite(options.size) ? Math.max(0, Math.floor(options.size)) : 0;
+  file.fileSize = normalizeSourceSize(options.size) ?? 0;
   file.fileType = options.fileType || "application/octet-stream";
   if (options.filePath) file.filePath = options.filePath;
   delete lazyFile._byteSource;
   delete lazyFile._u8array;
   lazyFile._browserFileBacked = true;
   lazyFile._lazyExternalSource = true;
-  if (options.fileHandle) lazyFile._fileHandle = options.fileHandle;
+  lazyFile._fileHandle = options.fileHandle;
   file.readIntoAt = throwLazyExternalRead as PatchFileInstance["readIntoAt"];
   file.readBytesAt = throwLazyExternalRead as NonNullable<PatchFileInstance["readBytesAt"]>;
   file.readU8At = throwLazyExternalRead as NonNullable<PatchFileInstance["readU8At"]>;
   file.materialize = throwLazyExternalRead as PatchFileInstance["materialize"];
   file.slice = throwLazyExternalRead as PatchFileInstance["slice"];
   attachPatchFileCleanup(file, options.cleanup);
-  const source = options.filePath || options.fileHandle;
-  if (source) {
-    attachPatchFileSourceRef(file, {
-      fileName: resolvedFileName,
-      size: file.fileSize,
-      source,
-    });
-  }
-  return file;
+  return attachPatchFileSourceRef(file, {
+    fileName: resolvedFileName,
+    size: file.fileSize,
+    source: options.filePath || options.fileHandle,
+  });
 };
+
+const getBlobFileName = (blob: Blob, fileName: string): string =>
+  fileName || (blob as Blob & { name?: string }).name || "output.bin";
 
 // Morph an EXISTING input file in place from Blob/byte-backed to OPFS-path-backed: drop the in-memory
 // bytes (freeing a large Blob's native backing on memory-constrained WebKit) and route every read to
@@ -375,11 +349,11 @@ const createLazyBlobBackedPatchFile = (
   cleanup?: () => Promise<void> | void,
   fileHandle?: FileSystemFileHandle | null,
 ) => {
-  const resolvedFileName = fileName || (blob as Blob & { name?: string }).name || "output.bin";
+  const resolvedFileName = getBlobFileName(blob, fileName);
   const file = createLazyExternalPatchFile(resolvedFileName, {
     cleanup,
     fileHandle,
-    fileType: blob.type || "application/octet-stream",
+    fileType: blob.type,
     size: blob.size,
   });
   const lazyFile = file as CleanablePatchFile;
@@ -401,16 +375,17 @@ const createBlobBackedPatchFile = async (
   options: BlobBackedPatchFileOptions = {},
 ) => {
   if (options.materialize === false) return createLazyBlobBackedPatchFile(blob, fileName, cleanup, fileHandle);
+  const resolvedFileName = getBlobFileName(blob, fileName);
   const file = (await createPatchFile(
     blob as Blob & { name?: string; type?: string },
-    fileName || (blob as Blob & { name?: string }).name || "output.bin",
+    resolvedFileName,
   )) as PatchFileInstance;
-  file.fileName = fileName || (blob as Blob & { name?: string }).name || "output.bin";
+  file.fileName = resolvedFileName;
   (file as CleanablePatchFile)._file = blob;
-  if (fileHandle) (file as CleanablePatchFile)._fileHandle = fileHandle;
+  (file as CleanablePatchFile)._fileHandle = fileHandle;
   attachPatchFileCleanup(file, cleanup);
   attachPatchFileSourceRef(file, {
-    fileName: file.fileName,
+    fileName: resolvedFileName,
     size: blob.size,
     source: blob,
   });
@@ -432,13 +407,11 @@ const createLazyPatchFile = async (source: SourceRef, fallbackFileName: string):
 
 const getPatchFileBytes = (file: PatchFileInstance): Uint8Array => {
   if (isLazyExternalPatchFile(file)) throwLazyExternalRead();
-  const bytes =
-    ((file as { _u8array?: Uint8Array })._u8array as Uint8Array) || new Uint8Array(Math.max(0, file.fileSize || 0));
-  if (!(file as { _u8array?: Uint8Array })._u8array && bytes.byteLength && typeof file.readIntoAt === "function")
-    file.readIntoAt(bytes, 0, bytes.byteLength, 0);
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
-  return copy;
+  const stored = (file as { _u8array?: Uint8Array })._u8array;
+  if (stored) return new Uint8Array(stored);
+  const bytes = new Uint8Array(Math.max(0, file.fileSize || 0));
+  if (bytes.byteLength && typeof file.readIntoAt === "function") file.readIntoAt(bytes, 0, bytes.byteLength, 0);
+  return bytes;
 };
 
 const createOutputFile = (bytes: Uint8Array, fileName: string): PatchFileInstance => {

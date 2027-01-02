@@ -412,6 +412,22 @@ fn gameboy_switchable_window_skips_bank0() {
     assert_eq!(err_code(&err), "cheat_no_compare_match");
 }
 
+#[test]
+fn gameboy_switchable_window_keeps_the_offset_in_every_matching_bank() {
+    // The address is 0x40 bytes into the window, and the compare byte is 0xBA.
+    let mut decoded = decode("00000B000", CheatSystem::GameBoy, CheatKind::GameGenie).unwrap();
+    decoded.address = 0x4040;
+
+    let mut rom = vec![0u8; 0x10000]; // four 16 KiB banks
+    for bank in [1, 3] {
+        rom[bank * 0x4000 + 0x40] = 0xBA;
+    }
+    let layout = RomLayout::detect(&rom, CheatSystem::GameBoy);
+    let writes = resolve_writes(&rom, &layout, &decoded).unwrap();
+    let offsets: Vec<usize> = writes.iter().map(|write| write.offset).collect();
+    assert_eq!(offsets, [0x4040, 0xC040]);
+}
+
 // --- apply_writes ----------------------------------------------------------
 
 #[test]

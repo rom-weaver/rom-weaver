@@ -401,7 +401,11 @@ impl BitLane {
     fn encode(&self, mut storage: u32, code: u32) -> u32 {
         for (logical, storage_bit) in self.logical_to_storage.iter().enumerate() {
             let mask = 1u32 << storage_bit;
-            storage = (storage & !mask) | (((code >> logical) & 1) << storage_bit);
+            if (code >> logical) & 1 == 1 {
+                storage |= mask;
+            } else {
+                storage &= !mask;
+            }
         }
         storage
     }
@@ -895,6 +899,17 @@ mod tests {
             errors: errors(),
             encode_transforms: vec![],
         }
+    }
+
+    #[test]
+    fn a_bit_lane_replaces_its_own_bits_and_keeps_the_others() {
+        let lane = BitLane {
+            logical_to_storage: vec![0, 1, 5],
+        };
+        assert_eq!(lane.encode(0, 0b101), 0b10_0001);
+        assert_eq!(lane.encode(0xff, 0b101), 0b1111_1101);
+        assert_eq!(lane.encode(0xff, 0), 0b1101_1100);
+        assert_eq!(lane.encode(0, 0b111), 0b10_0011);
     }
 
     #[test]
