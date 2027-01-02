@@ -222,7 +222,11 @@ test("legal PBP programs render through the application and native disk control"
             );
           }
           for (const served of servedEmulatorAssets) {
-            assert.equal(served.sha256, expectedAssets[served.asset], `served ${served.asset} must match this source and its lock`);
+            assert.equal(
+              served.sha256,
+              expectedAssets[served.asset],
+              `served ${served.asset} must match this source and its lock`,
+            );
           }
           for (const wasm of servedWasm)
             assert.equal(wasm.sha256, expectedWasmHash, "served WASM must match the fresh build");
