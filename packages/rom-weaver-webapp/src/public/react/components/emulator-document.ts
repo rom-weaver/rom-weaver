@@ -834,6 +834,8 @@ const RESUMED_FRAME_ADVANCES = 2;
 /** How often a Resume loads a state that the core drops. */
 const MAX_RESUME_LOADS = 4;
 const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
+/** Counters and timers match a state by chance. Fewer bytes than this do not show whether the game loaded it. */
+const MIN_TELLING_BYTES = 32;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
 const CORE_START_WAIT_MS = 60_000;
@@ -1149,15 +1151,18 @@ ${TAKE_CORE_STATE_SCRIPT}
             return undefined;
           }
         };
-        // Whether the game left \`before\` for \`place\`. The bytes that both share tell nothing.
+        // Whether the game left \`before\` for \`place\`. The bytes that both share tell nothing. It gives undefined when the
+        // others are too few to tell, as in a game that does almost nothing.
         const hasGoneTo = (place, before, now) => {
           let gone = 0;
+          let telling = 0;
           for (let index = 0; index < place.length; index += 1) {
             if (place[index] === before[index]) continue;
-            if (now[index] === place[index]) gone += 1;
-            else if (now[index] === before[index]) gone -= 1;
+            if (now[index] !== place[index] && now[index] !== before[index]) continue;
+            telling += 1;
+            gone += now[index] === place[index] ? 1 : -1;
           }
-          return gone >= 0;
+          return telling < ${MIN_TELLING_BYTES} ? undefined : gone >= 0;
         };
         const whenFramesAdvance = (manager, run) => {
           let frame = manager.getFrameNum();
@@ -1187,14 +1192,16 @@ ${TAKE_CORE_STATE_SCRIPT}
           let loads = 0;
           const check = (before) => {
             const now = copyState(manager, bytes);
-            if (now && !(before && hasGoneTo(bytes, before, now))) {
+            // A core that gave no state before its first frame gives one for the next load.
+            const isThere = now && (before ? hasGoneTo(bytes, before, now) : false);
+            if (isThere === false) {
               if (loads < ${MAX_RESUME_LOADS}) load();
               else failed("The core did not load the state");
               return;
             }
             resuming = false;
             // The dolphin core has started before it gets a state. Any other core that gives none to compare can have ignored it.
-            window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: !!now || isPacked(bytes) }, "*");
+            window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: isThere === true || isPacked(bytes) }, "*");
           };
           const load = () => {
             loads += 1;
