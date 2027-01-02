@@ -886,6 +886,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Only this page holds your place. Closing the game loses it.",
   }),
   "ui.player.close.plain": msg({ id: "ui.player.close.plain", message: "The game closes." }),
+  "ui.player.saving": msg({ id: "ui.player.saving", message: "Saving your place" }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
     id: "ui.player.stopped.saved",

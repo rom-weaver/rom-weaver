@@ -38,7 +38,7 @@ The [ROM Emulator](https://rom-weaver.com/rom-emulator) page ships 22 WebAssembl
 | Nintendo GameCube | `dolphin` | `.iso`, `.gcm`, `.dol`, `.rvz`, `.wia`, `.gcz`, `.ciso` | Supported (commercial compatibility varies). Streams 1 MiB pieces on demand. Uses bundled `dolphin-sys.zip`. Needs WebGL 2 and threaded WebAssembly. |
 | Nintendo Wii | `dolphin` | `.iso`, `.gcm`, `.rvz`, `.wia`, `.gcz`, `.ciso` | **Beta.** No Wii game has been tested yet. `.wbfs` files are not accepted directly; convert to `.iso` or `.rvz` first. Upright Wii Remote controls only (no pointer, Nunchuk, or Classic Controller). Saves cannot be loaded or imported. |
 | Sony PlayStation (PS1) | `pcsx_rearmed` | `.chd`, `.cue` + `.bin`, `.iso`, `.img`, `.pbp`, `.m3u` | Supported. Reads `.chd` directly; multi-track discs bundle into a ZIP for CD audio; multi-disc PBPs bundle up to 5 discs. Starts with a digital pad (switch to analog in **Controller Port Devices**). |
-| Sony PlayStation 2 (PS2) | `tabstationtoo` | `.iso`, `.cue` + `.bin`, `.chd`, `.cso`, `.zso` | **Beta.** Uses bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS). Reads `.chd` directly (including inside ZIP and 7z); `.cso` and `.zso` extract to `.iso` first. All games share one memory card. No save states, rewind, fast forward, or slow motion. |
+| Sony PlayStation 2 (PS2) | `tabstationtoo` | `.iso`, `.cue` + `.bin`, `.chd`, `.cso`, `.zso` | **Beta.** Uses bundled [OpenPS2BIOS](https://github.com/rom-weaver/OpenPS2BIOS). Reads `.chd` directly (including inside ZIP and 7z); `.cso` and `.zso` extract to `.iso` first. All games share one memory card. No save state slots, rewind, fast forward, or slow motion. |
 | Sony PSP | `ppsspp` | `.iso`, `.cso`, `.zso`, `.pbp`, `.chd` | Supported. Uses bundled `ppsspp-assets.zip`. `.cso`, `.zso`, and `.chd` extract to `.iso` first. Shared memory stick; single save files cannot be dropped. |
 | Sega Master System | `smsplus` | `.sms` | Supported. |
 | Sega Game Gear | `genesis_plus_gx` | `.gg` | Supported. |
@@ -100,9 +100,9 @@ How each system stores in-game saves and states in the browser:
 | Cartridge systems (NES, FDS, SNES, GB, GBC, GBA, VB, N64, DS, Master System, Game Gear, Mega Drive, 32X, PC Engine, NGP, WonderSwan) | Per-ROM SRAM with recent-saves list; drop external saves to import | 9 browser slots + stop place | Supported |
 | PlayStation (PS1), Sega Saturn | Per-disc memory card / RAM with recent-saves list; drop external saves to import | 9 browser slots + stop place (Saturn states do not restore the 4 MB RAM cartridge) | Supported |
 | GameCube | Per-region `.gci` card folder (no recent-saves list); drop `.gci`, `.gcs`, `.sav`, `.gcp`, or Dolphin `MemoryCardA*.raw` / `MemoryCardB*.raw` | 9 browser slots + compressed stop place | Supported |
-| PlayStation 2 (PS2) | One shared 8 MiB memory card for all games (no recent-saves list); drop `.ps2`, `.psu`, `.max`, `.cbs` | Not supported | Not supported |
+| PlayStation 2 (PS2) | One shared 8 MiB memory card for all games (no recent-saves list); drop `.ps2`, `.psu`, `.max`, `.cbs` | Stop place only, no slots | Not supported |
 | PlayStation Portable (PSP) | One shared memory stick folder (no recent-saves list); single save files cannot be dropped | 9 browser slots + stop place | Supported |
-| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + stop place | Supported |
+| Nintendo 3DS | Folder-based saves (not listed in **Saves & storage**; cannot drop single save files) | 9 browser slots + stop place, but the core does not load them yet | Supported |
 | Nintendo Wii | Console storage folders; saves cannot be loaded or imported | 9 browser slots + compressed stop place | Supported |
 | Atari 2600, Atari 7800, Atari Lynx | No in-game save files | 9 browser slots + stop place | Supported |
 
