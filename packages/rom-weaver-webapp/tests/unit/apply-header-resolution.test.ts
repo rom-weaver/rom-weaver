@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { resolveApplyHeaderMode, resolveApplyN64ByteOrder } from "../../src/lib/workflow/apply-header-resolution.ts";
+import {
+  resolveApplyHeaderMode,
+  resolveApplyN64ByteOrder,
+  toNormalizedCrc32,
+} from "../../src/lib/workflow/apply-header-resolution.ts";
 import type { ChecksumVariant } from "../../src/types/checksum.ts";
 
 /**
@@ -157,5 +161,154 @@ describe("resolveApplyN64ByteOrder", () => {
 
   it("returns undefined for non-N64 checksum variants", () => {
     expect(resolveApplyN64ByteOrder({ sourceCrc32: "bbbbbbbb" }, target([removeHeaderVariant()]))).toBeUndefined();
+  });
+});
+
+describe("toNormalizedCrc32", () => {
+  it.each([
+    [0x1234, "00001234"],
+    [-1, "ffffffff"],
+    [" AB ", "000000ab"],
+    ["0xAB", "000000ab"],
+    ["12345678", "12345678"],
+    // More than eight digits can only be a decimal number.
+    ["123456789", "075bcd15"],
+    ["000000001", "00000001"],
+    ["4294967295", "ffffffff"],
+  ])("reads %j as %s", (value, crc32) => {
+    expect(toNormalizedCrc32(value)).toBe(crc32);
+  });
+
+  it.each([Number.NaN, undefined, null, "", "10x5", "zz12", "12zz", "abcdef123", "x123456789", "123456789x"])(
+    "has no crc32 for %j",
+    (value) => {
+      expect(toNormalizedCrc32(value)).toBeUndefined();
+    },
+  );
+});
+
+describe("resolveApplyHeaderMode with partial data", () => {
+  it.each([{ removeHeader: true }, { strip_header: true }])("accepts a variant marked %j", (applyCompatibility) => {
+    const raw: ChecksumVariant = { checksums: {}, id: "raw", label: "Raw" };
+    const resolution = resolveApplyHeaderMode(
+      { sourceCrc32: HEADERLESS_CRC },
+      target([raw, removeHeaderVariant({ applyCompatibility })]),
+    );
+    expect(resolution?.mode).toBe("strip");
+  });
+
+  it("ignores a variant that keeps the header", () => {
+    const variant = removeHeaderVariant({ applyCompatibility: { removeHeader: false, strip_header: false } });
+    expect(resolveApplyHeaderMode({ sourceCrc32: HEADERLESS_CRC }, target([variant]))).toBeUndefined();
+  });
+
+  it.each([
+    undefined,
+    { removeHeader: null },
+    { removeHeader: "yes" },
+    { removeHeader: {} },
+    {
+      removeHeader: { headeredExtension: "smc", headerlessExtension: 1, retainOnOutput: "yes", strippedBytes: "16" },
+    },
+    { removeHeader: { strippedBytes: Number.NaN } },
+  ])("leaves out header details it cannot read from %j", (transforms) => {
+    const variant = removeHeaderVariant({ transforms });
+    expect(resolveApplyHeaderMode({ sourceCrc32: HEADERLESS_CRC }, target([variant]))).toStrictEqual({
+      decided: true,
+      headerlessChecksums: { crc32: HEADERLESS_CRC },
+      headerlessCrc32: HEADERLESS_CRC,
+      mode: "strip",
+    });
+  });
+
+  it.each([undefined, {}])("stays undecided when the variant's checksums are %j", (checksums) => {
+    const variant = removeHeaderVariant({ checksums: checksums as never, transforms: undefined });
+    for (const requirements of [undefined, { sourceCrc32: HEADERLESS_CRC }]) {
+      expect(resolveApplyHeaderMode(requirements, { checksumVariants: [variant] })).toStrictEqual({
+        decided: false,
+        mode: "keep",
+      });
+    }
+  });
+});
+
+describe("resolveApplyN64ByteOrder with partial data", () => {
+  const ORDERS = ["big-endian", "little-endian", "byte-swapped"] as const;
+  const variant = (order: unknown, crc32: string, overrides: Partial<ChecksumVariant> = {}): ChecksumVariant => ({
+    applyCompatibility: { n64ByteOrder: order },
+    checksums: { crc32 },
+    id: String(order),
+    label: String(order),
+    transforms: { n64ByteOrder: { sourceOrder: "byte-swapped" } },
+    ...overrides,
+  });
+  const resolve = (
+    checksumVariants: ChecksumVariant[] | undefined,
+    sourceCrc32?: string,
+    checksums: Record<string, string> | undefined = { crc32: "aaaaaaaa" },
+  ) => resolveApplyN64ByteOrder({ sourceCrc32 }, { checksums, checksumVariants });
+  const undecided = { decided: false, mode: "keep", sourceOrder: "byte-swapped" };
+
+  it.each(ORDERS)("switches to %s when only its checksum matches", (order) => {
+    expect(resolve([variant(order, "bbbbbbbb")], "bbbbbbbb")).toStrictEqual({
+      checksums: { crc32: "bbbbbbbb" },
+      decided: true,
+      mode: order,
+      sourceOrder: "byte-swapped",
+    });
+  });
+
+  it("reads the order from the older field name", () => {
+    const older = variant("", "bbbbbbbb", { applyCompatibility: { n64_byte_order: "little-endian" } });
+    expect(resolve([older], "bbbbbbbb")?.mode).toBe("little-endian");
+  });
+
+  it.each(ORDERS)("reports the ROM's current order %s", (sourceOrder) => {
+    const rom = variant("big-endian", "bbbbbbbb", { transforms: { n64ByteOrder: { sourceOrder } } });
+    expect(resolve([rom])?.sourceOrder).toBe(sourceOrder);
+  });
+
+  it.each([undefined, { n64ByteOrder: null }, { n64ByteOrder: "x" }, { n64ByteOrder: { sourceOrder: "middle" } }])(
+    "has no resolution when the current order is missing: %j",
+    (transforms) => {
+      expect(resolve([variant("big-endian", "bbbbbbbb", { transforms })], "bbbbbbbb")).toBeUndefined();
+    },
+  );
+
+  it("has no resolution without variants", () => {
+    expect(resolve(undefined, "bbbbbbbb")).toBeUndefined();
+  });
+
+  it("skips variants that name no byte order", () => {
+    const unrelated = { checksums: {}, id: "raw", label: "Raw" };
+    const blank = variant("  ", "cccccccc", { transforms: undefined });
+    expect(resolve([unrelated, blank, variant("big-endian", "bbbbbbbb")], "bbbbbbbb")?.mode).toBe("big-endian");
+  });
+
+  it("decides to keep the order when the ROM's own checksum matches", () => {
+    expect(resolve([variant("big-endian", "bbbbbbbb")], "aaaaaaaa")).toStrictEqual({
+      ...undecided,
+      checksums: { crc32: "aaaaaaaa" },
+      decided: true,
+    });
+  });
+
+  it("is undecided when no variant, several variants, or an unknown order matches", () => {
+    const withoutChecksums = variant("big-endian", "", { checksums: undefined as never });
+    expect(resolve([withoutChecksums, variant("big-endian", "bbbbbbbb")], "dddddddd")).toStrictEqual(undecided);
+    expect(
+      resolve([variant("big-endian", "bbbbbbbb"), variant("little-endian", "bbbbbbbb")], "bbbbbbbb"),
+    ).toStrictEqual(undecided);
+    expect(resolve([variant("middle", "bbbbbbbb")], "bbbbbbbb")).toStrictEqual(undecided);
+  });
+
+  it("is undecided without a required checksum or the ROM's own", () => {
+    const withoutChecksums = variant("big-endian", "", { checksums: undefined as never });
+    const kept = { ...undecided, checksums: { crc32: "aaaaaaaa" } };
+    expect(resolve([withoutChecksums])).toStrictEqual(kept);
+    const rom = { checksums: undefined, checksumVariants: [variant("big-endian", "bbbbbbbb")] };
+    for (const requirements of [undefined, { sourceCrc32: "bbbbbbbb" }]) {
+      expect(resolveApplyN64ByteOrder(requirements, rom)).toStrictEqual({ ...undecided, checksums: undefined });
+    }
   });
 });

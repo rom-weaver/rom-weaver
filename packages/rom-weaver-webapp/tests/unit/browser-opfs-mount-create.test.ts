@@ -2,6 +2,7 @@ import * as wasiShim from "@bjorn3/browser_wasi_shim";
 import { describe, expect, it, vi } from "vitest";
 
 import { BrowserOpfsMount, cleanupBrowserOpfsMounts } from "../../src/wasm/browser-opfs-mount.ts";
+import type { WasiRandomAccessFileInode } from "../../src/wasm/browser-opfs-wasi-file-inode.ts";
 
 const fileHandle = (kind: "file" | "directory") => ({ kind });
 
@@ -36,6 +37,34 @@ describe("browser OPFS mount construction", () => {
     expect(mount.isWritablePath("/work/read.bin")).toBe(false);
     cleanupBrowserOpfsMounts([mount]);
     expect(mount.ownedFiles).toHaveLength(2);
+  });
+
+  it("opens each file with the rights its path has", async () => {
+    const open = vi.fn((_path: string, _options: { writable: boolean }) => {
+      throw new Error("opened");
+    });
+    const mount = await BrowserOpfsMount.create({
+      directoryHandle: {
+        async *entries() {
+          yield ["rom.bin", fileHandle("file")];
+          yield ["out", { kind: "directory", ...directoryWithEntries([["new.bin", fileHandle("file")]]) }];
+        },
+      } as never,
+      mountPath: "/work",
+      proxyClient: { open } as never,
+      writableRoots: ["/work/out"],
+    });
+    const input = mount.contents.get("rom.bin") as WasiRandomAccessFileInode;
+    const output = (mount.contents.get("out") as wasiShim.Directory).contents.get(
+      "new.bin",
+    ) as WasiRandomAccessFileInode;
+    expect(input.readonly).toBe(true);
+    expect(output.readonly).toBe(false);
+    for (const { file } of [input, output]) expect(() => file.size()).toThrow("opened");
+    expect(open.mock.calls.map(([path, { writable }]) => [path, writable])).toEqual([
+      ["/work/rom.bin", false],
+      ["/work/out/new.bin", true],
+    ]);
   });
 
   it("creates an empty virtual-only mount and restores virtual files around a run", async () => {

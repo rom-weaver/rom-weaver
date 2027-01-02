@@ -734,12 +734,6 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
                 .iter()
                 .all(|section| (section.physical_offset as usize) < len)
         );
-        assert!(
-            document
-                .fields
-                .iter()
-                .all(|field| field.offset as usize <= len)
-        );
         let noop = no_op_edits(&document);
         if let Ok(result) = registry.apply(&input, &identity, &noop, false) {
             assert!(

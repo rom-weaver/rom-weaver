@@ -530,6 +530,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.result.combined"
 #~ msgstr "Combiné"
 
@@ -1515,11 +1525,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingle"
-msgstr "Choisir un seul fichier"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
 msgstr "Ajoutez des codes de triche compatibles à votre ROM et téléchargez le jeu modifié."
 
@@ -2455,6 +2460,11 @@ msgstr "Codecs CD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Changez le format ou la taille d'une sauvegarde pour la charger dans un autre émulateur ou sur une flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertDescription"
 msgstr "Changez le format ou la taille d'une sauvegarde, et fusionnez ou séparez des sauvegardes Nintendo 64."
 
@@ -2947,11 +2957,6 @@ msgstr "Choisir des ROM ou archives"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingleWhy"
-msgstr "Fichiers rouvre le même dossier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5090,6 +5095,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingleWhy"
+msgstr "Fichiers rouvre le même dossier"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searched"
 msgstr ""
 
@@ -6625,11 +6635,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr ""
 
@@ -7505,8 +7510,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr ""
+msgid "ui.home.routeCompressBody"
+msgstr "Regroupez des fichiers dans un ZIP ou un 7z, ou compressez une image de disque."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7877,6 +7882,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingle"
+msgstr "Choisir un seul fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11485,6 +11495,11 @@ msgstr "Transformez des codes de triche compatibles en patch pour votre ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Transformez des codes de triche compatibles en un patch à partager sans la ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr ""
 
@@ -11617,6 +11632,11 @@ msgstr "Mise à jour prête"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Utilisez les données d'annulation d'un patch PPF3 pour rétablir la ROM telle qu'elle était avant le patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

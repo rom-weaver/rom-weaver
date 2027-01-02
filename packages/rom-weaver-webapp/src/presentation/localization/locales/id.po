@@ -530,6 +530,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.result.combined"
 #~ msgstr "Gabungan"
 
@@ -1515,11 +1525,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingle"
-msgstr "Pilih satu file saja"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
 msgstr "Tambahkan kode cheat yang didukung ke ROM Anda dan unduh game yang dimodifikasi."
 
@@ -2455,6 +2460,11 @@ msgstr "Codec CD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Ubah format atau ukuran save game agar dapat dimuat di emulator lain atau flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertDescription"
 msgstr "Ubah format atau ukuran berkas save, serta gabungkan atau pisahkan save Nintendo 64."
 
@@ -2947,11 +2957,6 @@ msgstr "Pilih ROM atau arsip"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingleWhy"
-msgstr "File membuka folder yang sama lagi"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5090,6 +5095,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingleWhy"
+msgstr "File membuka folder yang sama lagi"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searched"
 msgstr ""
 
@@ -6625,11 +6635,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr ""
 
@@ -7505,8 +7510,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr ""
+msgid "ui.home.routeCompressBody"
+msgstr "Kemas berkas ke dalam ZIP atau 7z, atau kompres citra cakram."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7877,6 +7882,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingle"
+msgstr "Pilih satu file saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11485,6 +11495,11 @@ msgstr "Ubah kode cheat yang didukung menjadi patch untuk ROM Anda."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Ubah kode cheat yang didukung menjadi patch yang dapat Anda bagikan tanpa ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr ""
 
@@ -11617,6 +11632,11 @@ msgstr "Pembaruan siap"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Gunakan data pembatalan dalam patch PPF3 untuk memulihkan ROM seperti sebelum dipatch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

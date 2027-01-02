@@ -432,6 +432,17 @@ fn header_commands_guard_their_output() {
 }
 
 #[test]
+fn header_commands_do_not_repeat_the_output_they_were_given() {
+    let temp = setup_temp_dir();
+    for (index, (command, _)) in edit_commands(&temp).into_iter().enumerate() {
+        let output = temp.child(format!("out-{index}.bin")).path().to_path_buf();
+        let stdout = command_stdout(&with_output(&command, &output, &[]), 0);
+        assert_eq!(String::from_utf8_lossy(&stdout), "", "{command:?}");
+        assert!(output.is_file(), "{command:?}");
+    }
+}
+
+#[test]
 fn header_add_never_writes_over_its_header_source() {
     let temp = setup_temp_dir();
     let input = write_fixture(&temp, "game.sfc", &snes_lorom());

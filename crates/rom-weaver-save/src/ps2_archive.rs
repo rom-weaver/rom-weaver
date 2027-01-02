@@ -44,8 +44,10 @@ const SHARK_PORT_ENTRY_SIZES: std::ops::Range<usize> = SHARK_PORT_ENTRY_SIZE..0x
 const MAX_UNPACKED: usize = 16 * 1024 * 1024;
 const CLUSTER_SIZE: usize = PAGE_SIZE * PAGES_PER_CLUSTER;
 
-/// Read, write, execute, and the bit every console-made entry has.
-const DEFAULT_MODE: u16 = 0x0407;
+/// An existing file or directory with read, write, and execute. Also has the bit every
+/// console-made entry has.
+const DEFAULT_FILE_MODE: u16 = 0x8417;
+pub(super) const DEFAULT_DIRECTORY_MODE: u16 = 0x8427;
 /// 2000-01-01 00:00:00, for a format that stores no time: a reserved byte, second, minute, hour,
 /// day, month, then the year.
 const DEFAULT_TIMESTAMP: [u8; TIMESTAMP_SIZE] = [0, 0, 0, 0, 1, 1, 0xd0, 0x07];
@@ -150,7 +152,7 @@ pub(super) fn write_psu(directory: &Ps2Directory) -> Vec<u8> {
 /// The `.` or `..` entry of `directory`.
 pub(super) fn link_entry(name: &str, directory: &Ps2Entry) -> Ps2Entry {
     Ps2Entry {
-        mode: DEFAULT_MODE | ENTRY_DIRECTORY | ENTRY_EXISTS,
+        mode: DEFAULT_DIRECTORY_MODE,
         length: 0,
         created: directory.created,
         modified: directory.created,
@@ -160,9 +162,9 @@ pub(super) fn link_entry(name: &str, directory: &Ps2Entry) -> Ps2Entry {
     }
 }
 
-pub(super) fn default_entry(kind: u16, name: String, length: usize) -> Ps2Entry {
+pub(super) fn default_entry(mode: u16, name: String, length: usize) -> Ps2Entry {
     Ps2Entry {
-        mode: DEFAULT_MODE | ENTRY_EXISTS | kind,
+        mode,
         length,
         created: DEFAULT_TIMESTAMP,
         modified: DEFAULT_TIMESTAMP,
@@ -207,13 +209,16 @@ fn read_max(bytes: &[u8]) -> Option<Ps2Directory> {
         offset += MAX_FILE_HEADER_SIZE;
         let end = offset.checked_add(length)?;
         let file = unpacker.first(end)?.get(offset..end)?;
-        files.push((default_entry(ENTRY_FILE, name, length), file.to_vec()));
+        files.push((
+            default_entry(DEFAULT_FILE_MODE, name, length),
+            file.to_vec(),
+        ));
         offset = (offset + length + MAX_ALIGNMENT_OFFSET).next_multiple_of(MAX_ALIGNMENT)
             - MAX_ALIGNMENT_OFFSET;
     }
     unpacker.finish()?;
     Some(Ps2Directory {
-        entry: default_entry(ENTRY_DIRECTORY, directory, count),
+        entry: default_entry(DEFAULT_DIRECTORY_MODE, directory, count),
         files,
     })
 }
@@ -245,7 +250,7 @@ fn read_cbs(bytes: &[u8]) -> Option<Ps2Directory> {
             mode: mode | ENTRY_EXISTS,
             created: stored_time(header, 0)?,
             modified: stored_time(header, 8)?,
-            ..default_entry(ENTRY_FILE, entry_name(header, 0x20)?, length)
+            ..default_entry(DEFAULT_FILE_MODE, entry_name(header, 0x20)?, length)
         };
         files.push((entry, file.to_vec()));
     }
@@ -253,7 +258,7 @@ fn read_cbs(bytes: &[u8]) -> Option<Ps2Directory> {
     let mut entry = Ps2Entry {
         created: stored_time(bytes, CBS_CREATED)?,
         modified: stored_time(bytes, CBS_MODIFIED)?,
-        ..default_entry(ENTRY_DIRECTORY, name, files.len())
+        ..default_entry(DEFAULT_DIRECTORY_MODE, name, files.len())
     };
     // The device does not always fill the mode in.
     let mode = u32_at(bytes, CBS_DIRECTORY_MODE)? as u16;
@@ -302,7 +307,7 @@ fn read_shark_port(bytes: &[u8]) -> Option<Ps2Directory> {
             mode: mode | ENTRY_EXISTS,
             created: stored_time(header, times)?,
             modified: stored_time(header, times + TIMESTAMP_SIZE)?,
-            ..default_entry(kind, entry_name(header, 2)?, length)
+            ..default_entry(mode, entry_name(header, 2)?, length)
         };
         Some((entry, data))
     };

@@ -10,7 +10,7 @@ const state = vi.hoisted(() => {
     truncate: vi.fn(async () => undefined),
     write: vi.fn(async () => 3),
   };
-  return { vfs };
+  return { createOptions: [] as unknown[], vfs };
 });
 
 vi.mock("../../src/lib/path-utils.ts", () => ({
@@ -20,7 +20,10 @@ vi.mock("../../src/lib/path-utils.ts", () => ({
       .pop() || fallback,
 }));
 vi.mock("../../src/storage/browser/browser-large-file-vfs.ts", () => ({
-  createBrowserLargeFileVfs: () => state.vfs,
+  createBrowserLargeFileVfs: (options: unknown) => {
+    state.createOptions.push(options);
+    return state.vfs;
+  },
 }));
 vi.mock("../../src/workers/shared/worker-storage/storage-layout.ts", () => ({ WORKER_OPFS_MOUNTPOINT: "/work" }));
 vi.mock("../../src/platform/browser/workflow-runtime-helpers.ts", () => ({
@@ -55,6 +58,46 @@ describe("browser workflow VFS cleanup helpers", () => {
       "/work/out/game.bin",
     ]);
     expect(getBrowserExtractOutputPathCandidates("/work/out", "")).toEqual([]);
+  });
+
+  it("keeps its files under the worker's storage root", () => {
+    expect(state.createOptions).toEqual([{ rootPath: "/work" }]);
+  });
+
+  it("ignores padding when it compares and builds paths", () => {
+    expect(filterOutputCandidatesAwayFromSource([" /work/source ", "/work/a"], " /work/source ")).toEqual(["/work/a"]);
+    expect(getBrowserExtractOutputPathCandidates("/work/out", "game.bin ")).toEqual(["/work/out/game.bin"]);
+  });
+
+  it("returns the candidates as they are when there is no source", () => {
+    const candidates = ["", "/work/a"];
+    for (const source of ["", " "]) expect(filterOutputCandidatesAwayFromSource(candidates, source)).toBe(candidates);
+  });
+
+  it("reads the whole file, and nothing from a missing or empty one", async () => {
+    await readTextFromBrowserVfs("/work/game.cue");
+    expect(state.vfs.read).toHaveBeenCalledWith("/work/game.cue", expect.any(Uint8Array), {
+      bufferOffset: 0,
+      fileOffset: 0,
+      length: 3,
+    });
+    state.vfs.read.mockClear();
+    for (const stat of [null, { size: 0 }]) {
+      state.vfs.stat.mockResolvedValue(stat as never);
+      await expect(readTextFromBrowserVfs("/work/game.cue")).resolves.toBe("");
+    }
+    expect(state.vfs.read).not.toHaveBeenCalled();
+  });
+
+  it("only empties the file for empty text", async () => {
+    await writeTextToBrowserVfs("/work/out.cue", "");
+    expect(state.vfs.truncate).toHaveBeenCalledWith("/work/out.cue", 0);
+    expect(state.vfs.write).not.toHaveBeenCalled();
+  });
+
+  it("counts a path without a usable size as empty", async () => {
+    state.vfs.stat.mockResolvedValueOnce(null as never).mockResolvedValueOnce({ size: Number.NaN });
+    await expect(sumBrowserVfsPathBytes(["/work/a", "/work/b", "/work/c"])).resolves.toBe(3);
   });
 
   it("reads and writes text through the browser VFS and sums available paths", async () => {

@@ -524,18 +524,20 @@ mod tests {
 
     #[test]
     fn a_literal_selection_matches_only_its_own_name() {
-        for (name, expected) in [
-            ("plain ]name!.bin", "plain ]name!.bin"),
-            ("a*b.bin", "a[*]b.bin"),
-            ("a?b.bin", "a[?]b.bin"),
-            ("a[x]b.bin", "a[[]x]b.bin"),
-        ] {
-            let selection = literal_selection(name);
-            assert_eq!(selection, expected);
-            assert!(matches_wildcard_segment(&selection, name), "{name}");
-        }
-        for (name, other) in [("a*b", "axxb"), ("a?b", "axb"), ("a[x]b", "axb")] {
-            assert!(!matches_wildcard_segment(&literal_selection(name), other));
-        }
+        within_deadline(|| {
+            for (name, expected) in [
+                ("plain ]name!.bin", "plain ]name!.bin"),
+                ("a*b.bin", "a[*]b.bin"),
+                ("a?b.bin", "a[?]b.bin"),
+                ("a[x]b.bin", "a[[]x]b.bin"),
+            ] {
+                let selection = literal_selection(name);
+                assert_eq!(selection, expected);
+                assert!(matches_wildcard_segment(&selection, name), "{name}");
+            }
+            for (name, other) in [("a*b", "axxb"), ("a?b", "axb"), ("a[x]b", "axb")] {
+                assert!(!matches_wildcard_segment(&literal_selection(name), other));
+            }
+        });
     }
 }

@@ -410,10 +410,8 @@ impl CliApp {
                     directories.push(path);
                     continue;
                 }
-                if !file_type.is_file()
-                    || !Self::should_probe_nested_candidate(&path, kind_filter)
-                    || self.nested_candidate_container(&path).is_none()
-                {
+                // `enqueue_nested_candidate` follows links, which are never nested outputs.
+                if !file_type.is_file() {
                     continue;
                 }
                 let prior_len = queue.len();

@@ -53,7 +53,7 @@ export class BrowserOpfsMount {
   syncAccessMode: RomWeaverBrowserSyncAccessMode | undefined;
   trace: TraceLine | null;
   virtualOnly: boolean;
-  virtualRestores: VirtualFileRestore[] | null;
+  virtualRestores: VirtualFileRestore[] = [];
   writableRoots: string[];
   writableRootsKey: string;
 
@@ -109,7 +109,6 @@ export class BrowserOpfsMount {
     this.virtualOnly = Boolean(virtualOnly);
     this.writableRoots = writableRoots;
     this.writableRootsKey = writableRoots.join("\0");
-    this.virtualRestores = null;
     this.trace = null;
   }
 
@@ -119,29 +118,23 @@ export class BrowserOpfsMount {
 
   startRun({ virtualFiles, trace }: { virtualFiles?: NormalizedVirtualFile[]; trace?: TraceLine }) {
     this.finishRun();
-    this.trace = typeof trace === "function" ? trace : null;
+    this.trace = trace ?? null;
     trace?.(
       `[browser-opfs] mount virtual files start path=${this.mountPath} ${summarizeNormalizedVirtualFiles(virtualFiles)}`,
     );
-    if (Array.isArray(virtualFiles) && virtualFiles.length > 0) {
-      this.virtualRestores = addVirtualFilesToMount({
-        contents: this.contents,
-        mountPath: this.mountPath,
-        proxyClient: this.proxyClient,
-        trace,
-        virtualFiles,
-      });
-    } else {
-      this.virtualRestores = [];
-    }
+    this.virtualRestores = addVirtualFilesToMount({
+      contents: this.contents,
+      mountPath: this.mountPath,
+      proxyClient: this.proxyClient,
+      trace,
+      virtualFiles,
+    });
     trace?.(`[browser-opfs] mount virtual files done path=${this.mountPath} mounted=${this.virtualRestores.length}`);
   }
 
   finishRun() {
-    if (Array.isArray(this.virtualRestores) && this.virtualRestores.length > 0) {
-      restoreVirtualFiles(this.virtualRestores);
-    }
-    this.virtualRestores = null;
+    restoreVirtualFiles(this.virtualRestores);
+    this.virtualRestores = [];
     // Drain before pruning: the pool holds inodes whose adapters are about to be closed and evicted.
     this.idleFilePool.closeAll();
     this.pruneRunOwnedFiles();
@@ -182,7 +175,6 @@ export class BrowserOpfsMount {
  * pruned per-run adapter leaves no dangling closed-handle inode in the mount tree. Returns how many
  * evicted entries were outputs (closed with their last fd) rather than hydrated inputs. */
 function evictInodesBackedByFiles(contents: WasiDirectoryContents, files: Set<RandomAccessFileLike>): number {
-  if (files.size === 0) return 0;
   let evictedOutputs = 0;
   for (const [name, inode] of contents) {
     if (inode instanceof wasiShim.Directory) {

@@ -24,7 +24,6 @@
 .rw-app .home-also a,
 .rw-app .home-guides a,
 .rw-app .home-trust-list a,
-.rw-app .home-routes-more a,
 .rw-app .home-faq-more {
   color: var(--ink-2);
   text-decoration: underline;
@@ -471,10 +470,19 @@
 .rw-app .home-routes .home-blurb {
   margin-block: 8px 24px;
 }
+.rw-app .home-tool-groups {
+  display: grid;
+  gap: 24px 12px;
+}
+.rw-app .home-tool-groups h3 {
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
 .rw-app .home-tile-list {
   display: grid;
-  /* At most four columns, so the twelve tools fill every row. */
-  grid-template-columns: repeat(auto-fill, minmax(max(215px, (100% - 3 * 12px) / 4), 1fr));
+  /* Not minmax(0, 1fr): a column MUST be able to widen for a label and its chip, as in French at 900px. */
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   padding: 0;
   margin: 0;
@@ -542,7 +550,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
   gap: 20px 24px;
-  margin-block: 28px 20px;
+  margin-top: 28px;
   font-size: 0.84rem;
 }
 .rw-app .home-guides h3 {
@@ -562,10 +570,6 @@
   display: inline-flex;
   align-items: center;
   min-height: 24px;
-}
-.rw-app .home-routes-more {
-  font-size: 0.84rem;
-  color: var(--ink-3);
 }
 
 /* Formats */
@@ -899,9 +903,15 @@
     font-size: 0.9375rem;
   }
 
-  /* Tools: one list of slim rows in place of separate cards. */
+  /* Tools: one list of slim rows per group in place of separate cards. */
   .rw-app .home-routes .home-blurb {
     margin-block: 6px 12px;
+  }
+  .rw-app .home-tool-groups {
+    gap: 14px;
+  }
+  .rw-app .home-tool-groups h3 {
+    margin-bottom: 4px;
   }
   .rw-app .home-tile-list {
     grid-template-columns: minmax(0, 1fr);
@@ -930,7 +940,7 @@
   }
   .rw-app .home-guides {
     gap: 12px;
-    margin-block: 14px 8px;
+    margin-top: 18px;
   }
   .rw-app .home-guides h3 {
     margin-bottom: 0;
@@ -1018,6 +1028,9 @@
   }
 }
 @container home-page (min-width: 900px) {
+  .rw-app .home-tool-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .rw-app .home-rail {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
     gap: 40px;

@@ -339,6 +339,10 @@ fn a_nintendo_64_dexdrive_file_holds_controller_paks() {
     assert_eq!(suffixes(&raw), [".mpk"]);
     let combined = convert("a.n64", &file, &to(SaveLayout::N64Srm)).unwrap();
     assert!(combined.outputs[0].bytes[0x800..][..32 * KIB] == pak);
+    assert_eq!(
+        error_code(convert("a.n64", &file, &for_core(SaveSystem::Snes))),
+        "save_convert_system_mismatch"
+    );
 
     // The file DexDrive's own software writes has room for four paks.
     let paks = pak.repeat(4);
@@ -557,14 +561,20 @@ fn gci(code: &[u8; 6], name: &str, blocks: usize, seed: u32) -> Vec<u8> {
     file
 }
 
+/// A GameCube GameShark `.gcs` file of `save`, a `.gci`.
+fn gcs(save: &[u8]) -> Vec<u8> {
+    let mut file = b"GCSAVE".to_vec();
+    file.resize(0x110, 0);
+    file.extend(&save[..0x40]);
+    file[0x110 + 0x39] = 1;
+    file.extend(&save[0x40..]);
+    file
+}
+
 #[test]
 fn gamecube_device_files_open_as_a_gci() {
     let save = gci(b"GZLE01", "gczelda", 3, 11);
-    let mut game_shark = b"GCSAVE".to_vec();
-    game_shark.resize(0x110, 0);
-    game_shark.extend(&save[..0x40]);
-    game_shark[0x110 + 0x39] = 1;
-    game_shark.extend(&save[0x40..]);
+    let game_shark = gcs(&save);
     assert_round_trip(&game_shark, SaveContainerKind::GameCubeGameShark, &save);
 
     let mut max_drive = b"DATELGC_SAVE".to_vec();
@@ -746,10 +756,9 @@ fn every_playstation_2_export_reads_the_same_files() {
         if has_times {
             // 2005-12-25 12:30:05, then 2005-12-26 13:31:06.
             assert_eq!(directory.entry.created, [0, 5, 30, 12, 25, 12, 0xd5, 7]);
-            assert_eq!(
-                directory.files[0].0.modified,
-                [0, 6, 31, 13, 26, 12, 0xd5, 7]
-            );
+            for entry in [&directory.entry, &directory.files[0].0] {
+                assert_eq!(entry.modified, [0, 6, 31, 13, 26, 12, 0xd5, 7], "{name}");
+            }
         }
         let mut cut = bytes.to_vec();
         cut.truncate(bytes.len() / 2);
@@ -1238,6 +1247,11 @@ fn a_core_refuses_a_save_of_another_system() {
             system.id()
         );
     }
+    let game_shark = gcs(&gci(b"GZLE01", "gczelda", 1, 86));
+    assert_eq!(
+        error_code(convert("a.gcs", &game_shark, &for_core(SaveSystem::Snes))),
+        "save_convert_system_mismatch"
+    );
     assert_eq!(
         error_code(convert("a.sav", &[1; 512], &for_core(SaveSystem::Psx))),
         "save_convert_not_ps1_card"

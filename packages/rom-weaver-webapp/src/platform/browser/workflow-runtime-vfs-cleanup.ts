@@ -7,15 +7,14 @@ const browserVfs = createBrowserLargeFileVfs({
   rootPath: WORKER_OPFS_MOUNTPOINT,
 });
 
-const toSizeByteCount = (value: unknown): number | null => {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Math.max(0, Math.floor(value));
-};
+/** A whole, non-negative size; zero for anything that is not a finite number. */
+const toSizeByteCount = (value: unknown): number =>
+  Number.isFinite(value) ? Math.max(0, Math.floor(value as number)) : 0;
 
 const filterOutputCandidatesAwayFromSource = (filePaths: string[], sourcePath: string) => {
   const normalizedSourcePath = String(sourcePath || "").trim();
   if (!normalizedSourcePath) return filePaths;
-  return filePaths.filter((filePath) => String(filePath || "").trim() !== normalizedSourcePath);
+  return filePaths.filter((filePath) => filePath.trim() !== normalizedSourcePath);
 };
 
 const getBrowserExtractOutputPathCandidates = (outDirPath: string, entryName: string): string[] => {
@@ -25,14 +24,7 @@ const getBrowserExtractOutputPathCandidates = (outDirPath: string, entryName: st
     normalizedEntryName ? joinPath(outDirPath, normalizedEntryName) : "",
     baseName ? joinPath(outDirPath, baseName) : "",
   ];
-  const seen = new Set<string>();
-  return candidates
-    .map((value) => String(value || "").trim())
-    .filter((value) => {
-      if (!value || seen.has(value)) return false;
-      seen.add(value);
-      return true;
-    });
+  return [...new Set(candidates.map((value) => value.trim()))].filter(Boolean);
 };
 
 const readTextFromBrowserVfs = async (filePath: string): Promise<string> => {
@@ -57,8 +49,10 @@ const writeTextToBrowserVfs = async (filePath: string, text: string) => {
 const sumBrowserVfsPathBytes = async (paths: string[]): Promise<number> => {
   let total = 0;
   for (const filePath of paths) {
-    const stat = await browserVfs.stat(filePath).catch(() => null);
-    total += toSizeByteCount(stat?.size) ?? 0;
+    total += await browserVfs.stat(filePath).then(
+      (stat) => toSizeByteCount(stat?.size),
+      () => 0,
+    );
   }
   return total;
 };
