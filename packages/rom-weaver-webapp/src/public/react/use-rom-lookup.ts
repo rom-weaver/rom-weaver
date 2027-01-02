@@ -170,6 +170,8 @@ const useRomLookup = (
   titleLimitRef.current = titleLimit;
   const abortRef = useRef<AbortController | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The query a composing pause already searched. Its composition ending MUST NOT search it again. */
+  const composedQueryRef = useRef<string | undefined>(undefined);
   // A late answer from a superseded lookup must not overwrite a newer one.
   const runRef = useRef(0);
   const mountedRef = useRef(true);
@@ -219,6 +221,7 @@ const useRomLookup = (
 
   const clear = useCallback(() => {
     cancel();
+    composedQueryRef.current = undefined;
     setState(IDLE);
   }, [cancel]);
 
@@ -300,6 +303,13 @@ const useRomLookup = (
 
   const setText = useCallback(
     (text: string, composing = false) => {
+      const query = text.trim();
+      // A new search would drop the rows on screen, and a tap on one ends the composition first.
+      if (query === composedQueryRef.current) {
+        setState((current) => ({ ...current, text }));
+        return;
+      }
+      composedQueryRef.current = undefined;
       cancel();
       setState((current) => ({
         ...current,
@@ -313,7 +323,6 @@ const useRomLookup = (
         titles: [],
         versions: [],
       }));
-      const query = text.trim();
       if (query.length < MIN_QUERY_LENGTH) return;
       const hash = readChecksumText(query);
       if (hash && !identifyHashAlgorithm(hash)) return;
@@ -321,7 +330,10 @@ const useRomLookup = (
       // Android keyboards compose a Latin word until a space, so composing ASCII text searches after a pause.
       if (!composing || /^[ -~]+$/u.test(query)) {
         const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
-        timerRef.current = setTimeout(() => void (hash ? searchHash(hash) : searchName(query)), delay);
+        timerRef.current = setTimeout(() => {
+          if (composing) composedQueryRef.current = query;
+          void (hash ? searchHash(hash) : searchName(query));
+        }, delay);
       }
       setState((current) => ({ ...current, pending: true }));
     },

@@ -5100,6 +5100,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.formatsHint"
+msgstr "Types de fichiers que vous pouvez ajouter"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.file"
 msgstr ""
 
@@ -6705,6 +6710,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.helpHeading"
+msgstr "Première visite ?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.next"
 msgstr "Suivant"
 
@@ -6882,6 +6892,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceHint"
+msgstr "Aucune ROM requise. Des fichiers d'exercice sont fournis."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7232,6 +7247,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideOpen"
+msgstr "Ouvrir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7690,6 +7710,11 @@ msgstr "Appliquer quand même"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Patcher des ROM NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr ""
 
@@ -7722,11 +7747,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Résultat du patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "Patcher des ROM NES"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10085,6 +10105,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceStart"
+msgstr "Commencer"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
 msgstr ""
 
@@ -10177,6 +10202,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideHint"
+msgstr "Instructions pas à pas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

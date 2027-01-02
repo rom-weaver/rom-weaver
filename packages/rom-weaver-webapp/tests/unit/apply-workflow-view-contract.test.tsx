@@ -401,7 +401,9 @@ describe("apply workflow view - empty bench", () => {
   ] as const)("offers the %s guide and the test weave download", (mode, href, label, docsHref, docsLabel) => {
     const { container } = renderView({ mode, ui: createEmptyPatcherUiState() });
     const chip = container.querySelector(".sample-tutorial-start .sample-tutorial-start-chip") as HTMLButtonElement;
-    expect(chip.textContent).toBe(mode === "apply" ? "Patch a practice ROM" : "Share practice patches as a weave");
+    expect(chip.querySelector(".hero-help-title")?.textContent).toBe(
+      mode === "apply" ? "Patch a practice ROM" : "Share practice patches as a weave",
+    );
     fireEvent.click(chip);
     const actions = container.querySelectorAll(".sample-tutorial-start-action");
     expect(actions).toHaveLength(mode === "apply" ? 6 : 4);
@@ -416,7 +418,7 @@ describe("apply workflow view - empty bench", () => {
     expect(container.querySelector(".sample-tutorial-start-guide")?.getAttribute("href")).toBe(docsHref);
     expect(container.querySelector(".sample-tutorial-start-guide")?.textContent).toContain(docsLabel);
     expect(container.querySelector(".hero-guide")?.getAttribute("href")).toBe(docsHref);
-    expect(container.querySelector(".hero-guide")?.textContent).toBe(docsLabel);
+    expect(container.querySelector(".hero-guide .hero-help-title")?.textContent).toBe(docsLabel);
     expect(container.querySelector(".sample-tutorial-start-download")?.getAttribute("href")).toContain(
       "first-weave.zip",
     );

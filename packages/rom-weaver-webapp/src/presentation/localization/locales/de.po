@@ -5370,6 +5370,11 @@ msgstr "Dateityp"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.formatsHint"
+msgstr "Dateitypen, die du hinzufügen kannst"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.file"
 msgstr "Datei: {fileName}"
 
@@ -6975,6 +6980,11 @@ msgstr "neu"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.helpHeading"
+msgstr "Neu hier?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.next"
 msgstr "Weiter"
 
@@ -7152,6 +7162,11 @@ msgstr "Keine ROM in den Identifikationsdaten hat diese Prüfsumme."
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
 msgstr "Im Emulator ist keine ROM geladen. Du wählst als Nächstes eine aus."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceHint"
+msgstr "Kein ROM nötig. Übungsdateien sind enthalten."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7501,6 +7516,11 @@ msgstr "Öffnen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
+msgstr "Öffnen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideOpen"
 msgstr "Öffnen"
 
 #. js-lingui-explicit-id
@@ -7960,6 +7980,11 @@ msgstr "Trotzdem patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "NES-ROMs patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr "Nintendo-3DS-ROMs patchen"
 
@@ -7992,11 +8017,6 @@ msgstr "PS2-Spiele patchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Patch-Ergebnis"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "NES-ROMs patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10355,6 +10375,11 @@ msgstr "Auf GitHub einen Stern geben"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceStart"
+msgstr "Starten"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
 msgstr "Übungslauf starten"
 
@@ -10447,6 +10472,11 @@ msgstr "Bei {page} bleiben"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr "Schritt {step} von {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideHint"
+msgstr "Schritt-für-Schritt-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

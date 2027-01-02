@@ -3240,6 +3240,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.testDescription",
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
+  "ui.hero.helpHeading": msg({ id: "ui.hero.helpHeading", message: "New here?" }),
+  "ui.hero.practiceHint": msg({ id: "ui.hero.practiceHint", message: "No ROM needed. Practice files are included." }),
+  "ui.hero.practiceStart": msg({ id: "ui.hero.practiceStart", message: "Start" }),
+  "ui.hero.guideHint": msg({ id: "ui.hero.guideHint", message: "Step-by-step instructions" }),
+  "ui.hero.guideOpen": msg({ id: "ui.hero.guideOpen", message: "Open" }),
+  "ui.hero.formatsHint": msg({ id: "ui.hero.formatsHint", message: "File types you can add" }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",

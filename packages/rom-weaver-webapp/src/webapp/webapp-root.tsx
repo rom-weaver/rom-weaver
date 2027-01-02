@@ -1593,7 +1593,11 @@ function WebappRoot({
   const handleStartOverView = useCallback(
     (view: WebappView) => {
       if (view === "weave") setWeaveSession(null);
-      if (view === "identify") setIdentifyLookupRequest(undefined);
+      if (view === "identify") {
+        setIdentifyLookupRequest(undefined);
+        // Starting over also takes back the game Identify sent to Apply.
+        carryIdentifyResultToApply(undefined);
+      }
       if (view === "patcher") {
         setApplyRomLookupRequest(undefined);
         resetApplySessionOverrides();
@@ -1605,7 +1609,7 @@ function WebappRoot({
         window.scrollTo({ top: 0 });
       }
     },
-    [actions, markApplyEmpty],
+    [actions, carryIdentifyResultToApply, markApplyEmpty],
   );
   /** False while the mounted Apply form could only drop a game picked elsewhere. */
   const applyTakesPickRef = useRef(true);

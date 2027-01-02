@@ -756,6 +756,18 @@ describe("Find with a page chip", () => {
     expect(heard()).not.toBe("Searching…");
   });
 
+  it("keeps the results of a composing search when the composition ends", async () => {
+    identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(2));
+    const container = openFind();
+    await typeQuery(container, "apply:");
+    fireEvent.input(findInput(container), { isComposing: true, target: { value: "super game" } });
+    await act(() => vi.advanceTimersByTimeAsync(1500));
+    fireEvent.compositionEnd(findInput(container));
+    expect(gameOption(container, "Super Game 1")).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(300));
+    expect(identifyMocks.searchExpectedRomTitles).toHaveBeenCalledOnce();
+  });
+
   it("keeps a title's loading releases when Enter is pressed", async () => {
     identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(2));
     identifyMocks.searchExpectedRomByName.mockReturnValue(new Promise(() => undefined));

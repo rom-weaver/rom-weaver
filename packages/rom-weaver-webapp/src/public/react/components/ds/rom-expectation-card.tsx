@@ -459,7 +459,7 @@ const RomSearchButton = ({
       scope,
       trigger,
       ...(query ? { query } : {}),
-      ...(onWeave ? { label: "ui.nav.short.weave" as const } : {}),
+      ...(onWeave && scope === "apply" ? { label: "ui.nav.short.weave" as const } : {}),
     });
   };
   const compact = variant === "compact";
@@ -488,7 +488,6 @@ const RomSearchButton = ({
           onClick={() => openFind(sampleChecksum)}
           type="button"
         >
-          <span aria-hidden="true" className="sample-tutorial-start-knot" />
           {localizer.message("ui.identify.trySample")}
         </button>
       ) : null}
