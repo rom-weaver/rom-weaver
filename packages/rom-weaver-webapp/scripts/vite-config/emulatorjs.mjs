@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
+import { buildEmulatorPlayer, emulatorPlayerSourceDir, sha256 } from "./emulator-player.mjs";
 import { rootDir } from "./paths.mjs";
-import { expectedTransferBytes } from "./transfer-size.mjs";
+import { expectedTextTransferBytes, expectedTransferBytes } from "./transfer-size.mjs";
 
 const EMULATORJS_DATA_PREFIX = "/emulatorjs/data/";
 const EMULATORJS_BIOS_PREFIX = "/emulatorjs/bios/";
@@ -9,6 +10,21 @@ const EMULATORJS_MANIFEST_PATH = "/emulatorjs/manifest.json";
 const emulatorJsBiosSourceDir = path.join(rootDir, "vendor", "emulatorjs", "bios");
 const emulatorJsDataSourceDir = path.join(rootDir, "vendor", "emulatorjs", "data");
 export const emulatorJsLock = JSON.parse(fs.readFileSync(path.join(rootDir, "vendor", "emulatorjs.lock.json"), "utf8"));
+
+/** The player's files by their path under `emulatorjs/data/`. The dev server builds them again after a change. */
+let player;
+const playerFiles = async () => {
+  player ??= await buildEmulatorPlayer();
+  return player;
+};
+
+/** SHA-256 of every file under `emulatorjs/data/`: pinned downloads and the locally built player. */
+export const readEmulatorJsHashes = async () => {
+  const built = Object.entries(await playerFiles()).map(([relativePath, bytes]) => [relativePath, sha256(bytes)]);
+  return Object.fromEntries(
+    [...Object.entries(emulatorJsLock.files), ...built].sort(([left], [right]) => (left < right ? -1 : 1)),
+  );
+};
 
 const isRegularFile = (sourcePath) => {
   try {
@@ -39,20 +55,28 @@ const resolveEmulatorJsSource = (requestPath) => {
   return null;
 };
 
-const createEmulatorJsManifest = (assetRoot) => ({
+const createEmulatorJsManifest = (assetRoot, builtFiles) => ({
   version: emulatorJsLock.version,
-  files: Object.keys(emulatorJsLock.files).map((relativePath) => {
-    const sourcePath = path.join(assetRoot, "data", ...relativePath.split("/"));
-    if (!isRegularFile(sourcePath)) {
-      throw new Error(`rom-weaver-emulatorjs: locked asset is missing: ${relativePath}`);
-    }
-    return {
+  files: [
+    ...Object.entries(emulatorJsLock.files).map(([relativePath, hash]) => {
+      const sourcePath = path.join(assetRoot, "data", ...relativePath.split("/"));
+      if (!isRegularFile(sourcePath)) {
+        throw new Error(`rom-weaver-emulatorjs: locked asset is missing: ${relativePath}`);
+      }
+      return {
+        path: relativePath,
+        sha256: hash,
+        sizeBytes: fs.statSync(sourcePath).size,
+        transferSizeBytes: expectedTransferBytes(sourcePath),
+      };
+    }),
+    ...Object.entries(builtFiles).map(([relativePath, bytes]) => ({
       path: relativePath,
-      sha256: emulatorJsLock.files[relativePath],
-      sizeBytes: fs.statSync(sourcePath).size,
-      transferSizeBytes: expectedTransferBytes(sourcePath),
-    };
-  }),
+      sha256: sha256(bytes),
+      sizeBytes: bytes.length,
+      transferSizeBytes: expectedTextTransferBytes(bytes),
+    })),
+  ],
 });
 
 const setEmulatorJsContentType = (requestPath, res) => {
@@ -66,13 +90,14 @@ const setEmulatorJsContentType = (requestPath, res) => {
 };
 
 export const serveEmulatorJsAssets = () => {
-  const middleware = (req, res, next) => {
+  const handle = async (req, res, next) => {
     const requestPath = req.url ? req.url.split("?")[0] : "";
     if (requestPath === EMULATORJS_MANIFEST_PATH) {
       res.statusCode = 200;
       setEmulatorJsContentType(requestPath, res);
       res.setHeader("Cache-Control", "public, max-age=3600");
-      res.end(JSON.stringify(createEmulatorJsManifest(path.join(rootDir, "vendor", "emulatorjs"))) + "\n");
+      const manifest = createEmulatorJsManifest(path.join(rootDir, "vendor", "emulatorjs"), await playerFiles());
+      res.end(`${JSON.stringify(manifest)}\n`);
       return;
     }
     if (requestPath.startsWith(EMULATORJS_BIOS_PREFIX)) {
@@ -100,6 +125,14 @@ export const serveEmulatorJsAssets = () => {
       return;
     }
     const relativePath = emulatorJsRelativePath(requestPath);
+    const built = relativePath ? (await playerFiles())[relativePath] : undefined;
+    if (built) {
+      res.statusCode = 200;
+      setEmulatorJsContentType(requestPath, res);
+      res.setHeader("Cache-Control", "no-cache");
+      res.end(built);
+      return;
+    }
     const sourcePath = resolveEmulatorJsSource(requestPath);
     if (!(relativePath && sourcePath)) {
       res.statusCode = 404;
@@ -117,20 +150,34 @@ export const serveEmulatorJsAssets = () => {
       res.end(source);
     });
   };
+  const middleware = (req, res, next) => {
+    void handle(req, res, next).catch(next);
+  };
   return {
     apply: "serve",
     configurePreviewServer(server) {
       server.middlewares.use(middleware);
     },
     configureServer(server) {
+      server.watcher.on("change", (file) => {
+        if (file.startsWith(emulatorPlayerSourceDir + path.sep)) player = undefined;
+      });
       server.middlewares.use(middleware);
     },
     name: "rom-weaver-emulatorjs-assets",
   };
 };
 
+/** Runs as the build closes, while other plugins read its output. It MUST NOT wait for anything. */
 export const copyEmulatorJsAssets = (distDir) => {
+  if (!player) throw new Error("rom-weaver-emulatorjs: readEmulatorJsHashes() MUST build the player first");
   const outputDir = path.join(distDir, "emulatorjs");
   fs.cpSync(path.join(rootDir, "vendor", "emulatorjs"), outputDir, { recursive: true });
-  fs.writeFileSync(path.join(outputDir, "manifest.json"), JSON.stringify(createEmulatorJsManifest(outputDir)) + "\n");
+  for (const [relativePath, bytes] of Object.entries(player)) {
+    const outputPath = path.join(outputDir, "data", ...relativePath.split("/"));
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    fs.writeFileSync(outputPath, bytes);
+  }
+  const manifest = createEmulatorJsManifest(outputDir, player);
+  fs.writeFileSync(path.join(outputDir, "manifest.json"), `${JSON.stringify(manifest)}\n`);
 };

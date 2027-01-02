@@ -1058,8 +1058,8 @@ describe("player settings bridge", () => {
     bar.receive({ change: { kind: "option", name: "shader", value: "bicubic" }, kind: "settings-changed" });
     expect(readEmulatorSettings().systems.nes?.options?.shader).toBe("bicubic");
     fireEvent.click(scope().getByRole("button", { name: "All games" }));
-    bar.receive({ change: { kind: "option", name: "shader", value: "crt-beam" }, kind: "settings-changed" });
-    expect(readEmulatorSettings().global.options.shader).toBe("crt-beam");
+    bar.receive({ change: { kind: "option", name: "shader", value: "crt-geom.glslp" }, kind: "settings-changed" });
+    expect(readEmulatorSettings().global.options.shader).toBe("crt-geom.glslp");
     expect(bar.sent.at(-1)).toMatchObject({
       command: "sync-settings",
       value: { options: { shader: "bicubic" } },
@@ -1214,11 +1214,11 @@ describe("player settings bridge", () => {
   it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {
     const bar = startBar();
     act(() => {
-      setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+      setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     });
     expect(bar.sent.some((message) => message.command === "sync-settings")).toBe(true);
     const sync = bar.sent.filter((message) => message.command === "sync-settings").at(-1);
-    expect(sync?.value).toEqual({ options: { shader: "crt-beam" } });
+    expect(sync?.value).toEqual({ options: { shader: "crt-geom.glslp" } });
     press("button", "Menu");
     act(() => {
       setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });

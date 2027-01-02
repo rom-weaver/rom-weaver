@@ -18,12 +18,9 @@ const EMULATOR_SHADERS = [
   { value: "crt-aperture.glslp", label: "CRT aperture" },
   { value: "crt-easymode.glslp", label: "CRT easymode" },
   { value: "crt-geom.glslp", label: "CRT geom" },
-  { value: "crt-mattias.glslp", label: "CRT mattias" },
-  { value: "crt-beam", label: "CRT beam" },
   { value: "crt-caligari", label: "CRT caligari" },
   { value: "crt-lottes", label: "CRT lottes" },
   { value: "crt-zfast", label: "CRT zfast" },
-  { value: "crt-yeetron", label: "CRT yeetron" },
   { value: "bicubic", label: "Bicubic" },
   { value: "mix-frames", label: "Mix frames" },
 ] as const;
@@ -584,12 +581,15 @@ const clonePlayerPreferences = (player: EmulatorPlayerPreferences): EmulatorPlay
 const normalizeAspectRatio = (value: unknown): EmulatorAspectRatio | undefined =>
   EMULATOR_ASPECT_RATIOS.find((ratio) => ratio === value);
 
+const EMULATOR_SHADER_VALUES: ReadonlySet<string> = new Set(EMULATOR_SHADERS.map((shader) => shader.value));
+
 const normalizeOptionMap = (raw: unknown, system?: PadSystem): EmulatorOptionMap => {
   const options: EmulatorOptionMap = {};
   if (!isRecord(raw)) return options;
   for (const [name, value] of Object.entries(raw)) {
     if (typeof value !== "string" || !isAllowedEmulatorOption(name, value, system)) continue;
-    options[name] = value;
+    // A saved filter that no longer ships turns filtering off; dropping it would inherit a wider scope's filter.
+    options[name] = name === "shader" && !EMULATOR_SHADER_VALUES.has(value) ? "disabled" : value;
   }
   return options;
 };
