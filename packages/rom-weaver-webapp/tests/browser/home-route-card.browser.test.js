@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import "../../src/webapp/design-system/index.css";
+import { loadCatalog } from "../../src/presentation/localization/catalog.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { HomePage } from "../../src/webapp/components/home-page.tsx";
 
@@ -14,16 +15,16 @@ afterEach(() => {
   host?.remove();
 });
 
-const renderHome = (width = 560) => {
+const renderHome = ({ language = "en", width = "560px" } = {}) => {
   host = document.createElement("div");
   host.className = "rw-app";
-  host.style.width = `${width}px`;
+  host.style.width = width;
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(
       RomWeaverSettingsProvider,
-      { settings: { language: "en" } },
+      { settings: { language } },
       createElement(HomePage, { baseUrl: "https://example.com/" }),
     ),
   );
@@ -52,8 +53,8 @@ test.each([
   { groupsPerRow: 1, tilesPerRow: 1, width: 358 },
   { groupsPerRow: 1, tilesPerRow: 2, width: 760 },
   { groupsPerRow: 2, tilesPerRow: 2, width: 1000 },
-])("tool groups read in tab order with whole labels at $width px", async ({ groupsPerRow, tilesPerRow, width }) => {
-  renderHome(width);
+])("tool groups read in tab order at $width px", async ({ groupsPerRow, tilesPerRow, width }) => {
+  renderHome({ width: `${width}px` });
   await expect.poll(() => host.querySelectorAll(".home-tile").length).toBe(16);
   const columns = (selector) =>
     getComputedStyle(host.querySelector(selector)).gridTemplateColumns.split(" ").filter(Boolean).length;
@@ -69,11 +70,6 @@ test.each([
       expect(box.top >= before.bottom || (box.top === before.top && box.left >= before.right)).toBe(true);
     }
   }
-  for (const tile of host.querySelectorAll(".home-tile")) {
-    expect(tile.scrollWidth).toBeLessThanOrEqual(tile.clientWidth);
-    expect(tile.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  }
-
   const tiles = [...host.querySelectorAll(".home-tile")];
   tiles[0].focus();
   for (const tile of tiles.slice(1)) {
@@ -81,6 +77,22 @@ test.each([
     expect(document.activeElement).toBe(tile);
   }
 });
+
+test.each(["en", "de", "es", "fr", "id", "pt-br"])(
+  "the %s tool labels fit their tiles at every width",
+  async (language) => {
+    await loadCatalog(language);
+    renderHome({ language });
+    await expect.poll(() => host.querySelectorAll(".home-tile").length).toBe(16);
+    for (const width of [320, 358, 620, 900]) {
+      host.style.width = `${width}px`;
+      for (const tile of host.querySelectorAll(".home-tile")) {
+        expect(tile.scrollWidth).toBeLessThanOrEqual(tile.clientWidth);
+        expect(tile.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      }
+    }
+  },
+);
 
 test("a how-to guide link opens the guide, not a tool tile", async () => {
   renderHome();
