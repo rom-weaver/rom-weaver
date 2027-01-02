@@ -1,6 +1,7 @@
 import { getDefaultCreatePatchOutputFileName } from "../../lib/input/binary-service.ts";
 import { getPrimaryInputAsset } from "../../lib/input/input-assets.ts";
 import { prepareInputAssets } from "../../lib/input/input-preparation-service.ts";
+import { toRomWeaverError } from "../errors.ts";
 import { getProgressEventPercent } from "../../presentation/workflow-presentation.ts";
 import type { SourceRef } from "../../types/source.ts";
 import type { PatchFileInstance } from "../../types/workflow-internal.ts";
@@ -119,6 +120,18 @@ const compressCreateResult = async (
   };
 };
 
+/** An out-of-memory failure names the patch format, so its message can suggest another one. */
+const withFailedPatchFormat = async <T>(format: string, created: Promise<T>): Promise<T> => {
+  try {
+    return await created;
+  } catch (error) {
+    const failure = toRomWeaverError(error);
+    if (failure.code !== "OUT_OF_MEMORY") throw error;
+    failure.details = { ...failure.details, patchFormat: format };
+    throw failure;
+  }
+};
+
 const resolveCreateOutput = ({
   format,
   modified,
@@ -188,7 +201,7 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
     // Pass the already-known crc32 so Rust need not re-read the original; it renames
     // the emitted file, which flows back as the output name.
     const sourceCrc32 = toKnownCrc32(input.originalCrc32);
-    const result = await traceWorkflowStageBlock(
+    const creation = traceWorkflowStageBlock(
       options,
       "create",
       "output",
@@ -215,6 +228,7 @@ const runCreateWorkflow = async (input: CreatePatchInput, runtime: WorkflowRunti
         }),
       () => ({ codeCount: codes.length, patchType: format, worker: true }),
     );
+    const result = await withFailedPatchFormat(format, creation);
     return compressCreateResult(context, { basePatchFileName, compression, format, result });
   }
 

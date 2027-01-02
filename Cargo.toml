@@ -73,6 +73,8 @@ flacenc = { version = "0.5.1", default-features = false }
 itertools = "0.16"
 lzma-rust2 = { version = "0.27.0", default-features = false, features = ["std", "encoder", "xz", "optimization"] }
 libc = "0.2.137"
+# Without OpenMP: BPS create sorts on one thread, and WASI has no OpenMP runtime.
+libsais = { version = "0.2.0", default-features = false }
 same-file = "1.0.6"
 libz-sys = { version = "1.1.28", default-features = false }
 liblzma-sys = { version = "0.4.6", features = ["static"] }
@@ -101,7 +103,6 @@ serde_json = "1.0.145"
 sha1 = "0.11.0"
 sha2 = "0.11.0"
 strsim = "0.11.1"
-suffix_array = "0.5"
 tar = "0.4.44"
 thiserror = "2.0.17"
 tracing = "0.1.41"
@@ -211,6 +212,9 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.oxidelta]
+opt-level = 3
+
+[profile.dev.package.libsais-sys]
 opt-level = 3
 
 [profile.dev.package.qbsdiff]

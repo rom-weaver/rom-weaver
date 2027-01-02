@@ -75,15 +75,16 @@ const withoutNoShrinkFormats = <T extends string>(
     : formats;
 
 /** BPS indexes both files in memory, so the cap applies to their combined size, not the larger one. */
+const isBpsAboveSizeCap = (originalSize?: number | null, modifiedSize?: number | null): boolean =>
+  getFiniteCreateSourceSize(originalSize) + getFiniteCreateSourceSize(modifiedSize) >
+  CREATE_BPS_MAX_COMBINED_INPUT_BYTES;
+
 const withoutBpsAboveMemoryCap = <T extends string>(
   formats: readonly T[],
   originalSize?: number | null,
   modifiedSize?: number | null,
 ): readonly T[] =>
-  getFiniteCreateSourceSize(originalSize) + getFiniteCreateSourceSize(modifiedSize) >
-  CREATE_BPS_MAX_COMBINED_INPUT_BYTES
-    ? formats.filter((format) => format !== "bps")
-    : formats;
+  isBpsAboveSizeCap(originalSize, modifiedSize) ? formats.filter((format) => format !== "bps") : formats;
 
 /**
  * Formats Create accepts for the sizes (original first). Source-restricted formats stay allowed here
@@ -184,6 +185,7 @@ const getPreferredCreatePatchFormat = ({
 };
 
 export {
+  isBpsAboveSizeCap,
   CREATE_BPS_DEFAULT_LIMIT_BYTES,
   CREATE_BPS_MAX_COMBINED_INPUT_BYTES,
   CREATE_IPS_SIZE_LIMIT_BYTES,

@@ -9,6 +9,7 @@ import {
 import { removeKnownOutputExtension } from "../../lib/output/output-name-validation.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { formatCodedErrorForDisplay } from "../../presentation/errors.ts";
+import { BpsSizeCapNote } from "./bps-size-cap-note.tsx";
 import { Notice } from "./components/ds/feedback.tsx";
 import type { OutputCardProps } from "./components/ds/output-card.tsx";
 import { OutputRunAction } from "./components/ds/workflow-output-step.tsx";
@@ -72,7 +73,7 @@ const resolveCombinedPatchFormat = (formatSizes: CombinedPatchSizes, requestedFo
     originalSize: formatSizes.romSize,
     requestedFormat,
   });
-  return { candidateFormats, format };
+  return { bpsCapTargetSize, candidateFormats, format };
 };
 
 const CombinedPatchProgress = ({
@@ -154,7 +155,10 @@ const useCombinedPatch = ({
     romSize,
     tailMaxWriteEnd,
   };
-  const { candidateFormats, format } = resolveCombinedPatchFormat(formatSizes, patchType || internalFormat);
+  const { bpsCapTargetSize, candidateFormats, format } = resolveCombinedPatchFormat(
+    formatSizes,
+    patchType || internalFormat,
+  );
   const setFormat = (value: string) => {
     setInternalFormat(value);
     onPatchTypeChange?.(value);
@@ -237,7 +241,7 @@ const useCombinedPatch = ({
   };
   const reportFailure = (reason: unknown) => {
     const normalized = reason instanceof Error ? reason : new Error(String(reason));
-    setError(formatCodedErrorForDisplay(normalized));
+    setError(formatCodedErrorForDisplay(normalized, localizer));
     onError?.(normalized);
   };
   const runPatch = async () => {
@@ -284,6 +288,7 @@ const useCombinedPatch = ({
     action: (
       <>
         <p className="patch-off-note">{localizer.message("ui.combinedPatch.description")}</p>
+        <BpsSizeCapNote modifiedSize={bpsCapTargetSize} originalSize={formatSizes.romSize} />
         {error ? (
           <Notice copyDetails level="error">
             {error}

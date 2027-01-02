@@ -4,6 +4,7 @@ import { SharedInputPreparationCache } from "../../lib/workflow/shared-input-pre
 import { CreateSourceModeToggle } from "./create-source-mode-toggle.tsx";
 import { countDropEntries, readDropEntries } from "./drop-destination.ts";
 import type { PageFileDrop } from "./patcher-form.ts";
+import { BpsSizeCapNote } from "./bps-size-cap-note.tsx";
 import { WorkflowErrorMessage } from "./workflow-error-message.tsx";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getOutputExtensions } from "../../lib/output/output-name-validation.ts";
@@ -1566,6 +1567,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
         });
       },
       onFormatChange: updatePatchType,
+      secondary: <BpsSizeCapNote modifiedSize={modifiedState?.size} originalSize={originalState?.size} />,
       title: "Patch",
     },
     sourcesEmpty: createSourcesEmpty,

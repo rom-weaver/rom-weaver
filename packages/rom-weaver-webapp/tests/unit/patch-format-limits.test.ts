@@ -41,8 +41,8 @@ describe("prepared Create input sizes", () => {
 describe("BPS create memory cap", () => {
   const cap = CREATE_BPS_MAX_COMBINED_INPUT_BYTES;
 
-  it("matches the Rust estimate: 1 GiB budget at 5 bytes per input byte", () => {
-    expect(cap).toBe(Math.floor((1024 ** 3 - 4) / 5));
+  it("takes the 160 MiB cap from the Rust metadata", () => {
+    expect(cap).toBe(160 * 1024 ** 2);
   });
 
   it.each([
@@ -83,10 +83,10 @@ describe("BPS create memory cap", () => {
 
   it("measures the BPS pair with a separate cap size while other limits keep the modified size", () => {
     const mib = 1024 * 1024;
-    const sizes = { originalSize: 120 * mib, modifiedSize: 120 * mib };
+    const sizes = { originalSize: 90 * mib, modifiedSize: 90 * mib };
     expect(getSelectableCreatePatchFormats(sizes)).not.toContain("bps");
     expect(getSelectableCreatePatchFormats({ ...sizes, bpsCapModifiedSize: 60 * mib })).toContain("bps");
-    expect(getSelectableCreatePatchFormats({ ...sizes, bpsCapModifiedSize: 100 * mib })).not.toContain("bps");
+    expect(getSelectableCreatePatchFormats({ ...sizes, bpsCapModifiedSize: 80 * mib })).not.toContain("bps");
     expect(getPreferredCreatePatchFormat({ ...sizes, bpsCapModifiedSize: 60 * mib, requestedFormat: "bps" })).toBe(
       "bps",
     );

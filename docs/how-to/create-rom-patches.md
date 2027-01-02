@@ -105,9 +105,11 @@ File size also limits which formats appear:
 | Format | Offered when |
 | --- | --- |
 | IPS and EBP | Both files are smaller than 16 MiB |
-| BPS | Both files together are at most 214,748,364 bytes (about 204.8 MiB) |
+| BPS | Both files together are at most 167,772,160 bytes (160 MiB) |
 | UPS, APS, BDF, and RUP | Neither file is larger than 256 MiB |
 | xdelta and PPF | Any size |
+
+When the two files are too large for BPS, Create says so under the output.
 
 To change an existing patch's format, [convert it](convert-patch-format-browser.md).
 

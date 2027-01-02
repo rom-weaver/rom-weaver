@@ -2155,6 +2155,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.bpsSizeCap"
+msgstr "BPS memerlukan berkas dengan total {limit} atau kurang. Gunakan xdelta untuk berkas ini."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.branch"
 msgstr ""
 
@@ -6962,6 +6967,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.player.notConnected"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.BPS_CREATE_OUT_OF_MEMORY"
+msgstr "Memori tidak cukup untuk membuat patch BPS ini. Pilih format .xdelta lalu coba lagi."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

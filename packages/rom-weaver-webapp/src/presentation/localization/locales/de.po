@@ -2425,6 +2425,11 @@ msgstr "BPS-Anleitung"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.bpsSizeCap"
+msgstr "BPS benötigt Dateien mit zusammen höchstens {limit}. Verwende für diese Dateien xdelta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.status.branch"
 msgstr "Branch"
 
@@ -7232,6 +7237,11 @@ msgstr "Noch nicht geprüft"
 #: src/presentation/localization/messages.ts
 msgid "ui.player.notConnected"
 msgstr "Nicht verbunden"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "error.BPS_CREATE_OUT_OF_MEMORY"
+msgstr "Nicht genug Speicher, um diesen BPS-Patch zu erstellen. Wähle das Format .xdelta und versuche es erneut."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -8,6 +8,7 @@ use std::{
 };
 
 use crc32fast::Hasher;
+use libsais::{LibsaisError, SuffixArrayConstruction};
 use rayon::prelude::*;
 #[cfg(test)]
 use rom_weaver_checksum::crc32_bytes;
@@ -18,7 +19,6 @@ use rom_weaver_core::{
     ProbeConfidence, ProgressEvent, Result, RomWeaverError, SharedBlockCacheReader,
     SharedThreadPool, ThreadCapability, patch_checksum_mismatch, patch_size_mismatch,
 };
-use suffix_array::SuffixArray;
 use tracing::{debug, trace};
 
 use crate::shared::checked::bytes_available;
@@ -42,20 +42,15 @@ const BPS_NO_OFFSET: u32 = u32::MAX;
 const BPS_MIN_COPY_LENGTH: usize = 4;
 const BPS_CREATE_INDEX_TAIL_BYTES: usize = 256;
 const BPS_CREATE_MEMORY_LIMIT_BYTES: u64 = 1024 * 1024 * 1024;
-/// Suffix-index bytes per input byte for the reverse-lookup index and for the lower-memory search.
+/// Part of the memory limit left for the rest of the process, such as the wasm module's own memory.
+const BPS_CREATE_MEMORY_HEADROOM_BYTES: u64 = 32 * 1024 * 1024;
+/// Suffix-index bytes per input byte with the reverse-lookup index.
 const BPS_CREATE_FAST_INDEX_BYTES_PER_SLOT: u64 = 8;
-const BPS_CREATE_LOW_MEMORY_INDEX_BYTES_PER_SLOT: u64 = 4;
 
-/// Largest combined original + modified size whose estimated suffix-index memory, using the
-/// lower-memory index, still fits `BPS_CREATE_MEMORY_LIMIT_BYTES`. Pairs above this fail
-/// `bps_create_suffix_index_mode`, so callers SHOULD offer another format for them.
-pub const BPS_CREATE_MAX_COMBINED_INPUT_BYTES: u64 =
-    bps_create_max_combined_input_bytes(BPS_CREATE_LOW_MEMORY_INDEX_BYTES_PER_SLOT);
-
-/// Inverts the estimate `total + (total + 1) * slot_bytes <= BPS_CREATE_MEMORY_LIMIT_BYTES`.
-const fn bps_create_max_combined_input_bytes(slot_bytes: u64) -> u64 {
-    (BPS_CREATE_MEMORY_LIMIT_BYTES - slot_bytes) / (1 + slot_bytes)
-}
+/// Largest combined original + modified size BPS create accepts, so callers SHOULD offer another
+/// format for larger pairs. iOS caps the app's wasm memory at 1 GiB, which creating a BPS patch
+/// from a larger pair can exceed.
+pub const BPS_CREATE_MAX_COMBINED_INPUT_BYTES: u64 = 160 * 1024 * 1024;
 
 /// Whether BPS create can index an original and modified file of these sizes.
 pub fn bps_create_inputs_fit(original_len: u64, modified_len: u64) -> bool {
@@ -1156,19 +1151,15 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
         progress: &mut BpsCreateProgress<'_>,
     ) -> Result<()> {
         context.cancel().check()?;
-        self.sorted.clear();
-        self.reverse.clear();
+        // `clear` would keep the old buffers allocated while the new ones are built.
+        self.sorted = Vec::new();
+        self.reverse = Vec::new();
         self.joined = BpsJoinedSuffixBytes::empty();
 
         let sorted_target_len = sorted_target_len.min(self.data.target_len);
         let joined_len = sorted_target_len
             .checked_add(self.data.source_len)
             .ok_or_else(|| RomWeaverError::Validation("BPS suffix input size overflowed".into()))?;
-        if joined_len >= u32::MAX as usize {
-            return Err(RomWeaverError::Validation(
-                "BPS suffix input exceeded 32-bit suffix-array range".into(),
-            ));
-        }
 
         self.sorted_target_len = sorted_target_len;
         self.joined = if sorted_target_len == self.data.target_len {
@@ -1183,16 +1174,14 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
 
         progress.report_indexed(sorted_target_len);
         context.cancel().check()?;
-        let suffix_array = SuffixArray::new(self.joined.as_slice());
-        let (_, sorted) = suffix_array.into_parts();
-        self.sorted = sorted;
+        self.sorted = sort_bps_suffixes(self.joined.as_slice())?;
         context.cancel().check()?;
 
         if self.index_mode == BpsSuffixIndexMode::FastReverse {
             let mut reverse = Vec::new();
             try_reserve_exact(&mut reverse, self.sorted.len(), "BPS suffix reverse index")?;
             reverse.resize(self.sorted.len(), 0u32);
-            // `joined_len` was checked against `u32::MAX`, so every rank fits in a `u32`.
+            // `sort_bps_suffixes` keeps the length within `i32`, so every rank fits in a `u32`.
             let mut rank = 0u32;
             for ranked_positions in self.sorted.chunks(COPY_BUFFER_SIZE) {
                 context.cancel().check()?;
@@ -1400,58 +1389,53 @@ fn bps_varint_len(mut data: u64) -> usize {
     VARINT_MAX_LEN
 }
 
+/// The start of every suffix of `bytes` in byte order. The empty suffix comes first.
+fn sort_bps_suffixes(bytes: &[u8]) -> Result<Vec<u32>> {
+    let empty_suffix = i32::try_from(bytes.len()).map_err(|_| {
+        RomWeaverError::Validation("BPS suffix input exceeded 32-bit suffix-array range".into())
+    })?;
+    let mut sorted = Vec::new();
+    try_reserve_exact(&mut sorted, bytes.len() + 1, "BPS suffix index")?;
+    sorted.resize(bytes.len() + 1, 0_i32);
+    sorted[0] = empty_suffix;
+    if !bytes.is_empty() {
+        SuffixArrayConstruction::for_text(bytes)
+            .in_borrowed_buffer(&mut sorted[1..])
+            .single_threaded()
+            .run()
+            .map_err(|error| {
+                let message = format!("BPS suffix sort failed: {error}");
+                if error == LibsaisError::OutOfMemory {
+                    RomWeaverError::coded(
+                        rom_weaver_core::ERROR_CODE_RESOURCE_OUT_OF_MEMORY,
+                        message,
+                    )
+                } else {
+                    RomWeaverError::Validation(message)
+                }
+            })?;
+    }
+    // Positions are never negative, and collecting reuses the allocation.
+    Ok(sorted.into_iter().map(i32::cast_unsigned).collect())
+}
+
 fn bps_create_suffix_index_mode(source_len: u64, target_len: u64) -> Result<BpsSuffixIndexMode> {
-    let fast_estimated = bps_create_estimated_suffix_memory_bytes(source_len, target_len)?;
-    if fast_estimated <= u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES) {
-        return Ok(BpsSuffixIndexMode::FastReverse);
+    if !bps_create_inputs_fit(source_len, target_len) {
+        return Err(RomWeaverError::Validation(format!(
+            "BPS create accepts original and modified files that total at most {BPS_CREATE_MAX_COMBINED_INPUT_BYTES} bytes; use xdelta for larger inputs"
+        )));
     }
-
-    let low_memory_estimated =
-        bps_create_estimated_low_memory_suffix_bytes(source_len, target_len)?;
-    if low_memory_estimated <= u128::from(BPS_CREATE_MEMORY_LIMIT_BYTES) {
-        return Ok(BpsSuffixIndexMode::LowMemory);
+    let fast_estimated = bps_create_estimated_suffix_memory_bytes(source_len + target_len);
+    if fast_estimated <= BPS_CREATE_MEMORY_LIMIT_BYTES - BPS_CREATE_MEMORY_HEADROOM_BYTES {
+        Ok(BpsSuffixIndexMode::FastReverse)
+    } else {
+        Ok(BpsSuffixIndexMode::LowMemory)
     }
-
-    Err(RomWeaverError::Validation(format!(
-        "BPS create requires an estimated {fast_estimated} bytes of fast suffix-index memory or {low_memory_estimated} bytes of lower-memory suffix-index memory; limit is {BPS_CREATE_MEMORY_LIMIT_BYTES} bytes, so the original and modified files can total at most {BPS_CREATE_MAX_COMBINED_INPUT_BYTES} bytes; use xdelta for larger inputs"
-    )))
 }
 
-fn bps_create_estimated_suffix_memory_bytes(source_len: u64, target_len: u64) -> Result<u128> {
-    bps_create_estimated_suffix_memory_bytes_for_index(
-        source_len,
-        target_len,
-        u128::from(BPS_CREATE_FAST_INDEX_BYTES_PER_SLOT),
-    )
-}
-
-fn bps_create_estimated_low_memory_suffix_bytes(source_len: u64, target_len: u64) -> Result<u128> {
-    bps_create_estimated_suffix_memory_bytes_for_index(
-        source_len,
-        target_len,
-        u128::from(BPS_CREATE_LOW_MEMORY_INDEX_BYTES_PER_SLOT),
-    )
-}
-
-fn bps_create_estimated_suffix_memory_bytes_for_index(
-    source_len: u64,
-    target_len: u64,
-    index_bytes_per_slot: u128,
-) -> Result<u128> {
-    let total = u128::from(source_len)
-        .checked_add(u128::from(target_len))
-        .ok_or_else(|| RomWeaverError::Validation("BPS create input size overflowed".into()))?;
-    let suffix_slots = total
-        .checked_add(1)
-        .ok_or_else(|| RomWeaverError::Validation("BPS suffix slot count overflowed".into()))?;
-    let suffix_indexes = suffix_slots
-        .checked_mul(index_bytes_per_slot)
-        .ok_or_else(|| {
-            RomWeaverError::Validation("BPS suffix memory estimate overflowed".into())
-        })?;
-    total
-        .checked_add(suffix_indexes)
-        .ok_or_else(|| RomWeaverError::Validation("BPS create memory estimate overflowed".into()))
+/// Input bytes plus the sorted and reverse suffix indexes, for a pair that fits the size cap.
+fn bps_create_estimated_suffix_memory_bytes(total_len: u64) -> u64 {
+    total_len + (total_len + 1) * BPS_CREATE_FAST_INDEX_BYTES_PER_SLOT
 }
 
 fn read_bps_create_data(
