@@ -5055,6 +5055,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.formatsHint"
+msgstr "Jenis file yang bisa ditambahkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.file"
 msgstr ""
 
@@ -6660,6 +6665,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.helpHeading"
+msgstr "Baru di sini?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.next"
 msgstr "Berikutnya"
 
@@ -6832,6 +6842,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceHint"
+msgstr "Tidak perlu ROM. File latihan sudah disertakan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7182,6 +7197,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideOpen"
+msgstr "Buka"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7640,6 +7660,11 @@ msgstr "Tambal saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Patch ROM NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr ""
 
@@ -7672,11 +7697,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Hasil patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "Patch ROM NES"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10005,6 +10025,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceStart"
+msgstr "Mulai"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
 msgstr ""
 
@@ -10097,6 +10122,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideHint"
+msgstr "Petunjuk langkah demi langkah"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -2,7 +2,6 @@ import {
   Archive,
   BookOpen,
   ChevronDown,
-  ChevronUp,
   Download,
   EllipsisVertical,
   FileDiff,
@@ -18,6 +17,7 @@ import {
   ToggleRight,
   Upload,
   X,
+  Play,
 } from "lucide-react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -761,9 +761,12 @@ const SampleTutorialStart = ({
         ref={chipRef}
         type="button"
       >
-        <span aria-hidden="true" className="sample-tutorial-start-knot" />
-        {chipLabel}
-        <ChevronUp aria-hidden="true" className="sample-tutorial-start-caret" />
+        <Play aria-hidden="true" className="hero-help-icon" />
+        <span className="hero-help-copy">
+          <span className="hero-help-title">{chipLabel}</span>
+          <span className="hero-help-hint">{localizer.message("ui.hero.practiceHint")}</span>
+        </span>
+        <span className="hero-help-end">{localizer.message("ui.hero.practiceStart")}</span>
       </button>
       {/* Mounted only while open: the closed popover would otherwise ship in
           the prerendered shell - four inline SVGs and all - on every page. */}
