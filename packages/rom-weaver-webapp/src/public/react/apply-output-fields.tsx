@@ -672,14 +672,10 @@ export const SecondaryOutputJob = ({
         className={description ? "weave-job is-described" : "weave-job"}
         headingRef={headingRef}
         label={
-          description ? (
-            <>
-              <FitLabel {...label} />
-              <span className="result-job-desc">{description}</span>
-            </>
-          ) : (
+          <>
             <FitLabel {...label} />
-          )
+            {description ? <span className="result-job-desc">{description}</span> : null}
+          </>
         }
         onToggle={setOpen}
         open={open}

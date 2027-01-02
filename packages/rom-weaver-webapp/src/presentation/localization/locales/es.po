@@ -1771,7 +1771,7 @@ msgstr "Añadir paquete MSU-1"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr "Añade una ROM original para crear un parche combinado."
+msgstr "Añade una ROM original para crear un parche único."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4050,13 +4050,13 @@ msgstr "Creando {name}…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
-msgstr "Creando parche combinado…"
+msgid "ui.cheats.creatingPatch"
+msgstr "Creando parche…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr "Creando parche…"
+msgid "ui.combinedPatch.working"
+msgstr "Creando parche único…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

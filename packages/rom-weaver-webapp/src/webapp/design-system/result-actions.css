@@ -209,9 +209,6 @@
   .rw-app .fit-short {
     display: inline;
   }
-  .rw-app .is-described .fit-full {
-    display: inline;
-  }
   .rw-app .btn.result-btn {
     gap: 6px;
     padding-inline: 8px;

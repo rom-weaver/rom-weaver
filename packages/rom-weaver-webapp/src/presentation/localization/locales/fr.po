@@ -1501,7 +1501,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr ""
+msgstr "Ajoutez une ROM originale pour créer un patch unique."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3780,13 +3780,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
+msgid "ui.cheats.creatingPatch"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr ""
+msgid "ui.combinedPatch.working"
+msgstr "Création du patch unique…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
