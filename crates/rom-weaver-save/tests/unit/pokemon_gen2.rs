@@ -156,6 +156,14 @@ fn repair(bytes: &mut [u8], layout: Layout) {
         .copy_from_slice(&checksum.to_le_bytes());
 }
 
+/// Address, capacity and slot size of each item list.
+const ITEM_LISTS: [(usize, usize, usize); 4] = [
+    (0x241f, 20, 2),
+    (0x2449, 25, 1),
+    (0x2464, 12, 2),
+    (0x247e, 50, 2),
+];
+
 pub(super) fn fixture(family: Family) -> Vec<u8> {
     let mut bytes = vec![0; 32 * 1024];
     bytes[0x2000] = 3;
@@ -166,7 +174,7 @@ pub(super) fn fixture(family: Family) -> Vec<u8> {
         bytes[layout.player_one.offset + 2..layout.player_one.offset + 9]
             .copy_from_slice(&[0x8f, 0x8b, 0x80, 0x98, 0x84, 0x91, 0x50]);
         let shift = usize::from(matches!(family, Family::Crystal));
-        for base in [0x241f, 0x2449, 0x2464, 0x247e] {
+        for (base, ..) in ITEM_LISTS {
             bytes[slot_offset(family, *layout, base + shift + 1)] = 0xff;
         }
         let items = slot_offset(family, *layout, 0x241f + shift);
@@ -296,6 +304,17 @@ fn edits_both_copies_and_repairs_each_checksum() {
     }
 }
 
+/// `set` writes the byte at a distance from the start of the list.
+fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) {
+    let end = capacity * size + 1;
+    set(0, capacity as u8);
+    set(end, 0xff);
+    // Neighbors differ, so a position that is off by one byte finds a wrong value.
+    for distance in 1..end {
+        set(distance, (distance % 97) as u8 + 1);
+    }
+}
+
 /// Fills every item list and checks that each item reports the byte that holds its value.
 #[test]
 fn every_item_reports_the_byte_that_holds_it() {
@@ -307,22 +326,10 @@ fn every_item_reports_the_byte_that_holds_it() {
         let mut bytes = fixture(family);
         let shift = usize::from(matches!(family, Family::Crystal));
         for layout in layouts(family) {
-            for (start, capacity, size) in [
-                (0x241f, 20, 2),
-                (0x2449, 25, 1),
-                (0x2464, 12, 2),
-                (0x247e, 50, 2),
-            ] {
-                let mut set = |distance: usize, value: u8| {
+            for (start, capacity, size) in ITEM_LISTS {
+                fill_item_list(capacity, size, |distance, value| {
                     bytes[slot_offset(family, *layout, start + shift + distance)] = value;
-                };
-                let end = capacity * size + 1;
-                set(0, capacity as u8);
-                set(end, 0xff);
-                // Neighbors differ, so a position that is off by one byte finds a wrong value.
-                for distance in 1..end {
-                    set(distance, (distance % 97) as u8 + 1);
-                }
+                });
             }
             repair(&mut bytes, *layout);
         }
