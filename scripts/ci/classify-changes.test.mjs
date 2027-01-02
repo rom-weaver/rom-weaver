@@ -47,7 +47,7 @@ const REPO_LINT_ONLY = {
 test("Rust save schemas rebuild both delivery targets", () => {
   const result = classifyFor(
     "pull_request",
-    "crates/rom-weaver-core/src/save/schema/catalog/new_game.rs",
+    "crates/rom-weaver-save/src/schema/catalog/new_game.rs",
   );
   assert.equal(result.rust, "true");
   assert.equal(result.webapp, "true");
@@ -886,7 +886,7 @@ test("design notes select the webapp checks that run brand:check", () =>
 test("crate prose selects Rust without the WASM module or webapp", () => {
   for (const path of [
     "crates/rom-weaver-cli/README.md",
-    "crates/rom-weaver-core/src/save/schema/catalog/README.md",
+    "crates/rom-weaver-save/src/schema/catalog/README.md",
   ]) {
     assert.deepEqual(
       selected(classifyFor("pull_request", path)),

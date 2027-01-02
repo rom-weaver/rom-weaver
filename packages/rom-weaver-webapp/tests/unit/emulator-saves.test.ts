@@ -699,10 +699,16 @@ describe("emulator saves", () => {
     );
 
     const arrayBuffer = vi.fn();
-    const oversized = { arrayBuffer, size: 128 * 1024 * 1024 + 1 } as unknown as Blob;
-    await expect(importEmulatorSavePart({ data: oversized, part: "state", sha1 })).rejects.toThrow(
-      "uploaded emulator save is too large",
-    );
+    // A state can be larger than an in-game save. GameCube and Wii states are about 159 MB.
+    for (const [part, mebibytes] of [
+      ["state", 256],
+      ["sram", 128],
+    ] as const) {
+      const oversized = { arrayBuffer, size: mebibytes * 1024 * 1024 + 1 } as unknown as Blob;
+      await expect(importEmulatorSavePart({ data: oversized, part, sha1 })).rejects.toThrow(
+        "uploaded emulator save is too large",
+      );
+    }
     expect(arrayBuffer).not.toHaveBeenCalled();
   });
 
@@ -727,7 +733,7 @@ describe("emulator saves", () => {
   });
 
   it("rejects malformed save files and deletes a whole game record", async () => {
-    expect(() => parseSerializedEmulatorSave("{}")).toThrow("The selected file is not a rom-weaver EmulatorJS save.");
+    expect(() => parseSerializedEmulatorSave("{}")).toThrow("The selected file is not a ROM Weaver EmulatorJS save.");
 
     await writeEmulatorSave(record);
     await deleteEmulatorSave(record.gameId);
@@ -773,7 +779,7 @@ describe("emulator saves", () => {
     expect(() => parseSerializedEmulatorSave("not json")).toThrow("selected file is not valid JSON");
     expect(() =>
       parseSerializedEmulatorSave(JSON.stringify({ format: "wrong", version: 3, gameId: "id", gameName: "name" })),
-    ).toThrow("not a rom-weaver EmulatorJS save");
+    ).toThrow("not a ROM Weaver EmulatorJS save");
     expect(() =>
       parseSerializedEmulatorSave(
         JSON.stringify({ format: "rom-weaver-emulator-save", version: 3, gameId: "id", gameName: "name" }),
@@ -910,6 +916,7 @@ describe("emulator saves", () => {
       expect(source.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({ kind: "load-state" }),
         host.location.origin,
+        [expect.any(ArrayBuffer)],
       ),
     );
     listeners[0]?.({ data: { source: "other", kind: "save-state", gameId: record.gameId } });

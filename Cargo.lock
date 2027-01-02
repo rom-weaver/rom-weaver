@@ -1282,9 +1282,9 @@ dependencies = [
 
 [[package]]
 name = "lz4_flex"
-version = "0.14.2"
+version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f56455fff36934a9500d69062aec1c77037179b6f0669e4d5d6b72b84722d6a3"
+checksum = "fd299669dda1653203f6964918007a601ac97198f71d3db01c6037f32f0c15db"
 dependencies = [
  "twox-hash",
 ]
@@ -1824,7 +1824,7 @@ dependencies = [
  "flate2",
  "indicatif",
  "libc",
- "lz4_flex 0.14.2",
+ "lz4_flex 1.0.0",
  "mimalloc",
  "miniz_oxide",
  "owo-colors",
@@ -1834,6 +1834,7 @@ dependencies = [
  "rom-weaver-containers",
  "rom-weaver-core",
  "rom-weaver-patches",
+ "rom-weaver-save",
  "serde",
  "serde_json",
  "sha2",
@@ -1886,7 +1887,7 @@ dependencies = [
  "libz-sys",
  "lru",
  "lz4-sys",
- "lz4_flex 0.14.2",
+ "lz4_flex 1.0.0",
  "lzma-rust2",
  "maybe-async",
  "md-5 0.11.0",
@@ -1922,7 +1923,6 @@ dependencies = [
 name = "rom-weaver-core"
 version = "0.30.0"
 dependencies = [
- "aes",
  "assert_fs",
  "bzip2",
  "flate2",
@@ -1932,7 +1932,6 @@ dependencies = [
  "same-file",
  "serde",
  "serde_json",
- "sha1",
  "strsim",
  "thiserror",
  "tracing",
@@ -1960,6 +1959,21 @@ dependencies = [
  "sha1",
  "suffix_array",
  "tracing",
+]
+
+[[package]]
+name = "rom-weaver-save"
+version = "0.30.0"
+dependencies = [
+ "aes",
+ "flate2",
+ "rayon",
+ "rom-weaver-core",
+ "serde",
+ "serde_json",
+ "sha1",
+ "tracing",
+ "ts-rs",
 ]
 
 [[package]]

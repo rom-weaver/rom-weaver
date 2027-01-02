@@ -167,7 +167,7 @@ fi
 # The app validates every other value as it validates saved settings.
 host_setting_fields='defaultCompression accent language byteUnits logLevel detailedViewEnabled?
 alphaToolsEnabled? emulatorSaveStorageEnabled? keepTestedRomsEnabled? offlineCopyEnabled?
-onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? requireInputChecksumMatch?
+onboardingEnabled? supportPromptEnabled? fixChecksum? identifiedOutputName? keepFileNames? fileNameReplaceChar requireInputChecksumMatch?
 weavePackage postApplyDownloadBehavior postApplyTestBehavior verifyBootAfterApply? compressionProfile
 chdCreateCdCodecs chdCreateDvdCodecs rvzCodec rvzBlockSize sevenZipCodec zipCodec threads'
 # /srv is read-only to the server user except this directory. The file stays in the web root
@@ -516,7 +516,12 @@ storage_location() {
   fi
   shift 2
   if [ "$#" -gt 0 ]; then printf '  %s\n' "$@"; fi
-  echo '}'
+  # Save states are larger than other files, so `.state` gets its own limit.
+  printf '%s\n' \
+    '  location ~ \.state$ {' \
+    '    client_max_body_size 256m;' \
+    '  }' \
+    '}'
 }
 
 {
@@ -529,6 +534,7 @@ storage_location() {
     if [ -n "$saves_writable" ]; then
       storage_location /storage/saves/ "$data_dir/saves/" \
         'dav_methods PUT;' \
+        'create_full_put_path on;' \
         'dav_access user:rw group:rw all:r;'
     fi
   fi

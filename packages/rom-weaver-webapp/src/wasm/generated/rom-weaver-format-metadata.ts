@@ -1273,7 +1273,18 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       },
       "probeDetails": true
     },
-    "defaultOutput": null,
+    "defaultOutput": {
+      "automaticParentKinds": [],
+      "automaticSourceExtensions": [],
+      "compressionInputExtensions": [
+        "iso"
+      ],
+      "decompressionInputExtensions": [],
+      "format": "cso",
+      "label": "CSO",
+      "outputExtension": "cso",
+      "outputExtensionStrategy": "replace"
+    },
     "extensions": [
       ".cso",
       ".ciso"
@@ -1298,7 +1309,18 @@ export const ROM_WEAVER_CONTAINER_FORMATS = [
       },
       "probeDetails": true
     },
-    "defaultOutput": null,
+    "defaultOutput": {
+      "automaticParentKinds": [],
+      "automaticSourceExtensions": [],
+      "compressionInputExtensions": [
+        "iso"
+      ],
+      "decompressionInputExtensions": [],
+      "format": "zso",
+      "label": "ZSO",
+      "outputExtension": "zso",
+      "outputExtensionStrategy": "replace"
+    },
     "extensions": [
       ".zso"
     ],
@@ -1729,6 +1751,8 @@ export const ROM_WEAVER_CONTAINER_FORMAT_ALIASES = {
 export const ROM_WEAVER_CREATE_CONTAINER_FORMATS = [
   "zip",
   "7z",
+  "cso",
+  "zso",
   "pbp",
   "chd",
   "rvz",

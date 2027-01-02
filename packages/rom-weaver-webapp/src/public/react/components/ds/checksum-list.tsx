@@ -170,6 +170,7 @@ const ChecksumReadouts = ({
 /** Collapsible container for checksum rows with a summary label, timing, and optional verdict. */
 const ChecksumList = ({
   action,
+  contents,
   label,
   timing,
   match,
@@ -186,6 +187,8 @@ const ChecksumList = ({
   children,
 }: {
   action?: ReactNode;
+  /** See {@link Drawer}: the closed header names the checksums inside. */
+  contents?: string;
   label: ReactNode;
   timing?: ReactNode;
   match?: ChecksumMatch;
@@ -211,6 +214,7 @@ const ChecksumList = ({
       action={action}
       bodyClassName={bodyClassName}
       className={className}
+      contents={contents}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label}
@@ -237,7 +241,7 @@ const ChecksumList = ({
 
 /**
  * The set of checksum groups + rows a still-staging file WILL produce, surfaced
- * early (from the streamed plan, or an always-present base group) so the Checks
+ * early (from the streamed plan, or an always-present base group) so the Properties
  * drawer reserves their exact height with shimmer placeholders. A group with no
  * `label` renders its rows bare (matching a no-variant resolved layout).
  */
@@ -251,13 +255,14 @@ type ChecksumPendingGroup = {
 };
 
 /**
- * Staging form of a Checks drawer: an open {@link ChecksumList} whose rows are
+ * Staging form of a Properties drawer: an open {@link ChecksumList} whose rows are
  * {@link PendingChecksumRow} shimmer placeholders for the planned groups. Shared
  * by the ROM card (variant groups) and the patch card (Input/Output sections) so
  * both reserve their resolved height the same way. `groupClassName` matches the
  * resolved group's class so heights line up exactly.
  */
 const PendingChecks = ({
+  contents,
   groups,
   label,
   groupClassName = "ck-group",
@@ -267,6 +272,7 @@ const PendingChecks = ({
   summary,
   integrated,
 }: {
+  contents?: string;
   groups: ChecksumPendingGroup[];
   label?: ReactNode;
   groupClassName?: string;
@@ -279,6 +285,7 @@ const PendingChecks = ({
   const localizer = useUiLocalizer();
   return (
     <ChecksumList
+      contents={contents}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label ?? localizer.message("ui.checks.title")}

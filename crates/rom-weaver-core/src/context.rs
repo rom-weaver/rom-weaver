@@ -8,8 +8,9 @@ use std::{
 };
 
 use crate::{
-    CancellationToken, N64ByteOrder, ProgressEvent, ProgressSink, Result, RomWeaverError,
-    SharedThreadPool, TempPathAllocator, ThreadBudget, ThreadCapability, ThreadExecution,
+    CancellationToken, FileNameRule, N64ByteOrder, ProgressEvent, ProgressSink, Result,
+    RomWeaverError, SharedThreadPool, TempPathAllocator, ThreadBudget, ThreadCapability,
+    ThreadExecution,
 };
 use serde::{Deserialize, Serialize};
 use tracing::trace;
@@ -158,6 +159,7 @@ pub struct OperationContext {
     progress: Arc<dyn ProgressSink>,
     cancel: CancellationToken,
     patch_policy: PatchPolicy,
+    file_name_rule: Option<FileNameRule>,
     /// Extractions share one pool so nested or sequential operations cannot
     /// exhaust the browser's fixed WASI worker pool with separate allocations.
     operation_pool: Arc<Mutex<Option<(SharedThreadPool, ThreadExecution)>>>,
@@ -200,6 +202,7 @@ impl OperationContext {
             progress,
             cancel,
             patch_policy: PatchPolicy::default(),
+            file_name_rule: None,
             operation_pool: Arc::new(Mutex::new(None)),
             seeded_checksums: Arc::new(Mutex::new(HashMap::new())),
         }
@@ -251,6 +254,41 @@ impl OperationContext {
             .get(path)?
             .get(&algorithm.to_ascii_lowercase())
             .cloned()
+    }
+
+    /// The rule for the names of files the user gets. `None` keeps names as the source has them.
+    /// Temporary files need that, because the browser and patch commands find them by name.
+    pub fn file_name_rule(&self) -> Option<FileNameRule> {
+        self.file_name_rule
+    }
+
+    pub fn with_file_name_rule(mut self, rule: FileNameRule) -> Self {
+        self.file_name_rule = Some(rule);
+        self
+    }
+
+    /// This context with every name as the archive or source spells it.
+    pub fn without_file_name_rule(mut self) -> Self {
+        self.file_name_rule = None;
+        self
+    }
+
+    /// `name`, which a handler made for its output, cleaned by [`Self::file_name_rule`].
+    pub fn output_file_name(&self, name: String) -> String {
+        match self.file_name_rule {
+            Some(rule) => rule.clean_or_placeholder(&name),
+            None => name,
+        }
+    }
+
+    /// The stem for outputs named after `source`, or `output` when it has none.
+    pub fn output_stem(&self, source: &Path) -> String {
+        let stem = source
+            .file_stem()
+            .and_then(|value| value.to_str())
+            .filter(|value| !value.is_empty())
+            .unwrap_or("output");
+        self.output_file_name(stem.to_string())
     }
 
     /// The patch and extraction checksum policy, also exposed through the

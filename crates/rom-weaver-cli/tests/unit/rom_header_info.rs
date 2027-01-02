@@ -546,3 +546,75 @@ fn a_copier_header_with_nsrt_metadata_is_kept() {
     assert!(header.nsrt);
     assert!(header.kept_by_default);
 }
+
+#[test]
+fn nes2_header_names_its_timing_region() {
+    for (timing, region) in [
+        (0, "NTSC"),
+        (1, "PAL"),
+        (2, "Multiple regions"),
+        (3, "Dendy"),
+    ] {
+        let mut rom = b"NES\x1A".to_vec();
+        rom.extend([2, 1, 0, 0x08, 0, 0, 0, 0, timing, 0, 0, 0]);
+        rom.resize(16 + 2 * 16384 + 8192, 0);
+        assert_eq!(parse(&rom, ".nes").region.as_deref(), Some(region));
+    }
+}
+
+#[test]
+fn snes_destination_codes_name_their_region() {
+    for (code, region) in [
+        (0x00, Some("Japan")),
+        (0x01, Some("USA")),
+        (0x02, Some("Europe")),
+        (0x03, Some("Sweden/Scandinavia")),
+        (0x04, Some("Finland")),
+        (0x05, Some("Denmark")),
+        (0x06, Some("France")),
+        (0x07, Some("Netherlands")),
+        (0x08, Some("Spain")),
+        (0x09, Some("Germany")),
+        (0x0A, Some("Italy")),
+        (0x0B, Some("China")),
+        (0x0C, Some("Indonesia")),
+        (0x0D, Some("Korea")),
+        (0x0E, Some("International")),
+        (0x0F, Some("Canada")),
+        (0x10, Some("Brazil")),
+        (0x11, Some("Australia")),
+        (0xFF, None),
+    ] {
+        let mut rom = snes_lorom();
+        rom[0x7FC0 + 0x19] = code;
+        let info = parse(&rom, ".sfc");
+        assert_eq!(info.region.as_deref(), region, "{code:#04x}");
+    }
+}
+
+#[test]
+fn handheld_game_codes_end_with_their_region() {
+    for (code, region) in [
+        (b'J', Some("Japan")),
+        (b'E', Some("USA")),
+        (b'P', Some("Europe")),
+        (b'X', Some("Europe")),
+        (b'Y', Some("Europe")),
+        (b'Z', Some("Europe")),
+        (b'D', Some("Germany")),
+        (b'F', Some("France")),
+        (b'I', Some("Italy")),
+        (b'S', Some("Spain")),
+        (b'H', Some("Netherlands")),
+        (b'K', Some("Korea")),
+        (b'C', Some("China")),
+        (b'U', Some("Australia")),
+        (b'O', Some("International")),
+        (b'1', None),
+    ] {
+        let mut rom = gba_header();
+        rom[0xAF] = code;
+        let info = parse(&rom, ".gba");
+        assert_eq!(info.region.as_deref(), region, "{}", char::from(code));
+    }
+}

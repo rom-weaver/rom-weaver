@@ -1,6 +1,8 @@
 # Z3DS or ZCCI to CCI: decompress 3DS ROMs online
 
-For cartridge dumps, rename `.3ds` to `.cci` or vice versa. [Convert a decrypted `.cia` to `.cci`](convert-cia-to-cci-browser.md). Decompress `.z3ds` or `.zcci` here without uploads.
+Decompress 3DS `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, and `.z3dsx` files, or [convert `.cia` to `.cci`](convert-cia-to-cci-browser.md). Rename `.3ds` and `.cci` directly. No uploads.
+
+For cartridge games, `.3ds` and `.cci` share the same format, so renaming one to the other works without conversion. Files stay on your device.
 
 <a id="extract-z3ds-files-in-the-browser"></a>
 
@@ -20,14 +22,14 @@ For cartridge dumps, rename `.3ds` to `.cci` or vice versa. [Convert a decrypted
 ## Decompress the Nintendo 3DS file
 
 1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` file to **Archive**, or choose it with **Choose a Z3DS file** on this page, or drop it here to open Extract with it.
+2. Add one `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, or `.z3dsx` file to **Archive**. You can also use **Choose a Z3DS file** on this page, or drop it here to open Extract with it.
 3. Wait until the uncompressed file appears in **Files**.
-4. Keep that file selected, then select **Download 1 file**.
+4. Keep that file checked, then select **Download 1 file**.
 5. Save the download before adding another compressed file.
 
-Keep the page open until extraction and download finish. To stop extraction, use the cancel control on the progress bar.
+Keep the page open until extraction and download finish. To stop extraction, select the cancel (**×**) button on the progress bar.
 
-If your compressed file is inside ZIP or 7z, you can add that archive instead. Extract also opens supported containers found inside it.
+If your compressed file is inside a `.zip` or `.7z` archive, you can add that archive instead. Extract also opens supported compressed files found inside it.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -47,36 +49,34 @@ If your compressed file is inside ZIP or 7z, you can add that archive instead. E
 
 ## Try it with a practice cartridge
 
-Save [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) and add it to Extract. This 484-byte file is a synthetic cartridge image, not a game. An emulator cannot start it.
+Save [practice-cartridge.zcci](../samples/practice-discs/practice-cartridge.zcci) and add it to Extract. This 484-byte file is a small test cartridge image, not a real game, so an emulator cannot start it.
 
-Extract writes `practice-cartridge.cci` at 1,048,576 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
+Extract writes `practice-cartridge.cci` at 1,048,576 bytes. Its SHA-1 checksum (digital fingerprint) in [Checksum file](https://rom-weaver.com/file-checksum) is `71a452b2343241da261b0efb08603f1a9b1e3c1c`.
 
 ## Check the extracted filename
 
 Use the filename shown in **Files**. A `.zcia` produces `.cia`, `.zcci` produces `.cci`, `.zcxi` produces `.cxi`, and `.z3dsx` produces `.3dsx`.
 
-A `.z3ds` file can produce `.cci` when its contents identify a cartridge image. It does not always produce a `.3ds` filename.
+A `.z3ds` file produces `.cci` when its contents are a cartridge image, rather than always ending in `.3ds`. A `.zcci` is a compressed `.cci` cartridge image, so decompressing it gives back `.cci`.
 
-A `.zcci` is a `.cci` cartridge image compressed with Z3DS. Decompressing it gives back the `.cci`.
-
-Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the complete mapping. Renaming `.zcia` to `.z3ds` does not convert CIA contents into a cartridge image. To do that, [convert the CIA to CCI](convert-cia-to-cci-browser.md).
+Check the [Z3DS filename reference](../reference/formats.md#z3ds-filename-variants) for the full list. Renaming `.zcia` to `.z3ds` does not turn a CIA package into a cartridge image; to do that, [convert the CIA to CCI](convert-cia-to-cci-browser.md).
 
 ## If the conversion fails
 
 | What you see | What to do |
 | --- | --- |
-| **is not an archive or disc image that Extract can open** | The file is not Z3DS inside, whatever its name says. Get the original compressed file again. |
+| **is not an archive or disc image that Extract can open** | The file is not Z3DS data inside, whatever its name says. Get the original compressed file again. |
 | Extraction stops with an error | The file is incomplete or damaged. Compare its size or checksum with the source, then copy or download it again. |
-| The emulator rejects the extracted file | Extraction does not decrypt a ROM. Check whether your emulator needs a decrypted copy. |
+| The emulator rejects the extracted file | Decompressing only unwraps Z3DS compression. If the game was dumped encrypted from a 3DS without being decrypted first, most emulators still will not run it. |
 
 ## Check the result and storage
 
-Open the extracted file in a compatible emulator or tool. Extraction removes compression; it does not decrypt the ROM or change its underlying format.
+Open the extracted file in a compatible emulator or tool. Decompressing only removes Z3DS compression; it does not decrypt an encrypted ROM or change its game format.
 
-If you have the original uncompressed file, compare its checksum with the download in [Checksum file](https://rom-weaver.com/file-checksum).
+If you have the original uncompressed file's checksum, check your download in [Checksum file](https://rom-weaver.com/file-checksum) and paste the expected value into **Compare with an expected checksum**.
 
-Make sure the browser and download destination have enough free storage for the uncompressed file. Keep the compressed copy until you check the download.
+Make sure your browser and download folder have enough free space for the uncompressed file. Keep the compressed copy until you check the download.
 
-You do not need to extract first to apply a patch. [Patch the 3DS ROM](patch-3ds-roms-browser.md) as it is.
+You do not need to decompress a file before patching it. [Patch the 3DS ROM](patch-3ds-roms-browser.md) as it is.
 
 To reverse this workflow, [compress a Nintendo 3DS ROM to Z3DS](convert-to-z3ds-browser.md). For other containers, use [Extract files](extract-files-browser.md).

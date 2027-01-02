@@ -104,6 +104,29 @@ fn ingest_lz4_payload_completes_create_and_apply() {
     assert_eq!(fs::read(applied.path()).unwrap(), modified);
 }
 
+/// The LZMA filter engages on these header bytes and fails to decode them, so
+/// opening the file as an archive reports a decode error, not a format miss.
+#[test]
+fn ingest_accepts_a_raw_rom_whose_header_resembles_lzma() {
+    let temp = setup_temp_dir();
+    let mut rom = vec![0, 0, 0x80, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+    rom.resize(262_144, 0xff);
+    let source = temp.child("data.bin");
+    fs::write(source.path(), &rom).unwrap();
+    let output = temp.child("ingested");
+    let terminal = ingest_terminal(&[
+        "ingest",
+        "--input",
+        source.path().to_str().unwrap(),
+        "--output",
+        output.path().to_str().unwrap(),
+        "--json",
+    ]);
+    let assets = terminal["details"]["ingest"]["assets"].as_array().unwrap();
+    assert_eq!(assets.len(), 1, "a raw ROM must ingest as one asset");
+    assert_eq!(assets[0]["file_name"], "data.bin");
+}
+
 /// Ingest a two-track CD CHD against a per-track (Redump-shaped) pack: every
 /// track resolves to the disc's title, through its own single-blob lookup or
 /// the disc-group fingerprint built from the streamed track checksums. A first
@@ -1463,6 +1486,40 @@ fn ingest_identifies_rup_source_from_endpoint_md5() {
 }
 
 #[test]
+fn ingest_reports_the_source_digest_of_an_armored_xdelta() {
+    let temp = setup_temp_dir();
+    let digest = "ab".repeat(32);
+    let header = format!("tgt.bin#{digest}//src.bin#{digest}/");
+    // A VCDIFF header with an application header, then one window that adds "x".
+    let mut bytes = vec![0xd6, 0xc3, 0xc4, 0x00, 0x04];
+    if header.len() >= 128 {
+        bytes.push(0x80 | (header.len() >> 7) as u8);
+    }
+    bytes.push((header.len() & 0x7f) as u8);
+    bytes.extend_from_slice(header.as_bytes());
+    bytes.extend_from_slice(&[0, 7, 1, 0, 1, 1, 0, b'x', 2]);
+    let patch = temp.child("armored.xdelta");
+    fs::write(patch.path(), bytes).expect("write patch");
+
+    let terminal = ingest_terminal(&[
+        "ingest",
+        "--input",
+        patch.path().to_str().expect("patch path"),
+        "--output",
+        temp.child("ingest-armor-out")
+            .path()
+            .to_str()
+            .expect("output path"),
+        "--json",
+    ]);
+    let descriptor = &terminal["details"]["ingest"]["patches"][0];
+    assert_eq!(
+        descriptor["source_checksum_variants"],
+        serde_json::json!([{ "blake3": digest }])
+    );
+}
+
+#[test]
 fn ingest_prefers_solid_endpoint_md5_over_conflicting_filename_md5() {
     let temp = setup_temp_dir();
     let source = b"SOLID source identity fixture";
@@ -2759,6 +2816,114 @@ fn ingest_nested_named_and_extensionless_patches_share_one_manifest() {
         })
         .collect();
     assert_eq!(manifests, [["a.bps", "b.bps", "hack"]], "{events:?}");
+}
+
+/// Nested archives unpack into stem-named folders.
+/// The manifest MUST carry the real inner archive names.
+#[test]
+fn ingest_patch_manifest_names_the_inner_archive_of_each_patch() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    fs::write(rom.path(), with_nes_header(b"mixed rom payload")).expect("rom fixture");
+    let members = temp.child("members");
+    fs::create_dir_all(members.path()).expect("members dir");
+    let inner_patch = members.path().join("fix.bps");
+    fs::write(&inner_patch, banded_bps()).expect("inner patch");
+    let inner = temp.child("Inner.zip");
+    zip_members(&temp, inner.path(), &[inner_patch.as_path()]);
+    let top_patch = temp.child("fix.bps");
+    fs::write(top_patch.path(), banded_bps()).expect("top patch");
+    let outer = temp.child("Mixed.zip");
+    zip_members(
+        &temp,
+        outer.path(),
+        &[rom.path(), top_patch.path(), inner.path()],
+    );
+    let output = temp.child("manifest-names-out");
+    let events = run_json_events(
+        &[
+            "ingest",
+            "--input",
+            outer.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let manifest = events
+        .iter()
+        .find(|event| event["stage"] == "patch-manifest")
+        .expect("patch-manifest event");
+    let manifest = &manifest["details"]["patch_manifest"];
+    assert_eq!(manifest["source_file_name"], "Mixed.zip");
+    let mut locations: Vec<(u64, String)> = manifest["patches"]
+        .as_array()
+        .expect("manifest patches")
+        .iter()
+        .map(|patch| {
+            let mut names: Vec<&str> = patch["archive_path"]
+                .as_array()
+                .map(|names| names.iter().filter_map(|name| name.as_str()).collect())
+                .unwrap_or_default();
+            names.push(patch["file_name"].as_str().expect("file_name"));
+            let depth = patch["archive_depth"].as_u64().expect("archive_depth");
+            (depth, names.join("/"))
+        })
+        .collect();
+    locations.sort();
+    assert_eq!(
+        locations,
+        [
+            (1, "fix.bps".to_string()),
+            (2, "Inner.zip/fix.bps".to_string())
+        ],
+        "{events:?}"
+    );
+}
+
+/// Without an inner archive, the folder is all that tells two same-named patches apart.
+#[test]
+fn ingest_patch_manifest_names_the_folder_of_each_patch() {
+    let temp = setup_temp_dir();
+    let rom = temp.child("game.nes");
+    fs::write(rom.path(), with_nes_header(b"mixed rom payload")).expect("rom fixture");
+    let folders = ["a", "b"].map(|name| {
+        let folder = temp.child(name);
+        fs::create_dir_all(folder.path()).expect("patch folder");
+        fs::write(folder.path().join("fix.ips"), b"PATCHEOF").expect("patch");
+        folder
+    });
+    let outer = temp.child("Mixed.zip");
+    zip_members(
+        &temp,
+        outer.path(),
+        &[rom.path(), folders[0].path(), folders[1].path()],
+    );
+    let output = temp.child("manifest-folders-out");
+    let events = run_json_events(
+        &[
+            "ingest",
+            "--input",
+            outer.path().to_str().expect("path"),
+            "--output",
+            output.path().to_str().expect("path"),
+            "--jsonl",
+        ],
+        0,
+    );
+    let manifest = events
+        .iter()
+        .find(|event| event["stage"] == "patch-manifest")
+        .expect("patch-manifest event");
+    let mut archive_paths: Vec<String> = manifest["details"]["patch_manifest"]["patches"]
+        .as_array()
+        .expect("manifest patches")
+        .iter()
+        .map(|patch| patch["archive_path"].to_string())
+        .collect();
+    archive_paths.sort();
+    assert_eq!(archive_paths, [r#"["a"]"#, r#"["b"]"#], "{events:?}");
 }
 
 /// An extension-less compressed dump ingested with `--output` set to its own directory would

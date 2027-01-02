@@ -2534,6 +2534,66 @@ fn trim_rejects_archive_output_collisions_before_writing() {
         args.extend_from_slice(flags);
         command_stdout(&args, 1);
         assert!(!temp.child("game.trim.gba").path().exists());
+        args.push("--json");
+        let terminal = parse_single_json_line(&command_stdout(&args, 1));
+        let label = terminal["label"].as_str().expect("label");
+        let source = format!("`{} (game.gba)`", archive.path().display());
+        assert!(
+            label.contains(&format!("{source} and {source} both write")),
+            "{label}"
+        );
+    }
+}
+
+#[test]
+fn trim_output_refuses_two_sources() {
+    let temp = setup_temp_dir();
+    let output = temp.child("out.gba");
+    let mut args = vec!["trim".to_string()];
+    for name in ["one.gba", "two.gba"] {
+        let source = temp.child(name);
+        fs::write(source.path(), build_test_padded_rom(8192, 16384, 0xff)).expect("fixture");
+        args.push("--input".to_string());
+        args.push(source.path().display().to_string());
+    }
+    args.push("--output".to_string());
+    args.push(output.path().display().to_string());
+    args.push("--json".to_string());
+    for extra in [&[][..], &["--dry-run"][..]] {
+        let mut args: Vec<&str> = args.iter().map(String::as_str).collect();
+        args.extend_from_slice(extra);
+        let terminal = parse_single_json_line(&command_stdout(&args, 1));
+        assert_eq!(
+            terminal["label"], "--output requires exactly one trim-eligible source file",
+            "{extra:?}"
+        );
+    }
+    assert!(!output.path().exists());
+}
+
+#[test]
+fn trim_in_place_takes_a_file_named_like_an_output() {
+    let temp = setup_temp_dir();
+    let root = temp.child("roms");
+    fs::create_dir_all(root.path()).expect("mkdir");
+    let sources = ["game.gba", "game.trim.gba"].map(|name| root.path().join(name));
+    for source in &sources {
+        fs::write(source, build_test_padded_rom(8192, 16384, 0xff)).expect("fixture");
+    }
+    let terminal = parse_single_json_line(&command_stdout(
+        &[
+            "trim",
+            "--input",
+            root.path().to_str().expect("path"),
+            "--in-place",
+            "--force",
+            "--json",
+        ],
+        0,
+    ));
+    assert_eq!(terminal["details"]["processed"], 2, "{terminal}");
+    for source in &sources {
+        assert_eq!(fs::metadata(source).expect("source").len(), 8192);
     }
 }
 
@@ -2567,6 +2627,23 @@ fn trim_rejects_patch_only_archive_filter() {
     );
     assert!(!temp.child("game.trim.gba").path().exists());
     assert_eq!(fs::read(source.path()).unwrap(), data);
+
+    // Without the ROM filter, the kind no longer matters.
+    command_stdout(
+        &[
+            "trim",
+            "-i",
+            archive.path().to_str().unwrap(),
+            "--filter",
+            "patch",
+            "--no-filter",
+        ],
+        0,
+    );
+    assert_eq!(
+        fs::read(temp.child("game.trim.gba").path()).unwrap(),
+        vec![1_u8; 8192]
+    );
 }
 
 #[test]

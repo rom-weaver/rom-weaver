@@ -2,14 +2,11 @@ import { describe, expect, it } from "vitest";
 import { createLocalizer, preloadCatalog } from "../../src/presentation/localization/index.ts";
 
 import {
-  describeCheatCodes,
   formatCheatWrite,
   getCheatCodesPatchName,
   getCheatCodesValidationMessage,
   getCheatCodeWrites,
   getCheatCompareLabel,
-  getClassifiedCheatCodes,
-  splitPlainCheatCodes,
   type CreateCheatCodeEntry,
 } from "../../src/public/react/create-cheat-codes-model.ts";
 import type { ClassifiedCheatRecord } from "../../src/lib/cheats/index.ts";
@@ -40,39 +37,6 @@ const entry = (overrides: Partial<CreateCheatCodeEntry> = {}): CreateCheatCodeEn
   ...overrides,
 });
 
-// The Xploder and GBA pairing rules live in Rust (`cheats::split_for_kind`, run
-// against crates/rom-weaver-cli/tests/fixtures/cheat-code-splits.json); the UI
-// reads the engine's `codes` and only falls back to the plain split.
-describe("splitPlainCheatCodes", () => {
-  it("splits on +, commas, semicolons, whitespace, keeping intra-code separators", () => {
-    expect(splitPlainCheatCodes("SXIOPO+AEEPYZ, GXNENV;004-BCE-E66\nAAAAAA")).toEqual([
-      "SXIOPO",
-      "AEEPYZ",
-      "GXNENV",
-      "004-BCE-E66",
-      "AAAAAA",
-    ]);
-    expect(splitPlainCheatCodes("  \n + , ")).toEqual([]);
-  });
-});
-
-describe("getClassifiedCheatCodes", () => {
-  it("returns the engine's split codes untouched", () => {
-    const classified = record({
-      codes: ["800B4CD40063"],
-      resolution: { type: "unsupported", reason: "x" },
-    });
-    classified.record.rawCode = "800B4CD4 0063";
-    expect(getClassifiedCheatCodes(classified)).toEqual(["800B4CD40063"]);
-  });
-
-  it("falls back to the plain split when the record carries no codes", () => {
-    const classified = record({ resolution: { type: "unsupported", reason: "x" } });
-    classified.record.rawCode = "AAA+BBB";
-    expect(getClassifiedCheatCodes(classified)).toEqual(["AAA", "BBB"]);
-  });
-});
-
 describe("formatCheatWrite", () => {
   it("renders the offset and value as hex, sizing the value by the write width", () => {
     expect(formatCheatWrite({ offset: 0x4000, value: 0x12, width: 1 })).toBe("$004000 ← $12");
@@ -98,30 +62,6 @@ describe("getCheatCodeWrites", () => {
   });
 });
 
-describe("describeCheatCodes", () => {
-  it("reads the system, code type and total write count off the classifier", () => {
-    expect(describeCheatCodes([entry(), entry({ id: "1:AEEPYZ" })], createLocalizer("en"))).toBe(
-      "NES · Game Genie · 2 writes",
-    );
-  });
-
-  it("says nothing until a code has been classified", () => {
-    expect(describeCheatCodes([entry({ record: undefined })], createLocalizer("en"))).toBe("");
-  });
-
-  it("does not claim one system or code type when the codes disagree", () => {
-    const other = entry({
-      detectedKind: "pro-action-replay",
-      id: "1:X",
-      record: record({
-        detectedKind: "pro-action-replay",
-        resolution: { type: "romBakeable", writes: [] },
-      }),
-    } as never);
-    expect(describeCheatCodes([entry(), other], createLocalizer("en"))).toBe("NES · Mixed code types · 1 write");
-  });
-});
-
 describe("getCheatCodesPatchName", () => {
   it("joins the original name with the first cheat description and the format", () => {
     expect(getCheatCodesPatchName("Zelda (USA).nes", [entry()], "ips")).toBe("Zelda (USA) - Infinite lives.ips");
@@ -130,7 +70,7 @@ describe("getCheatCodesPatchName", () => {
   // Created patch names need the same filename sanitization as applied outputs.
   it("replaces characters a file name cannot carry", () => {
     expect(getCheatCodesPatchName("Zelda.nes", [entry({ description: "Lives: 9/9 <max>" })], "ips")).toBe(
-      "Zelda - Lives- 9-9 -max-.ips",
+      "Zelda - Lives - 9 9 max.ips",
     );
   });
 
@@ -177,10 +117,9 @@ describe("getCheatCodesValidationMessage", () => {
 });
 
 describe("cheat code readouts in German", () => {
-  it("translates the detected line, compare badge, and validation messages", async () => {
+  it("translates the compare badge and validation messages", async () => {
     await preloadCatalog("de");
     const de = createLocalizer("de");
-    expect(describeCheatCodes([entry(), entry({ id: "1:AEEPYZ" })], de)).toBe("NES · Game Genie · 2 Schreibvorgänge");
     expect(getCheatCompareLabel({ compare: 0xff, offset: 0, value: 1, width: 1 }, de)).toBe("Vergleich $FF gefunden");
     expect(getCheatCodesValidationMessage([], false, de)).toContain("mindestens einen Cheat-Code");
   });

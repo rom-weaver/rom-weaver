@@ -1,5 +1,7 @@
 import { EMULATOR_7Z_WORKER_SOURCE } from "../../../wasm/generated/emulator-7z-worker.ts";
-import { PS2_MEMORY_CARD_ID } from "../../../storage/browser/emulator-saves.ts";
+import { PS2_MEMORY_CARD_ID, PSP_SAVEDATA_DIR } from "../../../storage/browser/emulator-saves.ts";
+import { PSP_PLAYER_LOCK } from "../../../storage/browser/psp-memory-stick.ts";
+import { createStartupWatchScript } from "./emulator-startup-watch.ts";
 import { INPUT_REMAPS } from "../emulator-pad-layouts.ts";
 import {
   EMULATOR_UI_OPTION_KEYS,
@@ -11,10 +13,16 @@ import {
   type EmulatorControlsMap,
 } from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
-import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
+import { COUNTED_LINE, createCoreLogScript } from "./emulator-core-log.ts";
+import { LOCATE_CORE_STATE_SCRIPT, TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
+import { createEmulatorHook } from "./emulator-hook-script.ts";
+import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
+import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
+import { FREE_READ_STATES_SCRIPT } from "./emulator-state-memory-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -153,11 +161,15 @@ const CARTRIDGE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   sgx: "pce",
 };
 
-const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
+/** genesis_plus_gx reads the console from the file name. It runs a Game Gear game with any other name as a Mega Drive game. */
+const gameGearSuffix = (extension: string | undefined): string => (extension === "zip" ? ".zip" : ".gg");
+
+const gameFileSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
+  if (core === "segaGG") return gameGearSuffix(extension);
   if (!extension) return "";
   const direct = core ? CORE_DIRECT_EXTENSIONS[core] : undefined;
   if (direct) return direct.has(extension) ? `.${extension}` : "";
@@ -181,7 +193,7 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameId: hashString(normalizedChecksum),
     // Every PS2 game shares one memory card, as on the console.
     saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
-    gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
+    gameName: `${normalizedChecksum}${gameFileSuffix(fileName, core)}`,
   };
 };
 
@@ -281,10 +293,12 @@ const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
- * others run faster with, and it ships with none. A value the user saved in
- * the EmulatorJS settings menu still wins over these defaults.
+ * others run faster with, and it ships with none. The ppsspp core holds a PSP-1000's 32 MB of memory and no more.
+ * As a PSP-2000, it gives a homebrew program 64 MB, overwrites its own memory and can crash. A value the user saved
+ * in the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psp: { ppsspp_psp_model: "psp_1000" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 
@@ -393,21 +407,6 @@ const createPrepareEmulatorJs = (colorInk: string) => `
           }, 100);
         }
       })();`;
-
-/**
- * Run `body` each time the player is set on `window.EJS_emulator`, with the player in `value`. Hooks that earlier
- * scripts installed run first.
- */
-const createEmulatorHook = (body: string) => `let emulator;
-        const previous = Object.getOwnPropertyDescriptor(window, 'EJS_emulator');
-        Object.defineProperty(window, 'EJS_emulator', {
-          configurable: true,
-          get: () => emulator,
-          set: (value) => {
-            emulator = value;
-            if (previous && previous.set) previous.set(value);
-${body}          },
-        });`;
 
 /** Like [createEmulatorHook], but `body` runs only for a player with `downloadFile`, which it gets as `download`. */
 const createDownloadFileHook = (body: string) =>
@@ -563,7 +562,9 @@ const gameFileScript = (gameName: string, core: string) =>
  */
 const createReportCoreErrors = (gameId: string) => `
       (() => {
-        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Azahar was unable to locate a 3DS system archive.*|Fatal Error encountered.*|Failed to set HW renderer.*)/;
+        const failure = /(Failed to obtain loader.*|Failed to load ROM.*|The game that you are trying to load must be decrypted.*|Error while loading ROM.*|The ROM format is not supported.*|GBA Virtual Console titles are not supported.*|CPUCore not initialized.*|Failed to determine system mode.*|Failed to set HW renderer.*)/;
+        // The core goes on after these, unless the game's frames stop too.
+        const survivable = /Azahar was unable to locate a 3DS system archive|Fatal Error encountered/;
         const noise = /Could not get screen dimensions/;
         const log = console.log;
         console.log = function () {
@@ -574,10 +575,15 @@ const createReportCoreErrors = (gameId: string) => `
               window.parent.console.debug(line);
             } catch {}
           }
+          if (survivable.test(line) && window.__romWeaverCheckCrash) window.__romWeaverCheckCrash();
           const found = !window.__romWeaverCoreError && line.match(failure);
           if (found) {
             window.__romWeaverCoreError = found[1].trim();
             window.parent.postMessage({ source: 'rom-weaver-emulator', kind: 'core-error', gameId: ${toScriptString(gameId)}, message: window.__romWeaverCoreError }, '*');
+            // The core's log keeps this line only after this call.
+            setTimeout(() => {
+              if (window.__romWeaverReportCoreProblems) window.__romWeaverReportCoreProblems();
+            }, 0);
           }
           return log.apply(this, arguments);
         };
@@ -594,13 +600,72 @@ const createReportCoreErrors = (gameId: string) => `
 const coreErrorsScript = (gameName: string, options: EmulatorDocumentOptions) => `
     <script>${createReportCoreErrors(options.saveId || gameName)}</script>`;
 
+/** Caps the lines one player adds to the app log, by count and length. */
+const FORWARDED_LINES = 200;
+const FORWARDED_LINE_CHARS = 4000;
+
+/**
+ * Copies the frame's problems to the page's console, which the app log reads.
+ * It MUST run first, before other scripts throw or wrap the console.
+ */
+const FORWARD_PLAYER_ERRORS = `
+      (() => {
+        const counts = new Map();
+        const countedLine = ${COUNTED_LINE};
+        let full = false;
+        const withoutBytes = (_key, value) =>
+          value && typeof value.byteLength === 'number' ? '[' + value.byteLength + ' bytes]' : value;
+        const describe = (value) => {
+          if (typeof value === 'string') return value;
+          if (!value || typeof value.message !== 'string') return String(JSON.stringify(value, withoutBytes));
+          // Chrome's stack starts with the message. Safari and Firefox leave it out.
+          const stack = value.stack || '';
+          if (stack && stack.includes(value.message)) return stack;
+          // Not String(value): an ErrorEvent or a plain object gives "[object ...]".
+          const heading = [value.name, value.message].filter(Boolean).join(': ');
+          return (heading + '\\n' + stack).trim();
+        };
+        const describeReadable = (value) => {
+          try {
+            return describe(value);
+          } catch {
+            return '[unreadable]';
+          }
+        };
+        const send = (level, values) => {
+          // A failure to report MUST NOT stop the player.
+          try {
+            const page = window.parent;
+            const line = values.map(describeReadable).join(' ').split(page.location.origin).join('').slice(0, ${FORWARDED_LINE_CHARS});
+            const count = (counts.get(line) || 0) + 1;
+            if (count === 1 && counts.size >= ${FORWARDED_LINES}) {
+              if (!full) page.console.warn('[emulator] The player reported more problems. The log leaves them out.');
+              full = true;
+              return;
+            }
+            counts.set(line, count);
+            const counted = countedLine(line, count);
+            if (counted) page.console[level]('[emulator] ' + counted);
+          } catch {}
+        };
+        for (const level of ['warn', 'error']) {
+          const print = console[level];
+          console[level] = function (...values) {
+            print.apply(console, values);
+            send(level, values);
+          };
+        }
+        window.addEventListener('error', (event) => send('error', ['Uncaught', event.error || event.message]));
+        window.addEventListener('unhandledrejection', (event) => send('error', ['Unhandled rejection:', event.reason]));
+      })();`;
+
 /** A slow connection MUST NOT end a load. Past this limit, the page only says that it takes long. */
 const PLAYER_LOAD_SLOW_SECONDS = 120;
 
 /**
  * Until `loader.js` has put a player on `window.EJS_emulator`, the frame is black. EmulatorJS reports a file it
  * could not load only on the console. This tells the page about that. It also reports a load in which no file has
- * arrived for a long time. The player shows its own errors from then on. The script MUST run before `loader.js`.
+ * arrived for a long time. The player status script reports later failures. This script MUST run before `loader.js`.
  */
 const createReportPlayerLoad = (gameId: string) => `
       (() => {
@@ -621,6 +686,11 @@ const createReportPlayerLoad = (gameId: string) => `
         window.addEventListener('error', (event) => {
           if (/\\/loader\\.js$/.test((event.target && event.target.src) || event.filename || '')) fail();
         }, true);
+        // An error after the first download, or while building EmulatorJS, is a rejection.
+        // A loader kept from an older version of the app ends that way.
+        window.addEventListener('unhandledrejection', ({ reason }) => {
+          if (/\\/(loader|emulator(\\.min)?)\\.js/.test((reason && reason.stack) || '')) fail();
+        });
         let files = 0;
         let idleSeconds = 0;
         let slow = false;
@@ -664,15 +734,15 @@ const LABEL_MENU_BUTTONS = `
  * a core built for EmulatorJS 4.2.3 save states. EmulatorJS builds the menu in its constructor. So the rows are
  * renamed once the loader sets `window.EJS_emulator`.
  */
-const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info: "size|address|1",
-        // or an error message first. Newer versions call this function on the core instead.
+const HOOK_PLAYER = `${LOCATE_CORE_STATE_SCRIPT}
+        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info. Newer versions call this
+        // function on the core instead.
         const addStateSaving = (module) => {
           if (typeof module.EmulatorJSGetState === "function") return;
           const saveStateInfo = module.cwrap("save_state_info", "string", []);
           module.EmulatorJSGetState = () => {
-            const [size, address, saved] = saveStateInfo().split("|");
-            if (saved !== "1") throw new Error(size);
-            return module.HEAPU8.slice(Number(address), Number(address) + Number(size));
+            const { start, end } = locateCoreState(saveStateInfo());
+            return module.HEAPU8.slice(start, end);
           };
         };
         const nameControls = (frontend) => {
@@ -722,7 +792,7 @@ const createPs2DiscScript = (waitForCard: boolean) => `
           } catch {}
         };
         const disc = ${FIND_GAME_BLOB};
-        window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
+        window.EJS_tabStationToo = { logLevel: window.__romWeaverPs2LogLevel, waitForCard: ${waitForCard} };
         if (!disc) return;
         window.EJS_tabStationToo.disc = disc;
         ${createGameFetchScript("Promise.resolve(new ArrayBuffer(4))")}
@@ -762,6 +832,11 @@ ${KEEP_LENT_CONTEXT_OPEN}
 
 /** A resumed state is on screen after the core's frame number rises this many times. */
 const RESUMED_FRAME_ADVANCES = 2;
+/** How often a Resume loads a state that the core drops. */
+const MAX_RESUME_LOADS = 4;
+const MAX_CHECKED_STATE_BYTES = 32 * 1024 * 1024;
+/** Counters and timers match a state by chance. Fewer bytes than this do not show whether the game loaded it. */
+const MIN_TELLING_BYTES = 32;
 const CORE_POLL_MS = 100;
 const SAVE_PATH_WAIT_MS = 10_000;
 const CORE_START_WAIT_MS = 60_000;
@@ -772,6 +847,7 @@ type BridgeScriptOptions = {
   gameLabel: string;
   muted?: boolean;
   saveId: string;
+  wii?: boolean;
 };
 
 /** EmulatorJS cores that need their save in the save folder before `retro_load_game`, by core id. */
@@ -779,6 +855,13 @@ const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: strin
   mednafen_ngp: { extension: ".flash", folder: "Beetle NeoPop" },
   picodrive: { extension: ".srm", folder: "PicoDrive" },
 };
+
+/** The smsplus core ignores every state until it has given one. It reports no error. */
+const beforeStateLoad = (core: string) =>
+  core === "segaMS"
+    ? `
+          manager.getState();`
+    : "";
 
 /** Systems whose EmulatorJS core list can select a core in `PRE_BOOT_SAVES`. */
 const PRE_BOOT_SAVE_SYSTEMS: ReadonlySet<string> = new Set(["ngp", "sega32x", "segaMD", "segaMS"]);
@@ -841,7 +924,7 @@ const createPreBootSaveScript = (gameName: string, isNgp: boolean) => `
 
 const createEmulatorBridgeScript = (
   gameName: string,
-  { cheats, core, gameLabel, muted, saveId }: BridgeScriptOptions,
+  { cheats, core, gameLabel, muted, saveId, wii }: BridgeScriptOptions,
 ) => {
   const isNgp = core === "ngp";
   const preBootScript = PRE_BOOT_SAVE_SYSTEMS.has(core) ? createPreBootSaveScript(gameName, isNgp) : "";
@@ -872,10 +955,11 @@ const createEmulatorBridgeScript = (
         };${isNgp ? NGP_FLASH_SCRIPT : ""}
         const readLiveFlash = ${isNgp ? `(manager) => { try { return extractNgpFlash(manager.getState()); } catch { return null; } }` : "null"};
 ${SAVE_CHECK_SCRIPT}
-        const saveCheck = keepsSaveList
+        // A GameCube game saves to a memory card in save memory, which lists no recent saves to settle one into.
+        const saveCheck = keepsSaveList || ${core === "dolphin" && !wii}
           ? createSaveCheck(
               () => window.EJS_emulator.gameManager,
-              (bytes) => send("settle-sram", bytes),
+              keepsSaveList ? (bytes) => send("settle-sram", bytes) : () => {},
               readLiveFlash ? { read: readLiveFlash, post: (bytes) => onSram(bytes) } : null,
               "rom-weaver-untouched-save:" + gameId,
             )
@@ -1000,10 +1084,12 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         let isPreview = false;
         let resuming = false;
+        // The page said that a place to return to follows the save.
+        let awaitsPlace = false;
         let unpacking = 0;
         // A state taken now would hold a preview or a blank game. During a Resume or a load, it would hold the wrong place.
         window.__romWeaverCanStop = () =>
-          saveLoaded && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
+          saveLoaded && !awaitsPlace && !resuming && !unpacking && !isPreview && !window.__romWeaverSavePreview;
         // Stop keeps a GameCube or Wii state compressed with gzip, which ends with the unpacked length.
         const isPacked = (bytes) =>
           ${core === "dolphin"} && bytes.length > 4 && bytes[0] === 0x1f && bytes[1] === 0x8b;
@@ -1020,15 +1106,10 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
         // state from the moment it takes one, so ask until it does.
-        const coreTakesStates = (core) => {
-          const state = takeCoreState(core);
-          if (state) core._free(state.address);
-          return !!state;
-        };
-        const loadUnpacked = async (bytes) => {
-          const data = await unpack(bytes);
+        const loadDolphinState = async (bytes) => {
+          const data = isPacked(bytes) ? await unpack(bytes) : bytes;
           const manager = window.EJS_emulator.gameManager;
-          if (!(await waitForCore(() => coreTakesStates(manager.Module), ${CORE_START_WAIT_MS}))) {
+          if (!(await waitForCore(() => takeCoreState(manager.Module), ${CORE_START_WAIT_MS}))) {
             throw new Error("The core did not start");
           }
           const remove = () => {
@@ -1042,23 +1123,51 @@ ${TAKE_CORE_STATE_SCRIPT}
           setTimeout(remove, 5000);
           if (saveCheck) saveCheck.stateLoaded();
         };
-        const loadPackedState = async (bytes) => {
+        const loadOwnState = async (bytes) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (!(await waitForCore(ownStates.isRunning, ${CORE_START_WAIT_MS}))) throw new Error("The core did not start");
+          await ownStates.load(bytes);
+        };
+        const loadLater = async (load, bytes) => {
           unpacking += 1;
           try {
-            await loadUnpacked(bytes);
+            await load(bytes);
           } finally {
             unpacking -= 1;
           }
         };
         const loadState = (bytes) => {
-          if (isPacked(bytes)) return loadPackedState(bytes);
-          window.EJS_emulator.gameManager.loadState(bytes);
+          if (window.__romWeaverOwnStates) return loadLater(loadOwnState, bytes);
+          if (${core === "dolphin"}) return loadLater(loadDolphinState, bytes);
+          const manager = window.EJS_emulator.gameManager;${beforeStateLoad(core)}
+          manager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
           return undefined;
         };
-        // loadState reports no success. The page hears of a Resume once frames advance after it.
-        const awaitResumedFrames = (manager) => {
-          resuming = true;
+        // The state on screen now, to compare with \`place\`. Some cores give none, and a large one is not worth a copy.
+        const copyState = (manager, place) => {
+          if (isPacked(place) || place.length > ${MAX_CHECKED_STATE_BYTES}) return undefined;
+          try {
+            const state = new Uint8Array(manager.getState());
+            return state.length === place.length ? state : undefined;
+          } catch {
+            return undefined;
+          }
+        };
+        // Whether the game left \`before\` for \`place\`. The bytes that both share tell nothing. It gives undefined when the
+        // others are too few to tell, as in a game that does almost nothing.
+        const hasGoneTo = (place, before, now) => {
+          let gone = 0;
+          let telling = 0;
+          for (let index = 0; index < place.length; index += 1) {
+            if (place[index] === before[index]) continue;
+            if (now[index] !== place[index] && now[index] !== before[index]) continue;
+            telling += 1;
+            gone += now[index] === place[index] ? 1 : -1;
+          }
+          return telling < ${MIN_TELLING_BYTES} ? undefined : gone >= 0;
+        };
+        const whenFramesAdvance = (manager, run) => {
           let frame = manager.getFrameNum();
           let advances = 0;
           const timer = setInterval(() => {
@@ -1067,29 +1176,61 @@ ${TAKE_CORE_STATE_SCRIPT}
             frame = next;
             if (advances < ${RESUMED_FRAME_ADVANCES}) return;
             clearInterval(timer);
-            resuming = false;
-            request("resumed");
+            run();
           }, 100);
         };
+        // A core can ignore a state and say nothing about it, as smsplus does until it has given one. So this compares
+        // the game with the place once frames advance, and loads the place again when the game did not go there.
         const resume = (bytes) => {
-          if (!saveLoaded) {
-            request("resume-failed");
-            return;
-          }
+          awaitsPlace = false;
           const failed = (error) => {
             console.error("Could not resume the game", error);
+            resuming = false;
             request("resume-failed");
           };
-          const wait = () => awaitResumedFrames(window.EJS_emulator.gameManager);
-          let loading;
-          try {
-            loading = loadState(bytes);
-          } catch (error) {
-            failed(error);
+          if (!bytes) {
+            failed("The stored place could not be read");
             return;
           }
-          if (loading) loading.then(wait, failed);
-          else wait();
+          if (!saveLoaded) {
+            failed("The save did not load");
+            return;
+          }
+          const manager = window.EJS_emulator.gameManager;
+          let loads = 0;
+          const check = (before) => {
+            const now = copyState(manager, bytes);
+            // A core that gave no state before its first frame gives one for the next load.
+            const isThere = now && (before ? hasGoneTo(bytes, before, now) : false);
+            // The place can also be still on its way. Loading it again only takes the game back a few frames.
+            if (now && !isThere && loads < ${MAX_RESUME_LOADS}) {
+              load();
+              return;
+            }
+            if (isThere === false) {
+              failed("The core did not load the state");
+              return;
+            }
+            resuming = false;
+            // The dolphin core has started before it gets a state. Any other core that gives none to compare can have ignored it.
+            window.parent.postMessage({ source, kind: "resumed", gameId, gameName, isSure: isThere === true || isPacked(bytes) }, "*");
+          };
+          const load = () => {
+            loads += 1;
+            const before = copyState(manager, bytes);
+            const wait = () => whenFramesAdvance(manager, () => check(before));
+            let loading;
+            try {
+              loading = loadState(bytes);
+            } catch (error) {
+              failed(error);
+              return;
+            }
+            if (loading) loading.then(wait, failed);
+            else wait();
+          };
+          resuming = true;
+          load();
         };
         window.__romWeaverVisibilityPaused = false;
         window.__romWeaverHiddenSaveWritten = false;
@@ -1120,8 +1261,20 @@ ${TAKE_CORE_STATE_SCRIPT}
           emulator.pause();
           window.__romWeaverVisibilityPaused = true;
         };
+        // EmulatorJS resets the core before its page goes away. The page's own auto save comes after that, and would hold
+        // a game that starts over. The reset would also hit a visitor who chooses to stay.
+        window.addEventListener(
+          "beforeunload",
+          (event) => {
+            event.stopImmediatePropagation();
+            const emulator = window.EJS_emulator;
+            if (emulator && emulator.started && saveLoaded) emulator.gameManager.saveSaveFiles();
+          },
+          true,
+        );
         window.addEventListener("message", (event) => {
           if (event.source !== window.parent || !event.data || event.data.source !== source || event.data.gameId !== gameId) return;
+          if (event.data.kind === "load-sram") awaitsPlace = !!event.data.returnsToPlace;
           if (event.data.kind === "load-sram" && onPreBootSram) {
             onPreBootSram(toBytes(event.data.data), !!event.data.preview);
             return;
@@ -1167,9 +1320,11 @@ ${TAKE_CORE_STATE_SCRIPT}
             isPreview = !!event.data.preview;
             if (!bytes && saveCheck && emulator.gameManager) saveCheck.loaded(null);
           }
-          if (!bytes || !emulator.gameManager) return;
+          // A resume without bytes is one whose stored place could not be read. It still has to end.
+          const isResume = event.data.kind === "load-state" && event.data.resume;
+          if (!(bytes || isResume) || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
-            if (event.data.resume) resume(bytes);
+            if (isResume) resume(bytes);
             else loadState(bytes)?.catch((error) => console.error("Could not load the state", error));
           } else if (event.data.kind === "load-sram") {
             try {
@@ -1268,7 +1423,8 @@ const playerConfigScript = (gameName: string) => `
       // EmulatorJS creates its own context after the activation has expired.
       const romWeaverAudioBridge = window.parent !== window ? window.parent.__romWeaverEmulatorAudio : null;
       const romWeaverHasPreparedAudio = !!romWeaverAudioBridge && romWeaverAudioBridge.hasPrepared(${toScriptString(gameName)});
-      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio;${HIDE_PLAYER_BUTTONS}`;
+      const romWeaverStartsUntapped = !!romWeaverAudioBridge && romWeaverAudioBridge.startsUntapped();
+      EJS_startOnLoaded = !(navigator.maxTouchPoints > 0) || romWeaverHasPreparedAudio || romWeaverStartsUntapped;${HIDE_PLAYER_BUTTONS}`;
 
 const HEADLESS_CONFIG = `
       // A boot check MUST NOT touch the saved EmulatorJS settings, take focus
@@ -1376,6 +1532,15 @@ const WII_PLAYER = createNamedPlayer(
           16: "TILT RIGHT", 17: "TILT LEFT", 18: "TILT DOWN", 19: "TILT UP",`,
 );
 
+/** Player script source that creates a folder and its parents. */
+const MAKE_DIR_SOURCE = `const makeDir = (FS, path) => {
+          let current = '';
+          for (const part of path.split('/').filter(Boolean)) {
+            current += '/' + part;
+            if (!FS.analyzePath(current).exists) FS.mkdir(current);
+          }
+        };`;
+
 /**
  * Dolphin keeps its card as one `.gci` file per save, and reads them only as the core starts. RetroArch gives each
  * core its own folder under EmulatorJS's save folder (`sort_savefiles_enable`), named after the core's library.
@@ -1394,18 +1559,12 @@ const createGameCubeCardScript = (saveId: string) => `
         const card = host ? host.get(gameId) : null;
         if (!card) return;
         const saveDir = '/data/saves';
+        ${MAKE_DIR_SOURCE}
         const report = (kind, preview) =>
           window.parent.postMessage({ source: 'rom-weaver-emulator', kind, gameId, preview }, '*');
         // The game code, the maker code, and the file name together name a save on a card.
         const identity = (bytes) => [...bytes.subarray(0, 6), ...bytes.subarray(8, 40)].join();
         const placeSaves = (FS) => {
-          const makeDir = (path) => {
-            let current = '';
-            for (const part of path.split('/').filter(Boolean)) {
-              current += '/' + part;
-              if (!FS.analyzePath(current).exists) FS.mkdir(current);
-            }
-          };
           const placed = card.files.map(({ bytes, path }) => ({ bytes, path: ${toScriptString(DOLPHIN_CARD_DIR)} + path }));
           const folderOf = (path) => path.slice(0, path.lastIndexOf('/'));
           const stored = new Set();
@@ -1426,7 +1585,7 @@ const createGameCubeCardScript = (saveId: string) => `
             FS.mount(FS.filesystems.MEMFS, {}, saveDir);
           }
           for (const { bytes, path } of placed) {
-            makeDir(folderOf(path));
+            makeDir(FS, folderOf(path));
             // Another save can have the same file name, which leaves out characters that a card allows.
             let freePath = path;
             for (let copy = 2; FS.analyzePath(freePath).exists; copy += 1)
@@ -1447,6 +1606,82 @@ const createGameCubeCardScript = (saveId: string) => `
               }
             });
         `)}
+      })();`;
+
+/**
+ * Puts the page's PSP memory stick in the player's file system before the game starts, and passes on every change the
+ * game makes there.
+ */
+const createPspMemoryStickScript = () => `
+      (() => {
+        const host = window.parent !== window ? window.parent.__romWeaverPspMemoryStick?.open() : null;
+        if (!host) return;
+        const root = ${toScriptString(PSP_SAVEDATA_DIR)};
+        ${MAKE_DIR_SOURCE}
+        const readFiles = (FS) => {
+          const files = [];
+          const walk = (folder) => {
+            for (const name of FS.readdir(folder)) {
+              if (name === '.' || name === '..') continue;
+              const path = folder + name;
+              if (FS.isDir(FS.stat(path).mode)) walk(path + '/');
+              else files.push({ path: path.slice(root.length), bytes: FS.readFile(path) });
+            }
+          };
+          if (FS.analyzePath(root).exists) walk(root);
+          return files;
+        };
+        const applyPlan = async (FS, { hash, write, remove }) => {
+          for (const path of remove) {
+            FS.unlink(root + path);
+            // A game would take an emptied save folder for a damaged save.
+            const folders = path.split('/').slice(0, -1);
+            while (folders.length && FS.readdir(root + folders.join('/')).length === 2) {
+              FS.rmdir(root + folders.join('/'));
+              folders.pop();
+            }
+          }
+          for (const { path, bytes } of write) {
+            makeDir(FS, (root + path).slice(0, (root + path).lastIndexOf('/')));
+            FS.writeFile(root + path, bytes);
+          }
+          // A player closed before this write would leave the old files to pass as a change of the player's.
+          await new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(error) : resolve())));
+          host.applied(hash);
+        };
+        // A game writes a save as several files, so wait for them all.
+        const watch = (FS) => {
+          const { IDBFS } = FS.filesystems;
+          const queuePersist = IDBFS.queuePersist;
+          let timer;
+          IDBFS.queuePersist = function (...args) {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              Promise.resolve()
+                .then(() => host.changed(readFiles(FS)))
+                .catch((error) => console.error('Could not keep the PSP saves', error));
+            }, 1000);
+            return queuePersist.apply(this, args);
+          };
+        };
+        navigator.locks?.request(${toScriptString(PSP_PLAYER_LOCK)}, { mode: 'shared' }, () => new Promise(() => {}));
+        ${createEmulatorHook(`            if (!value || typeof value.startGame !== 'function') return;
+            const startGame = value.startGame;
+            value.startGame = function (...args) {
+              const FS = this.gameManager.FS;
+              const start = async () => {
+                try {
+                  const plan = await host.load(readFiles(FS));
+                  if (plan) await applyPlan(FS, plan);
+                } catch (error) {
+                  console.error('Could not put the PSP saves in the player', error);
+                }
+                watch(FS);
+                startGame.apply(this, args);
+              };
+              void start();
+            };
+`)}
       })();`;
 
 /**
@@ -1492,6 +1727,9 @@ const playerControlsScript = (gameName: string, core: string, options: EmulatorD
     inputRemap: INPUT_REMAPS[core],
   });
 
+const playerStatusScript = (gameName: string, core: string, { saveId }: EmulatorDocumentOptions) =>
+  createPlayerStatusScript({ core, gameIdLiteral: toScriptString(saveId || gameName) });
+
 /** A Wii disc keeps its saves in the console's own storage. So only a GameCube game gets the memory card. */
 const dolphinPlayerScripts = (gameName: string, { headless, saveId, wii }: EmulatorDocumentOptions) => `
     <script>${FORWARD_DOLPHIN_PERF_LINES}</script>
@@ -1509,26 +1747,42 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
-const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => `
+const ps2PlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PS2_CONTROLS}</script>${
+      headless
+        ? ""
+        : `
+    <script>${PS2_STATE_SCRIPT}</script>`
+    }`;
+
+const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
+  const saveId = options.saveId || gameName;
+  return `
+    <script>${createCoreLogScript({ core, headless: options.headless })}</script>
+    <script>${createRefusedGameScript(core)}</script>
+    <script>${FREE_READ_STATES_SCRIPT}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
-      core === PS2_CORE
-        ? `
-    <script>${PS2_CONTROLS}</script>`
-        : ""
+      core === PS2_CORE ? ps2PlayerScripts(options) : ""
     }${
       options.headless
         ? ""
         : `
-    <script>${createReportPlayerLoad(options.saveId || gameName)}</script>
+    <script>${createStartupWatchScript(saveId)}</script>
+    <script>${createReportPlayerLoad(saveId)}</script>
     <script>${LABEL_MENU_BUTTONS}</script>`
     }
     <script>${TOLERATE_WAKE_LOCK_DENIAL}</script>${core === "dolphin" ? dolphinPlayerScripts(gameName, options) : ""}${
       core === "3ds" ? n3dsPlayerScripts(options) : ""
+    }${
+      core === "psp" && !options.headless
+        ? `
+    <script>${createPspMemoryStickScript()}</script>`
+        : ""
     }${
       options.headless
         ? ""
@@ -1538,11 +1792,14 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
       core,
       gameLabel: options.gameLabel || gameName,
       muted: options.muted,
-      saveId: options.saveId || gameName,
+      saveId,
+      wii: options.wii,
     })}</script>
     <script>${TAG_PLAYER_SETTINGS}</script>
-    <script>${playerControlsScript(gameName, core, options)}</script>`
+    <script>${playerControlsScript(gameName, core, options)}</script>
+    <script>${playerStatusScript(gameName, core, options)}</script>`
     }`;
+};
 
 /**
  * Unpack 7z cores with the WebAssembly decoder; EmulatorJS's asm.js one is several times slower.
@@ -1700,12 +1957,15 @@ const createEmulatorDocument = (
   </head>
   <body>
     <div id="game"></div>
+    <script>${FORWARD_PLAYER_ERRORS}</script>
     <script>
       try {
         if (navigator.audioSession) navigator.audioSession.type = 'playback';
       } catch (error) {
         console.warn('Could not configure the EmulatorJS audio session', error);
       }
+      // EmulatorJS calls MediaRecorder.isTypeSupported while it starts a game, and fails when MediaRecorder is missing.
+      if (!window.MediaRecorder) window.MediaRecorder = { isTypeSupported: () => false };
       EJS_DEBUG_XX = false;
       EJS_threads = ${threads};
       EJS_defaultOptions = ${toScriptJson(defaultOptions)};

@@ -11,7 +11,8 @@ import { createLogger } from "../../../../lib/logging.ts";
 const logger = createLogger("clipboard-copy");
 const COPIED_RESET_MS = 1100;
 
-const useClipboardCopy = (text: string, resetMs = COPIED_RESET_MS) => {
+/** `source` can be a function, for a text that is costly to build or known only at the press. */
+const useClipboardCopy = (source: string | (() => string), resetMs = COPIED_RESET_MS) => {
   const [copied, setCopied] = useState(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -24,6 +25,7 @@ const useClipboardCopy = (text: string, resetMs = COPIED_RESET_MS) => {
   };
 
   const copy = () => {
+    const text = typeof source === "function" ? source() : source;
     if (!text) return;
     copyToClipboard(text).then(markCopied, (error) =>
       logger.trace("Clipboard copy failed", { message: String(error) }),

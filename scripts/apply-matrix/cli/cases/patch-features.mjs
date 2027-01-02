@@ -343,14 +343,6 @@ export const register = () => {
     ctx.ok(ctx.run(["patch", "apply", "--input", ctx.tmp("emitted.json"), "--output", replay, "--no-compress"]), "replay emitted weave");
     ctx.same(replay, out, "replayed weave output");
   });
-  add("weave.alias.patch-weave-and-top-level-weave", ["weave"], (ctx) => {
-    const a = ctx.tmp("a.bin");
-    const b = ctx.tmp("b.bin");
-    ctx.ok(ctx.run(["weave", "--input", ctx.fx("rom/base.bin"), "--patch", ctx.fx("patches/ind/same.bps"), "--output", a, "--no-compress"]), "weave alias");
-    ctx.ok(ctx.run(["patch", "weave", "--input", ctx.fx("rom/base.bin"), "--patch", ctx.fx("patches/ind/same.bps"), "--output", b, "--no-compress"]), "patch weave alias");
-    ctx.same(a, ctx.fx("rom/same.bin"), "weave alias output");
-    ctx.same(b, ctx.fx("rom/same.bin"), "patch weave alias output");
-  });
 
   // ------------------------------------------------------------------------ cheats (--code)
   const codeCase = (name, rom, code, extraArgs, offset, value, out) =>

@@ -1,5 +1,6 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { useRef } from "react";
+import { SingleFilePicker } from "../../public/react/components/ds/single-file-picker.tsx";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { useServerAddFiles } from "../../public/react/use-server-add-files.tsx";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
@@ -25,12 +26,13 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
     onPick: (files) => void onFiles?.(files),
   });
   if (!conversion) return null;
+  const accept = anyFileAccept ?? conversion.accept;
   return (
     <div className="docs-convert-pick" lang={localizer.locale}>
       <label className="btn primary docs-convert-btn">
         {localizer.message(conversion.labelId)}
         <input
-          accept={anyFileAccept ?? conversion.accept}
+          accept={accept}
           className="sr-only"
           multiple={conversion.multiple}
           onChange={(event) => {
@@ -43,6 +45,11 @@ const DocsConvertPicker = ({ onFiles, slug }: DocsConvertPickerProps) => {
           type="file"
         />
       </label>
+      <SingleFilePicker
+        accept={accept}
+        multiple={conversion.multiple}
+        onFiles={(files, event) => trackSelectionDelivery(event, onFiles?.(files))}
+      />
       {server.dialog}
       <span className="docs-convert-hint">{localizer.message("ui.docs.convertPickHint")}</span>
     </div>

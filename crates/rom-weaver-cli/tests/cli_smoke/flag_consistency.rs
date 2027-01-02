@@ -284,22 +284,6 @@ fn cheat_flags_without_a_cheat_are_usage_errors() {
         }
         assert!(!files.path("out.bin").exists(), "{flag}");
     }
-    // `weave` is another name for the same command.
-    files.fails(
-        &[
-            "weave",
-            "-i",
-            "game.bin",
-            "--patch",
-            "change.ips",
-            "-o",
-            "out.bin",
-            "--game",
-            "x",
-        ],
-        2,
-        "--game",
-    );
     files.run(
         &[&apply[..], &["--code-kind", "auto", "--no-compress"]].concat(),
         0,
@@ -413,6 +397,68 @@ fn a_dry_run_refuses_the_flags_a_run_without_a_weave_refuses() {
             files.fails(&[&apply[..], extra].concat(), 2, message);
         }
     }
+}
+
+#[test]
+fn a_dry_run_refuses_the_flags_a_disc_input_refuses() {
+    let files = Files::new();
+    files.write("track.bin", &[0; 2352]);
+    files.write(
+        "game.cue",
+        b"FILE \"track.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n",
+    );
+    files.write("change.ips", b"PATCHEOF");
+    files.write(
+        "w.json",
+        br#"{"version":1,"patches":[{"path":"change.ips"}]}"#,
+    );
+    for source in [["--patch", "change.ips"], ["--weave", "w.json"]] {
+        let apply = [
+            &["patch", "apply", "game.cue", "-o", "out.cue"][..],
+            &source,
+        ]
+        .concat();
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(
+                &[&apply[..], &["--repair-checksum"], extra].concat(),
+                2,
+                "disc patch apply",
+            );
+            files.fails(
+                &[&apply[..], &["--expect-out", "crc32=00000000"], extra].concat(),
+                2,
+                "cannot be combined with --expect-out",
+            );
+        }
+    }
+    assert!(!files.path("out.cue").exists());
+}
+
+#[test]
+fn a_dry_run_with_a_weave_refuses_code_with_flags_that_move_bytes() {
+    let files = Files::new();
+    files.write("game.nes", b"rom");
+    files.write("change.ips", b"PATCHEOF");
+    files.write(
+        "w.json",
+        br#"{"version":1,"patches":[{"path":"change.ips"}]}"#,
+    );
+    let apply = [
+        "patch", "apply", "game.nes", "--weave", "w.json", "--code", "SXIOPO", "-o", "out.nes",
+    ];
+    for flags in [
+        ["--patch-header", "strip"],
+        ["--n64-byte-order", "byte-swapped"],
+    ] {
+        for extra in [&[][..], &["--dry-run"]] {
+            files.fails(
+                &[&apply[..], &flags, extra].concat(),
+                2,
+                "--code cannot be combined with",
+            );
+        }
+    }
+    assert!(!files.path("out.nes").exists());
 }
 
 #[test]

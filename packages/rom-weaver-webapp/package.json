@@ -1,7 +1,7 @@
 {
   "name": "@rom-weaver/webapp",
   "version": "0.30.0",
-  "description": "A browser ROM toolkit: patch, compress, extract, convert, identify, bake in cheat codes, and edit supported game saves. Works offline after setup. Play supported games with EmulatorJS. No uploads or telemetry.",
+  "description": "Free, open-source ROM patcher and toolkit for your browser: patch ROMs, convert CHD, RVZ, Z3DS, and PBP, identify, bake cheats, edit saves, and play locally. Works offline after setup. No uploads.",
   "keywords": [
     "rom",
     "rom-hack",

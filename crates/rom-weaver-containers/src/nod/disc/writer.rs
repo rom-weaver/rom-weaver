@@ -506,6 +506,28 @@ mod tests {
         assert!(matches!(result, CheckBlockResult::Normal));
     }
 
+    #[test]
+    fn check_block_keeps_a_zeroed_block_whose_last_sector_holds_a_file() {
+        use crate::nod::disc::fst::FstBuilder;
+
+        let mut partition = partition_info();
+        let mut raw_boot = *partition.raw_boot;
+        raw_boot[0x18..0x1C].copy_from_slice(&crate::nod::disc::WII_MAGIC);
+        partition.raw_boot = Arc::new(raw_boot);
+        let zeroes = vec![0u8; 3 * SECTOR_SIZE];
+        for (sector, kept) in [(2, true), (3, false)] {
+            let mut fst = FstBuilder::new(true);
+            fst.add_file("zero.bin", sector * SECTOR_DATA_SIZE as u64, 4);
+            partition.raw_fst = Some(Arc::from(fst.finalize()));
+            let result = run_check_block(&zeroes, &partition);
+            assert_eq!(
+                matches!(result, CheckBlockResult::Normal),
+                kept,
+                "a file in sector {sector}"
+            );
+        }
+    }
+
     /// Junk inside a partition is seeded from the partition's own disc header, which may differ
     /// from the outer disc header (and is what read-time regeneration uses).
     #[test]

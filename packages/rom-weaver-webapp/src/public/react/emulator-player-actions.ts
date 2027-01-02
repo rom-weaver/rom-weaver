@@ -2,7 +2,10 @@ import { useCallback, useRef, type RefObject } from "react";
 import {
   deleteEmulatorStateSlot,
   listEmulatorStateSlots,
+  keepEmulatorPlaceApart,
+  readEmulatorStateSlot,
   readEmulatorStateSlotData,
+  releaseEmulatorPlace,
   saveEmulatorStateSlot,
   type EmulatorStateSlot,
   type EmulatorStopState,
@@ -13,6 +16,7 @@ import { savesToServer } from "../../lib/remote/save-export.ts";
 import { exportSaveBytes, getFileStem } from "./emulator-download.ts";
 import { takePlayerState } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { useLatestRef } from "./use-latest-ref.ts";
 
 /** The first free slot. With none free, the one written last, which Save then replaces. */
 const nextStateSlot = (slots: readonly EmulatorStateSlot[]) => {
@@ -24,6 +28,8 @@ const nextStateSlot = (slots: readonly EmulatorStateSlot[]) => {
 type StateActionContext = {
   frameRef: RefObject<HTMLIFrameElement | null>;
   saveId: string;
+  /** Where the game's own place is stored. */
+  stopKey: string | undefined;
   fileName: string;
   storageEnabled: boolean;
   /** The slot the player picked for the next Save. */
@@ -35,7 +41,8 @@ type StateActionContext = {
   stopped: boolean;
   resumeWith: (data: Uint8Array) => void;
   send: (command: EmulatorPlayerCommand, value?: unknown, focus?: boolean) => void;
-  showToast: (text: string, undo?: () => void) => void;
+  /** `slot` is the slot that the message says was written or deleted. */
+  showToast: (text: string, undo?: () => void, slot?: number) => void;
   onSlotsChanged: () => void;
   onFailed: (reason: unknown) => void;
 };
@@ -44,6 +51,7 @@ type StateActionContext = {
 const usePlayerStateActions = ({
   frameRef,
   saveId,
+  stopKey,
   fileName,
   storageEnabled,
   chosenSlot,
@@ -69,12 +77,22 @@ const usePlayerStateActions = ({
     [frameRef, saveId],
   );
 
+  // A ref, because the page passes a new function on every render.
+  const resumeWithRef = useLatestRef(resumeWith);
+  /** The game is about to go somewhere else, so its next place leaves the stored one readable. */
+  const releasePlace = useCallback(() => {
+    if (stopKey) releaseEmulatorPlace(stopKey);
+  }, [stopKey]);
   /** Puts the game back where `takePlayerState` found it. */
   const returnTo = useCallback(() => {
+    releasePlace();
     const before = takePlayerState(frameRef.current);
     if (!before) return undefined;
-    return () => postState(before.data);
-  }, [frameRef, postState]);
+    // A copy, because the original belongs to a frame that can be gone when Undo is pressed.
+    const data = new Uint8Array(before.data);
+    // A stopped game has no frame, so it starts again at that place.
+    return () => (frameRef.current ? postState(data) : resumeWithRef.current(data));
+  }, [frameRef, postState, releasePlace, resumeWithRef]);
 
   const baseName = getFileStem(fileName);
   const download = useCallback(
@@ -151,7 +169,7 @@ const usePlayerStateActions = ({
       savingRef.current = undefined;
       if (!ok) return showToast(localizer.message("ui.player.stateFailed"));
       const id = saving?.replaced ? "ui.player.replacedSlot" : "ui.player.savedSlot";
-      return showToast(localizer.message(id, { slot }), saving?.undo);
+      return showToast(localizer.message(id, { slot }), saving?.undo, slot);
     },
     [localizer, showToast],
   );
@@ -174,13 +192,15 @@ const usePlayerStateActions = ({
   }, [localizer, returnTo, send, showToast]);
   /** Loads a state the page holds: the stop state or a file. */
   const loadData = useCallback(
-    (data: Uint8Array, message: string) => {
+    (data: Uint8Array, message: string, canUndo = true) => {
       if (stopped) return resumeWith(data);
-      const undo = returnTo();
+      // With or without an Undo, the game goes somewhere else.
+      releasePlace();
+      const undo = canUndo ? returnTo() : undefined;
       postState(data);
       return showToast(message, undo);
     },
-    [postState, resumeWith, returnTo, showToast, stopped],
+    [postState, releasePlace, resumeWith, returnTo, showToast, stopped],
   );
   const loadSlot = useCallback(
     (slot: number, focus?: boolean) => {
@@ -194,8 +214,15 @@ const usePlayerStateActions = ({
     [load, onFailed, resumeWith, saveId, stopped],
   );
   const loadStopState = useCallback(
-    (state: Pick<EmulatorStopState, "data">) => loadData(state.data, localizer.message("ui.player.loadedStopped")),
-    [loadData, localizer],
+    (state: Pick<EmulatorStopState, "data">) => {
+      const message = localizer.message("ui.player.loadedStopped");
+      if (stopped) return loadData(state.data, message);
+      // Undo after an older place would leave the player saving to a conflicting copy, so it gets none.
+      return void keepEmulatorPlaceApart(saveId, state.data)
+        .then((isApart) => loadData(state.data, message, !isApart))
+        .catch(onFailed);
+    },
+    [loadData, localizer, onFailed, saveId, stopped],
   );
   const loadFile = useCallback(
     (file: File) =>
@@ -209,9 +236,9 @@ const usePlayerStateActions = ({
   );
   const downloadSlot = useCallback(
     (slot: number) =>
-      void readEmulatorStateSlotData(saveId, slot)
+      void readEmulatorStateSlot(saveId, slot)
         .then((state) => {
-          if (state) download(state.data, `${baseName}.slot${slot}.state`);
+          if (state) download(state, `${baseName}.slot${slot}.state`);
         })
         .catch(onFailed),
     [baseName, download, onFailed, saveId],
@@ -227,7 +254,7 @@ const usePlayerStateActions = ({
           await saveEmulatorStateSlot({ ...previous, gameId: saveId, gameName: saveId, label: fileName, slot });
           onSlotsChanged();
         };
-        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed));
+        showToast(localizer.message("ui.player.deletedSlot", { slot }), () => void restore().catch(onFailed), slot);
       } catch (reason) {
         onFailed(reason);
       }
@@ -242,6 +269,7 @@ const usePlayerStateActions = ({
     loadFile,
     loadSlot,
     loadStopState,
+    releasePlace,
     restart,
     save,
     saveFailed,

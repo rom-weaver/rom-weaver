@@ -229,6 +229,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // Writes a settings save that the throttle still holds. Otherwise it lands in the next test.
+  window.dispatchEvent(new Event("pagehide"));
   vi.restoreAllMocks();
 });
 
@@ -400,6 +402,18 @@ describe("boot", () => {
     expect(latest().state.currentView).toBe("patcher");
     expect(latest().state.settings.language).toBe("es");
     expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+  });
+
+  it("writes a held settings save when the page goes away", async () => {
+    await loadWebapp();
+    const savedAccent = () => JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.accent;
+
+    latest().actions.onAccentChange("woad");
+    latest().actions.onAccentChange("plum");
+    expect(savedAccent()).toBe("woad");
+    window.dispatchEvent(new Event("pagehide"));
+
+    expect(savedAccent()).toBe("plum");
   });
 
   it("flushes a render that was queued while hydration was still open", async () => {
@@ -798,59 +812,52 @@ describe("settings actions", () => {
     expect(latest().confirmationDialog.open).toBe(false);
   });
 
-  it("asks before discarding an edited settings draft", async () => {
+  it("saves an edit at once and closes without asking", async () => {
     await loadWebapp();
-    const accent = otherOptionValue("accent");
+    const weavePackage = otherOptionValue("weavePackage");
 
     latest().actions.onOpenSettings();
-    latest().actions.onDraftChange("accent", accent);
+    latest().actions.onDraftChange("weavePackage", weavePackage);
     await flush();
-    expect(latest().state.draftSettings.accent).toBe(accent);
+    expect(latest().state.settings.weavePackage).toBe(weavePackage);
+    expect(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID)).toContain(`"weavePackage":"${weavePackage}"`);
 
     latest().actions.onCloseSettings();
     await flush();
-    expect(latest().confirmationDialog).toMatchObject({
-      confirmLabel: "Discard changes",
-      message: "You have unsaved settings changes. Close settings and discard them?",
-      open: true,
-      title: "Discard settings changes?",
-    });
-
-    latest().actions.onConfirmConfirmation();
-    await flush();
-    expect(latest().state.draftSettings.accent).toBe(getDefaultSettings().accent);
+    expect(latest().state.settingsDialogOpen).toBe(false);
+    expect(latest().confirmationDialog.open).toBe(false);
+    expect(latest().state.settings.weavePackage).toBe(weavePackage);
   });
 
-  it("asks in the language the user picked", async () => {
+  it("asks before resetting the settings, in the language the user picked", async () => {
     await loadWebapp();
     const { preloadCatalog } = await import("../../src/presentation/localization/index.ts");
     await preloadCatalog("de");
     latest().actions.onLanguageChange("de");
     latest().actions.onOpenSettings();
-    latest().actions.onDraftChange("accent", otherOptionValue("accent"));
-    await flush();
 
-    latest().actions.onCloseSettings();
+    latest().actions.onRestoreDefaults();
     await flush();
     expect(latest().confirmationDialog).toMatchObject({
-      cancelLabel: "Weiter bearbeiten",
-      confirmLabel: "Änderungen verwerfen",
+      cancelLabel: "Abbrechen",
+      confirmLabel: "Einstellungen zurücksetzen",
+      open: true,
     });
   });
 
-  it("keeps the draft when the discard prompt is declined", async () => {
+  it("keeps the settings when the reset is declined", async () => {
     await loadWebapp();
     const accent = otherOptionValue("accent");
 
     latest().actions.onOpenSettings();
-    latest().actions.onDraftChange("accent", accent);
-    await flush();
-    latest().actions.onCloseSettings();
+    latest().actions.onAccentChange(accent);
+    latest().actions.onRestoreDefaults();
     await flush();
     latest().actions.onCancelConfirmation();
     await flush();
 
-    expect(latest().state.draftSettings.accent).toBe(accent);
+    expect(latest().state.settings.accent).toBe(accent);
+    expect(latest().state.settingsDialogOpen).toBe(true);
   });
 
   it("commits accent, language, log level, and weave package changes", async () => {
@@ -879,38 +886,39 @@ describe("settings actions", () => {
     expect(localStorage.getItem("rom-weaver-settings")).toContain('"requireInputChecksumMatch":false');
   });
 
-  it("focuses the first invalid field when the draft cannot be saved", async () => {
+  it("marks a value that is not valid without saving it, and drops it on close", async () => {
     await loadWebapp();
+    const { threads } = latest().state.settings;
 
+    latest().actions.onOpenSettings();
     latest().actions.onDraftChange("threads", "not-a-number");
-    latest().actions.onSaveClose();
     await flush();
+    expect(latest().state.draftSettings.threads).toBe("not-a-number");
+    expect(latest().state.validation.invalidFields).toHaveLength(1);
+    expect(latest().state.settings.threads).toBe(threads);
 
-    const invalidFieldId = latest().state.validation.invalidFields[0];
-    expect(invalidFieldId).toBeTruthy();
-
-    const field = document.createElement("input");
-    field.id = String(invalidFieldId);
-    document.body.append(field);
-    latest().actions.onSaveClose();
+    latest().actions.onCloseSettings();
     await flush();
-
-    expect(document.activeElement?.id).toBe(invalidFieldId);
-    expect(latest().state.settingsDialogOpen).toBe(false);
+    expect(latest().confirmationDialog.open).toBe(false);
+    expect(latest().state.draftSettings.threads).toBe(threads);
+    expect(latest().state.validation.invalidFields).toEqual([]);
   });
 
-  it("stages the defaults and saves a valid draft", async () => {
+  it("resets the settings once the question is confirmed", async () => {
     await loadWebapp();
 
     latest().actions.onOpenSettings();
-    latest().actions.onDraftChange("accent", otherOptionValue("accent"));
+    latest().actions.onAccentChange(otherOptionValue("accent"));
+    latest().actions.onDraftChange("weavePackage", otherOptionValue("weavePackage"));
     latest().actions.onRestoreDefaults();
     await flush();
-    expect(latest().state.draftSettings.accent).toBe(getDefaultSettings().accent);
-
-    latest().actions.onSaveClose();
+    latest().actions.onConfirmConfirmation();
     await flush();
-    expect(latest().state.settingsDialogOpen).toBe(false);
+
+    const { accent, weavePackage } = getDefaultSettings();
+    expect(latest().state.settings).toMatchObject({ accent, weavePackage });
+    expect(latest().state.draftSettings).toMatchObject({ accent, weavePackage });
+    expect(latest().state.settingsDialogOpen).toBe(true);
   });
 
   it("reloads the persisted settings when another tab writes them", async () => {

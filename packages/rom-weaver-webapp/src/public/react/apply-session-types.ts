@@ -66,6 +66,8 @@ type StagedInputInfo = {
   checksumPreflightMismatch?: boolean;
   /** True when the preflight has a source CRC32 to compare (vs. only a dry-run apply). */
   checksumCompared?: boolean;
+  /** The parsed patch declares no checksum. */
+  noChecksum?: boolean;
   /** This patch's slice of the chain verification plan (drives the chain chip). */
   chainVerdict?: {
     direction?: "forward" | "reverse";
@@ -80,7 +82,7 @@ type StagedInputInfo = {
   format?: string;
   validateInputChecksum?: string;
   validateOutputChecksum?: string;
-  /** User header pin from the Checks drawer (`undefined` = Auto). */
+  /** User header pin from the Properties drawer (`undefined` = Auto). */
   headerChoice?: "keep" | "strip";
   /** Detected copier-header size in bytes, for labeling the header option. */
   headerStrippedBytes?: number;

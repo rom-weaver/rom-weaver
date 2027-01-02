@@ -63,7 +63,9 @@ impl CliApp {
                 }
                 continue;
             }
-            patches.push(self.build_patch_descriptor(leaf_path, None, rom_hint, context)?);
+            let mut descriptor = self.build_patch_descriptor(leaf_path, None, rom_hint, context)?;
+            Self::apply_archive_location(&mut descriptor, leaf);
+            patches.push(descriptor);
         }
         Ok(PatchLeafPass {
             patches,
@@ -114,6 +116,63 @@ impl CliApp {
         Self::remove_unselected_leaves(out_dir, unnamed_leaves, &kept);
     }
 
+    /// Sets `archive_path` to the folders and inner archives above each leaf, under their real names.
+    /// `archive_depth` counts the leading names, including the source archive, that reach its archive.
+    pub(super) fn attach_archive_locations(
+        leaves: &mut [Value],
+        out_dir: &Path,
+        unpacked_dirs: &[(PathBuf, String)],
+    ) {
+        let root = fs::canonicalize(out_dir).unwrap_or_else(|_| out_dir.to_path_buf());
+        for leaf in leaves {
+            let Some(map) = leaf.as_object_mut() else {
+                continue;
+            };
+            let Some(path) = map.get("path").and_then(Value::as_str).map(PathBuf::from) else {
+                continue;
+            };
+            let path = fs::canonicalize(&path).unwrap_or(path);
+            let Some(relative) = path
+                .strip_prefix(&root)
+                .ok()
+                .and_then(|relative| relative.parent())
+            else {
+                trace!(leaf = %path.display(), root = %root.display(), "leaf is outside the ingest output");
+                continue;
+            };
+            let mut dir = root.clone();
+            let mut names = Vec::new();
+            let mut depth = 1usize;
+            for component in relative.components() {
+                dir.push(component);
+                if let Some((_, name)) = unpacked_dirs.iter().find(|(unpacked, _)| *unpacked == dir)
+                {
+                    names.push(name.clone());
+                    depth = names.len() + 1;
+                } else {
+                    names.push(component.as_os_str().to_string_lossy().into_owned());
+                }
+            }
+            trace!(leaf = %path.display(), archive_path = ?names, archive_depth = depth, "located ingest leaf");
+            map.insert("archive_path".to_string(), json!(names));
+            map.insert("archive_depth".to_string(), json!(depth));
+        }
+    }
+
+    pub(super) fn apply_archive_location(descriptor: &mut PatchDescriptor, leaf: &Value) {
+        descriptor.archive_path = leaf
+            .get("archive_path")
+            .and_then(Value::as_array)
+            .map(|names| {
+                names
+                    .iter()
+                    .filter_map(|name| name.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        descriptor.archive_depth = leaf.get("archive_depth").and_then(Self::json_u32);
+    }
+
     /// Aggregate one patch's consolidated descriptor: format + embedded metadata (`handler.parse`),
     /// file-name requirements (`parse_filename_requirements`), and libretro sidecar order.
     /// `original_name` replaces the leaf's own name for the file-name requirements when the host
@@ -162,6 +221,8 @@ impl CliApp {
             source_checksum_variants: Vec::new(),
             filename_size: requirements.size,
             sidecar_order,
+            archive_path: Vec::new(),
+            archive_depth: None,
             is_valid_patch: false,
         };
 
@@ -195,6 +256,13 @@ impl CliApp {
         {
             descriptor.source_checksum_variants =
                 Self::source_checksum_variants(patch.get("endpoints"));
+            // An armored xdelta declares its source digest in the application header.
+            if let Some(blake3) = patch.get("source_blake3").and_then(Value::as_str) {
+                descriptor.source_checksum_variants.push(BTreeMap::from([(
+                    String::from("blake3"),
+                    blake3.to_string(),
+                )]));
+            }
             if let Some(format) = patch.get("format").and_then(Value::as_str) {
                 descriptor.format = format.to_string();
             } else if let Some(format) = report.format.clone() {

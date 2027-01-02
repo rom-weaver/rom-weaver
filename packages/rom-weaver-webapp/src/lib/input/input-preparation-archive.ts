@@ -756,6 +756,7 @@ const attachSidecarPatches = async (
       file: leaf.file,
       parentCompressions: leaf.parentCompressions,
       ...(typeof leaf.sidecarOrder === "number" ? { sidecarOrder: leaf.sidecarOrder } : {}),
+      ...(leaf.archivePath ? { archivePath: leaf.archivePath } : {}),
     }));
     traceArchivePreparation(options, "input.archive.descent.sidecar-patches", {
       count: sidecarLeaves.length,
@@ -820,6 +821,18 @@ const buildIngestInputAssets = async (
     });
   }
   const parentCompressions = buildDescentParentCompressions({ archiveFile, files, outputs, steps });
+  if (!sheetFiles.length && assets.length > 1 && steps.length > 1) {
+    assets.forEach((asset, index) => {
+      const output = outputs[index];
+      if (!output) return;
+      asset.archiveChain = buildDescentParentCompressions({
+        archiveFile,
+        files: [asset.file],
+        outputs: [output],
+        steps,
+      });
+    });
+  }
   return attachInputPreparationMetrics(assets, {
     sourceSize: archiveFile.fileSize,
     wasDecompressed: true,

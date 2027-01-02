@@ -139,7 +139,11 @@ fn lz4_stream_rejects_invalid_and_corrupt_frames() {
     let valid = frame(&[0x5a; 4096], BlockMode::Independent);
     let mut corrupt = valid.clone();
     *corrupt.last_mut().unwrap() ^= 1;
-    for bytes in [b"not an LZ4 frame".to_vec(), valid[..9].to_vec(), corrupt] {
+    for bytes in [
+        b"not an LZ4 frame".to_vec(),
+        valid[..valid.len() - 13].to_vec(),
+        corrupt,
+    ] {
         let request = scratch.request("invalid.bin.lz4");
         fs::write(&request.source, bytes).unwrap();
         let error = handler.extract(&request, &scratch.context()).unwrap_err();

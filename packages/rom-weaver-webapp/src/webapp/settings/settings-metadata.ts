@@ -60,6 +60,8 @@ type SettingsState = {
   supportPromptEnabled: boolean;
   fixChecksum: boolean;
   identifiedOutputName: boolean;
+  keepFileNames: boolean;
+  fileNameReplaceChar: string;
   requireInputChecksumMatch: boolean;
   compressionProfile: string;
   chdCreateCdCodecs: string;
@@ -181,6 +183,8 @@ const SETTINGS_FIELD_ORDER = [
   "supportPromptEnabled",
   "fixChecksum",
   "identifiedOutputName",
+  "keepFileNames",
+  "fileNameReplaceChar",
   "requireInputChecksumMatch",
   "weavePackage",
   "postApplyDownloadBehavior",
@@ -242,7 +246,7 @@ const ZIP_ZSTD_CODEC =
  * setting can be reached by name from anywhere in the app. `title` is the stable
  * English key (anchor ids, Find keywords); `titleId` is what the UI shows.
  * A wide panel splits this list into two columns, so its order keeps them close
- * in height both with the Advanced groups (Codecs and RVZ) and without them.
+ * in height both with the Advanced groups (Codecs, RVZ, and File names) and without them.
  */
 const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title: string; titleId?: MessageId }> = [
   {
@@ -267,6 +271,11 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
   },
   { fields: ["rvzBlockSize"], title: "RVZ" },
   {
+    fields: ["fileNameReplaceChar", "keepFileNames"],
+    title: "File names",
+    titleId: "ui.settings.section.fileNames",
+  },
+  {
     fields: ["defaultCompression", "compressionProfile", "threads"],
     title: "Compression",
     titleId: "ui.settings.section.compression",
@@ -277,8 +286,6 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
       "postApplyDownloadBehavior",
       "postApplyTestBehavior",
       "verifyBootAfterApply",
-      "emulatorSaveStorageEnabled",
-      "keepTestedRomsEnabled",
       "fixChecksum",
       "identifiedOutputName",
       "requireInputChecksumMatch",
@@ -287,6 +294,15 @@ const SETTINGS_PANEL_SECTIONS: ReadonlyArray<{ fields: SettingsFieldKey[]; title
     titleId: "ui.settings.section.behavior",
   },
 ];
+
+/** Fields that sit beside the lists they control, in Saves & storage. */
+const STORAGE_TAB_FIELDS = [
+  "emulatorSaveStorageEnabled",
+  "keepTestedRomsEnabled",
+] as const satisfies readonly SettingsFieldKey[];
+
+/** The console sections that hold settings fields. */
+const SETTINGS_FIELD_TABS: ReadonlySet<string> = new Set(["settings", "storage"]);
 
 /** Anchor id of a settings panel group. */
 const settingsGroupId = (title: string) => `settings-group-${title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
@@ -303,17 +319,9 @@ const ADVANCED_SETTINGS_FIELDS: ReadonlySet<SettingsFieldKey> = new Set<Settings
   "chdCreateCdCodecs",
   "chdCreateDvdCodecs",
   "rvzBlockSize",
+  "fileNameReplaceChar",
+  "keepFileNames",
 ]);
-
-const POST_APPLY_LABEL_IDS: Readonly<Record<string, MessageId>> = {
-  Automatically: "ui.settings.option.postApply.autoShow",
-  "With a button": "ui.settings.option.postApply.show",
-  Never: "ui.settings.option.postApply.hide",
-};
-const withPostApplyLabelId = (option: { label: string; value: string }): SettingsChoiceOption => ({
-  ...option,
-  labelId: POST_APPLY_LABEL_IDS[option.label] as MessageId,
-});
 
 const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<K> } = {
   alphaToolsEnabled: {
@@ -384,7 +392,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyDownloadBehavior"),
     labelId: "settings.postApplyDownloadBehavior",
-    options: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS],
     validationLabel: "Download after patching",
     validValues: POST_APPLY_DOWNLOAD_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
@@ -396,7 +404,7 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     kind: "select",
     label: getSettingsLabel("postApplyTestBehavior"),
     labelId: "settings.postApplyTestBehavior",
-    options: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map(withPostApplyLabelId),
+    options: [...POST_APPLY_TEST_BEHAVIOR_OPTIONS],
     validationLabel: "Open the Emulator after patching",
     validValues: POST_APPLY_TEST_BEHAVIOR_OPTIONS.map((option) => option.value),
   },
@@ -525,6 +533,27 @@ const SETTINGS_FIELD_METADATA: { [K in SettingsFieldKey]: SettingsFieldMetadata<
     label: getSettingsLabel("identifiedOutputName"),
     labelId: "settings.identifiedOutputName",
     layout: "large",
+  },
+  keepFileNames: {
+    defaultValue: false,
+    id: "settings-keep-file-names",
+    key: "keepFileNames",
+    suggestion: (_context, localizer) => localizer.message("ui.settings.suggestion.keepFileNames"),
+    kind: "checkbox",
+    label: getSettingsLabel("keepFileNames"),
+    labelId: "settings.keepFileNames",
+    layout: "large",
+  },
+  fileNameReplaceChar: {
+    defaultValue: "",
+    disabled: ({ settings }) => !!settings.keepFileNames,
+    id: "settings-file-name-replace-char",
+    key: "fileNameReplaceChar",
+    suggestion: (_context, localizer) => localizer.message("ui.settings.suggestion.fileNameReplaceChar"),
+    kind: "text",
+    label: getSettingsLabel("fileNameReplaceChar"),
+    labelId: "settings.fileNameReplaceChar",
+    validationLabel: "Replacement character",
   },
   accent: {
     defaultValue: getDefaultAccent,
@@ -865,6 +894,8 @@ export {
   copySettings,
   settingsGroupId,
   SETTINGS_PANEL_SECTIONS,
+  SETTINGS_FIELD_TABS,
+  STORAGE_TAB_FIELDS,
   getCompressionProfileFromIndex,
   getBuiltInDefaultSettings,
   getDefaultSettings,

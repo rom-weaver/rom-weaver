@@ -4,6 +4,7 @@ import type { IdentifyCatalog } from "../../../lib/identify/identify-catalog.ts"
 import {
   cheatDelivery,
   filterCheats,
+  searchCheatRecords,
   isSelectableCheat,
   type CheatDatabaseClient,
   type CheatDatabaseRecord,
@@ -713,11 +714,7 @@ export const AddCheatsDialog = (props: AddCheatsDialogProps) => {
 
   const visible = useMemo(() => {
     if (!props.inspection) return filterCheats(props.records, query);
-    const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return props.records;
-    return props.records.filter((source) =>
-      `${source.description}\n${source.rawCode || ""}`.toLocaleLowerCase().includes(needle),
-    );
+    return searchCheatRecords(props.records, query);
   }, [props.inspection, props.records, query]);
   const pageCount = Math.max(1, Math.ceil(visible.length / DIALOG_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount - 1);
@@ -859,12 +856,12 @@ const CheatStackNotices = ({
 }) => (
   <>
     {patchError ? (
-      <Notice id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
+      <Notice copyDetails id="rom-weaver-cheat-patch-error" level="error" onDismiss={onDismissPatchError}>
         {patchError}
       </Notice>
     ) : null}
     {classificationError ? (
-      <Notice id="rom-weaver-cheat-classify-error" level="error">
+      <Notice copyDetails id="rom-weaver-cheat-classify-error" level="error">
         {classificationError}
       </Notice>
     ) : null}
@@ -874,7 +871,7 @@ const CheatStackNotices = ({
       </Notice>
     ) : null}
     {loadErrorMessage ? (
-      <Notice id="rom-weaver-cheat-load-error" level="error">
+      <Notice copyDetails id="rom-weaver-cheat-load-error" level="error">
         {loadErrorMessage}
       </Notice>
     ) : null}

@@ -2,7 +2,7 @@ use std::fs;
 
 use assert_fs::prelude::*;
 
-use super::{PathAccessError, check_readable, check_writable_dir, path_basename};
+use super::{PathAccessError, check_readable, check_writable_dir, path_basename, restore_backup};
 
 /// Root ignores the permission bits these tests set, so the denial cases would
 /// spuriously pass. Skip them there rather than assert something untrue.
@@ -157,4 +157,55 @@ fn path_basename_splits_on_both_separators() {
     assert_eq!(path_basename("a/b\\c.bin"), "c.bin");
     assert_eq!(path_basename("c.bin"), "c.bin");
     assert_eq!(path_basename("dir/"), "");
+}
+
+fn storage_full() -> std::io::Error {
+    std::io::ErrorKind::StorageFull.into()
+}
+
+#[test]
+fn restore_backup_puts_the_old_file_back_and_reports_the_replacement_error() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let backup = temp.child(".game.srm.backup");
+    let target = temp.child("game.srm");
+    backup.write_binary(b"old save").expect("write backup");
+
+    let message = restore_backup(backup.path(), target.path(), storage_full()).to_string();
+
+    assert_eq!(fs::read(target.path()).expect("restored save"), b"old save");
+    assert!(!backup.path().exists());
+    assert!(message.contains("game.srm"), "{message}");
+    assert!(!message.contains("could not be put back"), "{message}");
+}
+
+#[test]
+fn restore_backup_names_the_old_file_it_could_not_put_back() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let backup = temp.child(".game.srm.backup");
+    let target = temp.child("game.srm");
+    backup.write_binary(b"old save").expect("write backup");
+    // A file cannot take the name of a directory that holds something.
+    target
+        .child("in-the-way")
+        .write_binary(b"x")
+        .expect("block target");
+
+    let error = restore_backup(backup.path(), target.path(), storage_full());
+
+    assert_eq!(
+        fs::read(backup.path()).expect("backup is kept"),
+        b"old save"
+    );
+    assert_eq!(error.kind(), rom_weaver_core::RomWeaverErrorKind::Io);
+    let message = error.to_string();
+    assert!(message.contains("could not be put back"), "{message}");
+    assert!(
+        message.contains(&format!("is now at `{}`", backup.path().display())),
+        "{message}"
+    );
+    // The replacement error sets the code that the exit code comes from.
+    assert!(
+        message.contains(rom_weaver_core::ERROR_CODE_IO_STORAGE_FULL),
+        "{message}"
+    );
 }

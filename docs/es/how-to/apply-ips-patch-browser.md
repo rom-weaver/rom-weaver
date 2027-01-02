@@ -1,6 +1,8 @@
-# Aplicar un parche IPS a una ROM online
+# Aplicar un parche IPS a una ROM
 
-Aplica un parche IPS a una ROM con la página [Aplicar](https://rom-weaver.com/apply-rom-patches) de rom-weaver. Como un parche IPS no puede saber qué ROM espera, comprueba la ROM primero.
+Aplica un parche IPS a una ROM en la página [Aplicar](https://rom-weaver.com/apply-rom-patches). Como un parche IPS no sabe qué ROM espera, comprueba la ROM primero.
+
+Los archivos se quedan en tu dispositivo.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -20,7 +22,7 @@ Aplica un parche IPS a una ROM con la página [Aplicar](https://rom-weaver.com/a
 
 - El parche `.ips` o `.ips32`. Solo contiene cambios, no el juego.
 - Tu propia copia de la ROM que indica el autor del parche.
-- Las notas del autor: región, revisión, estado de la cabecera y una suma de verificación cuando la den.
+- Las notas del autor: región, revisión, si la ROM necesita una cabecera de copiadora adicional de 512 bytes y una suma de verificación (una huella digital del archivo) cuando la den.
 
 Un ZIP o 7z que contenga cualquiera de los dos archivos funciona tal cual.
 
@@ -29,7 +31,7 @@ Un ZIP o 7z que contenga cualquiera de los dos archivos funciona tal cual.
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches).
 2. Suelta la ROM y el archivo `.ips` en **Entradas** o elige **Añadir archivos**.
 3. Espera a que termine **Calculando sumas de verificación**.
-4. [Comprueba la ROM tú mismo](#comprobar-la-rom-t%C3%BA-mismo). La línea **Comprobaciones** de la tarjeta del parche muestra **Listo, sin comprobar** para cualquier ROM, porque el parche no tiene suma de verificación que comparar. En la vista **Simple** también muestra **IPS**.
+4. [Comprueba la ROM tú mismo](#comprobar-la-rom-t%C3%BA-mismo). La línea **Propiedades** de la tarjeta del parche muestra **Listo, sin comprobar** para cualquier ROM, porque el parche no tiene suma de verificación que comparar. En la vista **Simple** también muestra **IPS**.
 5. Elige **Aplicar y descargar** y guarda la ROM parcheada.
 
 La descarga se nombra según la ROM y el parche, como `game [hack].sfc`. Tu ROM original no cambia. [Elegir la salida y aplicar](apply-rom-patches.md) cubre el nombre, la salida ZIP o 7z y otras opciones.
@@ -40,8 +42,8 @@ Un parche IPS no guarda suma de verificación de la ROM, del resultado ni de sí
 
 Cuando el autor da una CRC32, MD5 o SHA-1, deja que Aplicar la compare:
 
-1. Abre **Comprobaciones** en la tarjeta del parche.
-2. Junto a **Entrada**, abre **Añadir** y elige el tipo de suma de verificación.
+1. Abre **Propiedades** en la tarjeta del parche.
+2. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir** y elige el tipo de suma de verificación.
 3. Pega el valor del autor y pulsa Enter.
 
 La ROM correcta muestra **Coincide con la ROM**. Una ROM equivocada muestra **Este parche necesita otra ROM** y bloquea **Aplicar y descargar**. [Corregir errores de suma de verificación de una ROM](fix-checksum-errors.md) lista las causas; una ROM nueva soltada en **Entradas** sustituye a la equivocada.
@@ -50,9 +52,9 @@ Cuando el autor no da una suma de verificación, iguala la región y la revisió
 
 ## Cabeceras y parches IPS
 
-Algunos volcados de cartucho empiezan con una cabecera de copiadora, a menudo de 512 bytes. Desplaza todas las posiciones en las que escribe un parche IPS.
+Algunos volcados de cartucho empiezan con una cabecera de copiadora (512 bytes adicionales añadidos por antiguos dispositivos de copia). Desplaza todas las posiciones en las que escribe un parche IPS.
 
-rom-weaver lee el parche en busca de indicios sobre qué forma espera. Un indicio no es una prueba. Mantén la elección automática salvo que el autor diga lo contrario; [Diferencias de cabecera de cartucho](fix-checksum-errors.md#diferencias-de-cabecera-de-cartucho) cubre los controles.
+ROM Weaver lee el parche en busca de indicios sobre qué forma espera. Un indicio no es una prueba. Mantén la elección automática en **Cabecera de la ROM** salvo que el autor diga lo contrario; [Diferencias de cabecera de cartucho](fix-checksum-errors.md#diferencias-de-cabecera-de-cartucho) cubre los controles.
 
 ## IPS32 y ROM grandes
 
@@ -62,10 +64,10 @@ Un parche IPS no puede empezar un cambio en 16 MiB ni más allá. Los parches pa
 
 1. Guarda [hello-world.nes](https://rom-weaver.com/hello-world.nes), una ROM homebrew pequeña, y [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), un parche de 18 bytes.
 2. Añade ambos a [Aplicar](https://rom-weaver.com/apply-rom-patches).
-3. Compara la CRC32 de la tarjeta de la ROM con `3e30b9b3` tú mismo. El parche IPS no puede comprobarla por ti.
+3. Abre **Propiedades** en la tarjeta del parche. Junto a **Entrada: ROM original (automático)** (o **Entrada: Detección automática**), abre **Añadir**, elige **CRC32** y pega `3e30b9b3`. El parche IPS no puede comprobarla por ti, así que esto permite que Aplicar la verifique.
 4. Elige **Aplicar y descargar**.
 
-El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Su SHA-1 en [Sumas de verificación](https://rom-weaver.com/file-checksum) es `888a122bc19f2146fb459420f99166b3649a7029`.
+El mensaje del juego cambia de `HELLO WORLD` a `ROM WORLD`. La ROM parcheada sigue ocupando 24592 bytes. Para comprobarlo en [Sumas de verificación](https://rom-weaver.com/file-checksum), pega `888a122bc19f2146fb459420f99166b3649a7029` en **Comparar con una suma de verificación esperada**.
 
 ## Probar la ROM parcheada
 

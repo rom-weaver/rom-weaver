@@ -69,6 +69,15 @@ describe("IdentifyRomHeaderJob", () => {
     expect(triggerBrowserDownload).not.toHaveBeenCalled();
   });
 
+  it("offers the details of a failed edit", async () => {
+    editRomHeader.mockRejectedValue(new Error("The disk is full"));
+    render(<IdentifyRomHeaderJob files={[entry(1, "game.sfc")]} />);
+    openDrawer();
+    fireEvent.click(await screen.findByRole("button", { name: "Fix the checksum" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("The disk is full");
+    expect(screen.getByRole("button", { name: "Copy details" })).toBeTruthy();
+  });
+
   it("says an archive with several ROMs needs one extracted first", async () => {
     readRomHeader.mockRejectedValue(
       Object.assign(new Error("probe payload resolution is ambiguous for `/work/two.zip`"), {
@@ -88,13 +97,13 @@ describe("IdentifyRomHeaderJob", () => {
     );
     render(<IdentifyRomHeaderJob files={[entry(1, "patches.zip")]} />);
     openDrawer();
-    expect(await screen.findByText("rom-weaver found no ROM header that it can read in patches.zip.")).toBeTruthy();
+    expect(await screen.findByText("ROM Weaver found no ROM header that it can read in patches.zip.")).toBeTruthy();
   });
 
   it("names the file that has no ROM header", async () => {
     readRomHeader.mockResolvedValue(null);
     render(<IdentifyRomHeaderJob files={[entry(1, "notes.txt")]} />);
     openDrawer();
-    expect(await screen.findByText("rom-weaver found no ROM header that it can read in notes.txt.")).toBeTruthy();
+    expect(await screen.findByText("ROM Weaver found no ROM header that it can read in notes.txt.")).toBeTruthy();
   });
 });

@@ -176,7 +176,7 @@ impl CliApp {
 
 #[cfg(test)]
 mod tests {
-    use super::{ExtractBatchOptions, run_extract_batch};
+    use super::{ExtractBatchOptions, JOB_THREAD_STACK_BYTES, run_extract_batch};
     use crate::{
         AppRunOptions, Commands, CompressCommand, ExtractCommand, RomWeaverApp, ThreadArgs,
     };
@@ -189,6 +189,13 @@ mod tests {
         path::{Path, PathBuf},
         sync::Arc,
     };
+
+    #[test]
+    fn a_job_thread_gets_a_larger_stack_than_the_main_thread() {
+        // The single extract path runs on the main thread, whose stack is 8 MiB on most systems.
+        const MAIN_THREAD_STACK_BYTES: usize = 8_388_608;
+        assert_eq!(JOB_THREAD_STACK_BYTES / MAIN_THREAD_STACK_BYTES, 2);
+    }
 
     fn silent() -> (Arc<dyn ProgressSink>, Arc<dyn SelectionPrompter>) {
         (Arc::new(NoopProgressSink), Arc::new(NoninteractivePrompter))
@@ -280,6 +287,8 @@ mod tests {
                 checksum: Vec::new(),
                 checksum_rom: Vec::new(),
                 probe: false,
+                file_names: Default::default(),
+                clean_names: false,
                 threading: ThreadArgs {
                     threads: ThreadBudget::Auto,
                 },

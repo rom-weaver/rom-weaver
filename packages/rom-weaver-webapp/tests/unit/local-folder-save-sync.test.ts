@@ -3,9 +3,11 @@ import { sha256Hex } from "../../src/lib/identify/sha256-hex.ts";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
 import {
   PS2_MEMORY_CARD_ID,
+  PSP_MEMORY_STICK_ID,
   adoptEmulatorSave,
   clearEmulatorSavePreview,
   configureEmulatorSaveStorage,
+  createEmulatorSaveExport,
   deleteEmulatorStateSlot,
   importEmulatorSave,
   listEmulatorSaves,
@@ -14,6 +16,7 @@ import {
   registerEmulatorSaveBridge,
   saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveEmulatorStopState,
   setEmulatorSavePreview,
   waitForPendingEmulatorSave,
 } from "../../src/storage/browser/emulator-saves.ts";
@@ -40,7 +43,13 @@ import {
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "../../src/storage/browser/local-folder-store.ts";
-import { createFakeDirectory, installLocalFolderGlobals, type DirectoryNode } from "./local-folder-fixture.ts";
+import { createStoredZip } from "../../src/storage/shared/stored-zip.ts";
+import {
+  createFakeDirectory,
+  gameCubeCard,
+  installLocalFolderGlobals,
+  type DirectoryNode,
+} from "./local-folder-fixture.ts";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -282,6 +291,19 @@ describe("reconcileLocalFolderSavesOnLaunch", () => {
     expect((await readLocalFolderSyncMeta(saveId))?.sram?.sha256).toBe(await sha256Hex(diskSave));
   });
 
+  it("marks the stopped place outdated when it pulls a newer disk save", async () => {
+    const saveId = newSaveId();
+    const oldSave = text("old-common");
+    await saveEmulatorSram({ data: oldSave, gameId: saveId, gameName: saveId, label: "game.gb" });
+    await saveEmulatorStopState({ data: text("place"), gameId: saveId, gameName: saveId, label: "game.gb" });
+    saves.addFile("game.srm", text("newer-disk"));
+    await writeMeta(saveId, { sram: await cursorFor("game.srm", oldSave) });
+
+    await launch(saveId);
+
+    expect((await readEmulatorSave(saveId))?.stop?.outdated).toBe(true);
+  });
+
   it("pushes a newer browser save when the disk save still matches the cursor", async () => {
     const saveId = newSaveId();
     const oldDiskSave = text("old-common");
@@ -427,7 +449,8 @@ describe("save naming", () => {
     expect(coreSyncsSram(PS2_CORE)).toBe(true);
     expect(coreSyncsSram("gb")).toBe(true);
     expect(coreSyncsSram("nes")).toBe(true);
-    expect(coreSyncsSram("dolphin")).toBe(false);
+    expect(coreSyncsSram("dolphin")).toBe(true);
+    expect(coreSyncsSram("wii")).toBe(false);
     expect(coreSyncsSram("psp")).toBe(false);
     expect(coreSyncsSram("3ds")).toBe(false);
     expect(coreSyncsSram("atari7800")).toBe(false);
@@ -1047,6 +1070,28 @@ describe("disk write-back", () => {
     expect(saves.entryNames().filter((name) => name.includes(".conflict-"))).toEqual([]);
   });
 
+  it("syncs a state-only backup without rewriting the in-game save", async () => {
+    const gameId = newSaveId();
+    const game = { gameId, gameName: gameId, label: "Game" };
+    const sram = text("local-progress");
+    await writeMeta(gameId);
+    ensureLocalFolderSaveSyncStarted();
+    await saveEmulatorSram({ ...game, data: sram });
+    await flushLocalFolderSyncQueue(gameId);
+    const cursor = (await readLocalFolderSyncMeta(gameId))?.sram;
+    expect(cursor?.size).toBe(sram.byteLength);
+    const handle = saves.getFileNode("game.srm")?.handle as FileSystemFileHandle;
+    const writes = vi.spyOn(handle, "createWritable");
+
+    await importEmulatorSave(createEmulatorSaveExport({ ...game, state: text("state"), updatedAt: 1 }).blob);
+    await flushLocalFolderSyncQueue(gameId);
+    expect(textOf(saves.readFile("game.slot1.state"))).toBe("state");
+    expect(writes).not.toHaveBeenCalled();
+    expect(saves.readFile("game.srm")).toEqual(sram);
+    expect((await readLocalFolderSyncMeta(gameId))?.sram).toEqual(cursor);
+    expect((await readEmulatorSave(gameId))?.sram).toEqual(sram);
+  });
+
   it("keeps the synced slot 1 disk file when a slotless SRAM-only backup replaces the game save", async () => {
     const saveId = newSaveId();
     ensureLocalFolderSaveSyncStarted();
@@ -1084,5 +1129,225 @@ describe("disk write-back", () => {
     const relaunch = await launch(saveId);
     expect(relaunch).toMatchObject({ pulledSlots: [], status: "synced" });
     expect((await readEmulatorSave(saveId))?.state).toEqual(text("slot1-before-import"));
+  });
+});
+
+const pspStick = (value: string) => createStoredZip([{ bytes: text(value), path: "GAME/DATA.BIN" }]);
+const readDisk = async (name: string) => {
+  const handle = await saves.handle.getFileHandle(name).catch(() => null);
+  return handle ? new Uint8Array(await (await handle.getFile()).arrayBuffer()) : undefined;
+};
+const writeDisk = async (name: string, bytes: Uint8Array<ArrayBuffer>) => {
+  const writable = await (await saves.handle.getFileHandle(name, { create: true })).createWritable();
+  await writable.write(bytes);
+  await writable.close();
+};
+const launchGameCube = (saveId: string) =>
+  launch(saveId, { core: "dolphin", fileName: "g.rvz", relativePath: "g.rvz" });
+const launchPsp = (saveId: string) => launch(saveId, { core: "psp", fileName: "p.iso", relativePath: "p.iso" });
+
+describe("GameCube and PSP saves", () => {
+  it("writes a GameCube card to the folder", async () => {
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    const saveId = newSaveId();
+    await saveSram(saveId, card);
+    await launchGameCube(saveId);
+    expect(await readDisk("g.srm")).toEqual(card);
+  });
+
+  it("brings a GameCube card in the folder to a device without one", async () => {
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE00", writes: 1 }));
+    const saveId = newSaveId();
+    await launchGameCube(saveId);
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(gameCubeCard({ save: "RWSE00", writes: 1 }));
+  });
+
+  it("does not take a new GameCube card as a save, but takes one whose saves were deleted", async () => {
+    const saveId = newSaveId();
+    await writeDisk("g.srm", gameCubeCard({ writes: 0 }));
+    await launchGameCube(saveId);
+    expect(await readEmulatorSave(saveId)).toBeUndefined();
+
+    ensureLocalFolderSaveSyncStarted();
+    await saveSram(saveId, gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE00", writes: 1 }));
+    await launchGameCube(saveId);
+    await saveSram(saveId, gameCubeCard({ writes: 2 }));
+    await flushLocalFolderSyncQueue();
+    expect(await readDisk("g.srm")).toEqual(gameCubeCard({ writes: 2 }));
+  });
+
+  it("keeps a card that only the player's storage has when the folder holds another", async () => {
+    vi.stubGlobal("IDBKeyRange", { bound: () => undefined });
+    const saveId = newSaveId();
+    const card = gameCubeCard({ save: "RWSE00", writes: 1 });
+    globals.indexedDb.seed("/data/saves", "FILE_DATA", {
+      key: `/data/saves/dolphin-emu/${saveId}.srm`,
+      value: { contents: card },
+    });
+    await writeDisk("g.srm", gameCubeCard({ save: "RWSE01", writes: 2 }));
+    expect((await launchGameCube(saveId)).status).toBe("conflict");
+    expect((await readEmulatorSave(saveId))?.sram).toEqual(card);
+  });
+
+  it("does not store the new card that a GameCube player starts with", async () => {
+    const saveId = newSaveId();
+    const session = registerBridgeSession(saveId);
+    await loadSessionSave(session);
+    session.send({ data: gameCubeCard({ writes: 0 }), kind: "save-sram" });
+    await waitForPendingEmulatorSave();
+    expect(await readEmulatorSave(saveId)).toBeUndefined();
+    session.unregister();
+  });
+
+  it("writes the PSP memory stick at launch, and brings it to a device without one", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await launchPsp(newSaveId());
+    expect(await readDisk("psp-memory-stick.zip")).toEqual(pspStick("one"));
+  });
+
+  it("pulls a memory stick, and no other file, from the folder", async () => {
+    await writeDisk("psp-memory-stick.zip", new Uint8Array(text("not a zip")));
+    await launchPsp(newSaveId());
+    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toBeUndefined();
+
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    await launchPsp(newSaveId());
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
+  });
+
+  it("replaces the memory stick under a running PSP game only for the launch that replaces that game", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    vi.spyOn(navigator.locks, "query").mockResolvedValue({ held: [{ name: "rom-weaver-psp-player" }] });
+    await syncAllMappedLocalFolderSaves();
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("one"));
+    await launchPsp(newSaveId());
+    expect((await readEmulatorSave(PSP_MEMORY_STICK_ID))?.sram).toEqual(pspStick("theirs"));
+  });
+
+  it("keeps the memory stick's label when Sync now pulls it", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    await writeDisk("psp-memory-stick.zip", pspStick("theirs"));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readEmulatorSave(PSP_MEMORY_STICK_ID)).toMatchObject({
+      label: "PlayStation Portable memory stick",
+      sram: pspStick("theirs"),
+    });
+  });
+
+  it("sends a memory stick with Sync now before any PSP game has launched", async () => {
+    await saveSram(PSP_MEMORY_STICK_ID, pspStick("one"));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readDisk("psp-memory-stick.zip")).toEqual(pspStick("one"));
+  });
+});
+
+describe("Sync now while a game runs", () => {
+  const ps2CardWith = (value: number) => {
+    const card = ps2Card();
+    card[1_000] = value;
+    return card;
+  };
+  const cardWith = (value: number) => gameCubeCard({ save: `RWSE0${value}`, writes: value });
+  const ps2Meta = { romRelativePath: "", saveBasePath: PS2_MEMORY_CARD_ID };
+  const kinds = [
+    { core: "gb", file: "game.srm", kind: "plain save", make: (value: number) => text(`save-${value}`), meta: {} },
+    { core: "dolphin", file: "game.srm", kind: "GameCube card", make: cardWith, meta: {} },
+    { core: PS2_CORE, file: "ps2-memory-card.ps2", kind: "PS2 card", make: ps2CardWith, meta: ps2Meta },
+  ];
+
+  /** A game that runs with save 1, which the folder holds too. */
+  const startSynced = async ({ core, make, meta }: (typeof kinds)[number]) => {
+    const saveId = core === PS2_CORE ? PS2_MEMORY_CARD_ID : newSaveId();
+    await writeMeta(saveId, meta);
+    await saveSram(saveId, make(1));
+    ensureLocalFolderSaveSyncStarted();
+    await syncAllMappedLocalFolderSaves();
+    const session = registerBridgeSession(saveId);
+    await loadSessionSave(session);
+    return { saveId, session };
+  };
+  const play = async (session: BridgeSession, data: Uint8Array) => {
+    session.send({ data, kind: "save-sram" });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    await waitForPendingEmulatorSave();
+  };
+  type Make = (value: number) => Uint8Array;
+  /** Which of the saves 1 to 3 these bytes are. Comparing a whole PS2 card with `toEqual` takes seconds. */
+  const numberOf = (make: Make, bytes: Uint8Array | undefined) =>
+    [1, 2, 3].find((value) => bytes && Buffer.from(make(value)).equals(bytes));
+  const storedSave = async (make: Make, saveId: string) => numberOf(make, (await readEmulatorSave(saveId))?.sram);
+  const diskSave = async (make: Make, file: string) => numberOf(make, await readDisk(file));
+  const conflictFiles = () => saves.entryNames().filter((name) => name.includes(".conflict-"));
+
+  it.each(kinds)("leaves the running game's $kind alone, and brings the folder's at the next launch", async (kind) => {
+    const { core, file, make } = kind;
+    const { saveId, session } = await startSynced(kind);
+    await writeDisk(file, make(2));
+    expect(await syncAllMappedLocalFolderSaves()).toMatchObject({ status: "synced", syncedCount: 0 });
+    expect(await storedSave(make, saveId)).toBe(1);
+    session.unregister();
+    await launch(saveId, { core });
+    expect(await storedSave(make, saveId)).toBe(2);
+  });
+
+  it.each(kinds)("brings the folder's $kind at a launch while the old game still runs", async (kind) => {
+    const { core, file, make } = kind;
+    const { saveId, session } = await startSynced(kind);
+    await writeDisk(file, make(2));
+    await launch(saveId, { core });
+    expect(await storedSave(make, saveId)).toBe(2);
+    session.unregister();
+  });
+
+  it.each(kinds)("keeps what the game saves after the sync in its own $kind, not in a second copy", async (kind) => {
+    const { file, make } = kind;
+    const { saveId, session } = await startSynced(kind);
+    await writeDisk(file, make(2));
+    await syncAllMappedLocalFolderSaves();
+    await play(session, make(3));
+    await flushLocalFolderSyncQueue();
+    expect(await storedSave(make, saveId)).toBe(3);
+    expect((await listEmulatorSaves()).some(({ gameId }) => gameId.startsWith(`${saveId}-conflict`))).toBe(false);
+    expect(await diskSave(make, file)).toBe(2);
+    expect(conflictFiles()).toHaveLength(1);
+    expect((await syncAllMappedLocalFolderSaves()).status).toBe("conflict");
+    session.unregister();
+  });
+
+  it.each(kinds)("keeps a $kind that the game stores while the sync reads the folder", async (kind) => {
+    const { core, file, make } = kind;
+    const { saveId, session } = await startSynced(kind);
+    await writeDisk(file, make(2));
+    const handle = await saves.handle.getFileHandle(file);
+    const getFile = handle.getFile.bind(handle);
+    const reads = vi.spyOn(handle, "getFile").mockImplementationOnce(async () => {
+      const read = await getFile();
+      await play(session, make(3));
+      return read;
+    });
+    await syncAllMappedLocalFolderSaves();
+    await flushLocalFolderSyncQueue();
+    expect(reads).toHaveBeenCalled();
+    session.unregister();
+    await waitForPendingEmulatorSave();
+    await launch(saveId, { core });
+    expect(await storedSave(make, saveId)).toBe(3);
+    expect(await diskSave(make, file)).toBe(2);
+    expect(conflictFiles()).toHaveLength(1);
+  });
+
+  it("still writes the running game's save to a folder that has not changed", async () => {
+    const [kind] = kinds;
+    if (!kind) throw new Error("Expected a kind of save.");
+    const { session } = await startSynced(kind);
+    ensureLocalFolderSaveSyncStarted()();
+    await play(session, kind.make(3));
+    await syncAllMappedLocalFolderSaves();
+    expect(await readDisk(kind.file)).toEqual(kind.make(3));
+    session.unregister();
   });
 });

@@ -26,6 +26,7 @@ node --test scripts/ci/wasm-runtime-coverage.test.mjs        # wasm_runtime vs. 
 mise run fmt ::: clippy ::: typegen-check ::: whitespace ::: thread-guards
 mise run test-rust # rust-host
 mise run licenses-check ::: deny-policy ::: machete # rust-lint
+mise run libarchive-bindings-check                 # rust-lint, needs the WASI SDK
 mise run identify-data
 cargo publish --workspace --locked --dry-run --no-verify --allow-dirty # rust-host
 mise run wasm-check                                          # local threaded-target check
@@ -233,7 +234,7 @@ npm --prefix packages/rom-weaver-webapp/mutation ci --ignore-scripts
 mise run quality-mutation-webapp 0/64
 ```
 
-Inspect `.agent/quality-mutation/summary.json` and `mutants.out` for surviving locations and timeouts. A timeout is not a test catch. Unviable mutants (ones that fail to compile, such as `Default::default()` for a type without `Default`) are counted under `unviable` but neither catch nor fail the run; a broken baseline build still fails it. Investigate an apparent equivalent survivor before proposing a narrow documented exclusion. Do not relax limits merely to make a run green.
+Inspect `.agent/quality-mutation/summary.json` and `mutants.out` for surviving locations and timeouts. A timeout is not a test catch. A local run fails on either; the nightly sweeps set `QUALITY_MUTATION_GAPS=report` and only list them. Unviable mutants (ones that fail to compile, such as `Default::default()` for a type without `Default`) are counted under `unviable` but neither catch nor fail the run; a broken baseline build still fails it. Investigate an apparent equivalent survivor before proposing a narrow documented exclusion. Do not relax limits merely to make a run green.
 
 Run the independent property checks:
 
@@ -241,7 +242,7 @@ Run the independent property checks:
 cargo test -p rom-weaver-patches --test integration behavior_properties::
 cargo test -p rom-weaver-containers --test integration behavior_properties::
 cargo test -p rom-weaver-checksum edge_checksum_chunking
-cargo test -p rom-weaver-core single_money_edit_preserves
+cargo test -p rom-weaver-save single_money_edit_preserves
 ```
 
 Set `PROPTEST_CASES=256` for deeper runs. Preserve a reported proptest regression seed when fixing failures. The patch suite includes boundary sizes, independent streaming apply paths, thread budgets and an explicit UPS scan/chunk boundary matrix.

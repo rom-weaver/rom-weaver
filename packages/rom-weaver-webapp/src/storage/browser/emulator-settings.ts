@@ -47,6 +47,7 @@ import type {
   EmulatorPlayerPreferences,
   EmulatorSettingsScope,
   EmulatorSettingsStore,
+  EmulatorStopSave,
   EmulatorSystemOverride,
 } from "./emulator-settings-schema.ts";
 
@@ -836,8 +837,13 @@ const setEmulatorPadDirection = (system: PadSystem, direction: PadDirection | un
     return true;
   });
 
+const autoSavesAlike = (one: EmulatorPlayerPreferences, other: EmulatorPlayerPreferences) =>
+  one.autoSave === other.autoSave && one.autoSaveMinutes === other.autoSaveMinutes && one.stopSave === other.stopSave;
+
 const setEmulatorPlayerPreferences = (
-  patch: Partial<EmulatorPlayerPreferences>,
+  patch: Partial<
+    Omit<EmulatorPlayerPreferences, "autoSave" | "stopSave"> & { autoSave: boolean; stopSave: EmulatorStopSave }
+  >,
   options: MutationOptions = {},
 ): EmulatorSettingsStore =>
   updateSettings((store) => {
@@ -848,6 +854,12 @@ const setEmulatorPlayerPreferences = (
     }
     if (patch.savesKept !== undefined && EMULATOR_RECENT_SAVE_COUNTS.some((count) => count === patch.savesKept)) {
       store.global.player.savesKept = patch.savesKept;
+      changed = true;
+    }
+    const { autoSave, autoSaveMinutes, stopSave } = { ...store.global.player, ...patch };
+    const player = normalizeEmulatorPlayerPreferences({ ...store.global.player, autoSave, autoSaveMinutes, stopSave });
+    if (!autoSavesAlike(player, store.global.player)) {
+      store.global.player = player;
       changed = true;
     }
     return changed;
@@ -876,6 +888,17 @@ const importEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettin
       store.systems = merged.systems;
       store.games = merged.games;
       store.migratedLegacyKeys = merged.migratedLegacyKeys;
+    },
+    { throwOnStorageError: true },
+  );
+
+/** Takes `incoming` as all the settings, so a reset on another device applies here. */
+const replaceEmulatorSettings = (incoming: EmulatorSettingsStore): EmulatorSettingsStore =>
+  updateSettings(
+    (store) => {
+      store.global = incoming.global;
+      store.systems = incoming.systems;
+      store.games = incoming.games;
     },
     { throwOnStorageError: true },
   );
@@ -1058,6 +1081,7 @@ export {
   readCoreOptionsCatalog,
   readEmulatorSettings,
   replaceEmulatorControls,
+  replaceEmulatorSettings,
   resetEmulatorScope,
   resetEmulatorSettingsCacheForTests,
   saveCoreOptionsCatalog,

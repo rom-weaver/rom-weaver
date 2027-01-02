@@ -2,7 +2,6 @@ import {
   Archive,
   BookOpen,
   ChevronDown,
-  ChevronUp,
   Download,
   EllipsisVertical,
   FileDiff,
@@ -18,6 +17,7 @@ import {
   ToggleRight,
   Upload,
   X,
+  Play,
 } from "lucide-react";
 import type { ComponentType, MouseEvent, ReactNode } from "react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -97,6 +97,8 @@ type SampleTutorialStep = {
   /** Document-level selector for a control that sits outside the target but
       belongs to the step - it is lifted clear of the scrim alongside it. */
   lift?: string;
+  /** Names what Continue does on this step, such as loading the practice files. */
+  continueLabel?: string;
   /** Continue waits while this is set: the step needs the reader to do
       something first, such as adding the files every later step looks at. */
   locked?: boolean;
@@ -759,9 +761,12 @@ const SampleTutorialStart = ({
         ref={chipRef}
         type="button"
       >
-        <span aria-hidden="true" className="sample-tutorial-start-knot" />
-        {chipLabel}
-        <ChevronUp aria-hidden="true" className="sample-tutorial-start-caret" />
+        <Play aria-hidden="true" className="hero-help-icon" />
+        <span className="hero-help-copy">
+          <span className="hero-help-title">{chipLabel}</span>
+          <span className="hero-help-hint">{localizer.message("ui.hero.practiceHint")}</span>
+        </span>
+        <span className="hero-help-end">{localizer.message("ui.hero.practiceStart")}</span>
       </button>
       {/* Mounted only while open: the closed popover would otherwise ship in
           the prerendered shell - four inline SVGs and all - on every page. */}
@@ -1136,6 +1141,7 @@ const TutorialCopy = ({
 const TutorialActions = ({
   bodyId,
   busy,
+  continueLabel,
   detailsOpen,
   finalStep,
   firstStep,
@@ -1148,6 +1154,7 @@ const TutorialActions = ({
 }: {
   bodyId: string;
   busy: boolean;
+  continueLabel?: string;
   detailsOpen: boolean;
   finalStep: boolean;
   firstStep: boolean;
@@ -1160,7 +1167,8 @@ const TutorialActions = ({
   waiting: boolean;
 }) => {
   const localizer = useUiLocalizer();
-  const nextLabel = finalStep ? localizer.message("ui.tutorial.done") : localizer.message("ui.tutorial.continue");
+  const nextLabel =
+    continueLabel ?? (finalStep ? localizer.message("ui.tutorial.done") : localizer.message("ui.tutorial.continue"));
   return (
     <>
       <button
@@ -1402,7 +1410,7 @@ const SampleTutorial = ({
       stage?.classList.add("sample-tutorial-stage");
       target.setAttribute("aria-describedby", [previousDescription, bodyId].filter(Boolean).join(" "));
       // Drawers stay as the reader left them: opened, the optional download
-      // jobs and every Checks list stretch the row the step describes, so a
+      // jobs and every Properties list stretch the row the step describes, so a
       // step's Try it names the one worth opening instead.
       if (stepOpenMenu) openedMenu = openDesktopMenu(target);
       if (stepLift) lifted = liftControl(target, stepLift);
@@ -1742,6 +1750,7 @@ const SampleTutorial = ({
             <TutorialActions
               bodyId={bodyId}
               busy={busy}
+              continueLabel={step.continueLabel}
               detailsOpen={detailsOpen}
               finalStep={finalStep}
               foldable={foldable}

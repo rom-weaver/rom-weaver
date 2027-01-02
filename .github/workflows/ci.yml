@@ -393,6 +393,7 @@ jobs:
       - name: Leaf script tests
         run: >-
           node --test
+          scripts/bench-browser-compare.test.mjs
           scripts/markdownlint-no-soft-line-breaks.test.mjs
           scripts/pre-push.test.mjs
           scripts/quality-deep-plan.test.mjs
@@ -633,6 +634,22 @@ jobs:
           path: .agent/quality-signals/reference.json
           if-no-files-found: ignore
 
+  # Opens and edits every save of a public collection, fetched at a pinned commit.
+  save-collection:
+    name: Saves (public collection)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    needs: changes
+    if: github.ref_type != 'tag' && needs.changes.outputs.nightly_checks == 'true'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build-env
+        with:
+          tools: rust
+          cache-save: "false"
+      - name: Open and edit every save
+        run: mise run test-save-collection
+
   # Build selected images on native runners to check the source-build paths without emulation.
   # The shared identify tree and optional cached WASM module avoid duplicate builds.
   docker:
@@ -724,6 +741,14 @@ jobs:
           variant: prod
           save: "false"
 
+      - name: Read image description
+        id: description
+        env:
+          MANIFEST: ${{ matrix.name == 'CLI' && 'package.json' || 'packages/rom-weaver-webapp/package.json' }}
+        run: |
+          description=$(jq -er '.description' "$MANIFEST")
+          printf 'value=%s\n' "$description" >> "$GITHUB_OUTPUT"
+
       # On main the CLI legs push by digest for `docker-nightly` to join into
       # the `nightly` manifest list, and both images refresh the build cache so
       # the next release starts warm. On a pull request nothing is pushed,
@@ -744,6 +769,8 @@ jobs:
           file: ${{ matrix.file }}
           arch: ${{ matrix.arch }}
           registry-owner: ${{ github.repository_owner }}
+          labels: |
+            org.opencontainers.image.description=${{ steps.description.outputs.value }}
           build-args: |
             IDENTIFY_DATA=prebuilt
             ${{ steps.wasm.outputs.cache-hit == 'true' && 'WASM=prebuilt' || '' }}
@@ -905,6 +932,12 @@ jobs:
             npm --prefix packages/rom-weaver-webapp exec -- playwright install --with-deps --only-shell chromium
           fi
 
+      - name: Read image description
+        id: description
+        run: |
+          description=$(jq -er '.description' packages/rom-weaver-webapp/package.json)
+          printf 'value=%s\n' "$description" >> "$GITHUB_OUTPUT"
+
       - name: Build the prebuilt path
         uses: ./.github/actions/docker-build-arch
         env:
@@ -912,6 +945,8 @@ jobs:
         with:
           image: rom-weaver-webapp
           file: packages/rom-weaver-webapp/Dockerfile
+          labels: |
+            org.opencontainers.image.description=${{ steps.description.outputs.value }}
           build-args: DIST=prebuilt
           smoke-kind: webapp
           arch: ${{ matrix.arch }}
@@ -1294,6 +1329,8 @@ jobs:
           tools: node rust cargo-deny cargo-machete
           apt-packages: cmake ninja-build pkg-config clang libclang-dev
           rust-components: clippy rustfmt
+          rust-targets: wasm32-wasip1-threads
+          wasi-sdk: "true"
           # The fuzz workspace has its own lock file and target directory. Every
           # run that selects `fuzz` (all main pushes, dispatches, and nightlies
           # with Rust changes) fills it when it saves a cache generation.
@@ -1307,6 +1344,9 @@ jobs:
 
       - name: Rust format
         run: mise run fmt
+
+      - name: Check libarchive bindings
+        run: mise run libarchive-bindings-check
 
       - name: Rust clippy
         run: mise run clippy
@@ -1675,7 +1715,7 @@ jobs:
       && needs.changes.outputs.rust == 'true'
     env:
       CARGO_TERM_COLOR: always
-      # The mise legs get this from .config/mise.toml's [env]; this leg bypasses mise.
+      # Other legs get this from the setup-build-env action; this leg does not use it.
       # Incremental artifacts only bloat the rust-cache save.
       CARGO_INCREMENTAL: "0"
       # rust-lld (lld-link flavor, ships with the toolchain) links large test
@@ -2297,6 +2337,7 @@ jobs:
         wasm,
         quality-fast,
         quality-reference,
+        save-collection,
         rust-host,
         rust-lint,
         cli-platforms,
@@ -2334,6 +2375,14 @@ jobs:
           '${{ needs.changes.result }}'
           '${{ needs.quality-fast.outputs.reference }}'
           'quality-reference=${{ needs.quality-reference.result }}'
+
+      - name: Verify save collection
+        if: ${{ !cancelled() }}
+        run: >-
+          node scripts/ci/assert-jobs.mjs
+          '${{ needs.changes.result }}'
+          '${{ needs.changes.outputs.nightly_checks }}'
+          'save-collection=${{ needs.save-collection.result }}'
 
       # One call per selection flag: these jobs do not share a flag. The
       # prebuilt smoke has a flag of its own because a pull request skips it
@@ -2500,7 +2549,7 @@ jobs:
           key: webapp-bundle-${{ runner.os }}-${{ github.sha }}
 
   # Keeps one issue open while the nightly fails (scripts/ci/nightly-alert.mjs). The gate covers
-  # every job that can fail this workflow's run (parity.yml is separate and does not alert):
+  # every job that can fail this workflow's run (parity.yml has an alert of its own):
   # `security` only warns, and the deploy and advisory quality jobs are `continue-on-error`.
   # `issues: write` is granted to this job only, and the job exists only on the `schedule` event:
   # pull requests, pushes, and manual runs never start a runner for it. It also waits for the

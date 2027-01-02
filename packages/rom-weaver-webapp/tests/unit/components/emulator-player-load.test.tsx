@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 /** EmulatorJS itself failing to load. Covers the real frame script and what the Emulator page says about it. */
 import { runInNewContext } from "node:vm";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureLogger } from "../../../src/lib/logging.ts";
 import { createEmulatorDocument } from "../../../src/public/react/components/emulator-document.ts";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
+import type { LogRecord } from "../../../src/types/logging.ts";
 
 vi.mock("../../../src/public/react/emulator-game-urls.ts", () => ({
   createEmulatorGameUrl: () => "blob:game",
@@ -29,9 +31,11 @@ const watchLoad = (html = createEmulatorDocument("/emulatorjs/data/", "blob:game
   const messages: { gameId: string; kind: string; source: string }[] = [];
   const files: unknown[] = [];
   let onError: ((event: unknown) => void) | undefined;
+  let onRejection: ((event: unknown) => void) | undefined;
   const window: Record<string, unknown> = {
     addEventListener: (type: string, listener: typeof onError) => {
       if (type === "error") onError = listener;
+      if (type === "unhandledrejection") onRejection = listener;
     },
     parent: { postMessage: (message: (typeof messages)[number]) => messages.push(message) },
   };
@@ -49,6 +53,7 @@ const watchLoad = (html = createEmulatorDocument("/emulatorjs/data/", "blob:game
     files,
     kinds: () => messages.map(({ kind }) => kind),
     messages,
+    reject: (reason: unknown) => onRejection?.({ reason }),
     window,
   };
 };
@@ -80,10 +85,21 @@ describe("the frame of a player whose files do not load", () => {
     expect(frame.kinds()).toEqual(["player-load-failed"]);
   });
 
+  it("reports it when loader.js stops halfway, as one from an older version does", () => {
+    const frame = watchLoad();
+    const at = (file: string) => ({ stack: `ReferenceError: no EmulatorJS\n    at https://app.test/${file}` });
+    frame.reject(undefined);
+    frame.reject(at("other.js:1:1"));
+    expect(frame.kinds()).toEqual([]);
+    frame.reject(at("emulatorjs/data/loader.js:150:31"));
+    expect(frame.kinds()).toEqual(["player-load-failed"]);
+  });
+
   it("stays quiet once the player is there, which shows its own errors", () => {
     const frame = watchLoad();
     frame.window.EJS_emulator = {};
     frame.error({ target: { src: "https://app.test/emulatorjs/data/loader.js" } });
+    frame.reject({ stack: "Error\n    at https://app.test/emulatorjs/data/loader.js:150:31" });
     vi.advanceTimersByTime(600_000);
     expect(frame.kinds()).toEqual([]);
   });
@@ -117,13 +133,14 @@ describe("the Emulator page", () => {
     cleanup();
     for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
     vi.restoreAllMocks();
+    configureLogger({ sink: null });
   });
-  const load = (id: string) =>
+  const load = (id: string, core = "nes") =>
     act(async () =>
       addEntry({
         blob: new Blob(["game"]),
         checksum: SHA1,
-        core: "nes",
+        core,
         fileName: `${id}.nes`,
         id,
         sizeBytes: 4,
@@ -147,6 +164,12 @@ describe("the Emulator page", () => {
     await load("one");
     await tell("one", "player-load-failed", window);
     expect(screen.queryByText(FAILED)).toBeNull();
+    // The page starts it twice more by itself before it gives up.
+    for (let retry = 1; retry <= 2; retry += 1) {
+      const failed = await tell("one", "player-load-failed");
+      expect(screen.queryByText(FAILED)).toBeNull();
+      await waitFor(() => expect(failed.isConnected).toBe(false));
+    }
     await tell("one", "player-load-failed");
     expect(screen.getByText(FAILED)).toBeTruthy();
     await load("two");
@@ -166,5 +189,40 @@ describe("the Emulator page", () => {
     await tell("one", "player-loaded");
     expect(screen.queryByText(SLOW)).toBeNull();
     expect(frame.isConnected).toBe(true);
+  });
+
+  it("logs a failed load, and an error that repeats only once", async () => {
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+    await load("one");
+    await tell("one", "player-load-failed");
+    await tell("one", "core-error");
+    await tell("one", "core-error");
+    const logged = records.filter(({ namespace }) => namespace === "emulator").map(({ message }) => message);
+    expect(logged).toEqual(["the player could not load its files", "The emulator could not start this game."]);
+  });
+
+  it.each([
+    ["another core's game replaces it", () => load("two", "gba")],
+    ["it is closed", async () => act(async () => disposeEntry("one"))],
+  ])("does not log a failed load again when %s", async (_name, leave) => {
+    const records: LogRecord[] = [];
+    configureLogger({ sink: (record) => records.push(record) });
+    render(
+      <RomWeaverSettingsProvider settings={{}}>
+        <EmulatorTestView />
+      </RomWeaverSettingsProvider>,
+    );
+    await load("one");
+    await tell("one", "player-load-failed");
+    await leave();
+    expect(screen.queryByText(FAILED)).toBeNull();
+    const logged = records.filter(({ namespace }) => namespace === "emulator").map(({ message }) => message);
+    expect(logged).toEqual(["the player could not load its files"]);
   });
 });

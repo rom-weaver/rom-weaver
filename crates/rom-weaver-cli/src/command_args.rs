@@ -30,6 +30,7 @@ mod compress;
 #[cfg(not(target_arch = "wasm32"))]
 mod convert;
 mod extract;
+mod file_names;
 #[cfg(not(target_arch = "wasm32"))]
 mod help_text;
 mod identify;
@@ -64,6 +65,7 @@ pub use compress::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use convert::*;
 pub use extract::*;
+pub use file_names::*;
 #[cfg(not(target_arch = "wasm32"))]
 pub use help_text::*;
 pub use identify::*;

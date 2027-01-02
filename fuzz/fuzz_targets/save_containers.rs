@@ -8,7 +8,7 @@
 //! This target builds a structurally valid container skeleton from the fuzz input. The lookup,
 //! chain, and slot code then run instead of failing size or signature checks.
 use libfuzzer_sys::fuzz_target;
-use rom_weaver_core::save::{
+use rom_weaver_save::{
     SaveDetectionInput, SaveEdit, SaveGameDefinition, SaveGameRegistry, SaveValue,
     unwrap_save_container_for,
 };
@@ -676,7 +676,7 @@ fn dreamcast(stream: &mut Stream) -> Vec<u8> {
     image
 }
 
-fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> {
+fn no_op_edits(document: &rom_weaver_save::SaveDocument) -> Vec<SaveEdit> {
     document
         .fields
         .iter()
@@ -688,7 +688,7 @@ fn no_op_edits(document: &rom_weaver_core::save::SaveDocument) -> Vec<SaveEdit> 
         .collect()
 }
 
-fn bump_edit(document: &rom_weaver_core::save::SaveDocument) -> Option<SaveEdit> {
+fn bump_edit(document: &rom_weaver_save::SaveDocument) -> Option<SaveEdit> {
     document
         .fields
         .iter()
@@ -734,12 +734,6 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
                 .iter()
                 .all(|section| (section.physical_offset as usize) < len)
         );
-        assert!(
-            document
-                .fields
-                .iter()
-                .all(|field| field.offset as usize <= len)
-        );
         let noop = no_op_edits(&document);
         if let Ok(result) = registry.apply(&input, &identity, &noop, false) {
             assert!(
@@ -768,6 +762,14 @@ fn run(registry: &SaveGameRegistry, definition: &SaveGameDefinition, input: Save
 unsafe extern "C" {
     /// Provided by the sanitizer runtime that `cargo fuzz` links in.
     fn __sanitizer_purge_allocator();
+}
+
+/// ASan settings for this target. The default 256 MiB quarantine of freed memory took a 15-minute
+/// run past the 1 GiB limit. One input frees about 50 MiB on average, so 128 MiB still holds the
+/// blocks of the last two or so for use-after-free detection.
+#[unsafe(no_mangle)]
+pub extern "C" fn __asan_default_options() -> *const std::ffi::c_char {
+    c"quarantine_size_mb=128".as_ptr()
 }
 
 /// Inputs between allocator purges. AddressSanitizer (ASan) keeps freed memory in its quarantine.

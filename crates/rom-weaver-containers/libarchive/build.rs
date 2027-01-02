@@ -719,6 +719,7 @@ fn build_libarchive(libarchive_dir: &Path, lzma_glue_dir: &Path, target_sysroot:
         .define("POSIX_REGEX_LIB", "NONE")
         .define("ENABLE_NETTLE", "OFF")
         .define("ENABLE_EXPAT", "OFF")
+        .define("ENABLE_BSDXML", "OFF")
         .define("ENABLE_WIN32_XMLLITE", "OFF")
         .define("ENABLE_LIBGCC", "OFF")
         .define("ENABLE_LIBB2", "OFF")
@@ -875,6 +876,8 @@ fn generate_bindings(libarchive_dir: &Path, target_sysroot: Option<&Path>) {
         .blocklist_type("mode_t")
         .blocklist_type("time_t")
         .blocklist_type("wchar_t")
+        // The version comment would change the checked-in files on every bindgen update.
+        .disable_header_comment()
         .raw_line(BINDINGS_PRELUDE)
         .default_macro_constant_type(bindgen::MacroTypeVariation::Signed)
         .clang_args([

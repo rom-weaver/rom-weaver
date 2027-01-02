@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
@@ -40,20 +40,6 @@ describe("RelatedStrip", () => {
         "nav.related-strip",
       ),
     ).toBeNull();
-  });
-
-  it("explains that Identify carries its ROM selection into Apply", () => {
-    const onSelectTab = vi.fn();
-    const { container } = render(withSettings(<RelatedStrip entryKey="identify" onSelectTab={onSelectTab} />));
-
-    expect(container.querySelector(".related-label")?.textContent).toBe("Use this ROM in Apply");
-    expect(container.querySelector(".related-hint")?.textContent).toBe("Keeps this selection");
-    expect(container.querySelector(".related-row-guide")).toBeNull();
-    const toolLink = container.querySelector(".related-row-tool") as HTMLAnchorElement;
-    expect(toolLink.tagName).toBe("A");
-    expect(toolLink.getAttribute("href")).toBe("/apply-rom-patches");
-    fireEvent.click(toolLink);
-    expect(onSelectTab).toHaveBeenCalledWith("patcher");
   });
 
   it("renders a guide row as a plain link to the docs slug", () => {

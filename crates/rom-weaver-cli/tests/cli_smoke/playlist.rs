@@ -1311,3 +1311,60 @@ fn playlist_compress_names_an_unreadable_track_before_writing() {
         assert!(result.to_string().contains("Game (Disc 2).bin"), "{result}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn a_playlist_folder_needs_no_write_access_beside_it() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = setup_temp_dir();
+    write_cue_disc(temp.path(), "Game (Disc 1)");
+    let cue = temp.path().join("Game (Disc 1).cue");
+    let locked = temp.path().join("locked");
+    let output = locked.join("roms");
+    fs::create_dir_all(&output).expect("dir");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+    let result = run_single_json_event(
+        &playlist_args(
+            &[cue.to_str().expect("p")],
+            output.to_str().expect("p"),
+            &[],
+        ),
+        0,
+    );
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+    assert_eq!(result["status"], "succeeded", "{result}");
+    assert!(fs::read_dir(&output).expect("output").count() > 0);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_playlist_or_zip_is_refused_for_its_folder_before_any_write() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp = setup_temp_dir();
+    write_cue_disc(temp.path(), "Game (Disc 1)");
+    let cue = temp.path().join("Game (Disc 1).cue");
+    let locked = temp.path().join("locked");
+    fs::create_dir_all(&locked).expect("dir");
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).expect("chmod");
+    // Root writes anywhere, so the output cannot be refused then.
+    let writable = fs::write(locked.join("probe"), b"").is_ok();
+    let labels = ["Game.m3u", "Game.zip"].map(|name| {
+        if writable {
+            return String::new();
+        }
+        let output = locked.join(name);
+        let cue = cue.to_str().expect("p");
+        let report =
+            run_single_json_event(&playlist_args(&[cue], output.to_str().expect("p"), &[]), 1);
+        report["label"].to_string()
+    });
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).expect("chmod");
+    if !writable {
+        let refused = format!("cannot write to `{}`", locked.display());
+        for label in labels {
+            assert!(label.contains(&refused), "{label}");
+        }
+    }
+}

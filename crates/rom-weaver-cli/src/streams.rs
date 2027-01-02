@@ -10,9 +10,10 @@ use std::{
 };
 
 use rom_weaver_core::{
-    OperationStatus, ProgressEvent, ProgressSink, SaveLayout, SaveSystem, SelectionPrompter,
-    copy_cancelable, process_cancellation_token,
+    OperationStatus, ProgressEvent, ProgressSink, SelectionPrompter, copy_cancelable,
+    process_cancellation_token,
 };
+use rom_weaver_save::{SaveLayout, SaveSystem};
 use tracing::trace;
 
 use crate::{
@@ -40,7 +41,6 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
     });
     command
         .mut_subcommand("trim", decorate_output)
-        .mut_subcommand("legacy-weave-apply", decorate_output)
         .mut_subcommand("patch", |command| {
             command
                 .mut_subcommand("apply", decorate_output)
@@ -73,9 +73,6 @@ pub(crate) fn decorate(command: clap::Command) -> clap::Command {
                         arg.help("Where to write the converted save, or - for stdout; a folder for n64-files, or when a memory card holds several saves [default: beside the input]")
                     })
                 })
-        })
-        .mut_subcommand("tools", |command| {
-            command.mut_subcommand("ppf-undo", decorate_output)
         })
 }
 

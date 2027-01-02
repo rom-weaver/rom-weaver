@@ -27,7 +27,7 @@ use crate::yay0::{YAY0_MAGIC, decode_yay0};
 
 const PMSR_MAGIC: &[u8; 4] = b"PMSR";
 const PMSR_HEADER_SIZE: usize = 8;
-const PMSR_IO_BUFFER_SIZE: usize = 64 * 1024;
+const PMSR_IO_BUFFER_SIZE: usize = 65_536;
 const CREATE_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 const PAPER_MARIO_USA10_CRC32: u32 = 0xA7F5CD7E;
 const PAPER_MARIO_USA10_FILE_SIZE: u64 = 41_943_040;
@@ -391,96 +391,6 @@ fn parse_pmsr_reader<R: Read>(reader: R, file_len: u64) -> Result<ParsedPmsrPatc
         min_target_size,
         records,
     })
-}
-
-#[cfg(test)]
-fn parse_pmsr_bytes(bytes: &[u8]) -> Result<ParsedPmsrPatch> {
-    if bytes.len() < PMSR_HEADER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "MOD patch is too small to contain a valid header".into(),
-        ));
-    }
-    if &bytes[..PMSR_MAGIC.len()] != PMSR_MAGIC {
-        return Err(crate::coded_validation(
-            "PMSR_HEADER_INVALID",
-            "Patch header invalid",
-        ));
-    }
-
-    let mut cursor = PMSR_MAGIC.len();
-    let record_count = read_u32_be(bytes, &mut cursor, "MOD record count")?;
-    let record_capacity = usize::try_from(record_count).map_err(|_| {
-        RomWeaverError::Validation("MOD record count exceeded platform addressable range".into())
-    })?;
-    let mut records = Vec::with_capacity(record_capacity);
-    let mut min_target_size = 0u64;
-
-    for _ in 0..record_count {
-        let offset = u64::from(read_u32_be(bytes, &mut cursor, "MOD record offset")?);
-        let data_len_u32 = read_u32_be(bytes, &mut cursor, "MOD record length")?;
-        let data_len = usize::try_from(data_len_u32).map_err(|_| {
-            RomWeaverError::Validation("MOD record length exceeded addressable memory".into())
-        })?;
-        let data = read_exact(bytes, &mut cursor, data_len, "MOD record data")?.to_vec();
-        let end = checked_add(offset, u64::from(data_len_u32), "MOD record end")?;
-        min_target_size = min_target_size.max(end);
-        records.push(PmsrRecord { offset, data });
-    }
-
-    if cursor != bytes.len() {
-        return Err(RomWeaverError::Validation(
-            "MOD patch contained unexpected trailing data".into(),
-        ));
-    }
-
-    Ok(ParsedPmsrPatch {
-        min_target_size,
-        records,
-    })
-}
-
-#[cfg(test)]
-fn create_pmsr_patch_bytes(original: &[u8], modified: &[u8]) -> Result<CreatedPmsrPatch> {
-    if modified.len() < original.len() {
-        return Err(RomWeaverError::Validation(format!(
-            "MOD create does not support shrinking outputs (original: {}, modified: {})",
-            original.len(),
-            modified.len(),
-        )));
-    }
-
-    let scan_len = modified.len();
-    let mut index = 0usize;
-    let mut records = Vec::new();
-
-    while index < scan_len {
-        let source = original.get(index).copied().unwrap_or(0);
-        let target = modified[index];
-        if source == target {
-            index += 1;
-            continue;
-        }
-
-        let start = index;
-        let mut data = Vec::new();
-        while index < scan_len {
-            let source = original.get(index).copied().unwrap_or(0);
-            let target = modified[index];
-            if source == target {
-                break;
-            }
-            data.push(target);
-            index += 1;
-        }
-
-        let offset = u64::try_from(start)
-            .map_err(|_| RomWeaverError::Validation("MOD record offset exceeded u64".into()))?;
-        records.push(PmsrRecord { offset, data });
-    }
-
-    let modified_len_u64 = u64::try_from(modified.len())
-        .map_err(|_| RomWeaverError::Validation("MOD target length exceeded u64".into()))?;
-    finalize_created_pmsr_patch(records, modified_len_u64)
 }
 
 fn apply_pmsr_records_in_memory(
@@ -898,31 +808,6 @@ fn encode_pmsr_records(records: &[PmsrRecord]) -> Result<Vec<u8>> {
         bytes.extend_from_slice(&record.data);
     }
     Ok(bytes)
-}
-
-#[cfg(test)]
-fn read_u32_be(bytes: &[u8], cursor: &mut usize, label: &str) -> Result<u32> {
-    let slice = read_exact(bytes, cursor, 4, label)?;
-    Ok(u32::from_be_bytes([slice[0], slice[1], slice[2], slice[3]]))
-}
-
-#[cfg(test)]
-fn read_exact<'a>(
-    bytes: &'a [u8],
-    cursor: &mut usize,
-    len: usize,
-    label: &str,
-) -> Result<&'a [u8]> {
-    let end = cursor
-        .checked_add(len)
-        .ok_or_else(|| RomWeaverError::Validation(format!("{label} offset overflowed")))?;
-    let slice = bytes.get(*cursor..end).ok_or_else(|| {
-        RomWeaverError::Validation(format!(
-            "MOD patch ended unexpectedly while reading {label}"
-        ))
-    })?;
-    *cursor = end;
-    Ok(slice)
 }
 
 #[cfg(test)]

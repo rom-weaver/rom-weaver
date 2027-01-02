@@ -126,12 +126,12 @@ describe("DocsPage", () => {
     const { rerender } = render(<DocsPage active slug="docs" />);
     const docsTitle = document.title;
     const docsDescription = document.querySelector('meta[name="description"]')?.getAttribute("content");
-    expect(docsTitle).toMatch(new RegExp(`^${routeFor("docs").title} \\| rom-weaver`));
+    expect(docsTitle).toMatch(new RegExp(`^${routeFor("docs").title} \\| ROM Weaver`));
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://rom-weaver.com/docs");
 
     rerender(<DocsPage active={false} slug="docs" />);
     setSeoMetadata(
-      "Create ROM patches online | rom-weaver",
+      "Create ROM patches online | ROM Weaver",
       "Create ROM patches locally in your browser.",
       "https://rom-weaver.com/create-rom-patch",
     );
@@ -148,8 +148,8 @@ describe("DocsPage", () => {
     await vi.waitFor(() => expect(document.querySelector(".docs-article h1")).toBeTruthy());
 
     expect(document.querySelector(".docs-cta")).toBeNull();
-    // The removed call to action was a "Try rom-weaver" block of guided-run buttons.
-    expect(screen.queryByRole("heading", { name: "Try rom-weaver" })).toBeNull();
+    // The removed call to action was a "Try ROM Weaver" block of guided-run buttons.
+    expect(screen.queryByRole("heading", { name: "Try ROM Weaver" })).toBeNull();
     expect(document.querySelector('a.btn[href*="guide="]')).toBeNull();
     expect(screen.queryByRole("link", { name: "Guided Apply" })).toBeNull();
   });
@@ -1150,6 +1150,13 @@ Fixture description.
     ["docs/convert-game-saves-browser", "convert", "/convert-save", "Convert a game save"],
     ["docs/convert-cia-to-cci", "convert", "/convert-files", "Convert ROMs and disc images"],
     ["docs/play-roms", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/play-ps2-games", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/play-gamecube-wii-games", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/play-3ds-roms", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/emulator-support", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/emulator-saves", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/play-from-folder-or-server", "test", "/rom-emulator", "Play ROMs"],
+    ["docs/test-patched-roms", "patcher", "/apply-rom-patches", "Apply ROM patches"],
     ["docs/trim-roms-browser", "trim", "/trim-rom", "Trim ROMs"],
     ["docs/edit-game-saves", "save-editor", "/rom-save-editor", "Edit game saves"],
     ["docs/undo-ppf-browser", "ppf-undo", "/ppf-undo", "Undo PPF patches"],

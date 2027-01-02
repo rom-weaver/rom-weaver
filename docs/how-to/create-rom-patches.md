@@ -1,44 +1,34 @@
 # Create a ROM patch in the browser
 
-Create a patch from a clean ROM and your edited version, or combine an ordered set of patches and cheats into one patch for the clean ROM.
+Create a patch from a clean ROM and your edited version, or combine ordered patches and cheat codes into one patch.
 
 <!-- START doctoc -->
 ## Table of contents
 
-- [Prepare a clean release pair](#prepare-a-clean-release-pair)
 - [Add Original and Modified](#add-original-and-modified)
+- [Create and download the patch](#create-and-download-the-patch)
 - [Build from patches and cheats](#build-from-patches-and-cheats)
 - [Choose a patch format](#choose-a-patch-format)
-- [Create and download the patch](#create-and-download-the-patch)
 - [Test the downloaded patch](#test-the-downloaded-patch)
+- [Prepare a clean release pair](#prepare-a-clean-release-pair)
 - [Write useful release notes](#write-useful-release-notes)
 - [Release an update](#release-an-update)
 
 <!-- END doctoc -->
 
-**Original** is the clean, untouched game; **Modified** is your finished translation, fix, restoration, or hack. rom-weaver records what must change to turn one into the other, so the direction matters - swapping them creates a patch that undoes your work.
+**Original** is the clean, untouched game. **Modified** is your finished translation, fix, restoration, or hack. ROM Weaver records what changes from Original to Modified, so order matters. Swapping them creates a patch that undoes your work.
 
 Never done this before? The [guided Create tour](https://rom-weaver.com/create-rom-patch?guide=create) runs the same workflow on two tiny homebrew ROMs.
-
-## Prepare a clean release pair
-
-Finish and test the Modified file before making the patch. Remove accidental save data, debug edits, temporary text, and any change you do not intend to ship.
-
-Keep the Original clean. Do not use the result of an earlier patch unless you are deliberately making an update that requires that earlier release.
-
-Give both files clear names. You may add supported archives: Create extracts the selected ROM entries before comparing them. Check the selected entries so you do not compare a readme, save file, or wrong disc track.
-
-Write down the region, revision, and header state now. The Create cards will show checksums you can copy into the release notes later.
 
 ## Add Original and Modified
 
 1. Open [Create a ROM patch](https://rom-weaver.com/create-rom-patch?mode=rom).
-2. Drop both files onto **Inputs**, or choose **Add files** and select them. If more ROM candidates are available than Create can use, choose the Original and Modified files from the list. Extra files are not staged after you choose. If both files appear to be the same ROM, confirm before using them as a pair. **Modified ROM** is the default mode.
+2. Drop both files onto **Inputs**, or choose **Add files** and select them. If a `.zip` or `.7z` archive holds several files, pick the game file itself, not a readme, save file, or audio track. Extra files are ignored after you pick. If both files look identical, confirm before using them as a pair. (**Modified ROM** is the default mode.)
 3. Check the labels on **Original** and **Modified**.
-4. If they landed backwards, choose **Swap** between the two cards.
-5. Wait until reading and checksum work finishes.
+4. If they landed in the wrong slots, choose **Swap** between the two cards.
+5. Wait until reading and checksum (digital fingerprint) checks finish.
 
-Each card shows the selected file, size, detected system, and checksums. Open **Checks** to copy a value or to confirm the pair you meant to use.
+Each card shows the file name, size, detected system, and checksums. Open **Properties** to copy a fingerprint for your release notes or confirm you picked the right files.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -56,52 +46,15 @@ Each card shows the selected file, size, detected system, and checksums. Open **
   <figcaption>Original is the clean starting file. Modified is the result your patch must rebuild.</figcaption>
 </figure>
 
-If both files have identical contents, Create warns that the patch would change nothing; check that you chose the right pair. If rom-weaver asks you to choose a file from an archive, stop and make sure you are comparing the ROM entries, not readmes, save files, or different disc tracks.
-
-<a id="use-cheat-codes-instead-of-a-modified-rom"></a>
-
-## Build from patches and cheats
-
-Choose **Patches & cheats** above the file picker, or open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch), which starts in that mode; the step becomes **Changes**. Patch uploads, including archives, select this mode automatically. Switching modes preserves your inputs.
-
-1. Add one clean **Original** ROM; multi-file ROMs are unsupported. If an Original is already loaded, choose whether the new ROM replaces it or becomes the **Modified ROM**.
-2. Add patches or choose **Add cheats to the patch order**.
-3. Select database cheats or use **Add code manually**.
-4. Order the enabled changes and resolve input-check or cheat warnings.
-5. Choose the patch filename and format, then **Create patch & download**.
-
-The patch reproduces these changes when applied to the Original ROM. Try the [guided cheats tour](https://rom-weaver.com/create-rom-patch?guide=create-cheats), or check [supported-code limits](use-browser-cheats.md).
-
-Expand **Download patched ROM** for ROM compression options, or **Download the weave** to share. See [weave packaging](create-bundles.md#build-the-patch-recipe) when cheats are enabled.
-
-## Choose a patch format
-
-In **Modified ROM** mode, use **Patch** to name the download and choose its format.
-
-BPS is a strong default unless your community expects otherwise; [Choosing a patch format](../explanation/patch-formats.md) compares the choices and their trade-offs. If you do publish IPS, put the Original's checksum prominently in the release notes - the format cannot carry it.
-
-The format list in Create only offers formats rom-weaver can make for the files you selected. For example, a target smaller than the Original hides formats that cannot shrink a file, and MOD (`.pmsr`) appears only for Paper Mario (USA) v1.0.
-
-<a id="format-size-limits"></a>
-
-File size also limits the list:
-
-| Format | Offered when |
-| --- | --- |
-| IPS and EBP | Both files are smaller than 16 MiB |
-| BPS | Both files together are at most 214,748,364 bytes (about 204.8 MiB) |
-| UPS, APS, BDF, and RUP | Neither file is larger than 256 MiB |
-| xdelta and PPF | Any size |
-
-To change an existing patch's format, [convert it](convert-patch-format-browser.md).
+If both files are identical, Create warns that the patch would change nothing. Check that you picked the right pair. If ROM Weaver asks you to pick a file from an archive, select the game ROM, not a readme, save file, or different disc track.
 
 ## Create and download the patch
 
-1. Enter a patch filename without an extension.
-2. Select the patch format.
-3. Open **Options** when you want an archive. The download is the bare patch, such as `name.ips`; set **Type** to **.zip** or **.7z** for an archive.
+1. Under **Patch**, enter a patch filename without an extension.
+2. Keep the preselected format (such as `.bps`), or pick another format from the dropdown beside the filename box. See [Choose a patch format](#choose-a-patch-format) for size limits.
+3. Open **Options** if you want a compressed archive instead of a bare patch file like `name.ips`, and set **Type** to **.zip** or **.7z**. (**Options** and **Type** appear only in **Modified ROM** mode; **Patches & cheats** mode downloads the raw patch file.)
 4. Choose **Create & download patch**.
-5. Save the browser download somewhere separate from your working files.
+5. Save the download in its own folder, separate from your working files.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -119,46 +72,89 @@ To change an existing patch's format, [convert it](convert-patch-format-browser.
   <figcaption>The output controls set the patch name, format, and archive type.</figcaption>
 </figure>
 
-The browser reads both ROMs and creates the patch locally. None of those files are uploaded - see [why your files stay on your device](../explanation/local-first.md).
+Your browser reads both ROMs and creates the patch on your device. No files are uploaded—see [why your files stay on your device](../explanation/local-first.md).
+
+<a id="use-cheat-codes-instead-of-a-modified-rom"></a>
+
+## Build from patches and cheats
+
+Choose **Patches & cheats** above the file picker, or open [Create a patch from cheat codes](https://rom-weaver.com/create-rom-cheat-patch), which starts in that mode. The patch list step is labeled **Changes**. Adding a patch file (including inside an archive) switches to this mode automatically, and switching modes keeps your loaded files.
+
+1. Add one clean **Original** ROM. In this mode, multi-file ROMs are unsupported (such as CUE/BIN disc games). If an Original ROM is already loaded, the **Use this ROM as** dialog asks whether to **Replace the Original ROM** or **Use as the Modified ROM**.
+2. Add patches or choose **Add cheats to the patch order**.
+3. Select database cheats or use **Add code manually**.
+4. Put the enabled changes in order, and fix any warnings about the wrong ROM or invalid cheat codes.
+5. Under **Create patch**, enter a patch filename, choose a format from the dropdown beside it, and select **Create patch & download**. (This mode downloads the raw patch file only; there is no **Options** → **Type** menu.)
+
+The downloaded patch reproduces all enabled changes when applied to the Original ROM. Try the [guided cheats tour](https://rom-weaver.com/create-rom-patch?guide=create-cheats), or check [supported-code limits](use-browser-cheats.md).
+
+Expand **Patched ROM** to apply and download the patched game (with ROM compression settings inside its **Options**). Expand **Weave file** to download a weave—one bundled file carrying your patches, apply order, and settings. See [weave packaging](create-bundles.md#build-the-patch-recipe) when cheats are enabled.
+
+## Choose a patch format
+
+In **Modified ROM** mode, use **Patch** to name the download and choose its format.
+
+BPS is a strong default unless your community expects another format. [Choosing a patch format](../explanation/patch-formats.md) compares the formats and their trade-offs. If you publish an IPS patch, put the Original ROM's checksum prominently in your release notes because IPS cannot store one.
+
+The format dropdown only shows formats that work for the two files you loaded. For example, if the **Modified** ROM is smaller than the **Original** ROM, formats that cannot shrink a file are hidden. `.pmsr` appears only for Paper Mario (USA) v1.0.
+
+<a id="format-size-limits"></a>
+
+File size also limits which formats appear:
+
+| Format | Offered when |
+| --- | --- |
+| IPS and EBP | Both files are smaller than 16 MiB |
+| BPS | Both files together are at most 214,748,364 bytes (about 204.8 MiB) |
+| UPS, APS, BDF, and RUP | Neither file is larger than 256 MiB |
+| xdelta and PPF | Any size |
+
+To change an existing patch's format, [convert it](convert-patch-format-browser.md).
 
 ## Test the downloaded patch
 
-For a quick first check, select **Try the patch** when Create finishes. It opens Apply with your Original and the new patch. The button is hidden while Apply holds other files.
+For a quick check, select **Try the patch** after Create finishes. It opens Apply with your Original ROM and the new patch. The button is hidden if Apply already holds other files.
 
-Your Modified file working does not prove the downloaded patch works. Test the artifact another person will receive:
+Seeing your Modified ROM work does not prove the downloaded patch works. Test the exact file you plan to share:
 
 1. Open a fresh [Apply](https://rom-weaver.com/apply-rom-patches) page.
-2. Add a fresh copy of the documented Original.
+2. Add your clean Original ROM (Apply never modifies your original file).
 3. Add the patch you just downloaded.
-4. Confirm the card accepts the Original without a checksum warning.
+4. Confirm the card accepts the Original ROM with no checksum warning.
 5. Choose **Apply & download**.
-6. Compare the result's checksum with the Modified checksum shown on Create.
-7. Launch the rebuilt result in the emulator or hardware you support.
+6. Compare the result's checksum with the Modified ROM's checksum shown in Create. Use the same fingerprint type (such as SHA-1 or CRC32) on both files to verify they match byte for byte.
+7. Launch the rebuilt game in the emulator or hardware you support.
 
-Compare the same checksum algorithm on both files to check reconstruction, then play enough of the rebuilt game to test your changes. Reaching the title screen alone does not test the complete game.
+Play far enough to test your changes; the title screen alone is not enough. Repeat this test for every optional patch combination you support, using a clean browser page so leftover files do not hide a mistake.
 
-Repeat the test for every supported optional-patch combination. Test from a clean browser page so loose files or old choices cannot hide a packaging mistake.
+## Prepare a clean release pair
+
+Finish and test your **Modified** ROM before making a final patch. Remove stray save data, debug edits, temporary text, and any change you do not mean to ship.
+
+Keep your **Original** ROM clean. Do not build from an earlier patched ROM unless you are deliberately making an update that requires that earlier release first.
+
+Give both files clear names, and note the game's region, revision, and header state (whether an NES or SNES ROM has an extra copier header at the front). You can copy the exact checksums from the Create cards for your release notes.
 
 ## Write useful release notes
 
-Tell users:
+Tell players:
 
 - the game title, region, and revision;
-- the Original checksum and algorithm;
-- whether a cartridge header is required;
-- the disc image layout when applicable;
+- the Original ROM's checksum and fingerprint type (such as SHA-1 or CRC32);
+- whether a cartridge copier header is required (for NES or SNES ROMs);
+- the disc image layout when applicable (single file vs. multi-track CUE/BIN or CHD);
 - the patch format and release version;
-- the expected output checksum and algorithm;
-- the order for multiple patches;
-- which additions are optional and which combinations work;
+- the expected patched ROM checksum and fingerprint type;
+- the apply order for multiple patches;
+- which additions are optional and which combinations work together;
 - what changed, who contributed, and where to report a problem.
 
-Several patches are easier to use as one [weave](../explanation/bundles.md), which carries the order, choices, checksums, patch files, and output settings so users do not have to copy them by hand. Continue with [Share multiple ROM patches as one weave](create-bundles.md).
+Multiple patches are easier to share as one [weave](../explanation/bundles.md), which bundles the apply order, choices, checksums, patch files, and output settings so players do not have to copy them by hand. Continue with [Share multiple ROM patches as one weave](create-bundles.md).
 
 ## Release an update
 
-Create every normal release from the same documented clean Original and the new Modified file. This gives new users one patch to apply.
+Build every normal update from the same clean **Original** ROM and your new **Modified** ROM. That gives new players a single patch to apply.
 
-Comparing version 1's patched result with version 2 makes an incremental update. It requires users to install version 1 first and in the exact expected state. That can be intentional, but say so clearly if you choose it.
+Comparing version 1's patched result with version 2 creates an incremental update. Players must install version 1 in the exact expected state first, so say so clearly if you choose that route.
 
 For scripts or command-line publishing, use the [CLI patch creation guide](cli-create.md).

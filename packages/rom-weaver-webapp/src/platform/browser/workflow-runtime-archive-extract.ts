@@ -99,6 +99,7 @@ const extractAllFiles = async (
   try {
     const extracted = await invokeRomWeaverExtractAllWorker(
       {
+        cleanNames: workflowInput.options?.cleanNames,
         inputPath: archive.filePath,
         interactiveSelectionEnabled: false,
         knownInputPaths,

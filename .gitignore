@@ -47,6 +47,10 @@
 /packages/rom-weaver-webapp/src/wasm/rom-weaver-app.wasm
 /packages/rom-weaver-webapp/src/wasm/rom-weaver-app.wasm.br
 /packages/rom-weaver-webapp/src/wasm/rom-weaver-app.wasm.source.sha256
+/packages/rom-weaver-webapp/src/wasm/rom-weaver-save.wasm
+/packages/rom-weaver-webapp/src/wasm/rom-weaver-save.wasm.br
+/packages/rom-weaver-webapp/src/wasm/rom-weaver-zstd.wasm
+/packages/rom-weaver-webapp/src/wasm/rom-weaver-zstd.wasm.br
 /packages/rom-weaver-webapp/src/wasm/rom-weaver-app-threaded.wasm
 /packages/rom-weaver-webapp/src/wasm/rom-weaver-app-threaded.wasm.br
 /packages/rom-weaver-webapp/tests/wasm/__screenshots__/

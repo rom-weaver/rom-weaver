@@ -12,7 +12,8 @@
 /**
  * Lock document scrolling while any custom modal is present, and release it after the last modal closes.
  */
-html:has(.rw-modal) {
+html:has(.rw-modal),
+html:has(.log-dlg[open]) {
   overflow: hidden;
 }
 .rw-modal-backdrop {
@@ -89,8 +90,11 @@ html:has(.rw-modal) {
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+/* Fits its content: compact for short file names, wider only when long ones need it. */
 .rw-modal.select-modal .rw-modal-card {
-  width: 100%;
+  width: fit-content;
+  min-width: min(480px, 100%, calc(100vw - 32px));
+  max-width: min(960px, 100%, calc(100vw - 32px));
 }
 .rw-modal.select-modal .modal-body {
   padding-block-start: var(--sp-s);
@@ -420,6 +424,48 @@ html:has(.rw-modal) {
     border-color: var(--seam);
   }
 }
+/* Checklist rows sit on hairlines, so the rows touch. */
+.rw-app .selcheckwrap .seltree {
+  gap: 0;
+  margin-block-start: 0;
+}
+.rw-app .selhead {
+  display: flex;
+  gap: var(--sp-m);
+  align-items: center;
+  justify-content: space-between;
+  border-block-end: 1px solid var(--seam-soft);
+}
+.rw-app .selall {
+  display: inline-flex;
+  gap: var(--sp-m);
+  align-items: center;
+  min-block-size: 44px;
+  padding: 0;
+  font: inherit;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+  appearance: none;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+@media (hover: hover) {
+  .rw-app .selall:hover {
+    color: var(--ink);
+  }
+}
+.rw-app .selall:active {
+  color: var(--ink);
+}
+.rw-app .selall:focus-visible {
+  outline: 2px solid var(--thread-text);
+  outline-offset: 2px;
+}
+.rw-app .selall:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
 .rw-app .pick-row .pick-note {
   min-width: 0;
   font-size: 0.74rem;
@@ -435,7 +481,11 @@ html:has(.rw-modal) {
   flex-wrap: wrap;
   gap: var(--sp-m);
   align-items: center;
-  margin-top: var(--sp-s);
+  justify-content: flex-end;
+  margin-top: var(--sp-m);
+}
+.rw-app .selfoot:empty {
+  display: none;
 }
 .rw-app .selkeep {
   display: inline-flex;
@@ -447,9 +497,6 @@ html:has(.rw-modal) {
   font-weight: 600;
   color: var(--ink-2);
   cursor: pointer;
-}
-.rw-app .selfoot .selcount {
-  margin-inline-end: auto;
 }
 .rw-app .selfoot .btn {
   height: 34px;

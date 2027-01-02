@@ -6,7 +6,7 @@ use std::{
 
 use super::*;
 use rom_weaver_core::paths_refer_to_same_file;
-use rom_weaver_core::{
+use rom_weaver_save::{
     SaveDetectionInput, SaveDocument, SaveEdit, SaveField, SaveFormatCandidate, SaveGameIdentity,
     SaveGameRegistry, SaveRecognition, SaveRecognitionOutcome, SaveRecognitionReason, SaveValue,
     candidate_save_formats,
@@ -122,7 +122,7 @@ impl CliApp {
             .and_then(|identity| registry.parse(&input, identity).ok());
         // Report the raw save, not the outer file, when the save is inside a
         // wrapper such as a GameShark SP export or a DeSmuME .dsv.
-        let container = rom_weaver_core::unwrap_save_container_for(
+        let container = rom_weaver_save::unwrap_save_container_for(
             &input.bytes,
             input
                 .selected_game
@@ -222,7 +222,7 @@ impl CliApp {
                 Some(json!({ SAVE_DETAILS_KEY: {
                     "recognition": recognition,
                     "document": document,
-                    "raw_offset": rom_weaver_core::save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref().or(Some(identity.id.as_str())))
+                    "raw_offset": rom_weaver_save::unwrap_save_container_for(&input.bytes, input.selected_game.as_deref().or(Some(identity.id.as_str())))
                         .map_or(0, |(container, _)| container.inner_offset()),
                     "raw_save": raw_save,
                 }})),
@@ -578,6 +578,13 @@ fn detect_for_edit(
             let identity = candidate.identity.clone();
             Ok((recognition, identity))
         }
+        // A Dreamcast VMU card with several games opens the first one listed.
+        SaveRecognitionOutcome::Ambiguous { candidates }
+            if rom_weaver_save::is_vmu_image(&input.bytes) =>
+        {
+            let identity = candidates[0].identity.clone();
+            Ok((recognition, identity))
+        }
         SaveRecognitionOutcome::Ambiguous { candidates } => Err(Box::new((
             recognition.clone(),
             format!(
@@ -609,7 +616,7 @@ fn unsupported_save_message(
                 .definitions()
                 .into_iter()
                 .find(|definition| {
-                    definition.identity.id == rom_weaver_core::save::split_game_selection(game).0
+                    definition.identity.id == rom_weaver_save::split_game_selection(game).0
                 })
                 .map_or_else(|| game.clone(), |definition| definition.identity.name);
             format!(
@@ -861,7 +868,7 @@ fn save_value_text(value: &SaveValue) -> String {
 /// The input's bytes, or the save in the layout an edit writes when the input's is only read.
 fn unchanged_save(input: &SaveDetectionInput, identity: &SaveGameIdentity) -> Result<Vec<u8>> {
     let selection = input.selected_game.as_deref().or(Some(&identity.id));
-    match rom_weaver_core::unwrap_save_container_for(&input.bytes, selection) {
+    match rom_weaver_save::unwrap_save_container_for(&input.bytes, selection) {
         Some((container, inner)) if container.output_extension().is_some() => {
             container.wrap(&inner)
         }
@@ -875,7 +882,7 @@ fn edited_extension(
     identity: &SaveGameIdentity,
 ) -> Option<&'static str> {
     let selection = input.selected_game.as_deref().or(Some(&identity.id));
-    rom_weaver_core::unwrap_save_container_for(&input.bytes, selection)?
+    rom_weaver_save::unwrap_save_container_for(&input.bytes, selection)?
         .0
         .output_extension()
 }
@@ -916,6 +923,11 @@ fn resolve_save_output(
     })
 }
 
+/// Whether nothing has this name. A link whose target is missing still takes its name.
+pub(super) fn is_name_free(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_err()
+}
+
 /// `{stem}-{marker}{suffix}`, numbered when that name is taken. `None` when every number is.
 pub(super) fn free_marked_path(
     parent: &Path,
@@ -928,7 +940,7 @@ pub(super) fn free_marked_path(
             0 => parent.join(format!("{stem}-{marker}{suffix}")),
             _ => parent.join(format!("{stem}-{marker}-{attempt}{suffix}")),
         })
-        .find(|candidate| !candidate.exists())
+        .find(|candidate| is_name_free(candidate))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -955,6 +967,17 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
     Ok(())
 }
 
+/// Replaces a save like other commands replace their output. A symlink stays a link, and
+/// other hard links see the new save.
+#[cfg(not(target_arch = "wasm32"))]
+fn replace_save_output(path: &Path, bytes: &[u8]) -> Result<()> {
+    process_cancellation_token().check()?;
+    super::playlist::write_staged_output(path, |staged| {
+        fs::write(staged, bytes)
+            .map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))
+    })
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Result<()> {
     if let Some(parent) = path.parent()
@@ -965,6 +988,10 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
         })?;
     }
     ensure_output_available(path, force)?;
+    // A link counts even when its target is missing: writing goes through it.
+    if force && fs::symlink_metadata(path).is_ok() {
+        return replace_save_output(path, bytes);
+    }
     let parent = path.parent().unwrap_or_else(|| Path::new("."));
     let name = path
         .file_name()
@@ -993,52 +1020,19 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
         })?;
         drop(file);
         process_cancellation_token().check()?;
-        let install = if force {
-            fs::rename(&staged, path)
-        } else {
-            CliApp::install_staged_no_overwrite_with(&staged, path, |source, destination| {
-                fs::hard_link(source, destination)
-            })
-            .inspect(|()| {
-                if let Err(error) = fs::remove_file(&staged)
-                    && error.kind() != std::io::ErrorKind::NotFound
-                {
-                    warn!(path = %staged.display(), %error, "could not remove installed save staging file");
-                }
-            })
-        };
-        match install {
-            Ok(()) => Ok(()),
-            Err(_error) if force && path.exists() => {
-                let backup = (0u32..=u32::MAX)
-                    .map(|suffix| parent.join(format!(".{name}.rom-weaver-backup-{suffix}.tmp")))
-                    .find(|candidate| !candidate.exists())
-                    .ok_or_else(|| {
-                        RomWeaverError::Validation(
-                            "could not reserve a save output backup path".into(),
-                        )
-                    })?;
-                fs::rename(path, &backup).map_err(|backup_error| {
-                    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, backup_error)
-                })?;
-                if let Err(install_error) = fs::rename(&staged, path) {
-                    let _ = fs::rename(&backup, path);
-                    return Err(RomWeaverError::io_path(
-                        rom_weaver_core::IoOp::Write,
-                        path,
-                        install_error,
-                    ));
-                }
-                fs::remove_file(&backup).map_err(|cleanup_error| {
-                    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, &backup, cleanup_error)
-                })
+        let install = CliApp::install_staged_no_overwrite_with(
+            &staged,
+            path,
+            |source, destination| fs::hard_link(source, destination),
+        )
+        .inspect(|()| {
+            if let Err(error) = fs::remove_file(&staged)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                warn!(path = %staged.display(), %error, "could not remove installed save staging file");
             }
-            Err(error) => Err(RomWeaverError::io_path(
-                rom_weaver_core::IoOp::Write,
-                path,
-                error,
-            )),
-        }
+        });
+        install.map_err(|error| RomWeaverError::io_path(rom_weaver_core::IoOp::Write, path, error))
     })();
     if result.is_err() {
         let _ = fs::remove_file(&staged);
@@ -1051,3 +1045,7 @@ pub(super) fn write_save_output(path: &Path, bytes: &[u8], force: bool) -> Resul
     rom_weaver_core::complete_in_progress_output(path);
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/save_command.rs"]
+mod tests;

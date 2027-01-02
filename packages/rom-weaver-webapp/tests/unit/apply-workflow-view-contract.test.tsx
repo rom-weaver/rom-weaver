@@ -240,13 +240,12 @@ const renderView = ({
   );
 };
 
-// Guided Apply's first Continue moves to the other way in, the Identify search
-// under the empty drop zone; Continue there, with no files in, loads the
-// practice files.
-const continueToIdentify = async (dialog: HTMLElement) => {
-  fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
-  await waitFor(() => expect(dialog.dataset.step).toBe("2"));
+// Guided Apply opens on an empty drop zone, where one button loads the practice files.
+const pressUsePracticeFiles = async (dialog: HTMLElement) => {
   await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+  const button = within(dialog).getByRole("button", { name: "Use practice files" });
+  expect(button.getAttribute("aria-disabled")).toBeNull();
+  fireEvent.click(button);
 };
 
 describe("checksum mismatch recovery", () => {
@@ -377,7 +376,9 @@ describe("apply workflow view - empty bench", () => {
   ] as const)("offers the %s guide and the test weave download", (mode, href, label, docsHref, docsLabel) => {
     const { container } = renderView({ mode, ui: createEmptyPatcherUiState() });
     const chip = container.querySelector(".sample-tutorial-start .sample-tutorial-start-chip") as HTMLButtonElement;
-    expect(chip.textContent).toBe(mode === "apply" ? "Patch a practice ROM" : "Share practice patches as a weave");
+    expect(chip.querySelector(".hero-help-title")?.textContent).toBe(
+      mode === "apply" ? "Patch a practice ROM" : "Share practice patches as a weave",
+    );
     fireEvent.click(chip);
     const actions = container.querySelectorAll(".sample-tutorial-start-action");
     expect(actions).toHaveLength(mode === "apply" ? 6 : 4);
@@ -392,7 +393,7 @@ describe("apply workflow view - empty bench", () => {
     expect(container.querySelector(".sample-tutorial-start-guide")?.getAttribute("href")).toBe(docsHref);
     expect(container.querySelector(".sample-tutorial-start-guide")?.textContent).toContain(docsLabel);
     expect(container.querySelector(".hero-guide")?.getAttribute("href")).toBe(docsHref);
-    expect(container.querySelector(".hero-guide")?.textContent).toBe(docsLabel);
+    expect(container.querySelector(".hero-guide .hero-help-title")?.textContent).toBe(docsLabel);
     expect(container.querySelector(".sample-tutorial-start-download")?.getAttribute("href")).toContain(
       "first-weave.zip",
     );
@@ -581,7 +582,7 @@ describe("apply workflow view - empty bench", () => {
     expect(forms[0]?.classList.contains("identify-search--compact")).toBe(true);
   });
 
-  it("opens guided Apply on the drop zone and loads the practice files only on Continue", async () => {
+  it("opens guided Apply on the drop zone and loads the practice files only when asked", async () => {
     const onUnifiedDrop = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({
       blob: () => Promise.resolve(new Blob(["sample"], { type: "application/zip" })),
@@ -599,23 +600,19 @@ describe("apply workflow view - empty bench", () => {
     // Nothing reaches the bench the reader did not put there.
     expect(fetchMock).not.toHaveBeenCalled();
     expect(onUnifiedDrop).not.toHaveBeenCalled();
+    // The card frames the drop zone alone, not the page text under it.
+    await waitFor(() =>
+      expect(
+        container.querySelector("#rom-weaver-row-unified-drop")?.classList.contains("sample-tutorial-target"),
+      ).toBe(true),
+    );
     // The practice files are offered as a download to add by hand...
     expect(within(dialog).getByRole("link", { name: "Download first-weave.zip" }).getAttribute("href")).toBe(
       "/first-weave.zip",
     );
-    // ...or Continue moves to the other way in: the Identify search, framed
-    // while the bench is still empty.
-    await continueToIdentify(dialog);
-    expect(dialog.textContent).toContain("Or identify your original ROM");
-    await waitFor(() =>
-      expect(container.querySelector(".identify-search")?.classList.contains("sample-tutorial-target")).toBe(true),
-    );
-    expect(fetchMock).not.toHaveBeenCalled();
-    // Continue there, with no files in, loads them onto the bench.
-    const next = within(dialog).getByRole("button", { name: "Continue" });
-    expect(next.getAttribute("aria-disabled")).toBeNull();
-    fireEvent.click(next);
-    expect(dialog.dataset.step).toBe("2");
+    // ...or one press loads them onto the bench.
+    await pressUsePracticeFiles(dialog);
+    expect(dialog.dataset.step).toBe("1");
     await vi.waitFor(() => expect(onUnifiedDrop).toHaveBeenCalledOnce());
     const [files] = onUnifiedDrop.mock.calls[0] as [File[]];
     expect(fetchMock).toHaveBeenCalledWith("/first-weave.zip");
@@ -623,24 +620,53 @@ describe("apply workflow view - empty bench", () => {
     expect(shouldIdentifySource(files[0])).toBe(false);
   });
 
-  it("keeps guided Apply on its Identify step when the practice files fail to load", async () => {
+  it("moves guided Apply to the Identify search when only a patch is in", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ blob: () => Promise.resolve(new Blob(["sample"])), ok: true });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = renderView({
+      onUnifiedDrop: vi.fn(),
+      patches: [patchItem("hack.ips")],
+      ui: createEmptyPatcherUiState(),
+    });
+
+    act(() => requestGuidedSampleStart("apply"));
+    const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
+    await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(dialog.dataset.step).toBe("2"));
+    await waitFor(() => expect(dialog.hasAttribute("data-moving")).toBe(false));
+    expect(dialog.textContent).toContain("Or identify your original ROM");
+    await waitFor(() =>
+      expect(container.querySelector("#rom-weaver-row-file-rom")?.classList.contains("sample-tutorial-target")).toBe(
+        true,
+      ),
+    );
+    // With a patch in, the search sits in the ROM step, so the card frames that.
+    expect(container.querySelector("#rom-weaver-row-file-rom .identify-search")).not.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    // Continue there loads the practice files.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    expect(dialog.dataset.step).toBe("2");
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/first-weave.zip"));
+  });
+
+  it("keeps guided Apply on its first step when the practice files fail to load", async () => {
     const onUnifiedDrop = vi.fn();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     renderView({ onUnifiedDrop, ui: createEmptyPatcherUiState() });
 
     act(() => requestGuidedSampleStart("apply"));
     const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
-    await continueToIdentify(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await pressUsePracticeFiles(dialog);
 
     await waitFor(() => {
       expect(within(dialog).getByRole("status").textContent).toBe(
         "Couldn't load the practice files. Check your connection and try again.",
       );
-      expect(within(dialog).getByRole("button", { name: "Continue" }).getAttribute("aria-busy")).toBeNull();
+      expect(within(dialog).getByRole("button", { name: "Use practice files" }).getAttribute("aria-busy")).toBeNull();
     });
     expect(document.querySelector(".sample-tutorial-dialog")).toBe(dialog);
-    expect(dialog.dataset.step).toBe("2");
+    expect(dialog.dataset.step).toBe("1");
     expect(onUnifiedDrop).not.toHaveBeenCalled();
   });
 
@@ -823,9 +849,9 @@ describe("apply workflow view - empty bench", () => {
     expect(card?.textContent).toContain("Identifying");
     expect(card?.textContent).toContain("Files");
     // A still-identifying archive has no parsed requirements, so the skeleton
-    // reserves no Options/Checks drawer that would then vanish or move.
+    // reserves no Options/Properties drawer that would then vanish or move.
     expect(card?.textContent).not.toContain("Options");
-    expect(card?.textContent).not.toContain("Checks");
+    expect(card?.textContent).not.toContain("Properties");
   });
 
   it("previews the disc sheet drawer when archive listing finds one", () => {
@@ -834,9 +860,9 @@ describe("apply workflow view - empty bench", () => {
       ui: createEmptyPatcherUiState(),
     });
     const labels = Array.from(container.querySelectorAll(".rw-pending .cks-head .lab")).map((el) => el.textContent);
-    // Identify sits between the sheet and Checks, exactly where the resolved
+    // Identify sits between the sheet and Properties, exactly where the resolved
     // ROM card puts it, so the ghost card does not reorder on arrival.
-    expect(labels).toEqual(["Files", "CUE", "Identify", "Checks"]);
+    expect(labels).toEqual(["Files", "CUE", "Identify", "Properties"]);
   });
 
   it("shows the practice files as a loading card while they download", async () => {
@@ -855,14 +881,13 @@ describe("apply workflow view - empty bench", () => {
 
     act(() => requestGuidedSampleStart("apply"));
     const dialog = document.querySelector(".sample-tutorial-dialog") as HTMLElement;
-    await continueToIdentify(dialog);
-    fireEvent.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await pressUsePracticeFiles(dialog);
 
     const card = container.querySelector("#rom-weaver-pending-drops .rw-pending .card.pending-card");
     expect(card?.textContent).toContain("first-weave");
     expect(card?.textContent).toContain("Loading practice files");
     expect(card?.textContent).toContain("Files");
-    expect(card?.textContent).not.toContain("Checks");
+    expect(card?.textContent).not.toContain("Properties");
 
     await act(async () => finishDownload({ blob: () => Promise.resolve(new Blob(["sample"])), ok: true }));
     await vi.waitFor(() => expect(onUnifiedDrop).toHaveBeenCalledOnce());
@@ -1117,8 +1142,8 @@ describe("apply workflow view - staged bench", () => {
     );
     // The ROM's Identify drawer is reserved through staging too: the title
     // lookup only runs once the checksums land, and a drawer that appeared then
-    // pushed Checks down mid-stage.
-    expect(romLabels).toEqual(["Files", "Identify", "Checks"]);
+    // pushed Properties down mid-stage.
+    expect(romLabels).toEqual(["Files", "Identify", "Properties"]);
     const identify = container.querySelector("#rom-weaver-list-input-stack .identify-drawer");
     // The placeholder says why it is empty; the resolved drawer carries no such line.
     expect(identify?.textContent).toContain("Identifying");
@@ -1127,11 +1152,11 @@ describe("apply workflow view - staged bench", () => {
     const patchLabels = Array.from(container.querySelectorAll("#rom-weaver-list-patch-stack .cks-head .lab")).map(
       (el) => el.textContent,
     );
-    // The Checks drawer is reserved through staging (collapsed and empty until
+    // The Properties drawer is reserved through staging (collapsed and empty until
     // requirements arrive) so the patch card holds its resolved height from
     // first paint, mirroring the ROM card. No Options drawer yet: a staging
     // patch offers no header choice.
-    expect(patchLabels).toEqual(["Files", "Checks"]);
+    expect(patchLabels).toEqual(["Files", "Properties"]);
     // Detailed view stacks the drawers as flush sections of each card.
     expect(container.querySelectorAll("#rom-weaver-list-input-stack .cks:not(.is-integrated)")).toHaveLength(0);
     expect(container.querySelectorAll("#rom-weaver-list-patch-stack .cks:not(.is-integrated)")).toHaveLength(0);
@@ -1160,7 +1185,7 @@ describe("apply workflow view - staged bench", () => {
     expect(stageBar?.style.width).toBe("62.5%");
   });
 
-  it("keeps Checks on a staging patch once real requirements are known", () => {
+  it("keeps Properties on a staging patch once real requirements are known", () => {
     const patch = patchItem("change.bps");
     patch.format = "BPS";
     patch.progress = { label: "Reading change.bps", percent: 80 } as PatchStackItemState["progress"];
@@ -1170,7 +1195,7 @@ describe("apply workflow view - staged bench", () => {
     const patchLabels = Array.from(container.querySelectorAll("#rom-weaver-list-patch-stack .cks-head .lab")).map(
       (el) => el.textContent,
     );
-    expect(patchLabels).toEqual(["Checks"]);
+    expect(patchLabels).toEqual(["Properties"]);
   });
 
   it("separates authored checks from stack input and repeats a named predecessor's output evidence", () => {
@@ -1414,7 +1439,7 @@ describe("apply workflow view - staged bench", () => {
     expect(container.querySelectorAll("button.needs-input").length).toBe(0);
   });
 
-  it("hides ROM and patch Files drawers in simple view but keeps Checks", () => {
+  it("hides ROM and patch Files drawers in simple view but keeps Properties", () => {
     const ui = { ...createEmptyPatcherUiState(), romInputs: [romRow("game.bin")] };
     const { container } = renderView({
       patches: [patchItem("change.ips")],
@@ -1426,8 +1451,8 @@ describe("apply workflow view - staged bench", () => {
     const patchCard = container.querySelector("#rom-weaver-list-patch-stack .card.patch");
     expect(romCard?.querySelector(".extract-d")).toBeNull();
     expect(patchCard?.querySelector(".extract-d")).toBeNull();
-    expect(romCard?.textContent).toContain("Checks");
-    expect(patchCard?.textContent).toContain("Checks");
+    expect(romCard?.textContent).toContain("Properties");
+    expect(patchCard?.textContent).toContain("Properties");
     expect(
       Array.from(patchCard?.querySelectorAll(".patch-checks .cks-head .rb") || []).map((el) => el.textContent),
     ).toContain("IPS");
@@ -1461,7 +1486,7 @@ describe("apply workflow view - staged bench", () => {
     expect(Boolean(position & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(cheatsFirst);
   });
 
-  it("uses a matched title on the ROM card and keeps it out of Checks", () => {
+  it("uses a matched title on the ROM card and keeps it out of Properties", () => {
     const rom = romRow("game.bin");
     rom.info = {
       ...rom.info,
@@ -1523,7 +1548,7 @@ describe("apply workflow view - staged bench", () => {
     const romCard = container.querySelector("#rom-weaver-list-input-stack .card.file");
 
     const checks = Array.from(romCard?.querySelectorAll(".cks") || []).find((drawer) =>
-      drawer.textContent?.includes("Checks"),
+      drawer.textContent?.includes("Properties"),
     );
     expect(checks?.textContent).toContain("Headerless");
     expect(checks?.textContent).toContain("c".repeat(32));
@@ -1893,7 +1918,7 @@ describe("apply workflow view - completed output actions", () => {
 
   it("offers to play the finished ROM, after the download", () => {
     const { container } = completedOutputView("show", "show");
-    const label = container.querySelector("#rom-weaver-button-test-emulator .play-label");
+    const label = container.querySelector("#rom-weaver-button-test-emulator .result-btn-label");
     expect(label?.textContent).toBe("Play it");
     expect(finishedButtons(container)).toEqual([
       ["rom-weaver-button-apply", true],
@@ -2136,7 +2161,7 @@ describe("apply workflow view - weave controls", () => {
     const onPatchInputBasisChange = vi.fn();
     const compress = { fields: [], note: "Compression note" };
     const { container } = render(
-      <RomWeaverSettingsProvider settings={{}}>
+      <RomWeaverSettingsProvider settings={{ detailedViewEnabled: true }}>
         <ApplyWorkflowFormView
           weaveExport={{ ...weaveExport(), busy: true }}
           weaveTools={weaveTools(() => undefined)}
@@ -2226,9 +2251,10 @@ describe("apply workflow view - weave controls", () => {
 
     const job = container.querySelector("#rom-weaver-weave-job");
     const toggle = job?.querySelector(".cks-head");
-    expect(toggle?.textContent).toContain("Download the weave");
+    expect(toggle?.textContent).toContain("Weave file");
+    expect(job?.querySelector(".result-job-title")?.textContent).toBe("Download the weave");
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(toggle?.querySelector(".readouts")?.textContent).toBe("optional");
+    expect(toggle?.closest(".result-jobs")).toBeTruthy();
     expect(job?.querySelector(".weave-job")?.classList).not.toContain("is-open");
     fireEvent.click(toggle as HTMLButtonElement);
     expect(toggle?.getAttribute("aria-expanded")).toBe("true");
@@ -2288,7 +2314,8 @@ describe("apply workflow view - weave controls", () => {
     expect(job?.querySelector(".optsnote")).toBeNull();
     expect(job?.querySelectorAll("#rom-weaver-select-weave-output-header")).toHaveLength(1);
     expect(job?.contains(applyJob)).toBe(true);
-    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Download this ROM");
+    expect(applyJob?.querySelector(".cks-head")?.textContent).toContain("Patched ROM");
+    expect(applyJob?.querySelector(".result-job-title")?.textContent).toBe("Download this ROM");
     expect(applyJob?.querySelector(".cks-head")?.getAttribute("aria-expanded")).toBe("false");
     expect(Array.from(container.querySelectorAll(".step-num"), (el) => el.textContent)).not.toContain("5");
     expect(applyJob?.querySelector(".weave-job")?.classList).not.toContain("is-open");
@@ -2382,7 +2409,7 @@ describe("apply workflow view - weave controls", () => {
 });
 
 /**
- * The staging Checks skeleton exists to reserve the height the resolved drawer will occupy, so the
+ * The staging Properties skeleton exists to reserve the height the resolved drawer will occupy, so the
  * two layouts have to agree on their GROUPS - a head the reservation forgets (or invents) is a
  * layout shift at the exact moment the card is supposed to settle. These pin that agreement.
  */

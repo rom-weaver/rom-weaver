@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, within } from "@testing-library/react";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { preloadCatalog } from "../../src/presentation/localization/index.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import {
   getDefaultSettings,
   getSettingsUiState,
   SETTINGS_FIELD_METADATA,
+  STORAGE_TAB_FIELDS,
 } from "../../src/webapp/settings/settings-state.ts";
+import { setHostDefaultSettings } from "../../src/webapp/settings/settings-metadata.ts";
 import { setAdvancedSettings } from "../../src/webapp/advanced-settings.ts";
-import { SettingsPanel } from "../../src/webapp/webapp-settings.tsx";
+import { SettingsPanel, SettingsSwitch } from "../../src/webapp/webapp-settings.tsx";
 import { createEmptyValidationState } from "../../src/webapp/webapp-state-types.ts";
 
 describe("SettingsPanel sections", () => {
@@ -34,8 +36,43 @@ describe("SettingsPanel sections", () => {
     expect(queryByRole("button", { name: /advanced/i })).toBeNull();
     act(() => setAdvancedSettings(true));
     expect(container.querySelector("#settings-worker-threads")).not.toBeNull();
-    expect(titles()).toEqual(["Webapp", "Codecs", "RVZ", "Compression", "Behavior", "Emulator", "Your server"]);
+    expect(titles()).toEqual([
+      "Webapp",
+      "Codecs",
+      "RVZ",
+      "File names",
+      "Compression",
+      "Behavior",
+      "Emulator",
+      "Your server",
+    ]);
     act(() => setAdvancedSettings(false));
+  });
+
+  it("lets a visitor empty the replacement character a server set", () => {
+    setHostDefaultSettings({ fileNameReplaceChar: "_" });
+    const draftSettings = getDefaultSettings();
+    const onDraftChange = vi.fn();
+    act(() => setAdvancedSettings(true));
+    onTestFinished(() => {
+      act(() => setAdvancedSettings(false));
+      setHostDefaultSettings({});
+    });
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={draftSettings}>
+        <SettingsPanel
+          draftSettings={draftSettings}
+          onDraftChange={onDraftChange}
+          uiState={getSettingsUiState(draftSettings)}
+          validation={createEmptyValidationState()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const field = container.querySelector<HTMLInputElement>("#settings-file-name-replace-char");
+    if (!field) throw new Error("The replacement character field is missing");
+    expect(field.value).toBe("_");
+    fireEvent.change(field, { target: { value: "" } });
+    expect(onDraftChange).toHaveBeenLastCalledWith("fileNameReplaceChar", "");
   });
 
   it("starts with the offline-copy choice enabled and stages changes", () => {
@@ -55,6 +92,38 @@ describe("SettingsPanel sections", () => {
     expect(checkbox.checked).toBe(true);
     fireEvent.click(checkbox);
     expect(onDraftChange).toHaveBeenCalledWith("offlineCopyEnabled", false);
+  });
+
+  it("shows one switch for a section that places it, with its help", () => {
+    const draftSettings = getDefaultSettings();
+    const onDraftChange = vi.fn();
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={draftSettings}>
+        {STORAGE_TAB_FIELDS.map((key) => (
+          <SettingsSwitch
+            draftSettings={draftSettings}
+            fieldKey={key}
+            key={key}
+            onDraftChange={onDraftChange}
+            validation={createEmptyValidationState()}
+          />
+        ))}
+      </RomWeaverSettingsProvider>,
+    );
+    const panel = within(container);
+    expect(panel.getAllByRole("checkbox").map(({ id }) => id)).toEqual([
+      "settings-emulator-save-storage-enabled",
+      "settings-keep-tested-roms-enabled",
+    ]);
+    expect(container.querySelector(".gtitle")).toBeNull();
+    for (const key of STORAGE_TAB_FIELDS) {
+      const name = SETTINGS_FIELD_METADATA[key].label;
+      expect(panel.getByRole("button", { name: `About ${name}` })).toBeTruthy();
+      const checkbox = panel.getByRole("checkbox", { name }) as HTMLInputElement;
+      const before = checkbox.checked;
+      fireEvent.click(checkbox);
+      expect(onDraftChange).toHaveBeenLastCalledWith(key, !before);
+    }
   });
 
   it("explains every setting that turns something on or off", () => {
@@ -109,11 +178,14 @@ describe("SettingsPanel sections", () => {
     for (const id of [
       "#settings-post-apply-download-behavior",
       "#settings-post-apply-test-behavior",
-      "#settings-emulator-save-storage-enabled",
       "#settings-fix-checksum",
       "#settings-require-input-checksum-match",
     ])
       expect(groupFor(id)).toBe(behaviorGroup);
+
+    // These two sit beside their lists, in Saves & storage.
+    expect(groupFor("#settings-emulator-save-storage-enabled")).toBeUndefined();
+    expect(groupFor("#settings-keep-tested-roms-enabled")).toBeUndefined();
 
     expect(webappGroup).not.toBe(behaviorGroup);
     expect(container.querySelector("#settings-apply-play-button-enabled")).toBeNull();

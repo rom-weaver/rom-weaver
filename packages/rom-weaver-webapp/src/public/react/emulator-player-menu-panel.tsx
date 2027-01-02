@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
 import {
-  EMULATOR_SYSTEMS,
+  emulatorSystemLabel,
   emulatorSettingsScopeFor,
   type EmulatorAspectRatio,
   type ResolvedEmulatorSettings,
@@ -10,7 +10,8 @@ import { setEmulatorAspectRatio } from "../../storage/browser/emulator-settings.
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData } from "./components/emulator-player-menu-script.ts";
 import { coreKeepsSaveList } from "./components/emulatorjs.ts";
-import { CheatsEditor, ControlsEditor } from "./emulator-menu-controls.tsx";
+import { CheatsEditor } from "./emulator-menu-cheats.tsx";
+import { ControlsEditor } from "./emulator-menu-controls.tsx";
 import { type MenuContext, MENU_TABS, menuRows, type MenuScope, type MenuTab } from "./emulator-menu-features.ts";
 import { MenuSaves } from "./emulator-menu-saves.tsx";
 import { MenuStates, type StopPlace } from "./emulator-menu-states.tsx";
@@ -18,7 +19,7 @@ import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
 import { hasAnalogPad, padSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
-import { usePlayerPreferences } from "./emulator-player-preferences.ts";
+import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -28,6 +29,8 @@ type MenuGame = {
   /** The ROM's SHA-1, which keys per-game settings even when the save ID is shared. */
   checksum: string;
   fileName: string;
+  /** The platform the ROM was identified as, which names its cheat database. */
+  platform?: string;
   core: string;
   /** The aspect ratio the running player launched with; changing it needs a restart. */
   launchedAspectRatio: EmulatorAspectRatio;
@@ -41,7 +44,7 @@ type MenuGame = {
   onRestartWithSave: () => void;
   onImportSave: (file: File) => void;
   onCopySlot: (element: HTMLElement | null) => void;
-  showToast: (text: string, undo?: () => void) => void;
+  showToast: (text: string, undo?: () => void, slot?: number) => void;
 };
 
 type PlayerMenuPanelProps = {
@@ -123,13 +126,14 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { emulatorSettings, menuScope, onMenuScopeChange } = props;
   const localizer = useUiLocalizer();
   const { preferences, change } = usePlayerPreferences();
+  const autoSaves = autoSaveChoices(preferences);
   const padPreferences = usePadPreferences();
   const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
   const hasList = coreKeepsSaveList(game.core);
   const { sram } = saves;
   const system = padSystem(game.core, game.wii);
   const meta = { core: game.core, label: game.fileName, system };
-  const systemLabel = EMULATOR_SYSTEMS.find((entry) => entry.system === system)?.label ?? game.core.toUpperCase();
+  const systemLabel = emulatorSystemLabel(system, game.core);
   useEffect(() => {
     onMenuScopeChange(tab === "core" || tab === "cheats" ? "game" : "global", false);
   }, [onMenuScopeChange, tab]);
@@ -141,6 +145,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     exportSave: sram && (() => saves.exportBytes(sram)),
     fullscreen: props.fullscreen,
     holdRewind: pending.holdRewind,
+    autoSaves,
+    changeAutoSaves: change,
     importSave: (file) => {
       game.onImportSave(file);
       onClose();
@@ -174,8 +180,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     setSlotSize: (slotSize) => change({ slotSize }),
     slotSize: preferences.slotSize,
     stop: () => {
-      // A stopped game asks first. Its menu stays, so the focus can return to the row.
-      if (!stopped) onClose();
+      // A Stop that asks first leaves the menu open, so the focus can return to the row.
+      if (!stopped && autoSaves.stopSave !== "ask") onClose();
       props.onStop();
     },
     pad: {
@@ -195,7 +201,13 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const editor = (draw: (loaded: PlayerMenuData) => ReactNode) =>
     data ? <fieldset disabled={stopped}>{draw(data)}</fieldset> : waiting;
   const sections: Partial<Record<MenuTab, ReactNode>> = {
-    cheats: editor((loaded) => <CheatsEditor data={loaded} send={send} />),
+    cheats: editor((loaded) => (
+      <CheatsEditor
+        data={loaded}
+        rom={{ checksum: game.checksum, fileName: game.fileName, platform: game.platform }}
+        send={send}
+      />
+    )),
     controls: editor((loaded) => <ControlsEditor data={loaded} send={send} />),
     core: (
       <>

@@ -6,6 +6,7 @@ export {
   invokeRomWeaverCompressionCreateWorker,
   invokeRomWeaverExtractAllWorker,
   invokeRomWeaverExtractWorker,
+  runRomWeaverChdVerifyWorker,
   runRomWeaverProbeWorker,
 } from "./wasm-compression-commands.ts";
 export {

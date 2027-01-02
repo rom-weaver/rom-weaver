@@ -1,6 +1,6 @@
-# rom-weaver
+# ROM Weaver
 
-> A local-first ROM toolkit. Apply and create patches, identify files, extract or compress ROMs, share weaves, bake supported cheats, and edit game saves in the browser or CLI. The browser also plays supported games. Files stay on-device without uploads or accounts.
+> A local-first ROM patcher and toolkit. Apply and create patches, convert and compress disc images, identify ROMs, share weaves, bake supported cheats, and edit or convert game saves in the browser or CLI. The browser also plays supported games. Files stay on-device without uploads or accounts.
 
 ## Markdown pages
 
@@ -16,8 +16,8 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Create ROM patches](https://rom-weaver.com/create-rom-patch): Create patches with format-aware settings and distributable weaves.
 - [Weave ROM patches](https://rom-weaver.com/weave-rom-patches): Build and share multi-patch weave recipes with order, metadata, and expected ROM checksums.
 - [Undo PPF patches](https://rom-weaver.com/ppf-undo): Restore bytes recorded inside a PPF3 patch with undo data locally in your browser.
-- [Compress files](https://rom-weaver.com/compress-files): Compress ISO or BIN/CUE to CHD, GameCube and Wii ISO to RVZ, and Nintendo 3DS ROMs to Z3DS; create ZIP or 7z archives.
-- [Convert files](https://rom-weaver.com/convert-files): Convert a ROM or disc image in one step. Compress ISO or BIN/CUE to CHD. Compress GameCube and Wii ISO to RVZ, and 3DS ROMs to Z3DS. Turn CHD, RVZ, Z3DS, and archives back into raw files.
+- [Compress files](https://rom-weaver.com/compress-files): Compress ISO or BIN/CUE to CHD or PBP, ISO to CSO, ZSO, or RVZ, and Nintendo 3DS ROMs to Z3DS; create ZIP or 7z archives.
+- [Convert files](https://rom-weaver.com/convert-files): Convert a ROM or disc image in one step. Compress discs to CHD, RVZ, PBP, CSO, or ZSO, compress 3DS ROMs to Z3DS, or turn CHD, RVZ, Z3DS, and archives back into raw files.
 - [Convert game saves](https://rom-weaver.com/convert-save): Change a game save's format or size locally in your browser, such as DSV, SPS, or split Nintendo 64 saves. Another emulator or a flashcart can then load it.
 - [Extract files](https://rom-weaver.com/extract-files): Decompress Z3DS, ZCCI, ZCXI, ZCIA, Z3DSX, CHD, RVZ, and supported archives locally in the browser.
 - [Checksum a file](https://rom-weaver.com/file-checksum): Calculate CRC32, MD5, SHA-1, SHA-256, and other checksums of any file, with optional archive extraction, and compare them with an expected value.
@@ -67,6 +67,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Patch a 3DS ROM](https://rom-weaver.com/docs/patch-3ds-roms): Browser steps for a `.3ds`, `.cci`, `.z3ds`, or `.zcci` ROM. Covers encrypted and decrypted ROMs.
 - [Patch a GBA ROM](https://rom-weaver.com/docs/patch-gba-roms): Browser steps to patch a `.gba` ROM with UPS, BPS, IPS, or xdelta. Covers archives, trimming, header notes, and checksums.
 - [Patch a SNES ROM](https://rom-weaver.com/docs/patch-snes-roms): Browser steps to patch `.sfc` and `.smc` ROMs with BPS or IPS. Covers copier headers, MSU-1 pack renaming, and Emulator testing.
+- [Patch an NES ROM](https://rom-weaver.com/docs/patch-nes-roms): Browser steps to patch `.nes` and `.fds` ROMs with IPS, BPS, UPS, or xdelta. Covers 16-byte iNES headers, checksums, and Emulator testing.
 - [Patch a Nintendo DS ROM](https://rom-weaver.com/docs/patch-ds-roms): Browser steps to patch a `.nds` ROM with xdelta, BPS, or IPS. Also restore trimmed padding and test the result.
 - [Patch a PlayStation 1 game](https://rom-weaver.com/docs/patch-ps1-games): Browser steps to patch BIN/CUE, CHD, or PBP discs with PPF, xdelta, or BPS and undo PPF3 patches.
 - [Apply Dreamcast DCP patches](https://rom-weaver.com/docs/apply-rom-patches#apply-a-dreamcast-dcp-patch): Rebuild a Dreamcast disc in the browser from one DCP patch. It takes the disc as GDI or CUE with tracks, a GD-ROM CHD, or an archive of them. DCP must run alone.
@@ -74,7 +75,13 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convert BPS to IPS and other ROM patch formats](https://rom-weaver.com/docs/convert-patch-format): Rebuild a BPS, IPS, UPS, or xdelta patch in another format. You need the clean ROM it was made for.
 - [Create patches guide](https://rom-weaver.com/docs/create-rom-patches): Compare Original and Modified, create a patch, then test the downloaded artifact.
 - [Share multiple ROM patches as one weave](https://rom-weaver.com/docs/create-bundles): Build, download, test, and publish a patch-only weave in the browser's Apply workflow.
-- [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM or test an Apply result in the browser. Check platform support and manage local saves.
+- [Play and test ROMs guide](https://rom-weaver.com/docs/play-roms): Play a local ROM in the browser. Covers platform support, controls, settings, weaves, and MSU-1 audio packs.
+- [Play PS2 games online in your browser](https://rom-weaver.com/docs/play-ps2-games): Emulate PlayStation 2 ISO, BIN/CUE, and CHD discs in the browser with bundled OpenPS2BIOS and shared memory card saves.
+- [Play GameCube and Wii games online](https://rom-weaver.com/docs/play-gamecube-wii-games): Emulate GameCube and Wii (Beta) ISO, RVZ, GCM, and DOL files in the browser with on-demand streaming and bundled Dolphin system files.
+- [Play Nintendo 3DS ROMs online](https://rom-weaver.com/docs/play-3ds-roms): Emulate decrypted Nintendo 3DS `.3ds`, `.cci`, `.zcci`, `.cxi`, and `.3dsx` ROMs in the browser on the Azahar core.
+- [Save, load, and back up emulator saves](https://rom-weaver.com/docs/emulator-saves): Use save states and in-game saves, or load a save from another emulator. Export backups and sync with a WebDAV server.
+- [Play ROMs from a folder or your own server](https://rom-weaver.com/docs/play-from-folder-or-server): Play a ROM library from a local folder, WebDAV server, web folder, or S3 bucket. Covers the cross-origin (CORS) settings a server needs.
+- [Test a patched ROM in your browser](https://rom-weaver.com/docs/test-patched-roms): Open an Apply result in the browser emulator, or check that it boots after patching.
 - [Fix a source ROM checksum mismatch](https://rom-weaver.com/docs/fix-checksum-errors): Fix `Source ROM checksum mismatch` (RomPatcher.js) or `target window checksum mismatch` (xdelta) by checking the expected CRC32 or header mismatch.
 - [How to use the online game save editor](https://rom-weaver.com/docs/edit-game-saves): Inspect a supported game save, preview changes, download a copy, and test it with a matching ROM.
 - [Edit Pokémon saves](https://rom-weaver.com/docs/pokemon-save-editor): Browser steps to edit a Generation I to VI Pokémon save. Generations I to V edit trainer details, money, and badges. Generation VI edits money, Battle Points, and Poké Miles.
@@ -100,12 +107,12 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Converter ISO em RVZ (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-to-rvz): Compacte uma ISO de GameCube ou Wii em RVZ no navegador. Use este conversor de ISO para RVZ sem enviar o seu disco e sem criar conta.
 - [Converter 3DS em Z3DS e ZCCI (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-to-z3ds): Compacte arquivos .3ds, .cci, .cxi, .cia, .3dsx ou .app no navegador com este conversor de Z3DS. Os arquivos ficam no seu dispositivo.
 - [Converter CIA em CCI (português do Brasil)](https://rom-weaver.com/docs/pt-br/convert-cia-to-cci): Converta um pacote Nintendo 3DS .cia descriptografado em uma imagem .cci no navegador. Só CIA em CCI, não CCI em CIA. Sem uploads.
-- [Aplicar um patch BPS em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-bps-patch): Aplique um patch BPS a uma ROM com a página Aplicar do rom-weaver. Ela verifica se a sua ROM é a esperada. Os arquivos ficam no seu dispositivo.
-- [Aplicar um patch IPS em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-ips-patch): Aplique um patch IPS a uma ROM online com o aplicador IPS do rom-weaver. Como o IPS não identifica a ROM esperada, confira a ROM primeiro.
-- [Aplicar patch xdelta em ROM ou disco (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-xdelta-patch): Aplique um patch xdelta a uma ROM ou disco com a página Aplicar do rom-weaver. Você não precisa instalar o xdelta; os arquivos ficam no seu dispositivo.
+- [Aplicar um patch BPS em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-bps-patch): Aplique um patch BPS a uma ROM com a página Aplicar do ROM Weaver. Ela verifica se a sua ROM é a esperada. Os arquivos ficam no seu dispositivo.
+- [Aplicar um patch IPS em uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-ips-patch): Aplique um patch IPS a uma ROM online com o aplicador IPS do ROM Weaver. Como o IPS não identifica a ROM esperada, confira a ROM primeiro.
+- [Aplicar patch xdelta em ROM ou disco (português do Brasil)](https://rom-weaver.com/docs/pt-br/apply-xdelta-patch): Aplique um patch xdelta a uma ROM ou disco com a página Aplicar do ROM Weaver. Você não precisa instalar o xdelta; os arquivos ficam no seu dispositivo.
 - [Corrigir erros de checksum de uma ROM (português do Brasil)](https://rom-weaver.com/docs/pt-br/fix-checksum-errors): Corrija Source ROM checksum mismatch (RomPatcher.js) ou target window checksum mismatch (xdelta): confira o CRC32 esperado ou o cabeçalho.
 - [Editar saves de Pokémon (português do Brasil)](https://rom-weaver.com/docs/pt-br/pokemon-save-editor): Edite saves de Pokémon (gerações I a VI). As gerações I a V alteram treinador, dinheiro e insígnias; a VI, dinheiro, pontos de batalha e Poké Miles.
-- [Jogar e testar ROMs no navegador (português do Brasil)](https://rom-weaver.com/docs/pt-br/play-roms): Jogue ROMs locais e jogos com patch no navegador com o emulador do rom-weaver, sem uploads nem conta. Os saves ficam no seu navegador.
+- [Jogar e testar ROMs no navegador (português do Brasil)](https://rom-weaver.com/docs/pt-br/play-roms): Jogue ROMs locais e jogos com patch no navegador com o emulador do ROM Weaver, sem uploads nem conta. Os saves ficam no seu navegador.
 - [Convertir CHD a ISO, BIN/CUE o GDI (español)](https://rom-weaver.com/docs/es/extract-chd): Descomprime un CHD en tu navegador con este conversor de CHD a ISO. El disco no se sube a ningún sitio.
 - [Convertir ISO o BIN/CUE a CHD (español)](https://rom-weaver.com/docs/es/convert-to-chd): Comprime imágenes de disco ISO o BIN/CUE a CHD en tu navegador. Usa este conversor de CHD sin subir archivos ni crear una cuenta.
 - [Convertir RVZ a ISO (español)](https://rom-weaver.com/docs/es/convert-rvz-to-iso): Convierte una imagen de disco RVZ de GameCube o Wii a ISO en tu navegador sin instalar Dolphin. Usa este conversor de RVZ a ISO sin subir tu disco.
@@ -114,12 +121,12 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convertir ISO a RVZ (español)](https://rom-weaver.com/docs/es/convert-to-rvz): Comprime una ISO de GameCube o Wii a RVZ en tu navegador. Usa este conversor de ISO a RVZ sin subir tu disco ni crear una cuenta.
 - [Convertir 3DS a Z3DS y ZCCI (español)](https://rom-weaver.com/docs/es/convert-to-z3ds): Comprime archivos .3ds, .cci, .cxi, .cia, .3dsx o .app en tu navegador con este conversor de Z3DS. Los archivos se quedan en tu dispositivo.
 - [Convertir CIA a CCI (español)](https://rom-weaver.com/docs/es/convert-cia-to-cci): Convierte un paquete Nintendo 3DS .cia descifrado en una imagen .cci en tu navegador. Solo CIA a CCI, no CCI a CIA. No se sube nada.
-- [Aplicar un parche BPS a una ROM (español)](https://rom-weaver.com/docs/es/apply-bps-patch): Aplica un parche BPS a una ROM con la página Aplicar de rom-weaver. Comprueba que tu ROM sea la que espera el parche. Los archivos se quedan en tu dispositivo.
-- [Aplicar un parche IPS a una ROM (español)](https://rom-weaver.com/docs/es/apply-ips-patch): Aplica un parche IPS a una ROM con el parcheador IPS de rom-weaver. Como un parche IPS no puede saber qué ROM espera, comprueba la ROM primero.
-- [Aplicar un parche xdelta a ROM o disco (español)](https://rom-weaver.com/docs/es/apply-xdelta-patch): Aplica un parche xdelta a una ROM o un disco con la página Aplicar de rom-weaver. No necesitas instalar xdelta. Los archivos se quedan en tu dispositivo.
+- [Aplicar un parche BPS a una ROM (español)](https://rom-weaver.com/docs/es/apply-bps-patch): Aplica un parche BPS a una ROM con la página Aplicar de ROM Weaver. Comprueba que tu ROM sea la que espera el parche. Los archivos se quedan en tu dispositivo.
+- [Aplicar un parche IPS a una ROM (español)](https://rom-weaver.com/docs/es/apply-ips-patch): Aplica un parche IPS a una ROM con el parcheador IPS de ROM Weaver. Como un parche IPS no puede saber qué ROM espera, comprueba la ROM primero.
+- [Aplicar un parche xdelta a ROM o disco (español)](https://rom-weaver.com/docs/es/apply-xdelta-patch): Aplica un parche xdelta a una ROM o un disco con la página Aplicar de ROM Weaver. No necesitas instalar xdelta. Los archivos se quedan en tu dispositivo.
 - [Corregir errores de suma de verificación (español)](https://rom-weaver.com/docs/es/fix-checksum-errors): Corrige Source ROM checksum mismatch (RomPatcher.js) o target window checksum mismatch (xdelta): busca el CRC32 esperado o una cabecera distinta.
 - [Editar partidas de Pokémon (español)](https://rom-weaver.com/docs/es/pokemon-save-editor): Edita partidas de Pokémon (generaciones I a VI). Las generaciones I a V cambian entrenadores, dinero y medallas; la VI, dinero, puntos de batalla y Poké Millas.
-- [Jugar y probar ROMs en el navegador (español)](https://rom-weaver.com/docs/es/play-roms): Juega ROMs locales y juegos parcheados en el navegador con el emulador de rom-weaver, sin subidas ni cuenta. Las partidas se quedan en tu navegador.
+- [Jugar y probar ROMs en el navegador (español)](https://rom-weaver.com/docs/es/play-roms): Juega ROMs locales y juegos parcheados en el navegador con el emulador de ROM Weaver, sin subidas ni cuenta. Las partidas se quedan en tu navegador.
 - [Ubah CHD ke ISO, BIN/CUE, atau GDI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/extract-chd): Ekstrak CHD di browser tanpa unggahan. DVD menghasilkan ISO, CD BIN/CUE. GD-ROM Dreamcast menghasilkan BIN/CUE, atau GDI dengan Split BIN by track.
 - [Ubah ISO atau BIN/CUE ke CHD (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-chd): Kompres ISO atau BIN/CUE menjadi CHD langsung di browser. Anda tidak perlu membuat akun atau mengunggah berkas.
 - [Ubah RVZ ke ISO (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-rvz-to-iso): Ubah RVZ GameCube atau Wii menjadi ISO langsung di browser tanpa memasang Dolphin. Berkas tetap di perangkat Anda selama proses ekstraksi.
@@ -128,12 +135,12 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Ubah ISO ke RVZ (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-rvz): Kompres ISO GameCube atau Wii menjadi RVZ langsung di browser. Konverter ISO ke RVZ ini tidak mengunggah cakram Anda dan tidak memerlukan akun.
 - [Mengompres 3DS ke Z3DS dan ZCCI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-to-z3ds): Kompres berkas .3ds, .cci, .cxi, .cia, .3dsx, atau .app langsung di browser dengan pengonversi Z3DS ini. Berkas tetap di perangkat Anda.
 - [Mengubah CIA ke CCI (Bahasa Indonesia)](https://rom-weaver.com/docs/id/convert-cia-to-cci): Ubah paket Nintendo 3DS .cia yang sudah didekripsi menjadi citra .cci di browser. Hanya CIA ke CCI, bukan CCI ke CIA. Tanpa unggahan.
-- [Menerapkan patch BPS ke ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-bps-patch): Terapkan patch BPS ke ROM dengan halaman Apply rom-weaver. Halaman ini memeriksa apakah ROM Anda sesuai. Berkas tetap di perangkat Anda.
-- [Menerapkan patch IPS ke ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-ips-patch): Terapkan patch IPS ke ROM online dengan pematch IPS rom-weaver. Karena IPS tidak mengenali ROM yang diharapkan, periksa ROM terlebih dahulu.
-- [Menerapkan patch xdelta ke ROM atau cakram (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-xdelta-patch): Terapkan patch xdelta ke ROM atau citra cakram dengan halaman Apply rom-weaver. Anda tidak perlu memasang xdelta; berkas tetap di perangkat Anda.
+- [Menerapkan patch BPS ke ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-bps-patch): Terapkan patch BPS ke ROM dengan halaman Apply ROM Weaver. Halaman ini memeriksa apakah ROM Anda sesuai. Berkas tetap di perangkat Anda.
+- [Menerapkan patch IPS ke ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-ips-patch): Terapkan patch IPS ke ROM online dengan pematch IPS ROM Weaver. Karena IPS tidak mengenali ROM yang diharapkan, periksa ROM terlebih dahulu.
+- [Menerapkan patch xdelta ke ROM atau cakram (Bahasa Indonesia)](https://rom-weaver.com/docs/id/apply-xdelta-patch): Terapkan patch xdelta ke ROM atau citra cakram dengan halaman Apply ROM Weaver. Anda tidak perlu memasang xdelta; berkas tetap di perangkat Anda.
 - [Memperbaiki galat checksum ROM (Bahasa Indonesia)](https://rom-weaver.com/docs/id/fix-checksum-errors): Perbaiki Source ROM checksum mismatch (RomPatcher.js) atau target window checksum mismatch (xdelta): cocokkan CRC32 yang diharapkan atau header.
 - [Mengedit save Pokémon (Bahasa Indonesia)](https://rom-weaver.com/docs/id/pokemon-save-editor): Edit save Pokémon (Generasi I hingga VI). Generasi I hingga V mengubah pelatih, uang, dan lencana; Generasi VI mengubah uang, poin pertarungan, dan Poké Miles.
-- [Bermain dan menguji ROM di browser (Bahasa Indonesia)](https://rom-weaver.com/docs/id/play-roms): Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator rom-weaver, tanpa unggahan atau akun. Save tetap di browser Anda.
+- [Bermain dan menguji ROM di browser (Bahasa Indonesia)](https://rom-weaver.com/docs/id/play-roms): Mainkan ROM lokal dan gim yang sudah dipatch di browser dengan emulator ROM Weaver, tanpa unggahan atau akun. Save tetap di browser Anda.
 - [CHD in ISO, BIN/CUE oder GDI umwandeln (Deutsch)](https://rom-weaver.com/docs/de/extract-chd): Entpacke eine CHD-Datei mit diesem CHD-zu-ISO-Konverter direkt im Browser, ohne Upload. DVDs ergeben ISO, CDs ergeben BIN/CUE. Dreamcast-GD-ROMs ergeben standardmäßig BIN/CUE oder GDI mit BIN nach Track aufteilen.
 - [ISO oder BIN/CUE in CHD umwandeln (Deutsch)](https://rom-weaver.com/docs/de/convert-to-chd): Komprimiere ISO- oder BIN/CUE-Disc-Images mit diesem CHD-Konverter lokal im Browser, ohne Dateien hochzuladen und ohne Konto.
 - [RVZ in ISO umwandeln (Deutsch)](https://rom-weaver.com/docs/de/convert-rvz-to-iso): Wandle ein GameCube- oder Wii-Disc-Image im RVZ-Format lokal im Browser in ISO um, ohne Dolphin zu installieren. Lade deine Disc nicht hoch.
@@ -142,12 +149,12 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [ISO in RVZ umwandeln (Deutsch)](https://rom-weaver.com/docs/de/convert-to-rvz): Komprimiere eine GameCube- oder Wii-ISO mit diesem RVZ-Konverter lokal im Browser zu RVZ, ohne Dateien hochzuladen und ohne Konto.
 - [3DS zu Z3DS und ZCCI komprimieren (Deutsch)](https://rom-weaver.com/docs/de/convert-to-z3ds): Komprimiere 3DS-Dateien wie .3ds, .cci, .cxi, .cia, .3dsx oder .app im Browser zu Z3DS. Die Dateien bleiben auf deinem Gerät.
 - [CIA in CCI umwandeln (Deutsch)](https://rom-weaver.com/docs/de/convert-cia-to-cci): Wandle ein entschlüsseltes Nintendo-3DS-Paket .cia im Browser in ein .cci-Image um. Nur CIA zu CCI, nicht CCI zu CIA. Ohne Upload.
-- [BPS-Patch auf eine ROM anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-bps-patch): Wende einen BPS-Patch mit der Anwenden-Seite von rom-weaver auf eine ROM an. Die App prüft, ob deine ROM die erwartete ist. Dateien bleiben auf deinem Gerät.
-- [IPS-Patch auf eine ROM anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-ips-patch): Wende einen IPS-Patch mit dem IPS-Patcher von rom-weaver online auf eine ROM an. Da IPS keine ROM-Erkennung hat, prüfe die ROM vorher.
-- [xdelta-Patch auf ROM oder Disc anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-xdelta-patch): Wende einen xdelta-Patch mit der Anwenden-Seite von rom-weaver online auf eine ROM oder ein Disc-Image an. Kein Upload, kein xdelta nötig.
+- [BPS-Patch auf eine ROM anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-bps-patch): Wende einen BPS-Patch mit der Anwenden-Seite von ROM Weaver auf eine ROM an. Die App prüft, ob deine ROM die erwartete ist. Dateien bleiben auf deinem Gerät.
+- [IPS-Patch auf eine ROM anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-ips-patch): Wende einen IPS-Patch mit dem IPS-Patcher von ROM Weaver online auf eine ROM an. Da IPS keine ROM-Erkennung hat, prüfe die ROM vorher.
+- [xdelta-Patch auf ROM oder Disc anwenden (Deutsch)](https://rom-weaver.com/docs/de/apply-xdelta-patch): Wende einen xdelta-Patch mit der Anwenden-Seite von ROM Weaver online auf eine ROM oder ein Disc-Image an. Kein Upload, kein xdelta nötig.
 - [Prüfsummenfehler einer ROM beheben (Deutsch)](https://rom-weaver.com/docs/de/fix-checksum-errors): Behebe Source ROM checksum mismatch (RomPatcher.js) oder target window checksum mismatch (xdelta): Prüfe die erwartete CRC32 oder einen Header.
 - [Pokémon-Spielstände online bearbeiten (Deutsch)](https://rom-weaver.com/docs/de/pokemon-save-editor): Bearbeite Pokémon-Spielstände der Generationen I bis VI. Generationen I bis V: Trainer, Geld, Orden; Generation VI: Geld, Kampfpunkte, Poké-Meilen.
-- [ROMs im Browser spielen und testen (Deutsch)](https://rom-weaver.com/docs/de/play-roms): Spiele lokale ROMs und gepatchte Spiele im Browser mit dem Emulator von rom-weaver, ohne Uploads oder Konto. Spielstände bleiben in deinem Browser.
+- [ROMs im Browser spielen und testen (Deutsch)](https://rom-weaver.com/docs/de/play-roms): Spiele lokale ROMs und gepatchte Spiele im Browser mit dem Emulator von ROM Weaver, ohne Uploads oder Konto. Spielstände bleiben in deinem Browser.
 - [Convertir CHD en ISO, BIN/CUE ou GDI (français)](https://rom-weaver.com/docs/fr/extract-chd): Décompressez un CHD localement dans le navigateur avec ce convertisseur CHD vers ISO, sans envoyer le disque.
 - [Convertir ISO ou BIN/CUE en CHD (français)](https://rom-weaver.com/docs/fr/convert-to-chd): Compressez des images de disque ISO ou BIN/CUE en CHD localement dans le navigateur. Sans envoi ni compte.
 - [Convertir RVZ en ISO (français)](https://rom-weaver.com/docs/fr/convert-rvz-to-iso): Extrayez une image de disque RVZ GameCube ou Wii en ISO localement dans le navigateur, sans envoyer votre disque.
@@ -156,17 +163,17 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Convertir ISO en RVZ (français)](https://rom-weaver.com/docs/fr/convert-to-rvz): Compressez une ISO GameCube ou Wii en RVZ localement dans le navigateur. Sans envoi ni compte.
 - [Compresser 3DS en Z3DS et ZCCI (français)](https://rom-weaver.com/docs/fr/convert-to-z3ds): Compressez des fichiers .3ds, .cci, .cxi, .cia, .3dsx ou .app dans le navigateur avec ce convertisseur Z3DS. Les fichiers restent sur votre appareil.
 - [Convertir CIA en CCI (français)](https://rom-weaver.com/docs/fr/convert-cia-to-cci): Convertissez un paquet Nintendo 3DS .cia déchiffré en image de cartouche .cci dans le navigateur. Rien n'est envoyé et les partitions sont copiées.
-- [Appliquer un patch BPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-bps-patch): Appliquez un patch BPS à une ROM avec la page Appliquer de rom-weaver. Elle vérifie que la ROM est celle attendue. Les fichiers restent sur votre appareil.
-- [Appliquer un patch IPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-ips-patch): Appliquez un patch IPS à une ROM en ligne avec le patcheur IPS de rom-weaver. IPS ne reconnaissant pas la ROM attendue, vérifiez-la d'abord.
-- [Appliquer un patch xdelta (français)](https://rom-weaver.com/docs/fr/apply-xdelta-patch): Appliquez un patch xdelta à une ROM ou un disque avec la page Appliquer de rom-weaver. Aucun envoi et pas besoin d'installer xdelta.
+- [Appliquer un patch BPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-bps-patch): Appliquez un patch BPS à une ROM avec la page Appliquer de ROM Weaver. Elle vérifie que la ROM est celle attendue. Les fichiers restent sur votre appareil.
+- [Appliquer un patch IPS à une ROM (français)](https://rom-weaver.com/docs/fr/apply-ips-patch): Appliquez un patch IPS à une ROM en ligne avec le patcheur IPS de ROM Weaver. IPS ne reconnaissant pas la ROM attendue, vérifiez-la d'abord.
+- [Appliquer un patch xdelta (français)](https://rom-weaver.com/docs/fr/apply-xdelta-patch): Appliquez un patch xdelta à une ROM ou un disque avec la page Appliquer de ROM Weaver. Aucun envoi et pas besoin d'installer xdelta.
 - [Corriger une erreur de somme de contrôle (français)](https://rom-weaver.com/docs/fr/fix-checksum-errors): Une somme de contrôle différente signifie que votre ROM n'est pas le fichier attendu par le patch : mauvaise région, révision, en-tête ou copie déjà modifiée.
 - [Modifier des sauvegardes Pokémon (français)](https://rom-weaver.com/docs/fr/pokemon-save-editor): Modifiez des sauvegardes Pokémon (générations I à VI). Les générations I à V changent dresseur, argent et badges ; la VI change argent, Points de combat et Poké Miles.
-- [Jouer et tester des ROM dans le navigateur (français)](https://rom-weaver.com/docs/fr/play-roms): Jouez à des ROM locales et des jeux modifiés dans le navigateur avec l'émulateur de rom-weaver, sans envoi ni compte. Les sauvegardes restent dans votre navigateur.
+- [Jouer et tester des ROM dans le navigateur (français)](https://rom-weaver.com/docs/fr/play-roms): Jouez à des ROM locales et des jeux modifiés dans le navigateur avec l'émulateur de ROM Weaver, sans envoi ni compte. Les sauvegardes restent dans votre navigateur.
 
 ## CLI
 
 - [Apply Dreamcast DCP patches (CLI)](https://rom-weaver.com/docs/cli-apply#apply-a-dreamcast-dcp-patch): Rebuild a Dreamcast disc from one DCP patch and its CUE or GDI input. DCP must run alone.
-- [Install the CLI](https://rom-weaver.com/docs/install): Install rom-weaver with package managers, verified scripts, npm, Docker, or from source.
+- [Install the CLI](https://rom-weaver.com/docs/install): Install ROM Weaver with package managers, verified scripts, npm, Docker, or from source.
 - [Verify a download](https://rom-weaver.com/docs/verify-downloads): Check that a release archive, npm package, or container image carries the repository's build provenance.
 - [Your first apply in the terminal](https://rom-weaver.com/docs/cli-get-started): Tutorial covering Apply, Create, and Weave in the terminal with the same test assets.
 - [Apply patches (CLI)](https://rom-weaver.com/docs/cli-apply): Apply one patch or an ordered chain in the terminal, handle headers and byte order, verify checksums, and validate patches.
@@ -187,21 +194,22 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 ## Reference and explanation
 
 - [Documentation](https://rom-weaver.com/docs): Tutorials, how-to guides, reference tables, and explanation, for the browser app and the CLI.
-- [What rom-weaver supports](https://rom-weaver.com/docs/features): Plain-language feature map, browser and CLI availability, and links to exact support limits.
+- [What ROM Weaver supports](https://rom-weaver.com/docs/features): Plain-language feature map, browser and CLI availability, and links to exact support limits.
 - [Guided practice runs](https://rom-weaver.com/docs/guided-runs): Every guided browser run, with steps, practice files, and starting point. Also every way files get into Apply.
 - [Markdown documentation index](https://rom-weaver.com/docs.md): Generated Markdown index for every published documentation page.
 - [FAQ](https://rom-weaver.com/docs/faq): Common questions, each pointing at the page that owns the answer.
 - [How patching works](https://rom-weaver.com/docs/how-patching-works): Why the exact starting file matters, what a checksum proves, and why patch order matters.
-- [ROM cheats](https://rom-weaver.com/docs/rom-cheats): Why rom-weaver bakes cheats into the ROM instead of running them at emulation time.
+- [ROM cheats](https://rom-weaver.com/docs/rom-cheats): Why ROM Weaver bakes cheats into the ROM instead of running them at emulation time.
 - [Why files stay on your device](https://rom-weaver.com/docs/local-first): How local-first processing works in the browser and what it costs.
 - [What a weave is](https://rom-weaver.com/docs/bundles): The portable patch recipe, what it contains, and when to make one.
 - [Browser and CLI](https://rom-weaver.com/docs/browser-and-cli): One engine, two front ends, and how to choose.
 - [Identify data sources](https://rom-weaver.com/docs/identify-sources): How pinned Libretro and OpenGood data provides local ROM identification.
-- [ROM patcher comparison](https://rom-weaver.com/docs/comparisons): Compare rom-weaver with RomPatcher.js (Rom Patcher JS), Flips, MultiPatch, and specialist converters. Covers workflow and tool support.
+- [ROM patcher comparison](https://rom-weaver.com/docs/comparisons): Compare ROM Weaver with RomPatcher.js (Rom Patcher JS), Flips, MultiPatch, and specialist converters. Covers workflow and tool support.
 - [BPS vs IPS, UPS, xdelta, PPF: ROM patch formats](https://rom-weaver.com/docs/patch-formats): Compare BPS vs IPS, UPS, xdelta, and PPF by checksum validation, size limits, disc layout, and compatible patchers.
 - [Compression formats guide](https://rom-weaver.com/docs/compression-formats): Pick format-specific compression such as CHD, RVZ, or Z3DS, plus ZIP and 7z. Learn when trimming beats compressing.
 - [Release provenance](https://rom-weaver.com/docs/release-provenance): What download verification proves and why the checks are shaped the way they are.
-- [Supported formats](https://rom-weaver.com/docs/supported-formats): Patch, container, codec, checksum, trim, header, and browser emulator support.
+- [Supported formats](https://rom-weaver.com/docs/supported-formats): Patch, container, codec, checksum, trim, and header support.
+- [Emulator support](https://rom-weaver.com/docs/emulator-support): All 26 browser emulator systems, 22 cores, file formats, bundled BIOS files, save rules, unsupported consoles, and 22 CLI testing cores.
 - [Cheat database](https://rom-weaver.com/docs/cheat-database): Supported systems, matching, delivery classes, offline behavior, and licensing.
 - [Save Editor support](https://rom-weaver.com/docs/game-save-support): Supported games, editable fields, recognition rules, and integrity checks.
 
@@ -222,7 +230,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 
 ## Project
 
-- [About](https://rom-weaver.com/docs/about): Who makes rom-weaver, its license, and what it is built on.
+- [About](https://rom-weaver.com/docs/about): Who makes ROM Weaver, its license, and what it is built on.
 - [Notices](https://rom-weaver.com/docs/notices): Generated third-party licensing and component attribution for the current build.
 - [Privacy](https://rom-weaver.com/docs/privacy): Browser storage, logs, analytics, and every network request the site makes.
 - [Support the project](https://rom-weaver.com/docs/support): Ways to help: a GitHub star, a one-time Ko-fi tip, or a monthly GitHub Sponsors amount.

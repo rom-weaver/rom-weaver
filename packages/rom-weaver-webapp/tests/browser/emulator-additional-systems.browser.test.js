@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { server } from "vitest/browser";
@@ -6,10 +6,12 @@ import { getIngestOutputBlob } from "../../src/platform/browser/browser-api.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { createEmulatorGameIdentity } from "../../src/public/react/components/emulator-document.ts";
 import { PAD_PREFERENCES_KEY } from "../../src/public/react/emulator-pad-preferences.ts";
-import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, listEmulatorSaves } from "../../src/storage/browser/emulator-saves.ts";
+import { expectPicture } from "./emulator-picture.js";
+import { closeGame, currentPlayer, expectResumeReturnsToPlace, reachPlace, stopGame } from "./emulator-stop-place.js";
 import { selectFileInputs } from "./patcher-test-shared.js";
 import { sha1Hex } from "../wasm/test-helpers.mjs";
 
@@ -17,8 +19,6 @@ import { sha1Hex } from "../wasm/test-helpers.mjs";
 // pinned, hash-checked copies from scripts/ci/emulator-fixtures.json into vendor/test-roms/.
 const BOOT_TIMEOUT_MS = 150_000;
 const CASE_TIMEOUT_MS = 180_000;
-
-const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 
 const readFixture = async (name) => {
   const base64 = await server.commands.readFile(`vendor/test-roms/${name}`, "base64").catch((error) => {
@@ -71,6 +71,7 @@ const startRunning = async () => {
   await expect
     .poll(() => currentPlayer()?.EJS_emulator?.gameManager?.getFrameNum?.() ?? 0, { timeout: 30_000 })
     .toBeGreaterThan(30);
+  await expectPicture(currentPlayer().EJS_emulator);
   return currentPlayer();
 };
 
@@ -151,14 +152,13 @@ const SYSTEMS = [
 ];
 
 afterEach(async () => {
-  cleanup();
-  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+  closeGame();
   localStorage.removeItem(PAD_PREFERENCES_KEY);
   for (const { gameId } of await listEmulatorSaves()) await deleteEmulatorSave(gameId);
 });
 
 test.each(SYSTEMS)(
-  "Test boots a $core homebrew ROM, shows its pad, and saves and loads state and saves",
+  "Test boots a $core homebrew ROM to a picture, shows its pad, and saves and loads state and saves",
   async ({ core, file, playName, labels, dpads, save }) => {
     expect(crossOriginIsolated).toBe(true);
     localStorage.setItem(PAD_PREFERENCES_KEY, JSON.stringify({ mode: "on" }));
@@ -203,6 +203,28 @@ test.each(SYSTEMS)(
 
     expect(screen.queryByRole("alert")?.textContent).toBeUndefined();
     expect(errors).toEqual([]);
+  },
+  CASE_TIMEOUT_MS,
+);
+
+test.each(SYSTEMS)(
+  "Resume returns to the place where Stop left a $core game",
+  async ({ file, playName }) => {
+    const rom = await readGameRom(file, playName);
+    const openGame = () => {
+      mountTestView();
+      selectFileInputs(document.getElementById("emulator-test-file-input"), [rom]);
+    };
+    openGame();
+    await startRunning();
+    await reachPlace();
+    const { checksum } = getEmulatorSessionState().entries[0];
+    await stopGame();
+    const reopen = () => {
+      closeGame();
+      openGame();
+    };
+    await expectResumeReturnsToPlace(checksum, { reopen, timeout: BOOT_TIMEOUT_MS });
   },
   CASE_TIMEOUT_MS,
 );

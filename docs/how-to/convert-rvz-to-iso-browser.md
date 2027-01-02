@@ -1,6 +1,6 @@
 # Convert RVZ to ISO online
 
-Convert a GameCube or Wii RVZ disc image to ISO locally in your browser. No Dolphin install is needed; your disc is never uploaded.
+Unpack a GameCube or Wii RVZ disc image to ISO locally in your browser. No Dolphin install is needed, and your game stays on your device.
 
 <a id="decompress-rvz-to-iso-online"></a>
 
@@ -16,14 +16,14 @@ Convert a GameCube or Wii RVZ disc image to ISO locally in your browser. No Dolp
 
 ## Extract the ISO
 
-1. Open [Extract](https://rom-weaver.com/extract-files).
-2. Add one `.rvz` file to **Archive**, or choose it with **Choose a CHD or RVZ file** on this page, or drop it here to open Extract with it.
-3. Wait until **Files** shows `game.iso`, using your RVZ filename as the stem.
-4. Keep the ISO selected.
-5. Select **Download 1 file**.
-6. Save the `.iso` file.
+To start right here, select **Choose a CHD or RVZ file** on this page, or drop your `.rvz` file onto the page.
 
-Extract accepts one archive or disc image at a time. Add another file only after the download finishes.
+1. Or open [Extract](https://rom-weaver.com/extract-files) and add one `.rvz` file to **Archive**.
+2. Wait until **Files** shows your `.iso` file, keeping your RVZ filename (changing `.rvz` to `.iso`).
+3. Keep the ISO checked.
+4. Select **Download 1 file** and save the `.iso`.
+
+Extract handles one disc image at a time. Wait until your download finishes before adding another file.
 
 <figure class="docs-screenshot">
   <picture data-docs-screenshot-theme="light">
@@ -43,28 +43,28 @@ Extract accepts one archive or disc image at a time. Add another file only after
 
 ## Try it with a practice disc
 
-Save [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) and add it to Extract. This 2,728-byte file is a synthetic GameCube image, not a game. An emulator cannot start it.
+Download [practice-disc.rvz](../samples/practice-discs/practice-disc.rvz) and add it to Extract. This 2,728-byte file is a small test GameCube file, not a playable game, so an emulator cannot start it.
 
-Extract writes `practice-disc.iso` at 1,048,576 bytes. Its SHA-1 in [Checksum file](https://rom-weaver.com/file-checksum) is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
+Extract writes `practice-disc.iso` (`1,048,576` bytes). Its SHA-1 checksum (digital fingerprint) in [Checksum file](https://rom-weaver.com/file-checksum) is `cdb3b5b9a22d56bb13987dbb408ef961a19b9761`.
 
 ## If the conversion fails
 
 | What you see | What to do |
 | --- | --- |
-| **is not an archive or disc image that Extract can open** | The file is not an RVZ inside, whatever its name says. Get the original `.rvz` again. |
+| **is not an archive or disc image that Extract can open** | The file is not an RVZ inside, whatever its filename says. Download or copy the original `.rvz` again. |
 | Extraction stops partway with an error | The RVZ is incomplete or damaged. Compare its size or checksum with the source, then copy or download it again. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native extraction](work-with-archives.md#extract-an-iso-from-rvz). |
 
 ## Check compatibility and storage
 
-RVZ stores GameCube and Wii disc data efficiently. ISO has wider tool compatibility but usually needs more storage.
+RVZ saves storage space for GameCube and Wii discs. Plain ISO takes more space, about 1.4 GB for a GameCube disc or 4.4 GB for a standard Wii disc, but works with more tools.
 
-Budget for the uncompressed ISO, browser working storage, and the saved download, not just the RVZ size. Device memory, browser quota, and free disk space vary; no universal maximum file size is guaranteed. Keep the tab open until the download finishes.
+Leave plenty of free space for the unpacked ISO, browser working space, and the saved download. Available memory and browser storage limits vary by device, so keep this tab open until the download finishes. For repeated memory or storage errors, use [native extraction](work-with-archives.md#extract-an-iso-from-rvz).
 
-For example, `my-disc.rvz` yields `my-disc.iso`. If you retained the original ISO, compare its checksum with the extracted ISO using [Checksum file](https://rom-weaver.com/file-checksum), not with the RVZ hash. Keep the RVZ until you test the ISO. For repeated memory/storage failures, use [native extraction](work-with-archives.md#extract-an-iso-from-rvz).
+For example, `my-disc.rvz` unpacks to `my-disc.iso`. If you kept the original ISO, compare its checksum in [Checksum file](https://rom-weaver.com/file-checksum) with the unpacked `.iso`, not with the `.rvz` checksum. Keep the RVZ until you test the ISO.
 
-For other inputs, use [Extract files](extract-files-browser.md). [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with other containers.
+For other formats, use [Extract files](extract-files-browser.md). [Choosing a compression format](../explanation/compression-formats.md) compares RVZ with other formats.
 
-You do not need the ISO to apply a patch. [Patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) as RVZ.
+You do not need an ISO just to apply a patch. [Patch the GameCube or Wii disc](patch-gamecube-wii-games-browser.md) directly as RVZ.
 
 To compress the ISO again, follow [Convert ISO to RVZ](convert-to-rvz-browser.md).

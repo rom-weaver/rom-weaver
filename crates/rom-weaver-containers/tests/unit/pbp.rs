@@ -797,6 +797,29 @@ fn parse_rejects_a_truncated_iso_size_descriptor_block() {
 }
 
 #[test]
+fn parse_accepts_an_iso_size_descriptor_that_ends_its_block() {
+    let temp = TempDir::new("size-exact");
+    let spec = DiscSpec::single_track();
+    let mut blocks = default_stored_blocks(&spec);
+    // The sector count fills bytes 104 to 107, so one byte less has no complete count.
+    let descriptor = blocks[1][..108].to_vec();
+    blocks[1] = raw_deflate(&descriptor[..107]);
+    let psar = build_disc_psar_with_blocks(&spec, &blocks);
+    let error = parse_error(&temp, "one-short.pbp", &wrap_psar_in_pbp(&psar));
+    assert!(
+        error.contains("has a truncated ISO size descriptor block"),
+        "unexpected error: {error}"
+    );
+
+    blocks[1] = raw_deflate(&descriptor);
+    let psar = build_disc_psar_with_blocks(&spec, &blocks);
+    let source = write_fixture(&temp, "exact.pbp", &wrap_psar_in_pbp(&psar));
+    PbpContainerHandler
+        .parse_archive(&source)
+        .expect("the descriptor is complete");
+}
+
+#[test]
 fn parse_rejects_a_zero_iso_sector_count() {
     let temp = TempDir::new("size-zero");
     let spec = DiscSpec {

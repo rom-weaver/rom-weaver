@@ -1,7 +1,7 @@
 [package]
 name = "rom-weaver-containers"
 authors.workspace = true
-description = "Archive, disc-image, and ROM-specific compression handlers for rom-weaver: probe, list, and extract ZIP, 7z, RAR, tar, CHD, RVZ, Z3DS, CSO, ZSO, PBP, GCZ, WIA, WBFS, XISO and more; create ZIP, 7z, CHD, RVZ, Z3DS, CSO, and ZSO."
+description = "Archive and disc-image codecs for rom-weaver: read and create ZIP, 7z, CHD, RVZ, Z3DS, PBP, CSO, ZSO, WBFS, and XISO; extract RAR, tar, ECM, GCZ, WIA, and CIA."
 keywords = ["chd", "rvz", "z3ds", "disc-image", "archive"]
 categories = ["compression", "emulators", "filesystem"]
 edition.workspace = true
@@ -66,7 +66,7 @@ libc.workspace = true
 liblzma-sys.workspace = true
 libz-sys = { workspace = true, features = ["libc", "static", "stock-zlib"] }
 lz4-sys = "1.9.4"
-lz4_flex = "0.14.0"
+lz4_flex = "1.0.0"
 lru.workspace = true
 md-5.workspace = true
 polonius-the-crab.workspace = true

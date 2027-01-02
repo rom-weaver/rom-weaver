@@ -55,10 +55,10 @@ const getPlaylistActivity = ({ busy, planning, error, done, hasSource, localizer
   return { state: "idle" } as const;
 };
 
-/** An error from the form, which the user can dismiss. */
+/** An error from the form, which the user can dismiss. A missing game name is an entry to type, not a failure. */
 const ErrorNotice = ({ error, onDismiss }: { error: string; onDismiss: () => void }) =>
   error ? (
-    <Notice level="error" onDismiss={onDismiss}>
+    <Notice copyDetails={!error.includes(GAME_NAME_NEEDED)} level="error" onDismiss={onDismiss}>
       {error}
     </Notice>
   ) : null;
@@ -160,10 +160,10 @@ const usePlaylistReport = ({
     onSessionChange(busy === "rename" || busy === "zip" || holdsZip);
   }, [busy, holdsZip, onSessionChange]);
   useEffect(() => {
-    setWorkbenchActivity(
-      PLAYLIST_ACTIVITY_KEY,
-      getPlaylistActivity({ busy: !!busy, done, error, hasSource, localizer, planning }),
-    );
+    setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, {
+      ...getPlaylistActivity({ busy: !!busy, done, error, hasSource, localizer, planning }),
+      tool: "playlist",
+    });
   }, [busy, done, error, hasSource, localizer, planning]);
   useEffect(() => () => setWorkbenchActivity(PLAYLIST_ACTIVITY_KEY, { state: "idle" }), []);
 };
@@ -326,6 +326,22 @@ type OutputStepInput = {
 const showsOutputStep = ({ hasPreview, plan, planError, source }: OutputStepInput) =>
   plan ? hasPreview : !!source && planError.includes(GAME_NAME_NEEDED);
 
+/** The typed name, empty while it cannot name a file, and why it cannot. */
+const readTypedName = (name: string) => {
+  const typedNameProblem = checkGameName(name);
+  return { typedName: typedNameProblem ? "" : name.trim(), typedNameProblem };
+};
+
+/**
+ * Why the name cannot be written into the picked folder; null for the other formats.
+ * The plan shortens names to fit, so their length is no problem here.
+ */
+const checkFolderName = (format: PlaylistFormat, name: string) => {
+  if (format !== "folder") return null;
+  const problem = checkGameName(name, { inFolder: true });
+  return problem === "length" ? null : problem;
+};
+
 const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const localizer = useUiLocalizer();
   const { busy, busyRef, done, error: actionError, runAction, setDone, setError: setActionError } = useBusyAction();
@@ -338,9 +354,8 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   const [layout, setLayout] = useState<PlaylistLayout>("flat");
   const [compress, setCompress] = useState(true);
   const [chosenFormat, setChosenFormat] = useState<PlaylistFormat>("zip");
-  const nameProblem = checkGameName(name);
+  const { typedName, typedNameProblem } = readTypedName(name);
   const canRename = canWriteFolders && !!source?.directory;
-  const typedName = nameProblem ? "" : name.trim();
 
   const planned = usePlaylistPlan({
     choices: { canRename, compress, format: chosenFormat, layout, rename },
@@ -414,6 +429,7 @@ const PlaylistForm = ({ onSessionChange, pageDrop }: PlaylistFormProps) => {
   usePreloadFolderWriter(canRename);
 
   const format = resolveFormat({ canRename, format: chosenFormat }, plan);
+  const nameProblem = typedNameProblem ?? checkFolderName(format, typedName || identifiedName || getGameName(plan));
   const locked = !!busy;
   const { actionsReady, outputReady } = getReadiness({
     format,

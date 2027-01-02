@@ -588,17 +588,11 @@ fn read_manifest(root: &Path) -> Result<Manifest> {
 
 /// Put the verified runtime from `staging` in place of the one in `directory`. The old one comes
 /// back if that fails.
-fn replace_runtime(staging: &Path, directory: &Path, temporary: &TempPathAllocator) -> Result<()> {
-    let replaced = temporary.next_path("emulator-runtime-replaced", None);
-    fs::rename(directory, &replaced).io_op(IoOp::Write, directory)?;
-    if let Err(error) = fs::rename(staging, directory).io_op(IoOp::Write, directory) {
-        fs::rename(&replaced, directory).io_op(IoOp::Write, directory)?;
-        return Err(error);
-    }
+fn replace_runtime(staging: &Path, directory: &Path, parent: &Path) -> Result<()> {
+    // Outside the staging folder, whose cleanup would delete a runtime that cannot be put back.
+    let replaced = parent.join(format!(".emulator-runtime-{}.backup", std::process::id()));
+    super::path_access::replace_directory(staging, directory, &replaced)?;
     tracing::debug!(path = %directory.display(), "replaced the installed emulator runtime");
-    if let Err(error) = fs::remove_dir_all(&replaced) {
-        tracing::warn!(path = %replaced.display(), %error, "failed to remove the replaced emulator runtime");
-    }
     Ok(())
 }
 
@@ -693,7 +687,7 @@ fn install(args: &InstallCommand, dry_run: bool) -> Result<Value> {
     resolve(Some(&staging))?;
     rom_weaver_core::process_cancellation_token().check()?;
     if installed {
-        replace_runtime(&staging, &directory, &temporary)?;
+        replace_runtime(&staging, &directory, parent)?;
     } else {
         if directory.try_exists()? {
             return Err(invalid(format!(

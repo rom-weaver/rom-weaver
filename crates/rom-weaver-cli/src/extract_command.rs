@@ -50,6 +50,16 @@ pub(crate) fn missing_dirs_to_create(out_dir: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Lists the directories that creating `out_dir` will make, and registers them for removal if
+/// the run is cancelled. They register outermost first, so each goes after what it holds.
+pub(crate) fn register_missing_dirs(out_dir: &Path) -> Vec<PathBuf> {
+    let dirs = missing_dirs_to_create(out_dir);
+    for dir in dirs.iter().rev() {
+        rom_weaver_core::register_in_progress_output(dir);
+    }
+    dirs
+}
+
 /// Removes directories this run created if they are still empty. `remove_dir` refuses
 /// non-empty directories, so partial output is never deleted.
 pub(crate) fn remove_created_empty_dirs(dirs: &[PathBuf]) {
@@ -95,6 +105,8 @@ impl CliApp {
             checksum,
             checksum_rom,
             probe,
+            file_names,
+            clean_names,
             threading: ThreadArgs { threads },
         } = args;
         let kind_filter = Self::archive_entry_kind_filter(rom_filter, patch_filter);
@@ -122,14 +134,10 @@ impl CliApp {
             );
         }
         let context = self
-            .context(threads)
+            .extract_context(threads, file_names, clean_names)
             .with_extract_checksum_algorithms(checksum_algorithms)
             .with_extract_checksum_rom_only(checksum_rom_only);
-        let created_dirs = missing_dirs_to_create(&out_dir);
-        // Outermost first, so a cancelled run removes them after the outputs they hold.
-        for dir in created_dirs.iter().rev() {
-            rom_weaver_core::register_in_progress_output(dir);
-        }
+        let created_dirs = register_missing_dirs(&out_dir);
         let handler = match self.probe_extract_source(&source, &out_dir, &context) {
             Ok(handler) => handler,
             Err(report) => {
@@ -188,6 +196,23 @@ impl CliApp {
                 .attach_extract_probe_identity(report, handler.is_single_payload_codec_container());
         }
         self.finish("extract", report)
+    }
+
+    /// The context of an `extract`. The command line writes clean names unless `--keep-names` is set.
+    /// In the browser, names stay as the archive spells them unless `clean_names` is set.
+    pub(super) fn extract_context(
+        &self,
+        threads: ThreadBudget,
+        file_names: FileNameArgs,
+        clean_names: bool,
+    ) -> OperationContext {
+        let context = self.context(threads);
+        let cleans = clean_names || cfg!(not(target_arch = "wasm32"));
+        if cleans && !file_names.keep_names {
+            context.with_file_name_rule(file_names.rule())
+        } else {
+            context
+        }
     }
 
     /// Whether `--split-bin` changes what `handler` writes.
@@ -416,7 +441,7 @@ impl CliApp {
             require_decodable_nfs: false,
             context: run.context,
         }) {
-            Ok((leaves, nested_count)) => {
+            Ok((leaves, nested_count, _unpacked_dirs)) => {
                 if nested_count > 0 {
                     report.label = format!(
                         "{}; recursively extracted {nested_count} nested container(s)",
@@ -473,7 +498,7 @@ impl CliApp {
     pub(super) fn assemble_extracted_leaves(
         &self,
         inputs: AssembleExtractedLeavesInputs<'_>,
-    ) -> Result<(Vec<Value>, usize)> {
+    ) -> Result<(Vec<Value>, usize, crate::nested_extract::UnpackedDirs)> {
         let AssembleExtractedLeavesInputs {
             format_name,
             source,
@@ -519,6 +544,7 @@ impl CliApp {
         let mut unreadable_nfs = None;
         let mut descended: HashSet<String> = HashSet::new();
         let mut nested_count = 0usize;
+        let mut unpacked_dirs = Vec::new();
         if !no_nested_extract {
             self.emit_running(
                 OperationLabel {
@@ -545,6 +571,7 @@ impl CliApp {
             descended = outcome.descended;
             nested_count = outcome.count;
             all_emitted_details.extend(outcome.emitted_details);
+            unpacked_dirs = outcome.unpacked_dirs;
             unreadable_nfs = outcome.unreadable_nfs;
         }
         let consumed_nfs_members = if discard_consumed_nfs_companions {
@@ -584,7 +611,7 @@ impl CliApp {
         // Fold disc structure (sheet text + per-track grouping) into the leaves so the host renders a
         // multi-track disc as one card without re-parsing the cue/gdi itself.
         let leaves = Self::attach_disc_group_details(leaves);
-        Ok((leaves, nested_count))
+        Ok((leaves, nested_count, unpacked_dirs))
     }
 
     fn is_nfs_dump_leaf(leaf: &Value) -> bool {

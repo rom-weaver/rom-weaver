@@ -125,7 +125,7 @@ test("production Apply preserves supplied NFS keys and native output parity", { 
           const advanced = page.getByRole("switch", { name: /^Advanced/ });
           if ((await advanced.getAttribute("aria-checked")) === "false") await advanced.click();
           await page.locator("#settings-worker-threads").fill("2");
-          await page.locator(".settings-actions .btn.primary:visible").click();
+          await page.locator("dialog.log-dlg .dlg-x:visible").first().click();
           const { source, key } = await syntheticNfs();
           if (archived) {
             const zip = await storedZip([source, key, new File(["other"], "other.nes")]);

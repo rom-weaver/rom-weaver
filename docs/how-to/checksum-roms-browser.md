@@ -1,6 +1,6 @@
 # Calculate and compare ROM checksums online
 
-Calculate CRC32, MD5, SHA-1, and other file checksums, including RetroAchievements (RA) hashes, in your browser. Your file stays on your device.
+Calculate file checksums (digital fingerprints, or hashes) in your browser to verify whether two files match. Your file stays on your device.
 
 To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md). Already have a hash? Use [ROM checksum search](search-rom-checksums-browser.md) to find database records. For terminal procedures, see [Hash a file](identify-and-hash-files.md#hash-a-file).
 
@@ -10,15 +10,16 @@ To identify your file, use [Identify a ROM by checksum](identify-roms-browser.md
 - [Calculate checksums](#calculate-checksums)
 - [Add an algorithm](#add-an-algorithm)
 - [Compare with an expected checksum](#compare-with-an-expected-checksum)
+- [Check a CHD](#check-a-chd)
 
 <!-- END doctoc -->
 
 ## Calculate checksums
 
 1. Open [Checksum file](https://rom-weaver.com/file-checksum).
-2. Select the algorithms in **Options**. CRC32, MD5, and SHA-1 are selected by default.
-3. Leave **Auto extract** checked to open archives and containers. Clear it to checksum the original file.
-4. Add one or more files, or choose them with **Choose files to checksum** on this page, or drop them here to open Checksum with them. If an archive contains several files, choose the file to check.
+2. In **Options** (below **Input** on the page), select the algorithms you want. CRC32, MD5, and SHA-1 are selected by default.
+3. Leave **Auto extract** checked to open archives and disc containers (such as ZIP, 7z, CHD, or RVZ), or clear it to checksum the outer file itself.
+4. Under **Input**, drop one or more files onto the page or select **Choose files to checksum**. If an archive holds several files, pick the one to check.
 5. Wait for **Checksums** to show the results.
 
 Each added file gets its own result card, and a new drop replaces the earlier files. You can add a text file, patch, ROM, archive, or any other file. Select a checksum row to copy its value.
@@ -35,7 +36,7 @@ Each added file gets its own result card, and a new drop replaces the earlier fi
 
 With **Auto extract** checked, an archive can ask you to select its file again. Each calculation covers every file on the page.
 
-Select the [RetroAchievements](https://retroachievements.org) hash, labeled **RA**. It needs a console that rom-weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
+Select the [RetroAchievements](https://retroachievements.org) hash, labeled **RA**. It needs a console that ROM Weaver detects and RetroAchievements supports. If the file has no RetroAchievements hash, a notice says why.
 
 To stop a calculation, cancel it from the progress bar. The previous results stay available.
 
@@ -56,10 +57,23 @@ The [checksum support table](../reference/formats.md#checksum-support) lists eve
   <figcaption>A pasted SHA-256 matches the calculated value.</figcaption>
 </figure>
 
-A match names the algorithm. For ROMs with known headers or byte orders, a match can also name a transformed variant.
+A match names the algorithm. For ROMs with known headers or byte orders, a match can also name an alternate form—such as a copy with its extra copier header removed, or an N64 ROM in another byte order.
 
-An 8-, 32-, or 64-character value can belong to several algorithms. A 32-character value can be an MD5 or RA hash. If another algorithm is needed, select it and calculate it.
+An 8-, 32-, or 64-character value can belong to several algorithms. A 32-character value can be an MD5 or an RA hash, so select and calculate the matching algorithm if needed.
 
-The RA hash and the MD5 usually differ for the same ROM, because the RA hash follows a platform rule that can leave out a header. Compare a hash from RetroAchievements with **RA**, and a hash from a dump database or Identify with **MD5**. The [checksum support reference](../reference/formats.md#checksum-support) explains when a file has no RA hash.
+The RA hash and the MD5 usually differ for the same ROM because RetroAchievements skips extra headers or unused disc sectors on some consoles. Compare a hash from RetroAchievements with **RA**, and a hash from a ROM catalog (such as No-Intro or Redump) or Identify with **MD5**. The [checksum support reference](../reference/formats.md#checksum-support) explains when a file has no RA hash.
 
-If no checksum matches, check that you selected the correct file and extraction setting.
+If no checksum matches, check that you selected the correct file and **Auto extract** setting.
+
+## Check a CHD
+
+A `.chd` file is a compressed disc image that stores integrity checksums for its own data. **Check CHD** reads the entire file and checks those hashes to make sure the image is not damaged, without extracting the disc.
+
+1. Open [Checksum file](https://rom-weaver.com/file-checksum).
+2. Clear **Auto extract** if you only want to check for CHD corruption; this skips unpacking and hashing the disc files inside, which is faster.
+3. Add the `.chd` file.
+4. Select **Check CHD** under the file.
+
+An intact CHD confirms that its data matches the SHA-1 stored inside it. A damaged file reports an error and the reason—replace a damaged copy.
+
+Some uncompressed CHDs store no SHA-1 hash, so the check can only confirm the file is readable. A differential CHD that relies on a separate base ("parent") CHD file cannot be checked in the browser; use the CLI [verify command](../reference/cli.md#verify) instead.

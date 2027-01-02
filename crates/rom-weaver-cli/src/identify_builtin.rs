@@ -6,7 +6,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[cfg(not(target_arch = "wasm32"))]
-use rom_weaver_core::{Result, RomWeaverError};
+use rom_weaver_core::{Result, RomWeaverError, TempPathAllocator};
 
 #[cfg(not(target_arch = "wasm32"))]
 const USER_FULL_DATA_DIR: &str = "full-v1";
@@ -104,6 +104,52 @@ fn user_copy_is_stale(release: Option<&str>, has_builtin: bool) -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn user_database_is_outdated(database_dir: &Path) -> bool {
     user_copy_is_stale(installed_release(database_dir).as_deref(), false)
+}
+
+/// Release builds use X.Y.Z or X.Y.Z-channel.N. A final release follows its previews.
+#[cfg(not(target_arch = "wasm32"))]
+fn release_key(version: &str) -> Option<([u64; 3], bool, &str, u64)> {
+    let (core, preview) = version.split_once('-').unwrap_or((version, ""));
+    let mut parts = core.split('.');
+    let numbers = [
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    ];
+    if parts.next().is_some() {
+        return None;
+    }
+    let (channel, number) = preview.split_once('.').unwrap_or((preview, "0"));
+    Some((numbers, preview.is_empty(), channel, number.parse().ok()?))
+}
+
+/// The built-in pack that replaces the `<slug>.pack` of an older group install.
+/// A raw file whose sha256 differs from its index entry is the user's own
+/// import. An entry without a sha256 cannot prove otherwise, so both are kept.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn newer_builtin(
+    database_dir: &Path,
+    builtin: Option<&Path>,
+    slug: &str,
+) -> Option<PathBuf> {
+    let path = builtin?.join("packs").join(format!("{slug}.pack.br"));
+    if !crate::builtin_data::is_file(&path) {
+        return None;
+    }
+    let bytes = fs::read(database_dir.join("index.json")).ok()?;
+    let index: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+    let entry = index
+        .get("systems")?
+        .as_array()?
+        .iter()
+        .find(|entry| entry["slug"] == slug)?;
+    let installed = entry["release"].as_str().and_then(release_key);
+    if installed >= release_key(env!("CARGO_PKG_VERSION")) {
+        return None;
+    }
+    let installed_sha256 = entry["sha256"].as_str()?;
+    let raw = fs::read(database_dir.join(format!("{slug}.pack"))).ok()?;
+    (sha256(&raw) == installed_sha256).then_some(path)
 }
 
 /// How many packs are compiled into this binary; `None` when it has no data.
@@ -712,7 +758,7 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     }
     if archive_group.default {
         return Err(RomWeaverError::Validation(format!(
-            "identify pack group `{group}` is included by install-all"
+            "identify pack group `{group}` is part of the default database, which `setup` installs"
         )));
     }
     let expected: std::collections::BTreeSet<_> =
@@ -815,55 +861,57 @@ fn group_archive_entries(stage: &Path, group: &str) -> Result<GroupArchiveEntrie
     })
 }
 
+/// The merged catalog without installed platforms the group replaces under another slug, and
+/// those slugs.
+#[cfg(not(target_arch = "wasm32"))]
+fn without_replaced_platforms(
+    catalog: &[u8],
+    group: &GroupArchiveEntries,
+) -> Result<(Vec<u8>, Vec<String>)> {
+    use rom_weaver_checksum::identify_catalog::{IdentifyCatalog, IdentifyPlatformCatalogEntry};
+    let invalid = |error| RomWeaverError::Validation(format!("invalid identify catalog: {error}"));
+    let mut catalog: serde_json::Value = serde_json::from_slice(catalog).map_err(invalid)?;
+    let platforms: Vec<IdentifyPlatformCatalogEntry> =
+        serde_json::from_value(catalog["platforms"].clone()).map_err(invalid)?;
+    let (added, installed): (Vec<_>, Vec<_>) = platforms
+        .into_iter()
+        .partition(|entry| group.packs.iter().any(|pack| pack.slug == entry.pack_slug));
+    let replaced = super::identify_database::replaced_pack_slugs(&installed, &added);
+    if let Some(records) = catalog["platforms"].as_array_mut() {
+        records.retain(|record| {
+            !replaced
+                .iter()
+                .any(|slug| record["packSlug"].as_str() == Some(slug))
+        });
+    }
+    let bytes = serde_json::to_vec_pretty(&catalog).map_err(invalid)?;
+    IdentifyCatalog::parse(&bytes)?;
+    Ok((bytes, replaced))
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Result<usize> {
     validate_group_id(group)?;
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage = parent.join(format!(
-        ".identify-group-{group}-{}.part",
-        std::process::id()
-    ));
-    if stage.exists() {
-        fs::remove_dir_all(&stage)?;
-    }
+    let temporary = TempPathAllocator::new_private(parent, ".identify-group");
+    let stage = temporary.next_path("archive", None);
     fs::create_dir_all(&stage)?;
-    if let Err(error) = extract_archive(archive, &stage) {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
-    let entries = match group_archive_entries(&stage, group) {
-        Ok(entries) => entries,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    let index_bytes = match merged_metadata(
+    extract_archive(archive, &stage)?;
+    let entries = group_archive_entries(&stage, group)?;
+    let index_bytes = merged_metadata(
         &database_dir.join("index.json"),
         &stage.join("index.json"),
         &[("systems", "slug"), ("groups", "id")],
         &[("cheats", "slug")],
-    ) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    let catalog_bytes = match merged_metadata(
+    )?;
+    let catalog_bytes = merged_metadata(
         &database_dir.join("catalog.json"),
         &stage.join("catalog.json"),
         &[("platforms", "packSlug")],
         &[],
-    ) {
-        Ok(bytes) => bytes,
-        Err(error) => {
-            let _ = fs::remove_dir_all(&stage);
-            return Err(error);
-        }
-    };
-    rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(&catalog_bytes)?;
+    )?;
+    let (catalog_bytes, replaced_packs) = without_replaced_platforms(&catalog_bytes, &entries)?;
 
     let packs = entries
         .packs
@@ -880,70 +928,38 @@ fn install_group_archive(database_dir: &Path, group: &str, archive: &[u8]) -> Re
             fs::read(stage.join(&entry.brotli_file)).map(|bytes| (entry.slug.as_str(), bytes))
         })
         .collect::<std::io::Result<Vec<_>>>()?;
-    let install = parent.join(format!(
-        ".identify-group-{group}-{}.install",
-        std::process::id()
-    ));
+    let install = temporary.next_path("install", None);
+    fs::create_dir_all(&install)?;
     let backup = parent.join(format!(
         ".identify-group-{group}-{}.backup",
         std::process::id()
     ));
-    if install.exists() {
-        fs::remove_dir_all(&install)?;
-    }
-    if backup.exists() {
-        fs::remove_dir_all(&backup)?;
-    }
-    let prepare = (|| -> Result<()> {
-        if database_dir.exists() {
-            copy_directory(database_dir, &install)?;
-        } else {
-            fs::create_dir_all(&install)?;
-        }
-        for (slug, pack) in &packs {
-            super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
-        }
-        let license = stage.join(LIBRETRO_LICENSE_FILE);
-        if license.is_file() {
-            super::path_access::write_atomic(
-                &install.join(LIBRETRO_LICENSE_FILE),
-                &fs::read(&license)?,
-            )?;
-        }
-        if !cheats.is_empty() {
-            fs::create_dir_all(install.join("cheats"))?;
-        }
-        for (slug, shard) in &cheats {
-            super::path_access::write_atomic(
-                &install.join("cheats").join(format!("{slug}.json.br")),
-                shard,
-            )?;
-        }
-        super::path_access::write_atomic(&install.join("index.json"), &index_bytes)?;
-        super::path_access::write_atomic(&install.join("catalog.json"), &catalog_bytes)?;
-        Ok(())
-    })();
-    if let Err(error) = prepare {
-        let _ = fs::remove_dir_all(&install);
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
     if database_dir.exists() {
-        fs::rename(database_dir, &backup)?;
+        copy_directory(database_dir, &install)?;
     }
-    if let Err(error) = fs::rename(&install, database_dir) {
-        if backup.exists() {
-            let _ = fs::rename(&backup, database_dir);
-        }
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error.into());
+    super::identify_database::remove_replaced_packs(&install, &replaced_packs)?;
+    for (slug, pack) in &packs {
+        super::path_access::write_atomic(&install.join(format!("{slug}.pack")), pack)?;
     }
-    if backup.exists()
-        && let Err(error) = fs::remove_dir_all(&backup)
-    {
-        tracing::warn!(path = %backup.display(), %error, "failed to remove identify group backup");
+    let license = stage.join(LIBRETRO_LICENSE_FILE);
+    if license.is_file() {
+        super::path_access::write_atomic(
+            &install.join(LIBRETRO_LICENSE_FILE),
+            &fs::read(&license)?,
+        )?;
     }
-    fs::remove_dir_all(&stage)?;
+    if !cheats.is_empty() {
+        fs::create_dir_all(install.join("cheats"))?;
+    }
+    for (slug, shard) in &cheats {
+        super::path_access::write_atomic(
+            &install.join("cheats").join(format!("{slug}.json.br")),
+            shard,
+        )?;
+    }
+    super::path_access::write_atomic(&install.join("index.json"), &index_bytes)?;
+    super::path_access::write_atomic(&install.join("catalog.json"), &catalog_bytes)?;
+    super::path_access::replace_directory(&install, database_dir, &backup)?;
     Ok(packs.len())
 }
 
@@ -1011,9 +1027,14 @@ fn download_archive_bytes(url: &str) -> Result<Vec<u8>> {
     )
 }
 
-/// Help for the `install-group` argument. A test keeps it in step with [`OPTIONAL_GROUPS`].
+/// Help for the `database install` name. A test keeps it in step with [`OPTIONAL_GROUPS`].
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) const OPTIONAL_GROUPS_HELP: &str = "Group to install: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+pub(crate) const INSTALL_NAME_HELP: &str = "System name, or a common short name such as psx. Or a pack group: optional-arcade, optional-computers, optional-engines, optional-mobile, or optional-extended";
+
+/// Whether a `database install` name is a pack group. No system name starts this way.
+pub(super) fn is_group_name(name: &str) -> bool {
+    name.starts_with("optional-")
+}
 
 /// The optional groups the release publishes archives for.
 #[cfg(not(target_arch = "wasm32"))]
@@ -1083,36 +1104,15 @@ pub(super) fn install_all(database_dir: &Path, from: Option<&Path>) -> Result<us
     };
     let parent = database_dir.parent().unwrap_or(database_dir);
     fs::create_dir_all(parent)?;
-    let stage = parent.join(format!(".identify-full-v1-{}.part", std::process::id()));
-    let backup = parent.join(format!(".identify-full-v1-{}.backup", std::process::id()));
-    if stage.exists() {
-        fs::remove_dir_all(&stage)?;
-    }
+    let temporary = TempPathAllocator::new_private(parent, ".identify-full-v1");
+    let stage = temporary.next_path("archive", None);
     fs::create_dir_all(&stage)?;
-    if let Err(error) = extract_archive(bytes.as_slice(), &stage) {
-        let _ = fs::remove_dir_all(&stage);
-        return Err(error);
-    }
+    let backup = parent.join(format!(".identify-full-v1-{}.backup", std::process::id()));
+    extract_archive(bytes.as_slice(), &stage)?;
     fs::write(stage.join(RELEASE_MARKER), env!("CARGO_PKG_VERSION"))?;
     let target = database_dir.join(USER_FULL_DATA_DIR);
     fs::create_dir_all(database_dir)?;
-    if backup.exists() {
-        fs::remove_dir_all(&backup)?;
-    }
-    if target.exists() {
-        fs::rename(&target, &backup)?;
-    }
-    if let Err(error) = fs::rename(&stage, &target) {
-        if backup.exists() {
-            let _ = fs::rename(&backup, &target);
-        }
-        return Err(error.into());
-    }
-    if backup.exists()
-        && let Err(error) = fs::remove_dir_all(&backup)
-    {
-        tracing::warn!(path = %backup.display(), %error, "failed to remove replaced identify data backup");
-    }
+    super::path_access::replace_directory(&stage, &target, &backup)?;
     let count = fs::read_dir(target.join("packs"))?.count();
     tracing::debug!(packs = count, path = %target.display(), "installed full identify data");
     Ok(count)
@@ -1432,6 +1432,25 @@ mod tests {
     }
 
     #[test]
+    fn a_failed_full_install_removes_its_staged_files() {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let archive = temp.path().join("archive.tar.br");
+        fs::write(&archive, builder_style_archive(true)).expect("archive");
+        // A file at the database path fails the install after the archive is staged.
+        let database = temp.path().join("identify");
+        fs::write(&database, b"not a directory").expect("blocking file");
+
+        install_all(&database, Some(&archive)).expect_err("blocked install");
+
+        let mut names = fs::read_dir(temp.path())
+            .expect("parent listing")
+            .map(|entry| entry.expect("entry").file_name())
+            .collect::<Vec<_>>();
+        names.sort();
+        assert_eq!(names, ["archive.tar.br", "identify"]);
+    }
+
+    #[test]
     fn archive_rejects_an_index_pack_that_is_missing() {
         let temp = assert_fs::TempDir::new().expect("temporary directory");
         let archive = builder_style_archive(false);
@@ -1446,6 +1465,40 @@ mod tests {
         let error = check_archive_entry_size(MAX_PACK_BYTES + 1, &mut total)
             .expect_err("oversized entry rejected");
         assert!(error.to_string().contains("archive entry size"));
+    }
+
+    #[test]
+    fn a_group_install_replaces_an_imported_pack_with_another_slug() {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("identify");
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("first install");
+        let catalog_path = database.join("catalog.json");
+        let mut catalog: serde_json::Value =
+            serde_json::from_slice(&fs::read(&catalog_path).expect("catalog"))
+                .expect("catalog JSON");
+        // An import names the platform and its pack differently but shares an alias.
+        catalog["platforms"][0]["canonicalPlatform"] = "Imported Long Name".into();
+        catalog["platforms"][0]["packSlug"] = "imported".into();
+        fs::write(
+            &catalog_path,
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("imported catalog");
+        fs::rename(database.join("test.pack"), database.join("imported.pack"))
+            .expect("imported pack");
+
+        install_group_archive(&database, "optional", &builder_style_archive(true))
+            .expect("install over the import");
+
+        let catalog = rom_weaver_checksum::identify_catalog::IdentifyCatalog::parse(
+            &fs::read(&catalog_path).expect("catalog"),
+        )
+        .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 1);
+        assert_eq!(catalog.entries()[0].pack_slug, "test");
+        assert!(database.join("test.pack").is_file());
+        assert!(!database.join("imported.pack").exists());
     }
 
     #[test]
@@ -1703,6 +1756,13 @@ mod tests {
     }
 
     #[test]
+    fn release_versions_order_by_number_and_previews_come_first() {
+        assert!(release_key("0.9.0") < release_key("0.10.0"));
+        assert!(release_key("1.0.0-beta.9") < release_key("1.0.0-beta.10"));
+        assert!(release_key("1.0.0-beta.10") < release_key("1.0.0"));
+    }
+
+    #[test]
     fn a_user_install_is_stale_when_its_release_differs() {
         let current = env!("CARGO_PKG_VERSION");
         assert!(!user_copy_is_stale(Some(current), true));
@@ -1831,7 +1891,7 @@ mod tests {
             .collect();
         assert_eq!(published, OPTIONAL_GROUPS);
         for group in OPTIONAL_GROUPS {
-            assert!(OPTIONAL_GROUPS_HELP.contains(group), "help omits {group}");
+            assert!(INSTALL_NAME_HELP.contains(group), "help omits {group}");
         }
     }
 
@@ -2221,7 +2281,7 @@ mod tests {
         );
         assert!(
             error_text(group_archive_entries(default_group.path(), "optional"))
-                .contains("is included by install-all")
+                .contains("is part of the default database")
         );
     }
 

@@ -589,111 +589,6 @@ fn parse_bps_file_with_checksum_validation(
     })
 }
 
-#[cfg(test)]
-fn parse_bps_bytes(bytes: &[u8]) -> Result<ParsedBpsPatch> {
-    parse_bps_bytes_with_checksum_validation(bytes, true)
-}
-
-#[cfg(test)]
-fn parse_bps_bytes_with_checksum_validation(
-    bytes: &[u8],
-    validate_patch_checksum: bool,
-) -> Result<ParsedBpsPatch> {
-    if bytes.len() < BPS_MAGIC.len() + BPS_FOOTER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "BPS patch is too small to contain a valid header and footer".into(),
-        ));
-    }
-
-    let footer_offset = bytes
-        .len()
-        .checked_sub(BPS_FOOTER_SIZE)
-        .expect("validated footer size");
-    let mut parser = BpsParser::new(bytes, footer_offset);
-
-    if parser.read_exact(BPS_MAGIC.len())? != BPS_MAGIC {
-        return Err(crate::coded_validation(
-            "BPS_HEADER_INVALID",
-            "Patch header invalid",
-        ));
-    }
-
-    let source_size = parser.read_varint()?;
-    let target_size = parser.read_varint()?;
-    let metadata_size = usize::try_from(parser.read_varint()?).map_err(|_| {
-        RomWeaverError::Validation("BPS metadata size exceeded addressable memory".into())
-    })?;
-    let _metadata = parser.read_exact(metadata_size)?;
-
-    let mut actions = Vec::new();
-    let mut output_size = 0u64;
-    while !parser.is_at_end() {
-        let raw = parser.read_varint()?;
-        let command = raw & 0x03;
-        let length = (raw >> 2)
-            .checked_add(1)
-            .ok_or_else(|| RomWeaverError::Validation("BPS action length overflowed".into()))?;
-        output_size = output_size
-            .checked_add(length)
-            .ok_or_else(|| RomWeaverError::Validation("BPS target size overflowed".into()))?;
-
-        let action = match command {
-            0 => BpsAction::SourceRead { length },
-            1 => {
-                let data = parser
-                    .read_exact(usize::try_from(length).map_err(|_| {
-                        RomWeaverError::Validation(
-                            "BPS target-read length exceeded addressable memory".into(),
-                        )
-                    })?)?
-                    .to_vec();
-                BpsAction::TargetRead { data }
-            }
-            2 => BpsAction::SourceCopy {
-                length,
-                relative_offset: decode_signed_offset(parser.read_varint()?),
-            },
-            3 => BpsAction::TargetCopy {
-                length,
-                relative_offset: decode_signed_offset(parser.read_varint()?),
-            },
-            _ => unreachable!(),
-        };
-        actions.push(action);
-    }
-
-    if output_size != target_size {
-        return Err(RomWeaverError::Validation(format!(
-            "BPS patch is truncated or corrupt: Output size invalid; Expected: {target_size}, Actual: {output_size}"
-        )));
-    }
-
-    let footer = &bytes[footer_offset..];
-    let source_checksum = read_u32_le(&footer[0..4]);
-    let target_checksum = read_u32_le(&footer[4..8]);
-    let patch_checksum = read_u32_le(&footer[8..12]);
-    if validate_patch_checksum {
-        let actual_patch_checksum = crc32_bytes(&bytes[..bytes.len() - 4]);
-        if actual_patch_checksum != patch_checksum {
-            return Err(RomWeaverError::coded(
-                rom_weaver_core::ERROR_CODE_PATCH_FILE_CHECKSUM_INVALID,
-                format!(
-                    "Patch checksum invalid; expected: {patch_checksum:08x}, Actual: {actual_patch_checksum:08x}"
-                ),
-            ));
-        }
-    }
-
-    Ok(ParsedBpsPatch {
-        source_size,
-        target_size,
-        source_checksum,
-        target_checksum,
-        patch_checksum,
-        actions,
-    })
-}
-
 /// Throttled progress reporter for sequential BPS apply.
 ///
 /// Emits at most one `Running` progress event per whole-percent bucket of the
@@ -1649,11 +1544,11 @@ fn next_bps_sorted_target_len(
     if !needs_growth(sorted_len) {
         return None;
     }
-    let mut next_len = grow(sorted_len);
-    while needs_growth(next_len) {
-        next_len = grow(next_len);
-    }
-    Some(next_len)
+    // The chain ends at the target length, so the search cannot fail to end.
+    std::iter::successors(Some(grow(sorted_len)), |&len| {
+        (len != target_len).then(|| grow(len))
+    })
+    .find(|&len| !needs_growth(len))
 }
 
 fn common_prefix_len(left: &[u8], left_offset: usize, right: &[u8], right_offset: usize) -> usize {
@@ -2268,48 +2163,6 @@ fn encode_action_header(length: u64, command: u64) -> Result<u64> {
     shifted
         .checked_add(command)
         .ok_or_else(|| RomWeaverError::Validation("BPS action header overflowed".into()))
-}
-
-#[cfg(test)]
-struct BpsParser<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-    end: usize,
-}
-
-#[cfg(test)]
-impl<'a> BpsParser<'a> {
-    fn new(bytes: &'a [u8], end: usize) -> Self {
-        Self {
-            bytes,
-            offset: 0,
-            end,
-        }
-    }
-
-    fn is_at_end(&self) -> bool {
-        self.offset == self.end
-    }
-
-    fn read_exact(&mut self, len: usize) -> Result<&'a [u8]> {
-        let end = self
-            .offset
-            .checked_add(len)
-            .ok_or_else(|| RomWeaverError::Validation("BPS parser offset overflowed".into()))?;
-        if end > self.end {
-            return Err(RomWeaverError::Validation(
-                "BPS patch ended unexpectedly while reading command data".into(),
-            ));
-        }
-
-        let start = self.offset;
-        self.offset = end;
-        Ok(&self.bytes[start..end])
-    }
-
-    fn read_varint(&mut self) -> Result<u64> {
-        crate::varint::read_varint(|| Ok(self.read_exact(1)?[0]), "BPS")
-    }
 }
 
 struct BpsFileParser<R> {

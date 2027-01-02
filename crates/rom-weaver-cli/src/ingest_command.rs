@@ -255,6 +255,16 @@ pub struct PatchDescriptor {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub sidecar_order: Option<u32>,
+    /// Folders and inner archives (with extensions) between the source archive and this
+    /// patch, outermost first. Excludes the source archive and the patch's own name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub archive_path: Vec<String>,
+    /// How many leading names, counting the source archive, lead to the archive holding this
+    /// patch: 1 is the source archive. Absent for a bare patch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
+    pub archive_depth: Option<u32>,
     /// `true` when a registered handler accepted the leaf's metadata, so the host
     /// can use it without extracting it again. This is not full action-record validation.
     pub is_valid_patch: bool,

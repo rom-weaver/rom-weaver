@@ -5,9 +5,13 @@
 //! and `--target` matching before track files exist; full geometry remains in
 //! the container layer.
 
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use crate::error::{Result, RomWeaverError};
+
+/// The 0-based column of the track file name on a GDI track line.
+const GDI_FILE_FIELD: usize = 4;
 
 /// The kind of disc sheet, distinguished by extension.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,6 +39,26 @@ pub struct DiscSheetRefs {
 pub fn split_byte_order_mark(text: &str) -> (&str, &str) {
     let rest = text.strip_prefix('\u{feff}').unwrap_or(text);
     text.split_at(text.len() - rest.len())
+}
+
+/// The CUE line that opens a GD-ROM's single-density area.
+pub const CUE_SINGLE_DENSITY_MARKER: &str = "REM SINGLE-DENSITY AREA";
+/// The CUE line that opens a GD-ROM's high-density area.
+pub const CUE_HIGH_DENSITY_MARKER: &str = "REM HIGH-DENSITY AREA";
+
+/// Whether `line` is the `REM` comment `marker`, ignoring letter case, the whitespace after
+/// `REM`, and trailing text.
+pub fn is_cue_rem_marker(line: &str, marker: &str) -> bool {
+    let area = marker.trim_start_matches("REM ");
+    line.trim_start()
+        .split_once(char::is_whitespace)
+        .is_some_and(|(keyword, rest)| {
+            keyword.eq_ignore_ascii_case("REM")
+                && rest
+                    .trim_start()
+                    .get(..area.len())
+                    .is_some_and(|start| start.eq_ignore_ascii_case(area))
+        })
 }
 
 /// Classify `path` as a disc sheet by its extension. Returns `None` for any
@@ -263,6 +287,94 @@ fn split_token(text: &str) -> Option<(&str, &str)> {
     }
 }
 
+/// Token content range plus next-token offset, retaining whitespace and quotes.
+/// These are the same boundaries the enumerators in this module use.
+pub fn disc_sheet_token_range(text: &str, start: usize) -> Option<(Range<usize>, usize)> {
+    let rest = &text[start..];
+    let start = start + rest.len() - rest.trim_start().len();
+    let rest = &text[start..];
+    if let Some(quoted) = rest.strip_prefix('"') {
+        let end = start + 1 + quoted.find('"')?;
+        Some((start + 1..end, end + 1))
+    } else if !rest.is_empty() {
+        let end = start + rest.find(char::is_whitespace).unwrap_or(rest.len());
+        Some((start..end, end))
+    } else {
+        None
+    }
+}
+
+/// Byte range of the 0-based `field` on a GDI track line, if it has one.
+pub fn gdi_field_range(line: &str, field: usize) -> Option<Range<usize>> {
+    let mut end = 0;
+    for _ in 0..field {
+        end = disc_sheet_token_range(line, end)
+            .map(|(_, end)| end)
+            .unwrap_or(line.len());
+    }
+    disc_sheet_token_range(line, end).map(|(range, _)| range)
+}
+
+/// Byte range of the file reference on one sheet line, if it has one.
+/// `saw_gdi_header` tracks the GDI track-count line across calls.
+pub fn disc_sheet_reference_range(
+    kind: DiscSheetKind,
+    line: &str,
+    saw_gdi_header: &mut bool,
+) -> Option<Range<usize>> {
+    match kind {
+        DiscSheetKind::Cue => disc_sheet_token_range(line, 0).and_then(|(keyword, end)| {
+            (!line.trim_start().starts_with('"') && line[keyword].eq_ignore_ascii_case("FILE"))
+                .then(|| disc_sheet_token_range(line, end).map(|(range, _)| range))
+                .flatten()
+        }),
+        DiscSheetKind::Gdi if line.trim().is_empty() => None,
+        DiscSheetKind::Gdi if !*saw_gdi_header => {
+            *saw_gdi_header = true;
+            None
+        }
+        DiscSheetKind::Gdi => gdi_field_range(line, GDI_FILE_FIELD),
+    }
+}
+
+/// Append `line` with the file reference at `range` replaced by `name`. A name with whitespace gains
+/// quotes when the reference had none.
+pub fn push_renamed_reference(output: &mut String, line: &str, range: &Range<usize>, name: &str) {
+    let quote = !line[..range.start].ends_with('"') && name.contains(char::is_whitespace);
+    output.push_str(&line[..range.start]);
+    if quote {
+        output.push('"');
+    }
+    output.push_str(name);
+    if quote {
+        output.push('"');
+    }
+    output.push_str(&line[range.end..]);
+}
+
+/// The sheet `text` with each file reference replaced by `rename(reference)` and every other byte
+/// kept.
+pub fn rename_disc_sheet_references(
+    kind: DiscSheetKind,
+    text: &str,
+    mut rename: impl FnMut(&str) -> String,
+) -> String {
+    let (byte_order_mark, lines) = split_byte_order_mark(text);
+    let mut output = String::with_capacity(text.len());
+    output.push_str(byte_order_mark);
+    let mut saw_gdi_header = false;
+    for line in lines.split_inclusive('\n') {
+        match disc_sheet_reference_range(kind, line, &mut saw_gdi_header) {
+            Some(range) => {
+                let name = rename(&line[range.clone()]);
+                push_renamed_reference(&mut output, line, &range, &name);
+            }
+            None => output.push_str(line),
+        }
+    }
+    output
+}
+
 #[cfg(test)]
 #[path = "../tests/unit/disc_sheet.rs"]
 mod source_tests;
@@ -271,6 +383,25 @@ mod source_tests;
 mod tests {
     use super::*;
     use assert_fs::prelude::*;
+
+    #[test]
+    fn cue_rem_marker_ignores_case_spacing_and_trailing_text() {
+        for (line, expected) in [
+            ("REM HIGH-DENSITY AREA", true),
+            ("  rem \t  High-Density Area (45000)\r\n", true),
+            ("REMHIGH-DENSITY AREA", false),
+            ("REM SINGLE-DENSITY AREA", false),
+            ("REM not the HIGH-DENSITY AREA", false),
+            ("REM HIGH-DENSIT\u{e9}", false),
+            ("REM", false),
+        ] {
+            assert_eq!(
+                is_cue_rem_marker(line, CUE_HIGH_DENSITY_MARKER),
+                expected,
+                "{line:?}"
+            );
+        }
+    }
 
     #[test]
     fn detect_recognizes_cue_and_gdi_case_insensitively() {

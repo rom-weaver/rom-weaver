@@ -1,0 +1,175 @@
+import { createEmulatorHook } from "./emulator-hook-script.ts";
+
+/** Checks of a game that may have been refused, `REFUSED_CHECK_MS` apart. */
+const REFUSED_CHECKS = 3;
+const REFUSED_CHECK_MS = 100;
+/** A game that has not drawn a frame for this many ticks after an error has crashed. */
+const CRASH_TICKS = 4;
+const CRASH_TICK_MS = 500;
+
+/**
+ * Systems whose core always gives a state once it runs. When such a core refuses a file, RetroArch runs an empty core
+ * with a 320x240 picture and no state.
+ */
+const SYSTEMS_THAT_ALWAYS_GIVE_A_STATE: ReadonlySet<string> = new Set([
+  "atari2600",
+  "atari7800",
+  "gb",
+  "gba",
+  "lynx",
+  "nds",
+  "nes",
+  "ngp",
+  "segaGG",
+  "segaMD",
+  "segaMS",
+  "snes",
+  "vb",
+  "ws",
+]);
+
+/**
+ * Tells the page how the player starts and when the game dies. It MUST be the last script that hooks the player and run
+ * before `loader.js`, and `gameIdLiteral` MUST already be a quoted script literal.
+ */
+const createPlayerStatusScript = ({ core, gameIdLiteral }: { core: string; gameIdLiteral: string }) => `
+      (() => {
+        const report = (kind, details) =>
+          window.parent.postMessage({ source: "rom-weaver-emulator", kind, gameId: ${gameIdLiteral}, ...details }, "*");
+        let running = false;
+        let ended = false;
+        const end = (kind, details) => {
+          if (ended) return;
+          ended = true;
+          // Stop MUST NOT ask a dead player for its place.
+          window.__romWeaverGameStarted = false;
+          window.__romWeaverPlayerEnd = kind;
+          report(kind, details);
+          if (window.__romWeaverReportCoreProblems) window.__romWeaverReportCoreProblems();
+        };
+        let lastProgress = "";
+        const progress = (step, percent) => {
+          const key = step + " " + percent;
+          if (running || ended || key === lastProgress) return;
+          lastProgress = key;
+          report("player-progress", { step, percent });
+        };
+        const steps = { "Download Game Core": "download", "Decompress Game Core": "unpack" };
+        const readPercent = (text) => {
+          const match = /(\\d+)%/.exec(text || "");
+          return match ? Math.min(100, Number(match[1])) : undefined;
+        };
+        const watchLoadingText = (frontend) => {
+          const setLoadingText = frontend.setLoadingText;
+          frontend.setLoadingText = function (label, suffix) {
+            // EmulatorJS only shows this when a file that the core needs did not arrive.
+            if (label === "Network Error") end("player-failed", { reason: "download" });
+            else if (label) progress(steps[label] || "start", readPercent(suffix));
+            return setLoadingText.apply(this, arguments);
+          };
+        };
+        const failureReason = (message, emulator) => {
+          if (/^(Error downloading|Network Error)/.test(String(message))) return "download";
+          // The core exists by the time it is handed the game. Before that, the game is not the cause.
+          return message === "Failed to start game" && emulator.Module ? "game" : "start";
+        };
+        const watchStartErrors = (emulator) => {
+          const startGameError = emulator.startGameError;
+          emulator.startGameError = function (message) {
+            try {
+              return startGameError.apply(this, arguments);
+            } finally {
+              // Another try would refuse the game again.
+              if (window.__romWeaverGameRefused) end("player-failed", { reason: "game", refused: true });
+              else end("player-failed", { reason: failureReason(message, this) });
+            }
+          };
+          // The player can fail while it is still being made.
+          if (emulator.failedToStart) end("player-failed", { reason: "start" });
+        };
+        const isRefused = (manager) => {
+          if (!${SYSTEMS_THAT_ALWAYS_GIVE_A_STATE.has(core)}) return false;
+          try {
+            if (manager.getVideoDimensions("width") !== 320 || manager.getVideoDimensions("height") !== 240) return false;
+          } catch {
+            return false;
+          }
+          try {
+            manager.getState();
+            return false;
+          } catch {
+            return true;
+          }
+        };
+        const settleStart = (manager, checksLeft) => {
+          if (ended) return;
+          if (!isRefused(manager)) {
+            running = true;
+            report("player-running");
+          } else if (checksLeft > 1) {
+            setTimeout(() => settleStart(manager, checksLeft - 1), ${REFUSED_CHECK_MS});
+          } else {
+            // Another try would end the same way.
+            end("player-failed", { reason: "game", refused: true });
+            manager.toggleMainLoop(0);
+          }
+        };
+        // An error may not end the game, so a crash counts only once the frames stop.
+        let crashTimer;
+        const checkCrash = () => {
+          const emulator = window.EJS_emulator;
+          const manager = emulator && emulator.gameManager;
+          if (!running || ended || crashTimer || !manager || typeof manager.getFrameNum !== "function") return;
+          const readFrame = () => {
+            try {
+              return manager.getFrameNum();
+            } catch {
+              return -1;
+            }
+          };
+          const frame = readFrame();
+          // A core that does not count its frames always gives 0.
+          if (frame === 0) return;
+          let ticks = 0;
+          crashTimer = setInterval(() => {
+            const advances = readFrame() !== frame;
+            if (!advances && (emulator.paused || document.hidden)) return;
+            ticks += 1;
+            if (!advances && ticks < ${CRASH_TICKS}) return;
+            clearInterval(crashTimer);
+            crashTimer = undefined;
+            if (!advances) end("player-crashed");
+          }, ${CRASH_TICK_MS});
+        };
+        window.__romWeaverCheckCrash = checkCrash;
+        window.addEventListener("error", checkCrash);
+        window.addEventListener("unhandledrejection", checkCrash);
+        // The event does not bubble. The core cannot bring back a lost picture.
+        document.addEventListener("webglcontextlost", checkCrash, true);
+        const watchAbort = (module) => {
+          if (!module) return;
+          const onAbort = module.onAbort;
+          module.onAbort = function () {
+            checkCrash();
+            if (typeof onAbort === "function") onAbort.apply(this, arguments);
+          };
+        };
+        ${createEmulatorHook(`
+            if (!value || typeof value.on !== "function" || !value.frontend) return;
+            watchLoadingText(value.frontend);
+            watchStartErrors(value);
+            // After the bridge has pressed the start button for a game that can start by itself.
+            value.on("ready", () =>
+              setTimeout(() => {
+                if (!ended && document.querySelector(".ejs_start_button")) report("player-waiting");
+              }, 0),
+            );
+            value.on("start", () => {
+              watchAbort(value.Module);
+              setTimeout(() => settleStart(value.gameManager, ${REFUSED_CHECKS}), 0);
+            });
+        `)}
+        progress("start");
+      })();`;
+
+export { createPlayerStatusScript };

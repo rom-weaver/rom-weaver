@@ -44,14 +44,14 @@ describe("createDocsRouteHtml", () => {
       "@type": "Organization",
       "@id": "https://rom-weaver.com/#organization",
       logo: "https://rom-weaver.com/icon-512.png",
-      name: "rom-weaver",
+      name: "ROM Weaver",
       sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
       url: "https://rom-weaver.com/",
     });
     expect(findGraphEntity(html, "BreadcrumbList")).toEqual({
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+        { "@type": "ListItem", item: "https://rom-weaver.com/", name: "ROM Weaver", position: 1 },
         { "@type": "ListItem", item: "https://rom-weaver.com/docs", name: "Documentation", position: 2 },
         { "@type": "ListItem", item: "https://rom-weaver.com/docs/faq", name: "FAQ", position: 3 },
       ],
@@ -426,9 +426,11 @@ describe("translated guide metadata", () => {
 });
 
 describe("published doc titles", () => {
-  // SEO audits flag titles over 70 characters as likely to be truncated.
-  it("keeps every production page title under 70 characters", () => {
-    const tooLong = DOC_ROUTES.map((doc) => createDocsSeoMetadata(doc).title).filter((title) => title.length >= 70);
+  // Search results truncate titles past 60 characters.
+  it("keeps every indexed production page title at most 60 characters", () => {
+    const tooLong = DOC_ROUTES.filter((doc) => !doc.noindex)
+      .map((doc) => ({ slug: doc.slug, title: createDocsSeoMetadata(doc).title }))
+      .filter(({ title }) => title.length > 60);
     expect(tooLong).toEqual([]);
   });
 

@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { listEmulatorStateSlots, type EmulatorStateSlot } from "../../storage/browser/emulator-saves.ts";
+import {
+  announceEmulatorStates,
+  listEmulatorStateSlots,
+  type EmulatorStateSlot,
+} from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_STATES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
 import {
   diffControlsFromBase,
@@ -8,6 +12,7 @@ import {
   isEmulatorUiOptionKey,
   resolveEmulatorSettings,
   resolveInheritedControls,
+  systemSupportsRewind,
   type CachedCoreOption,
   type EmulatorSettingsScope,
   type EmulatorControlsMap,
@@ -56,6 +61,10 @@ type FrameMessage = {
   change?: EmulatorSettingsChange;
   /** Inputs that the keyboard or a gamepad holds. */
   inputs?: number[];
+  /** The save state slot that a save or a hotkey used. */
+  slot?: number;
+  /** Whether a Resume was seen to work. Some cores give nothing to tell by. */
+  isSure?: boolean;
 };
 
 type ScopePreference = { explicit: boolean; value: MenuScope };
@@ -86,6 +95,9 @@ const optionScopeFor = (
   const routed = name === "save-save-interval" && selected === "global" && system === "ps2" ? "system" : selected;
   return emulatorSettingsScopeFor(routed, system, checksum);
 };
+
+const usesRewind = (system: PadSystem, { options }: ResolvedEmulatorSettings) =>
+  systemSupportsRewind(system) && options.rewindEnabled === "enabled";
 
 const saveControlEdits = (scope: EmulatorSettingsScope, edits: EmulatorControlsMap, meta: EmulatorGameMeta) => {
   let store = readEmulatorSettings();
@@ -179,6 +191,8 @@ type EmulatorPlayerBarProps = {
   fullscreen: boolean;
   /** The screen is a touch screen, which gets fewer buttons. */
   touch: boolean;
+  /** The player failed or crashed. It takes no commands. */
+  dead?: boolean;
   /** Set while the game is stopped and has no player. */
   stopped: boolean;
   canResume: boolean;
@@ -219,6 +233,7 @@ const EmulatorPlayerBar = ({
   storageEnabled,
   fullscreen,
   touch,
+  dead = false,
   stopped,
   canResume,
   onStop,
@@ -243,7 +258,8 @@ const EmulatorPlayerBar = ({
     scopeRef.current = next;
     setScopeState(next);
   }, []);
-  const [player, setPlayer] = useState<EmulatorPlayerState>();
+  const [reportedPlayer, setPlayer] = useState<EmulatorPlayerState>();
+  const player = dead ? undefined : reportedPlayer;
   const [slots, setSlots] = useState<EmulatorStateSlot[]>([]);
   // A player reports only once its game has started. Each new player has a bar of its own.
   const isRunning = player !== undefined && !stopped;
@@ -335,6 +351,8 @@ const EmulatorPlayerBar = ({
   }, [fail, saveId]);
 
   const refresh = useCallback(() => void refreshSlots(), [refreshSlots]);
+  // An Undo can run after its bar is gone, so this tells the bar on screen.
+  const announceSlots = useCallback(() => announceEmulatorStates(saveId), [saveId]);
   const clearChosenSlot = useCallback(() => setChosenSlot(undefined), []);
   const nextSlot = chosenSlot ?? nextStateSlot(slots);
   const actions = usePlayerStateActions({
@@ -344,15 +362,16 @@ const EmulatorPlayerBar = ({
     frameRef,
     onFailed: fail,
     onSaved: clearChosenSlot,
-    onSlotsChanged: refresh,
+    onSlotsChanged: announceSlots,
     resumeWith: game.resumeWith,
     saveId,
     send,
     showToast,
+    stopKey: game.stopKey,
     stopped: !isRunning,
     storageEnabled,
   });
-  const { stateStored, saveFailed, downloadTaken } = actions;
+  const { stateStored, saveFailed, downloadTaken, releasePlace } = actions;
 
   const openMenu = useCallback(
     (opener: MenuOpener) => {
@@ -386,8 +405,38 @@ const EmulatorPlayerBar = ({
           if (message.data) showToast(localizer.message("ui.player.screenshotTaken", { fileName: name }));
         },
       ],
-      ["resumed", () => showToast(localizer.message("ui.player.resumed"))],
-      ["resume-failed", () => showToast(localizer.message("ui.player.resumeFailed"))],
+      [
+        "save-state",
+        ({ slot = 1 }) => {
+          // With save storage off nothing is stored, but the game itself keeps a hotkey's state until it closes.
+          if (!storageEnabled) showToast(localizer.message("ui.player.savedSlot", { slot }));
+        },
+      ],
+      ["slot-chosen", ({ slot = 1 }) => showToast(localizer.message("ui.player.slot", { slot }))],
+      ["slot-empty", ({ slot = 1 }) => showToast(localizer.message("ui.player.slotEmpty", { slot }))],
+      [
+        "slot-loaded",
+        ({ slot = 1 }) => {
+          releasePlace();
+          showToast(localizer.message("ui.player.loadedSlot", { slot }));
+        },
+      ],
+      ["slot-load-failed", ({ slot = 1 }) => showToast(localizer.message("ui.player.loadSlotFailed", { slot }))],
+      [
+        "resumed",
+        ({ isSure }) => {
+          // The game can have started over unseen, so its next auto save leaves this place readable.
+          if (!isSure) releasePlace();
+          showToast(localizer.message("ui.player.resumed"));
+        },
+      ],
+      [
+        "resume-failed",
+        () => {
+          releasePlace();
+          showToast(localizer.message("ui.player.resumeFailed"));
+        },
+      ],
       [
         "state-failed",
         () => {
@@ -412,19 +461,21 @@ const EmulatorPlayerBar = ({
     fileName,
     frameRef,
     localizer,
+    releasePlace,
     saveFailed,
     saveId,
     setMenuData,
     showMenu,
     showToast,
+    storageEnabled,
   ]);
 
   useEffect(() => {
     const changed = (event: Event) => {
       const { detail } = event as CustomEvent<{ gameId: string; ok: boolean; slot?: number }>;
-      // Stop's own state has no slot, and the stopped view reports it.
-      if (detail.gameId !== saveId || detail.slot === undefined) return;
-      stateStored(detail.slot, detail.ok);
+      if (detail.gameId !== saveId) return;
+      // Stop's own state and an undone change have no slot here. They are reported elsewhere.
+      if (detail.slot !== undefined) stateStored(detail.slot, detail.ok);
       // A failed save leaves the slots as they were. The page already reports why it failed.
       if (detail.ok) refresh();
     };
@@ -442,7 +493,7 @@ const EmulatorPlayerBar = ({
   const reported = player !== undefined;
   const settingsRestartNeeded =
     resolved.aspectRatio !== game.launchedAspectRatio ||
-    (resolved.options.rewindEnabled === "enabled") !== (launchedRef.current.options.rewindEnabled === "enabled");
+    usesRewind(system, resolved) !== usesRewind(system, launchedRef.current);
   useEffect(() => {
     if (!reported || askedMenuRef.current) return;
     askedMenuRef.current = true;
@@ -486,7 +537,7 @@ const EmulatorPlayerBar = ({
   }, [localizer, recording, showToast]);
 
   useFullscreenIdle({
-    active: fullscreen && !(menuOpen || stopped || player?.paused),
+    active: fullscreen && ![menuOpen, dead, stopped, player?.paused].some(Boolean),
     frameRef,
     saveId,
     shellRef,

@@ -112,6 +112,11 @@ export class WasiRandomAccessFileInode extends wasiShim.Inode implements IdleFil
     }
   }
 
+  /** Open the backing file now when its adapter opens lazily; see `BrowserProxyRandomAccessFile.openNow`. */
+  openFileNow(): void {
+    this.file.openNow?.();
+  }
+
   /** Close the backing file now (pool eviction / teardown). Idempotent. */
   closeIdleFile(): void {
     if (this.fileClosed || typeof this.file?.close !== "function") return;

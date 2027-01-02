@@ -51,7 +51,7 @@ macro_rules! regular_archive_read_operations {
         fn probe(&self, source: &Path) -> ProbeConfidence {
             probe_regular_archive_with_libarchive(
                 source,
-                self.descriptor.name,
+                self.descriptor,
                 LibarchiveProbeFormat::$variant,
             )
         }
@@ -129,9 +129,9 @@ macro_rules! regular_archive_read_operations {
         fn validate_extract(
             &self,
             request: &ContainerExtractRequest,
-            _context: &OperationContext,
+            context: &OperationContext,
         ) -> Result<()> {
-            validate_regular_archive_extract_with_libarchive(request, self.descriptor.name)
+            validate_regular_archive_extract_with_libarchive(request, context, self.descriptor.name)
         }
     };
 }

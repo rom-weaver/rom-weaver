@@ -1,6 +1,6 @@
 //! The installed identify database: the per-user pack directory, its platform
 //! catalog, and lazy pack loading. It also covers the `database` subcommands
-//! (list, status, path, remove, import-redump, install-all, install-group, install, update).
+//! (list, status, path, remove, install, update).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -168,6 +168,9 @@ pub(super) struct IdentifyPackProvider {
     database_dir: PathBuf,
     dir_catalog: Option<IdentifyCatalog>,
     data_catalog: Option<IdentifyCatalog>,
+    /// The compiled-in data tree; tests point it at a directory.
+    #[cfg(not(target_arch = "wasm32"))]
+    builtin_root: Option<PathBuf>,
     cache: RefCell<HashMap<String, Rc<LoadedPack>>>,
 }
 
@@ -204,6 +207,7 @@ impl IdentifyPackProvider {
             database_dir,
             dir_catalog,
             data_catalog,
+            builtin_root: crate::builtin_data::root(),
             cache: RefCell::new(HashMap::new()),
         })
     }
@@ -283,7 +287,15 @@ impl IdentifyPackProvider {
             return Ok(Some(Rc::clone(cached)));
         }
         let path = self.database_dir.join(format!("{slug}.pack"));
-        let (name, bytes) = if path.is_file() {
+        #[cfg(not(target_arch = "wasm32"))]
+        let preferred = super::identify_builtin::newer_builtin(
+            &self.database_dir,
+            self.builtin_root.as_deref(),
+            slug,
+        );
+        #[cfg(target_arch = "wasm32")]
+        let preferred: Option<PathBuf> = None;
+        let (name, bytes) = if preferred.is_none() && path.is_file() {
             trace!(slug, path = %path.display(), "identify pack cache miss; loading from database dir");
             let bytes = fs::read(&path).map_err(|error| {
                 RomWeaverError::Validation(format!(
@@ -311,7 +323,8 @@ impl IdentifyPackProvider {
                 }
             }
             (format!("{slug}.pack"), bytes)
-        } else if let Some(packaged) = super::identify_builtin::pack_path(&self.database_dir, slug)
+        } else if let Some(packaged) =
+            preferred.or_else(|| super::identify_builtin::pack_path(&self.database_dir, slug))
         {
             trace!(slug, path = %packaged.display(), "identify pack cache miss; decompressing packaged pack");
             (
@@ -767,6 +780,7 @@ fn import_redump_dat(
 
 /// Merge the imported platforms into the database dir's catalog.json,
 /// keeping entries for platforms this import did not touch.
+/// Removes the packs that the import replaces.
 #[cfg(not(target_arch = "wasm32"))]
 fn write_merged_catalog(
     database_dir: &Path,
@@ -785,11 +799,7 @@ fn write_merged_catalog(
     } else {
         Vec::new()
     };
-    entries.retain(|entry| {
-        !imported
-            .iter()
-            .any(|system| system.platform == entry.canonical_platform)
-    });
+    let mut added = Vec::with_capacity(imported.len());
     for system in imported {
         let mut aliases: Vec<String> = vec![normalize_platform_name(&system.platform)];
         for alias in curated_aliases(&system.platform) {
@@ -799,7 +809,7 @@ fn write_merged_catalog(
             }
         }
         aliases.sort();
-        entries.push(IdentifyPlatformCatalogEntry {
+        added.push(IdentifyPlatformCatalogEntry {
             canonical_platform: system.platform.clone(),
             aliases,
             source: IdentifySource::Redump,
@@ -810,6 +820,9 @@ fn write_merged_catalog(
             canonicalization_version: 1,
         });
     }
+    let replaced_packs = replaced_pack_slugs(&entries, &added);
+    entries.retain(|entry| !added.iter().any(|new| new.is_same_platform(entry)));
+    entries.append(&mut added);
     entries.sort_by(|a, b| a.canonical_platform.cmp(&b.canonical_platform));
     let bytes = serde_json::to_vec_pretty(&json!({
         "format": CATALOG_FORMAT,
@@ -821,7 +834,43 @@ fn write_merged_catalog(
     })?;
     // Self-check the merged catalog before it replaces the previous one.
     IdentifyCatalog::parse(&bytes)?;
+    // The catalog goes last, so a rerun still finds a pack that could not be removed.
+    remove_replaced_packs(database_dir, &replaced_packs)?;
     super::path_access::write_atomic(&catalog_path, &bytes)
+}
+
+/// The slugs of installed platforms that `added` replaces under another slug. A slug that
+/// `added` also has is left out, because its file is the new pack.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn replaced_pack_slugs(
+    installed: &[IdentifyPlatformCatalogEntry],
+    added: &[IdentifyPlatformCatalogEntry],
+) -> Vec<String> {
+    installed
+        .iter()
+        .filter(|entry| added.iter().any(|new| new.is_same_platform(entry)))
+        .map(|entry| entry.pack_slug.clone())
+        .filter(|slug| added.iter().all(|new| new.pack_slug != *slug))
+        .collect()
+}
+
+/// Removes replaced packs, because every pack in the directory is searched.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn remove_replaced_packs(database_dir: &Path, slugs: &[String]) -> Result<()> {
+    for slug in slugs {
+        let path = database_dir.join(format!("{slug}.pack"));
+        if !path.is_file() {
+            continue;
+        }
+        fs::remove_file(&path).map_err(|error| {
+            RomWeaverError::Validation(format!(
+                "failed to remove replaced identify pack `{}`: {error}",
+                path.display()
+            ))
+        })?;
+        debug!(path = %path.display(), "removed replaced identify pack");
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -832,9 +881,6 @@ fn write_merged_catalog(
 /// run both check before any work.
 pub(super) fn identify_database_input(command: &IdentifyDatabaseCommands) -> Option<&Path> {
     match command {
-        IdentifyDatabaseCommands::ImportRedump(args) => Some(&args.input),
-        IdentifyDatabaseCommands::InstallAll(args) => args.from.as_deref(),
-        IdentifyDatabaseCommands::InstallGroup(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Install(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::Update(args) => args.from.as_deref(),
         IdentifyDatabaseCommands::List(_)
@@ -849,9 +895,10 @@ pub(super) fn identify_database_input(command: &IdentifyDatabaseCommands) -> Opt
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn validate_identify_database_args(command: &IdentifyDatabaseCommands) -> Result<()> {
     match command {
-        IdentifyDatabaseCommands::InstallGroup(args) => {
-            super::identify_builtin::validate_group_id(&args.group)
-        }
+        IdentifyDatabaseCommands::Install(args) => match args.group() {
+            Some(group) => super::identify_builtin::validate_group_id(group),
+            None => Ok(()),
+        },
         _ => Ok(()),
     }
 }
@@ -921,11 +968,6 @@ impl CliApp {
             IdentifyDatabaseCommands::Status(args) => identify_database_status(*args),
             IdentifyDatabaseCommands::Path(args) => identify_database_path(*args),
             IdentifyDatabaseCommands::Remove(args) => identify_database_remove(*args),
-            IdentifyDatabaseCommands::ImportRedump(args) => identify_database_import_redump(*args),
-            IdentifyDatabaseCommands::InstallAll(args) => {
-                full_database_report(*args, "database", "install-all")
-            }
-            IdentifyDatabaseCommands::InstallGroup(args) => identify_database_install_group(*args),
             IdentifyDatabaseCommands::Install(args) => identify_database_install(*args),
             IdentifyDatabaseCommands::Update(args) => identify_database_update(*args),
         }
@@ -956,12 +998,13 @@ fn resolve_install_platform(provider: &IdentifyPackProvider, system: &str) -> Re
 fn download_and_import_redump(
     platforms: &[String],
     database_dir: &Path,
+    download: impl Fn(&str, &Path) -> Result<PathBuf>,
 ) -> Result<(Vec<ImportedSystem>, Vec<String>, usize)> {
     let mut imported = Vec::new();
     let mut skipped = Vec::new();
     let mut over_caps = 0;
     for platform in platforms {
-        let path = download_redump_dat(platform, database_dir)?;
+        let path = download(platform, database_dir)?;
         let result = import_redump_dat(&path, database_dir, Some(platform));
         let _ = fs::remove_file(&path);
         let (mut next, mut next_skipped, next_over_caps) = result?;
@@ -1049,7 +1092,7 @@ impl CliApp {
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let report = self.run_setup_inner(command).unwrap_or_else(|error| {
+            let report = install_full_database(command).unwrap_or_else(|error| {
                 OperationReport::failed_with_error(
                     OperationFamily::Command,
                     Some("setup".to_string()),
@@ -1061,21 +1104,11 @@ impl CliApp {
             self.finish("setup", report)
         }
     }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    fn run_setup_inner(&self, command: SetupCommand) -> Result<OperationReport> {
-        full_database_report(command, "setup", "setup")
-    }
 }
 
-/// Install the full identify database unless one is in place, and report it. `setup` and
-/// `database install-all` share this, and differ only in how the report names them.
+/// Install the full identify database unless one is in place, and report it.
 #[cfg(not(target_arch = "wasm32"))]
-fn full_database_report(
-    command: SetupCommand,
-    format: &str,
-    stage: &str,
-) -> Result<OperationReport> {
+fn install_full_database(command: SetupCommand) -> Result<OperationReport> {
     let SetupCommand {
         database_dir,
         from,
@@ -1111,15 +1144,12 @@ fn full_database_report(
             (packs, format!("installed {packs} identify pack(s)"), true)
         }
     };
-    debug!(
-        format,
-        packs, installed_now, "full identify database is in place"
-    );
+    debug!(packs, installed_now, "full identify database is in place");
 
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
-        Some(format.to_string()),
-        stage,
+        Some("setup".to_string()),
+        "setup",
         label,
         Some(100.0),
         None,
@@ -1293,82 +1323,63 @@ fn identify_database_remove(args: IdentifyDatabaseSystemCommand) -> Result<Opera
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn identify_database_import_redump(args: IdentifyDatabaseImportCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    let (imported, skipped, over_caps) =
-        import_redump_dat(&args.input, provider.database_dir(), None)?;
-    Ok(import_report(
-        provider.database_dir(),
-        &imported,
-        &skipped,
-        over_caps,
-    ))
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-fn identify_database_install_group(args: IdentifyDatabaseGroupCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    let count = super::identify_builtin::install_group(
-        provider.database_dir(),
-        &args.group,
-        args.from.as_deref(),
-    )?;
+fn install_optional_group(
+    provider: &IdentifyPackProvider,
+    group: &str,
+    from: Option<&Path>,
+) -> Result<OperationReport> {
+    let count = super::identify_builtin::install_group(provider.database_dir(), group, from)?;
     let mut report = OperationReport::succeeded(
         OperationFamily::Command,
         Some("database".to_string()),
         "install-group",
-        format!(
-            "installed {count} identify pack(s) from group `{}`",
-            args.group
-        ),
+        format!("installed {count} identify pack(s) from group `{group}`"),
         Some(100.0),
         None,
     );
     report.details = Some(json!({
         "database_dir": provider.database_dir().to_string_lossy(),
-        "group": args.group,
+        "group": group,
         "packs": count,
         "version": env!("CARGO_PKG_VERSION"),
     }));
     Ok(report)
 }
 
+/// `database install`: an optional group, or Redump packs from a download or a local ZIP. A ZIP
+/// without a system name installs every system in it, as `--all` does.
 #[cfg(not(target_arch = "wasm32"))]
 fn identify_database_install(args: IdentifyDatabaseInstallCommand) -> Result<OperationReport> {
-    let provider = IdentifyPackProvider::new(args.directory.database_dir)?;
-    if let Some(from) = args.from {
-        let only_platform = if args.all {
-            None
-        } else if let Some(system) = args.system.as_deref() {
-            Some(resolve_install_platform(&provider, system)?)
-        } else {
-            return Err(RomWeaverError::usage(
-                "pass a system name or --all to `database install`",
-            ));
-        };
-        let (imported, skipped, over_caps) =
-            import_redump_dat(&from, provider.database_dir(), only_platform.as_deref())?;
-        return Ok(import_report(
-            provider.database_dir(),
-            &imported,
-            &skipped,
-            over_caps,
-        ));
+    let provider = IdentifyPackProvider::new(args.directory.database_dir.clone())?;
+    if let Some(group) = args.group() {
+        return install_optional_group(&provider, group, args.from.as_deref());
     }
-    let platforms: Vec<String> = if args.all {
-        REDUMP_SYSTEMS
-            .iter()
-            .map(|(name, _)| (*name).to_string())
-            .collect()
-    } else if let Some(system) = args.system {
-        vec![resolve_install_platform(&provider, &system)?]
-    } else {
-        return Err(RomWeaverError::usage(
-            "pass a system name or --all to `database install`",
-        ));
+    let platform = args
+        .system
+        .as_deref()
+        .map(|system| resolve_install_platform(&provider, system))
+        .transpose()?;
+    trace!(?platform, all = args.all, from = ?args.from, "installing Redump packs");
+    let (imported, skipped, over_caps) = match (&args.from, platform) {
+        (Some(from), platform) => {
+            import_redump_dat(from, provider.database_dir(), platform.as_deref())?
+        }
+        (None, Some(platform)) => {
+            download_and_import_redump(&[platform], provider.database_dir(), download_redump_dat)?
+        }
+        (None, None) if args.all => {
+            let every: Vec<String> = REDUMP_SYSTEMS
+                .iter()
+                .map(|(name, _)| (*name).to_string())
+                .collect();
+            download_and_import_redump(&every, provider.database_dir(), download_redump_dat)?
+        }
+        (None, None) => {
+            return Err(RomWeaverError::usage(
+                "pass a system name or --all to `database install`, a pack group, or a ZIP with --from",
+            ));
+        }
     };
-    let (imported, skipped, over_caps) =
-        download_and_import_redump(&platforms, provider.database_dir())?;
     Ok(import_report(
         provider.database_dir(),
         &imported,
@@ -1412,7 +1423,7 @@ fn identify_database_update(args: IdentifyDatabaseUpdateCommand) -> Result<Opera
         ));
     }
     let (imported, skipped, over_caps) =
-        download_and_import_redump(&platforms, provider.database_dir())?;
+        download_and_import_redump(&platforms, provider.database_dir(), download_redump_dat)?;
     Ok(import_report(
         provider.database_dir(),
         &imported,

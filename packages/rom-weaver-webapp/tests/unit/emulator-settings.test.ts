@@ -235,7 +235,7 @@ describe("emulator settings schema", () => {
 
     expect(() => parseEmulatorSettingsExport("{")).toThrow(/Invalid emulator settings JSON/);
     expect(() => parseEmulatorSettingsExport(JSON.stringify({ format: "other", settings: {}, version: 1 }))).toThrow(
-      /not a rom-weaver emulator settings export/,
+      /not a ROM Weaver emulator settings export/,
     );
     expect(() =>
       parseEmulatorSettingsExport(
@@ -481,6 +481,18 @@ describe("emulator settings storage", () => {
     expect(readEmulatorSettings().systems.snes?.padDirection).toBeUndefined();
 
     setEmulatorPlayerPreferences({ savesKept: 5, slotSize: "large" });
+    expect(readEmulatorSettings().global.player).toEqual({ savesKept: 5, slotSize: "large" });
+    setEmulatorPlayerPreferences({ autoSave: false, autoSaveMinutes: 5, stopSave: "ask" });
+    expect(readEmulatorSettings().global.player).toEqual({
+      autoSave: false,
+      autoSaveMinutes: 5,
+      savesKept: 5,
+      slotSize: "large",
+      stopSave: "ask",
+    });
+    setEmulatorPlayerPreferences({ autoSaveMinutes: 7 });
+    expect(readEmulatorSettings().global.player.autoSaveMinutes).toBeUndefined();
+    setEmulatorPlayerPreferences({ autoSave: true, stopSave: "yes" });
     expect(readEmulatorSettings().global.player).toEqual({ savesKept: 5, slotSize: "large" });
 
     setEmulatorGameCheats(SHA_B, [{ checked: true, code: "CODE", desc: "One" }]);

@@ -187,7 +187,12 @@ const PackPickers = ({ disabled, onFiles }: { disabled: boolean; onFiles: (files
 const PlanStatus = ({ state }: { state: PlanState }) => {
   const localizer = useUiLocalizer();
   if (state.status === "reading") return <p role="status">{localizer.message("ui.msu1.reading")}</p>;
-  if (state.status === "failed") return <Notice level="error">{state.message}</Notice>;
+  if (state.status === "failed")
+    return (
+      <Notice copyDetails level="error">
+        {state.message}
+      </Notice>
+    );
   if (state.status !== "ready") return null;
   const { plan } = state.result;
   const trackCount = plan.files.filter((file) => typeof file.track === "number").length;
@@ -275,7 +280,11 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
     </button>
   );
   return (
-    <SecondaryOutputJob id="rom-weaver-msu1-job" label={localizer.message("ui.msu1.title")}>
+    <SecondaryOutputJob
+      id="rom-weaver-msu1-job"
+      label={{ full: localizer.message("ui.result.msu1"), short: "MSU-1" }}
+      title={localizer.message("ui.msu1.title")}
+    >
       <p>{localizer.message("ui.msu1.description", { name: romName || "…" })}</p>
       <PackPickers disabled={busy} onFiles={pickFiles} />
       {files.length && !romName ? <Notice level="warn">{localizer.message("ui.msu1.needsName")}</Notice> : null}
@@ -285,7 +294,11 @@ const Msu1PackJob = ({ romName, disabled, files, onFiles }: Msu1PackJobProps) =>
         </button>
       ) : null}
       <PlanStatus state={planState} />
-      {zipError ? <Notice level="error">{zipError}</Notice> : null}
+      {zipError ? (
+        <Notice copyDetails level="error">
+          {zipError}
+        </Notice>
+      ) : null}
       {zipButton}
     </SecondaryOutputJob>
   );

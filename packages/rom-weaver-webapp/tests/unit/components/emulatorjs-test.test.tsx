@@ -76,6 +76,10 @@ vi.mock("../../../src/public/react/components/emulator-document.ts", () => ({
   }),
 }));
 
+vi.mock("../../../src/public/react/use-emulator-game-lookup.ts", () => ({
+  useEmulatorGameLookup: () => ({ pending: false }),
+}));
+
 const keptRomMocks = vi.hoisted(() => ({
   keepTestRom: vi.fn(async () => undefined),
   listKeptRoms: vi.fn(async (): Promise<import("../../../src/storage/browser/kept-roms.ts").KeptRom[]> => []),
@@ -212,6 +216,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
+
+/** Every place that shows the game's name: the card above the player, its rows, and the player's own title. */
+const gameNames = (name: string) =>
+  screen.getAllByText((text) => text === name || text.startsWith(`${name}.`), {
+    selector: ".emulator-test-view :is(b, .nm, .ck-v)",
+  });
 
 const frameBiosUrl = async (fileName: string): Promise<string | undefined> => {
   const frame = await screen.findByTitle(`EmulatorJS test for ${fileName}`);
@@ -1042,9 +1052,7 @@ describe("EmulatorTestView", () => {
     expect(screen.getByText("b".repeat(40))).toBeTruthy();
     await waitFor(() => expect(screen.getByRole("dialog", { name: "A game is loaded" })).toBeTruthy());
     expect(screen.getByTitle("EmulatorJS test for hello-world.nes")).toBeTruthy();
-    expect(
-      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
-    ).toHaveLength(1);
+    expect(gameNames("hello-world")).toHaveLength(1);
   });
 
   it("leaves a held save for the visitor's own ROM when the guided sample loads", async () => {
@@ -1075,7 +1083,7 @@ describe("EmulatorTestView", () => {
     expect(screen.queryByText(/does not match/)).toBeNull();
   });
 
-  it("names the game once, in the player title, and copies the SHA-1 from the player header", async () => {
+  it("names the game once, on the game card, and copies the SHA-1 from its Properties", async () => {
     stubObjectUrls();
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as WebGL2RenderingContext);
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -1086,13 +1094,10 @@ describe("EmulatorTestView", () => {
     render(withSettings(<EmulatorTestView />));
 
     await screen.findByTitle("EmulatorJS test for hello-world.nes");
-    expect(
-      screen.getAllByText("hello-world.nes", { selector: ".emulator-test-view b, .emulator-test-view .ck-v" }),
-    ).toHaveLength(1);
-    expect(screen.getByText("hello-world.nes", { selector: ".emulator-player-title b" }).getAttribute("title")).toBe(
-      "hello-world.nes",
-    );
+    expect(gameNames("hello-world")).toHaveLength(1);
+    expect(gameNames("hello-world")[0]?.getAttribute("title")).toBe("hello-world.nes");
     expect(screen.queryByRole("button", { name: /^Copy NAME/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Properties/ }));
     fireEvent.click(screen.getByRole("button", { name: `Copy SHA-1 ${"A".repeat(40)}` }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
@@ -1636,8 +1641,8 @@ describe("EmulatorTestView", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("requires a browser with WebGL 2");
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
     expect(screen.queryByTitle("EmulatorJS test for game.nes")).toBeNull();
-    // With no player title, the game's name shows once in the player card.
-    expect(screen.getAllByText("game.nes", { selector: ".emulator-player-copy .ck-v" })).toHaveLength(1);
+    // The game card names the game once, also without a player.
+    expect(gameNames("game")).toHaveLength(1);
     expect(document.querySelector(".emulator-player-title")).toBeNull();
   });
 
@@ -1805,7 +1810,7 @@ describe("work an app update must not interrupt", () => {
     pendingSaveMocks.readPendingTestSave.mockResolvedValue({ ...held, memoryOnly: true });
     render(withSettings(<EmulatorTestView />));
     await screen.findByText("game.sav");
-    expect(getWorkbenchActivity().state).toBe("ready");
+    await waitFor(() => expect(getWorkbenchActivity().state).toBe("ready"));
     pendingSaveMocks.readPendingTestSave.mockResolvedValue(undefined);
     fireEvent.click(screen.getByRole("button", { name: "Discard save" }));
     await waitFor(() => expect(getWorkbenchActivity().state).toBe("idle"));

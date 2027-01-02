@@ -5,6 +5,7 @@ import {
   deleteEmulatorStateSlot,
   importEmulatorSave,
   importEmulatorSavePart,
+  listEmulatorRecentSaves,
   listEmulatorSaves,
   listEmulatorStateSlots,
   loadEmulatorSaveSlots,
@@ -121,7 +122,7 @@ const createPlayer = () => {
     await vi.waitFor(() => expect(replies.length).toBeGreaterThan(count));
     return replies.at(-1)?.data;
   };
-  return { dispose, load, save };
+  return { dispose, load, replies, save };
 };
 
 const record = async () => (await listEmulatorSaves()).find((save) => save.gameId === gameId);
@@ -138,6 +139,18 @@ beforeEach(() => {
 });
 
 describe("emulator state slots", () => {
+  it("tells the player when a slot cannot be read, rather than that it is empty", async () => {
+    const player = createPlayer();
+    vi.stubGlobal("indexedDB", {
+      open: () => {
+        throw new Error("Connection to Indexed Database server lost");
+      },
+    });
+    await player.load(2);
+    expect(player.replies).toEqual([expect.objectContaining({ kind: "load-failed", slot: 2 })]);
+    player.dispose();
+  });
+
   it("shows a state saved before slots existed as slot 1", async () => {
     expect(await listEmulatorStateSlots(gameId)).toEqual([{ slot: 1, size: 1 }]);
     expect(stores.has("state-slots")).toBe(true);
@@ -236,6 +249,35 @@ describe("emulator state slots", () => {
     expect(legacy.version).toBe(3);
     await importEmulatorSave(new Blob([JSON.stringify(legacy)]));
     expect((await listEmulatorSaves()).find((save) => save.gameId === conflictId)?.state).toEqual(state);
+  });
+
+  const localSave = { ...backup, sram: new Uint8Array([9, 0]) };
+
+  it.each(["ordinary", "version 1", "conflicting"])("keeps local SRAM for a state-only backup (%s)", async (kind) => {
+    stores.get("games")?.set(gameId, localSave);
+    const state = new Uint8Array([2, 3]);
+    const id = kind === "conflicting" ? gameId + "-conflict" : gameId;
+    const { blob } = createEmulatorSaveExport({
+      ...backup,
+      gameId: id,
+      sram: undefined,
+      state,
+      slotData: [{ slot: 1, savedAt: 42 }],
+    });
+    const legacy = { ...JSON.parse(await blob.text()), version: 1, slots: undefined };
+    await importEmulatorSave(kind === "version 1" ? new Blob([JSON.stringify(legacy)]) : blob);
+    expect(await record()).toMatchObject({ state, sram: localSave.sram, updatedAt: localSave.updatedAt });
+    expect(await listEmulatorRecentSaves(gameId)).toEqual([]);
+  });
+
+  it("lists the old in-game save when the backup replaces it", async () => {
+    stores.get("games")?.set(gameId, localSave);
+    const sram = new Uint8Array([4, 5]);
+    await importEmulatorSave(createEmulatorSaveExport({ ...backup, sram }).blob);
+    expect((await record())?.sram).toEqual(sram);
+    expect(await listEmulatorRecentSaves(gameId)).toMatchObject([
+      { data: localSave.sram, savedAt: localSave.updatedAt },
+    ]);
   });
 
   it("keeps the game key of the record an import replaces", async () => {

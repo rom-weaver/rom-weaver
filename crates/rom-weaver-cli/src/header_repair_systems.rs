@@ -373,9 +373,6 @@ impl CliApp {
             return Ok(HeaderRepairStatus::NotMatched);
         }
         let checksum_offset = header_offset + 0x0A;
-        if checksum_offset + 2 > file_len {
-            return Ok(HeaderRepairStatus::NotMatched);
-        }
 
         let header = read_vec_at(file, header_offset as u64, 16)?;
         let old_checksum = u16::from_le_bytes([header[0x0A], header[0x0B]]);

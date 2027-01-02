@@ -13,17 +13,7 @@ import {
   resolveRuntimeState,
 } from "./runtime-status.tsx";
 import { Masthead } from "./masthead.tsx";
-
-const readPwaState = () => {
-  const displayModes = ["standalone", "fullscreen", "minimal-ui", "window-controls-overlay"];
-  const displayModeMatches =
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? displayModes.some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches)
-      : false;
-  const iosStandalone =
-    typeof navigator !== "undefined" && (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return displayModeMatches || iosStandalone;
-};
+import { readPwaState } from "../pwa/pwa-state.ts";
 
 /** One motion gate for every programmatic scroll and animation in the chrome. */
 const prefersReducedMotion = () =>

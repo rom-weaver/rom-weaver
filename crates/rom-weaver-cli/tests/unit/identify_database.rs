@@ -1,3 +1,5 @@
+use std::io::Write as _;
+
 use super::*;
 use crate::{identify_builtin::sha256 as sha256_hex, path_access::write_atomic};
 
@@ -589,6 +591,19 @@ fn redump_platform_and_endpoint_lookups_normalize_the_system_name() {
         canonical_redump_platform("Nintendo GameCube"),
         Some("Nintendo GameCube")
     );
+    for (group_name, redump_name) in [
+        ("Commodore - CD32", "Commodore Amiga CD32"),
+        ("Commodore - CDTV", "Commodore Amiga CDTV"),
+        ("NEC - PC-98", "NEC PC-98 series"),
+        ("NEC - PC-FX", "NEC PC-FX & PC-FXGA"),
+        (
+            "The 3DO Company - 3DO",
+            "Panasonic 3DO Interactive Multiplayer",
+        ),
+        ("SNK - Neo Geo CD", "Neo Geo CD"),
+    ] {
+        assert_eq!(canonical_redump_platform(group_name), Some(redump_name));
+    }
     assert_eq!(canonical_redump_platform("Not A System"), None);
     assert_eq!(redump_endpoint("Sony PlayStation"), Some("psx"));
     assert_eq!(redump_endpoint("Nintendo Wii"), Some("wii"));
@@ -757,6 +772,86 @@ fn provider_loads_caches_and_lists_packs() {
     let packs = provider.all_packs().expect("pack listing");
     assert_eq!(packs.len(), 1);
     assert_eq!(packs[0].name, "p.pack");
+}
+
+#[test]
+fn provider_prefers_the_built_in_pack_over_an_older_group_install() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let database = temp.path().join("database");
+    let builtin = temp.path().join("builtin");
+    fs::create_dir_all(&database).expect("database dir");
+    fs::create_dir_all(builtin.join("packs")).expect("built-in dir");
+    let pack = |game: &str| {
+        encoded_pack(
+            "Sega Saturn",
+            vec![pack_game(
+                game,
+                "Sega Saturn",
+                vec![pack_component(16, "aabbccdd")],
+            )],
+        )
+    };
+    let shipped = pack("Built in");
+    let mut compressed = Vec::new();
+    brotli::CompressorWriter::new(&mut compressed, 4096, 5, 22)
+        .write_all(&shipped)
+        .expect("compress");
+    fs::write(builtin.join("packs/sega-saturn.pack.br"), &compressed).expect("built-in pack");
+    let shipped_index = json!({ "systems": [{
+        "slug": "sega-saturn",
+        "file": "sega-saturn.pack",
+        "rawBytes": shipped.len(),
+        "sha256": sha256_hex(&shipped),
+        "brotliFile": "packs/sega-saturn.pack.br",
+        "brotliBytes": compressed.len(),
+        "brotliSha256": sha256_hex(&compressed),
+    }] });
+    fs::write(builtin.join("index.json"), shipped_index.to_string()).expect("built-in index");
+    let installed = pack("Installed");
+    fs::write(database.join("sega-saturn.pack"), &installed).expect("installed pack");
+    fs::write(database.join("sega-dreamcast.pack"), &installed).expect("installed pack");
+    let sha256 = sha256_hex(&installed);
+    let write_index = |release: Option<&str>, sha256: Option<&str>| {
+        let entries = ["sega-saturn", "sega-dreamcast"]
+            .map(|slug| json!({"slug": slug, "release": release, "sha256": sha256}));
+        fs::write(
+            database.join("index.json"),
+            json!({ "systems": entries }).to_string(),
+        )
+        .expect("index");
+    };
+    let loaded_game = |slug: &str| {
+        let mut provider = IdentifyPackProvider::new(Some(database.clone())).expect("provider");
+        provider.builtin_root = Some(builtin.clone());
+        let pack = provider.pack_for_slug(slug).expect("load").expect("pack");
+        let rom_weaver_checksum::identify_pack::IdentifyPackFile::V1(file) = &pack.file;
+        file.games()[0].name.clone()
+    };
+
+    for (release, sha256, slug, expected) in [
+        (Some("0.0.1"), Some(&sha256), "sega-saturn", "Built in"),
+        (None, Some(&sha256), "sega-saturn", "Built in"),
+        (Some("999.0.0"), Some(&sha256), "sega-saturn", "Installed"),
+        (Some("0.0.1"), None, "sega-saturn", "Installed"),
+        (Some("0.0.1"), Some(&sha256), "sega-dreamcast", "Installed"),
+    ] {
+        write_index(release, sha256.map(String::as_str));
+        assert_eq!(
+            loaded_game(slug),
+            expected,
+            "{slug}, release {release:?}, sha256 {sha256:?}"
+        );
+    }
+
+    write_index(Some("0.0.1"), Some(&sha256));
+    let dump = dat_zip(
+        temp.path(),
+        "redump.zip",
+        "Sega Saturn",
+        &[("Imported", vec![("a.bin", 16, "aabbccdd")])],
+    );
+    import_redump_dat(&dump, &database, None).expect("import");
+    assert_eq!(loaded_game("sega-saturn"), "Imported");
 }
 
 #[test]
@@ -973,6 +1068,80 @@ fn importing_only_one_platform_skips_the_others_and_reports_a_miss() {
         error_text(import_redump_dat(&dump, &database, Some("Nintendo Wii")))
             .contains("does not contain the `Nintendo Wii` system")
     );
+}
+
+#[test]
+fn a_redump_import_replaces_the_installed_group_pack_of_the_same_platform() {
+    // Same slug under another spelling, and another slug that shares the curated aliases.
+    for (installed, slug, header) in [
+        ("Sharp - X68000", "sharp-x68000", "Sharp X68000"),
+        (
+            "Atari - Jaguar CD",
+            "atari-jaguar-cd",
+            "Atari Jaguar CD Interactive Multimedia System",
+        ),
+        ("Commodore - CD32", "commodore-cd32", "Commodore Amiga CD32"),
+        ("Commodore - CDTV", "commodore-cdtv", "Commodore Amiga CDTV"),
+        ("NEC - PC-98", "nec-pc-98", "NEC PC-98 series"),
+        ("NEC - PC-FX", "nec-pc-fx", "NEC PC-FX & PC-FXGA"),
+        (
+            "The 3DO Company - 3DO",
+            "the-3do-company-3do",
+            "Panasonic 3DO Interactive Multiplayer",
+        ),
+    ] {
+        let temp = assert_fs::TempDir::new().expect("temporary directory");
+        let database = temp.path().join("db");
+        fs::create_dir_all(&database).expect("database dir");
+        let mut catalog: Value = serde_json::from_slice(&catalog_bytes(&[
+            (installed, slug, None),
+            ("Commodore - Amiga", "commodore-amiga", None),
+        ]))
+        .expect("catalog fixture");
+        catalog["platforms"][0]["aliases"] = json!([normalize_platform_name(installed)]);
+        fs::write(
+            database.join("catalog.json"),
+            serde_json::to_vec(&catalog).expect("catalog JSON"),
+        )
+        .expect("catalog fixture");
+        for slug in [slug, "commodore-amiga"] {
+            fs::write(database.join(format!("{slug}.pack")), b"group pack").expect("group pack");
+        }
+        let dump = dat_zip(
+            temp.path(),
+            "redump.zip",
+            &header.replace('&', "&amp;"),
+            &[("Game A", vec![("a.bin", 16, "aabbccdd")])],
+        );
+
+        let (imported, _, _) =
+            import_redump_dat(&dump, &database, Some(header)).expect("import over the group");
+
+        let catalog =
+            IdentifyCatalog::parse(&fs::read(database.join("catalog.json")).expect("catalog"))
+                .expect("parsed catalog");
+        assert_eq!(catalog.entries().len(), 2, "{header}");
+        let entry = catalog.resolve_platform(header).expect("imported platform");
+        assert_eq!(
+            entry.pack_sha256.as_deref(),
+            Some(imported[0].sha256.as_str())
+        );
+        let mut packs: Vec<String> = fs::read_dir(&database)
+            .expect("database")
+            .map(|entry| {
+                entry
+                    .expect("entry")
+                    .file_name()
+                    .into_string()
+                    .expect("UTF-8")
+            })
+            .filter(|name| name.ends_with(".pack"))
+            .collect();
+        packs.sort();
+        let mut expected = vec!["commodore-amiga.pack".to_string(), imported[0].file.clone()];
+        expected.sort();
+        assert_eq!(packs, expected);
+    }
 }
 
 #[test]
@@ -1240,7 +1409,7 @@ fn database_remove_deletes_an_installed_pack_and_refuses_the_rest() {
 }
 
 #[test]
-fn database_import_redump_builds_a_pack_from_a_local_zip() {
+fn database_install_from_builds_a_pack_from_a_local_zip() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let database = temp.path().join("db");
     let dump = dat_zip(
@@ -1251,9 +1420,11 @@ fn database_import_redump_builds_a_pack_from_a_local_zip() {
     );
 
     let (app, sink) = recording_app();
-    let outcome = app.run_identify_database(IdentifyDatabaseCommands::ImportRedump(Box::new(
-        IdentifyDatabaseImportCommand {
-            input: dump,
+    let outcome = app.run_identify_database(IdentifyDatabaseCommands::Install(Box::new(
+        IdentifyDatabaseInstallCommand {
+            system: None,
+            all: false,
+            from: Some(dump),
             directory: IdentifyDatabaseDirCommand {
                 database_dir: Some(database.clone()),
             },
@@ -1293,9 +1464,9 @@ fn database_install_from_a_local_zip_honors_the_system_selector() {
     let (app, sink) = recording_app();
     assert_eq!(
         app.run_identify_database(install(None, false)).status,
-        OperationStatus::Failed
+        OperationStatus::Succeeded
     );
-    assert!(last_report(&sink).0.contains("pass a system name or --all"));
+    assert!(last_report(&sink).0.starts_with("imported 1 platform"));
 
     let (app, sink) = recording_app();
     assert_eq!(
@@ -1387,9 +1558,10 @@ fn database_update_without_installed_redump_packs_is_an_error() {
 fn database_install_group_rejects_an_invalid_group_id() {
     let temp = assert_fs::TempDir::new().expect("temporary directory");
     let (app, sink) = recording_app();
-    let outcome = app.run_identify_database(IdentifyDatabaseCommands::InstallGroup(Box::new(
-        IdentifyDatabaseGroupCommand {
-            group: "Not A Group".to_string(),
+    let outcome = app.run_identify_database(IdentifyDatabaseCommands::Install(Box::new(
+        IdentifyDatabaseInstallCommand {
+            system: Some("optional-Not A Group".to_string()),
+            all: false,
             from: Some(temp.path().join("absent.tar.br")),
             directory: IdentifyDatabaseDirCommand {
                 database_dir: Some(temp.path().to_path_buf()),
@@ -1453,4 +1625,38 @@ fn database_update_rejects_an_unknown_system_before_any_download() {
     )));
     assert_eq!(outcome.status, OperationStatus::Failed);
     assert!(last_report(&sink).0.contains("unknown Redump system"));
+}
+
+#[test]
+fn downloaded_dats_are_imported_removed_and_checked_for_their_system() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let database = temp.path().join("db");
+    let platforms = ["Sony PlayStation".to_string(), "Sega Saturn".to_string()];
+    let dat_path = |platform: &str| temp.path().join(format!("{platform}.zip"));
+    let (imported, skipped, over_caps) =
+        download_and_import_redump(&platforms, &database, |platform, dir| {
+            assert_eq!(dir, database);
+            let games = [("Game", vec![("a.bin", 16, "aabbccdd")])];
+            Ok(dat_zip(
+                temp.path(),
+                &format!("{platform}.zip"),
+                platform,
+                &games,
+            ))
+        })
+        .expect("import");
+    let names: Vec<_> = imported.iter().map(|system| &system.platform).collect();
+    assert_eq!(names, platforms.iter().collect::<Vec<_>>());
+    assert!(skipped.is_empty());
+    assert_eq!(over_caps, 0);
+    for platform in &platforms {
+        assert!(!dat_path(platform).exists(), "{platform} DAT left behind");
+    }
+
+    let error = error_text(download_and_import_redump(
+        &platforms[..1],
+        &database,
+        |_, _| Err(RomWeaverError::Validation("offline".to_string())),
+    ));
+    assert!(error.contains("offline"), "{error}");
 }

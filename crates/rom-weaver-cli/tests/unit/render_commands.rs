@@ -643,3 +643,49 @@ fn database_change_line_counts_packs_and_built_in_platforms() {
     change.details = Some(json!({ "platform": "Sega Saturn" }));
     assert_eq!(database_change_line(&change), "label");
 }
+
+#[test]
+fn only_a_save_set_that_changed_nothing_is_an_unchanged_copy() {
+    let details = |changed: Value| {
+        Some(json!({ "save_editor": { "result": { "preview": { "changed": changed } } } }))
+    };
+    for (command, changed, expected) in [
+        ("save-set", json!(false), true),
+        ("save-set", json!(true), false),
+        ("save-set", Value::Null, false),
+        ("save-create", json!(false), false),
+    ] {
+        assert_eq!(
+            is_unchanged_save_copy(&event(command, "saved", details(changed.clone()))),
+            expected,
+            "{command} changed={changed}"
+        );
+    }
+    assert!(!is_unchanged_save_copy(&event("save-set", "saved", None)));
+}
+
+/// Renderers write to the process's stdout. This test reruns itself in a child to read it.
+#[test]
+fn a_command_without_its_own_renderer_prints_its_label_and_details() {
+    const CHILD: &str = "ROM_WEAVER_RENDER_TEST_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        let ingest = event(
+            "ingest",
+            "ingested game.zip",
+            Some(json!({ "rom_count": 2 })),
+        );
+        render_success(&surface(), &ingest, &OutputSelection::default());
+        return;
+    }
+    let (_, module) = module_path!().split_once("::").expect("module");
+    let test = "a_command_without_its_own_renderer_prints_its_label_and_details";
+    let output = std::process::Command::new(std::env::current_exe().expect("test binary"))
+        .args([&format!("{module}::{test}"), "--exact", "--nocapture"])
+        .env(CHILD, "1")
+        .output()
+        .expect("child test");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{stdout}");
+    assert!(stdout.contains("ingested game.zip\n"), "{stdout}");
+    assert!(stdout.contains("Rom count"), "{stdout}");
+}

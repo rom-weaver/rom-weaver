@@ -121,7 +121,6 @@ const baseState = () => {
   const controller = createWebappRootController({
     onApplySettings: noop,
     onCreatorViewRequested: () => true,
-    onFocusField: noop,
     onLocalizationChange: noop,
     storage: undefined,
   });
@@ -279,7 +278,7 @@ describe("the workbench shell", () => {
     expect(container.querySelector("#panel-patcher")).not.toBeNull();
     expect(container.querySelector("#panel-patcher")?.hasAttribute("hidden")).toBe(false);
     expect(container.querySelector("#panel-creator")).toBeNull();
-    expect(document.title).toContain("rom-weaver");
+    expect(document.title).toContain("ROM Weaver");
     expect(document.documentElement.dataset.alphaToolsEnabled).toBeDefined();
   });
 
@@ -632,6 +631,7 @@ describe("a guide that fails to load", () => {
     await waitFor(() =>
       expect(container.querySelector('#panel-docs [role="alert"]')?.textContent).toContain("This guide didn’t load."),
     );
+    expect(container.querySelector('#panel-docs [role="alert"] button[aria-label="Copy details"]')).not.toBeNull();
     expect(container.querySelector("#panel-docs .docs-article h1")).not.toBeNull();
     expect(reload).not.toHaveBeenCalled();
   });
@@ -701,6 +701,54 @@ describe("the unified dialog", () => {
     expect(called("onOpenSettings")).not.toHaveBeenCalled();
   });
 
+  it.each(["en", "de", "es", "pt-br"])("names each home tile as the menu does in %s", async (language) => {
+    await preloadCatalog(language);
+    const { container } = await renderRoot({ currentView: "home", language });
+    const tiles = [...container.querySelectorAll<HTMLAnchorElement>(".home-tile")];
+    expect(tiles.length).toBeGreaterThan(10);
+    for (const tile of tiles) {
+      const row = container.querySelector(`.side-nav a[href="${tile.getAttribute("href")}"]`);
+      const full = row?.getAttribute("aria-label") ?? row?.querySelector(".nav-row-label")?.textContent;
+      expect(tile.querySelector(".home-tile-head")?.firstChild?.nextSibling?.textContent).toBe(full);
+    }
+  });
+
+  it.each(["en", "de", "es", "fr", "id", "pt-br"])(
+    "lists the same tools as the menu on Home, in the same groups and order, in %s",
+    async (language) => {
+      await preloadCatalog(language);
+      const { container } = await renderRoot({ currentView: "home", language });
+      const hrefs = (group: Element, selector: string) =>
+        Array.from(group.querySelectorAll(selector), (link) => link.getAttribute("href"));
+      const home = Array.from(container.querySelectorAll(".home-tool-groups > div"), (group) => ({
+        beta: hrefs(group, ".home-tile:has(.home-tile-beta)"),
+        title: group.querySelector("h3")?.textContent,
+        tools: hrefs(group, ".home-tile"),
+      }));
+      const menu = Array.from(container.querySelectorAll(".side-nav .nav-group"), (group) => ({
+        beta: hrefs(group, "a:has(.nav-beta)"),
+        title: group.querySelector(".nav-group-label")?.textContent,
+        tools: hrefs(group, "a"),
+      }));
+      // The menu's first and last groups hold the project links and the app's own pages, not tools.
+      expect(home.length).toBe(4);
+      expect(home.flatMap((group) => group.tools)).toHaveLength(16);
+      const firstTools = menu.findIndex((group) => group.title === home[0]?.title);
+      expect(home).toEqual(menu.slice(firstTools, firstTools + home.length));
+      const toolsElsewhere = [...menu.slice(0, firstTools), ...menu.slice(firstTools + home.length)];
+      expect(toolsElsewhere.flatMap((group) => group.beta)).toEqual([]);
+    },
+  );
+
+  it.each(["compress", "convert", "extract", "playlist", "ppf-undo"] as const)(
+    "leaves the view toggle off %s, where both views are the same",
+    async (view) => {
+      const { container } = await renderRoot({ currentView: view });
+      expect(container.querySelector(`#panel-${view} .reset-btn`)).not.toBeNull();
+      expect(container.querySelector(`#panel-${view} .panel-view-toggle`)).toBeNull();
+    },
+  );
+
   it.each(["patcher", "creator", "trim"] as const)(
     "shows the thread setting beside the view toggle on %s",
     async (view) => {
@@ -710,6 +758,12 @@ describe("the unified dialog", () => {
       expect(container.querySelector(".masthead-threads")).toBeNull();
     },
   );
+
+  it.each([false, true])("shows the thread count only in Detailed view (detailed: %s)", async (detailedViewEnabled) => {
+    const { container } = await renderRoot({ currentView: "patcher", detailedViewEnabled });
+    const button = container.querySelector("#panel-patcher .panel-threads-btn") as HTMLButtonElement;
+    expect(button.hidden).toBe(!detailedViewEnabled);
+  });
 
   it.each(["identify", "test", "ppf-undo", "save-editor"] as const)(
     "does not show the thread setting on %s",
@@ -918,7 +972,7 @@ describe("the What's new route", () => {
     expect(panel).not.toBeNull();
     expect(panel?.hasAttribute("hidden")).toBe(false);
     expect(panel?.querySelector(".workflow-panel-head")).toBeNull();
-    expect(document.title).toBe(withChannelBadge("What's new | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge("What's new | ROM Weaver", CHANNEL_BADGE));
   });
 
   it("reaches the route from the version chip", async () => {
@@ -1662,14 +1716,14 @@ describe("page metadata per view", () => {
   it("titles Trim from its indexed SEO route", async () => {
     await renderRoot({ currentView: "trim" });
 
-    expect(document.title).toBe(withChannelBadge("Trim ROMs online: NDS, GBA, 3DS & Xbox | rom-weaver", CHANNEL_BADGE));
+    expect(document.title).toBe(withChannelBadge("Trim ROMs online: NDS, GBA, 3DS & Xbox | ROM Weaver", CHANNEL_BADGE));
   });
 
   it("uses the marketing title for a view that has one", async () => {
     await renderRoot({ currentView: "test" });
 
-    expect(document.title).not.toBe("Test | rom-weaver");
-    expect(document.title).toContain("rom-weaver");
+    expect(document.title).not.toBe("Test | ROM Weaver");
+    expect(document.title).toContain("ROM Weaver");
   });
 });
 
@@ -1716,7 +1770,7 @@ describe("offline warm-up progress", () => {
   });
 });
 
-describe("the settings draft flow", () => {
+describe("the settings flow", () => {
   const openSettings = (container: HTMLElement) => {
     fireEvent.click(container.querySelector(".topbar-tools .settings-tool") as HTMLButtonElement);
     return waitFor(() => {
@@ -1744,7 +1798,7 @@ describe("the settings draft flow", () => {
     expect(called("onSelectView")).toHaveBeenCalledWith("patcher", { leaveEntryPage: true });
   });
 
-  it("re-stages the draft when the dialog's own Settings tab is chosen", async () => {
+  it("refreshes the fields when the dialog's own Settings tab is chosen", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     await openSettings(container);
     const before = called("onOpenSettings").mock.calls.length;
@@ -1755,18 +1809,18 @@ describe("the settings draft flow", () => {
     expect(called("onOpenSettings").mock.calls.length).toBe(before + 1);
   });
 
-  it("runs the discard flow instead of closing the dialog outright", async () => {
+  it("closes through the settings controller rather than outright", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     const dialog = await openSettings(container);
 
     fireEvent.keyDown(dialog, { key: "Escape" });
 
     expect(called("onCloseSettings")).toHaveBeenCalledTimes(1);
-    // The dialog stays up until the controller actually clears the draft.
+    // The dialog stays up until the controller actually closes the settings.
     expect(container.querySelector("dialog.log-dlg")).not.toBeNull();
   });
 
-  it("closes the dialog straight away when no draft is staged", async () => {
+  it("closes the dialog straight away when the settings are not open", async () => {
     const { called, container } = await renderRoot();
     fireEvent.click(container.querySelector(".desktop-runtime .sub-status") as HTMLButtonElement);
     const dialog = await waitFor(() => container.querySelector("dialog.log-dlg") as HTMLDialogElement);
@@ -1777,23 +1831,7 @@ describe("the settings draft flow", () => {
     await waitFor(() => expect(container.querySelector("dialog.log-dlg")).toBeNull());
   });
 
-  it("saves the draft from the dialog's Save control", async () => {
-    const { called, container } = await renderRoot({ settingsDialogOpen: true });
-    await openSettings(container);
-
-    const save = await waitFor(() => {
-      const button = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find(
-        (entry) => entry.textContent?.trim() === "Save",
-      );
-      if (!button) throw new Error("The settings tab rendered no Save control");
-      return button;
-    });
-    fireEvent.click(save);
-
-    expect(called("onSaveClose")).toHaveBeenCalledTimes(1);
-  });
-
-  it("applies an accent chosen in the dialog at once while other fields stay drafts", async () => {
+  it("sends an accent chosen in the dialog to its own action and other fields as edits", async () => {
     const { called, container } = await renderRoot({ settingsDialogOpen: true });
     await openSettings(container);
     const chip = await waitFor(() => {

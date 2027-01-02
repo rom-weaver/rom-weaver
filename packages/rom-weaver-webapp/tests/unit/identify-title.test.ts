@@ -86,7 +86,7 @@ describe("identifiedOutputBaseName", () => {
   });
 
   it("removes the characters a filename cannot hold and keeps GoodTools tags", () => {
-    expect(identifiedOutputBaseName(resolution("matched", "Game: Part 1/2 [T+Eng]"))).toBe("Game Part 1 2 [T+Eng]");
+    expect(identifiedOutputBaseName(resolution("matched", "Game: Part 1/2 [T+Eng]"))).toBe("Game - Part 1 2 [T+Eng]");
   });
 
   it("names nothing without one confident answer", () => {

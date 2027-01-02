@@ -24,8 +24,6 @@ test("guided captures wait for loaded sample data independently of tutorial copy
       ...(captureCase.practiceFiles
         ? [
             [".sample-tutorial-actions .btn.primary", "click"],
-            ['.sample-tutorial-dialog[data-step="2"]:not([data-moving])', "visible"],
-            [".sample-tutorial-actions .btn.primary", "click"],
             ['.sample-tutorial-dialog[data-step="3"]:not([data-moving])', "visible"],
           ]
         : []),
@@ -78,5 +76,5 @@ test("the weave guide teaches current controls without the obsolete Bundle scree
   assert.ok(!guide.includes("../screenshots/bundle-output-"), "do not publish the obsolete instructional image");
   assert.ok(guide.includes("In the main **Weave** output step"));
   assert.ok(guide.includes("https://rom-weaver.com/weave-rom-patches?weave=https%3A%2F%2Fexample.com%2Frelease.zip"));
-  assert.ok(guide.includes("expand **Download this ROM**, and choose **Apply & download**"));
+  assert.ok(guide.includes("expand **Patched ROM**, and choose **Apply & download**"));
 });

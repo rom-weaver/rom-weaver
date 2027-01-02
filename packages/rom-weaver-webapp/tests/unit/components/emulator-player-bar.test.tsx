@@ -33,6 +33,9 @@ const saved = vi.hoisted(() => ({
   saveSlot: vi.fn(async () => undefined),
   slotData: vi.fn(async () => undefined as unknown),
   stopState: vi.fn(async () => undefined as unknown),
+  earlierPlace: vi.fn(async () => undefined as unknown),
+  keepApart: vi.fn(async () => false),
+  release: vi.fn(),
 }));
 vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -44,7 +47,10 @@ vi.mock("../../../src/storage/browser/emulator-saves.ts", async (importOriginal)
   listEmulatorRecentSaves: saved.list,
   readEmulatorSave: async () => ({ sram: new Uint8Array([1, 9]) }),
   readEmulatorStateSlotData: saved.slotData,
+  readEmulatorEarlierPlace: saved.earlierPlace,
   readEmulatorStopState: saved.stopState,
+  keepEmulatorPlaceApart: saved.keepApart,
+  releaseEmulatorPlace: saved.release,
   replaceEmulatorSaveSram: saved.replace,
   saveEmulatorStateSlot: saved.saveSlot,
 }));
@@ -254,6 +260,13 @@ describe("player menu", () => {
     expect(screen.queryByRole("switch", { name: "Rewind" })).toBeNull();
   });
 
+  it("leaves out only rewind for a core that can't rewind", () => {
+    startBar({}, { canRewind: false });
+    expect(screen.queryByRole("button", { name: "Fast forward" })).not.toBeNull();
+    press("button", "Menu");
+    expect(screen.queryByRole("switch", { name: /^Rewind/ })).toBeNull();
+  });
+
   it("closes on Escape, and on a second press of its button", () => {
     const bar = startBar();
     press("button", "Menu");
@@ -295,6 +308,17 @@ describe("player bar", () => {
     expect(bar.sent.at(-1)).toMatchObject({ data: state, kind: "load-state" });
   });
 
+  it("starts a stopped game again where Undo leads", () => {
+    const bar = startBar();
+    const state = new Uint8Array([4]);
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({ data: state });
+    press("button", "Restart");
+    // Stop takes the player's frame away.
+    Object.defineProperty(bar.game.frameRef, "current", { value: null });
+    press("button", "Undo");
+    expect(bar.game.resumeWith).toHaveBeenCalledExactlyOnceWith(state);
+  });
+
   it("saves to the free slot, and Undo takes that save away again", async () => {
     listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
     const bar = startBar({ storageEnabled: true });
@@ -308,6 +332,43 @@ describe("player bar", () => {
     expect(screen.getByText("Saved to slot 2")).toBeTruthy();
     press("button", "Undo");
     await waitFor(() => expect(deleteEmulatorStateSlot).toHaveBeenCalledWith("game", 2));
+  });
+
+  const announceStored = (detail: { slot?: number }) =>
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent("rom-weaver-emulator-states-changed", { detail: { gameId: "game", ok: true, ...detail } }),
+      );
+    });
+
+  it.each([
+    { kept: false, slot: 2 },
+    { kept: true, slot: 3 },
+  ])("after a hotkey save to slot $slot, keeps the Undo of a save to slot 2: $kept", async ({ kept, slot }) => {
+    listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
+    const bar = startBar({ storageEnabled: true });
+    press("button", "Save state to slot 1");
+    await waitFor(() => expect(bar.sent.at(-1)).toMatchObject({ command: "save-state", value: 2 }));
+    announceStored({ slot: 2 });
+    vi.useFakeTimers();
+    try {
+      announceStored({ slot });
+      expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+      expect(Boolean(screen.queryByRole("button", { name: "Undo" }))).toBe(kept);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists the slots again when another player bar changed them", async () => {
+    startBar({ storageEnabled: true });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Save state to slot 1" })).toBeTruthy());
+    listEmulatorStateSlots.mockResolvedValue([{ savedAt: 1, size: 1, slot: 1 }]);
+    announceStored({});
+    expect(await screen.findByRole("button", { name: "Save state to slot 2" })).toBeTruthy();
   });
 
   it("says nothing about the state that Stop keeps outside the slots", () => {
@@ -366,6 +427,20 @@ const openTab = (tab: string) => {
   press("button", "Menu");
   press("tab", tab);
 };
+
+describe("player recording", () => {
+  it("leaves out recording and its settings in a browser that cannot record", () => {
+    const bar = startBar({}, { canRecord: false });
+    expect(screen.queryByRole("button", { name: /record/i })).toBeNull();
+    openTab("Capture");
+    bar.receive({ kind: "menu-data", menu: menuWith(setting("screenRecordFPS", "Frame rate", ON_OFF, "enabled")) });
+    const panel = () => within(screen.getByRole("tabpanel"));
+    expect(panel().getByRole("button", { name: "Take" })).toBeTruthy();
+    expect(panel().queryByRole("switch")).toBeNull();
+    press("tab", "Core options");
+    expect(panel().queryByRole("switch")).toBeNull();
+  });
+});
 
 describe("player menu play section", () => {
   it("restarts at once from the menu, with Undo", () => {
@@ -622,11 +697,74 @@ describe("player menu save states", () => {
     saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
     const bar = startBar({ storageEnabled: true });
     press("button", "Load a save state");
-    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
     press("button", "Load");
-    expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
-      data: new Uint8Array([3]),
+    await waitFor(() =>
+      expect(bar.sent.find((message) => (message as { kind?: string }).kind === "load-state")).toMatchObject({
+        data: new Uint8Array([3]),
+      }),
+    );
+  });
+
+  it("names the last auto save, and the one from before a fresh start", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), isAuto: true, savedAt: stored.savedAt });
+    saved.earlierPlace.mockResolvedValueOnce({ data: new Uint8Array([2]), savedAt: stored.savedAt });
+    const bar = startBar({ stopped: true, storageEnabled: true });
+    press("button", "Load a save state");
+    await waitFor(() => expect(screen.getByText("Earlier auto save")).toBeTruthy());
+    expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy();
+    expect(screen.getAllByText(/^Saved /)).toHaveLength(2);
+    fireEvent.click(document.querySelectorAll(".emulator-stop-row button")[1] as HTMLElement);
+    await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([2])));
+  });
+
+  it("turns auto saves off and on, and sets their interval and what Stop does", () => {
+    startBar({ storageEnabled: true });
+    press("button", "Load a save state");
+    const choices = () => readEmulatorSettings().global.player;
+    const keep = screen.getByRole<HTMLInputElement>("switch", { name: /Auto save as you play/ });
+    const interval = () => screen.queryByRole<HTMLSelectElement>("combobox", { name: /Auto save every/ });
+    const onStop = screen.getByRole<HTMLSelectElement>("combobox", { name: /Auto save on Stop/ });
+    expect([keep.checked, interval()?.value, onStop.value]).toEqual([true, "1", "yes"]);
+    fireEvent.click(keep);
+    expect(choices().autoSave).toBe(false);
+    expect(interval()).toBeNull();
+    fireEvent.click(keep);
+    expect(choices().autoSave).toBeUndefined();
+    fireEvent.change(interval() as HTMLSelectElement, { target: { value: "10" } });
+    fireEvent.change(onStop, { target: { value: "ask" } });
+    expect(choices()).toMatchObject({ autoSaveMinutes: 10, stopSave: "ask" });
+  });
+
+  it.each([
+    ["was seen to work", true, 0],
+    ["could not be checked", false, 1],
+  ])("keeps the place of a Resume that %s only when its next auto save could lose it", (_case, isSure, releases) => {
+    const bar = startBar({ storageEnabled: true });
+    saved.release.mockClear();
+    bar.receive({ isSure, kind: "resumed" });
+    expect(saved.release).toHaveBeenCalledTimes(releases);
+    expect(screen.getByText("Back where you stopped")).toBeTruthy();
+  });
+
+  it("offers no Undo after it loads a place older than the stored save", async () => {
+    saved.stopState.mockResolvedValue({ data: new Uint8Array([3]), savedAt: stored.savedAt });
+    saved.keepApart.mockResolvedValueOnce(true);
+    saved.release.mockClear();
+    const bar = startBar({ storageEnabled: true });
+    (bar.frame.contentWindow as Window & Record<string, unknown>).__romWeaverTakeStopState = () => ({
+      data: new Uint8Array([4]),
     });
+    press("button", "Load a save state");
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
+    press("button", "Load");
+    await waitFor(() =>
+      expect(bar.sent.some((message) => (message as { kind?: string }).kind === "load-state")).toBe(true),
+    );
+    expect(saved.keepApart).toHaveBeenCalled();
+    // The game still leaves the stored place, so its next auto save keeps it.
+    await waitFor(() => expect(saved.release).toHaveBeenCalled());
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
   it("offers the place from the last Stop, not an older one that is still stored", async () => {
@@ -634,7 +772,7 @@ describe("player menu save states", () => {
     const bar = startBar({ stopped: true, storageEnabled: true }, {}, { heldPlace: { data: new Uint8Array([4]) } });
     press("button", "Load a save state");
     await waitFor(() => expect(saved.stopState).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText("Where you stopped")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText("Auto save", { selector: "b" })).toBeTruthy());
     fireEvent.click(document.querySelector(".emulator-stop-row button") as HTMLElement);
     await waitFor(() => expect(bar.game.resumeWith).toHaveBeenCalledWith(new Uint8Array([4])));
   });
@@ -659,6 +797,24 @@ describe("player menu save states", () => {
     press("button", "Load a save state");
     bar.receive({ kind: "state-failed" });
     await waitFor(() => expect(screen.getByText(/could not be stored/)).toBeTruthy());
+  });
+
+  it.each([
+    ["slot-loaded", true, "Loaded slot 2"],
+    ["slot-empty", true, "Slot 2 is empty"],
+    ["slot-chosen", true, "Slot 2"],
+    ["slot-load-failed", true, "Slot 2 could not be loaded."],
+    ["save-state", false, "Saved to slot 2"],
+  ])("says what a state hotkey did: %s", async (kind, storageEnabled, text) => {
+    const bar = startBar({ storageEnabled });
+    bar.receive({ kind, slot: 2 });
+    await waitFor(() => expect(screen.getByText(text)).toBeTruthy());
+  });
+
+  it("leaves a state that is being stored to the message that follows", () => {
+    const bar = startBar({ storageEnabled: true });
+    bar.receive({ kind: "save-state", slot: 2 });
+    expect(screen.queryByText("Saved to slot 2")).toBeNull();
   });
 });
 
@@ -1044,6 +1200,15 @@ describe("player settings bridge", () => {
         },
       ],
     });
+  });
+
+  it("asks for no restart when Rewind changes under a Nintendo 3DS game", () => {
+    startBar({}, {}, { core: "3ds" });
+    act(() => {
+      setEmulatorOption({ kind: "global" }, { name: "rewindEnabled", value: "enabled" });
+    });
+    press("button", "Menu");
+    expect(screen.queryByRole("button", { name: "Restart to apply" })).toBeNull();
   });
 
   it("pushes live setting deltas from external changes and marks aspect or rewind restarts", () => {

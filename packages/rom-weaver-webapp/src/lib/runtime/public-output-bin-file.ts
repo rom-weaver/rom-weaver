@@ -71,7 +71,6 @@ const createPatchFileFromPublicOutput = async (
     // the file so the descent can group + render a disc without re-reading/parsing the cue/gdi sheet.
     file.metadata = {
       ...file.metadata,
-      ...(output.chdCuePath && { cuePath: output.chdCuePath }),
       ...(output.cueText && { cueText: output.cueText }),
       ...(output.gdiText && { gdiText: output.gdiText }),
       ...(output.discGroupId && { groupId: output.discGroupId }),

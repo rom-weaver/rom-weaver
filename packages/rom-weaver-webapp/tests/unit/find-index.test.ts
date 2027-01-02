@@ -88,6 +88,35 @@ describe("createFindIndex", () => {
   });
 });
 
+describe("app screens in Find", () => {
+  it("names each screen as the menu does and still answers to its old name", () => {
+    const index = createFindIndex(sources);
+    const labels = (query: string) => searchFind(index, query).map(({ entry }) => entry.label);
+
+    expect(labels("status")).toContain("Offline app");
+    expect(labels("storage")).toContain("Saves & storage");
+    expect(labels("diagnostics")).toEqual(expect.arrayContaining(["Offline app", "Saves & storage", "Logs"]));
+  });
+
+  it.each([
+    ["fr", "stockage"],
+    ["id", "penyimpanan"],
+  ])("answers in %s to the short name on the phone menu", async (locale, query) => {
+    await preloadCatalog(locale);
+    const index = createFindIndex({ ...sources, localizer: createLocalizer(locale) });
+    expect(searchFind(index, query).map(({ entry }) => entry.id)).toContain("app:storage");
+  });
+});
+
+describe("settings that sit beside their lists", () => {
+  it("still lists them, under the screen that shows them", () => {
+    const { entries } = createFindIndex(sources);
+    const entry = (id: string) => entries.find((candidate) => candidate.id === id);
+    expect(entry("setting:emulatorSaveStorageEnabled")?.hint).toBe("Settings · Saves & storage");
+    expect(entry("setting:keepTestedRomsEnabled")?.hint).toBe("Settings · Saves & storage");
+  });
+});
+
 describe("createFindIndex in German", () => {
   it("shows localized settings group titles yet still finds them by the English name", async () => {
     await preloadCatalog("de");

@@ -1,5 +1,58 @@
 use super::*;
 
+/// The weave `patch validate` checks, and which of its parts to run.
+#[derive(Clone, Debug, Default)]
+#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
+pub struct ValidateWeaveArgs {
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "weave",
+            value_name = "WEAVE",
+            conflicts_with = "patches",
+            help = "Check a rom-weaver-weave.json recipe instead of --patch files: a file path, or an http(s) URL",
+            long_help = "\
+Check a rom-weaver-weave.json recipe instead of --patch files. Takes a file
+path or an http(s) URL.
+
+This runs the weave as `patch apply` would, then discards the result. It checks
+the ROM, each patch in order, the cheats, and the checksums the weave records.
+You can skip this flag when --input is itself a weave, or an archive with one
+at its root."
+        )
+    )]
+    pub weave: Option<PathBuf>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "with",
+            value_name = "GLOB",
+            conflicts_with = "patches",
+            help = "Turn on a weave patch the weave leaves off by default, matched by name or file name (repeatable)"
+        )
+    )]
+    pub with_patches: Vec<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "without",
+            value_name = "GLOB",
+            conflicts_with = "patches",
+            help = "Turn off a weave patch, matched by name or file name (repeatable)"
+        )
+    )]
+    pub without_patches: Vec<String>,
+    #[cfg_attr(
+        not(target_arch = "wasm32"),
+        arg(
+            long = "without-cheats",
+            conflicts_with = "patches",
+            help = "Ignore every cheat the weave records and check only its patch chain"
+        )
+    )]
+    pub without_cheats: bool,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
@@ -10,7 +63,7 @@ pub struct PatchValidateCommand {
             short = 'i',
             long,
             value_name = "PATH",
-            help = "ROM to check the patches against. May be an archive"
+            help = "ROM to check the patches against. May be an archive, or a weave that holds or names its ROM"
         )
     )]
     pub input: PathBuf,
@@ -57,11 +110,15 @@ pub struct PatchValidateCommand {
         arg(
             long = "patch",
             value_name = "PATCH",
-            required = true,
-            help = "Patch to check. Repeat once per patch; they are checked in the order given"
+            help = "Patch to check. Repeat once per patch; they are checked in the order given. Required unless a weave names the patches"
         )
     )]
     pub patches: Vec<PathBuf>,
+    /// Native-only: the webapp checks a weave's patches itself, so the wire has no weave here.
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(skip)]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    pub weave: ValidateWeaveArgs,
     #[cfg_attr(
         not(target_arch = "wasm32"),
         arg(

@@ -442,6 +442,27 @@ fn audit_gives_a_lone_track_its_track_name() {
 }
 
 #[test]
+fn audit_keeps_the_name_when_the_dump_name_is_not_a_safe_file_name() {
+    let fixture = fixture();
+    let roms = &fixture.roms;
+    write_pack(
+        &fixture.pack,
+        "full_file",
+        &[cartridge(
+            "Delta: Redux (USA)",
+            &[("Delta: Redux (USA).nes", b"delta rom")],
+        )],
+    );
+    write(roms, "d.nes", b"delta rom");
+
+    let json = fixture.audit(&["--rename"], 0);
+
+    assert_eq!(names(roms), ["d.nes"], "{json}");
+    let warnings = json["warnings"].to_string();
+    assert!(warnings.contains("cannot name a file"), "{warnings}");
+}
+
+#[test]
 fn audit_keeps_names_that_other_files_depend_on() {
     let fixture = disc_fixture(BOTH_TRACKS);
     let roms = &fixture.roms;

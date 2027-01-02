@@ -41,7 +41,6 @@ vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
   normalizeCodecEntries: (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []),
 }));
 vi.mock("../../src/lib/runtime/workflow-runtime-worker-helpers.ts", () => ({
-  attachRomSpecificOutputMetadata: vi.fn(),
   createCompressionExtractResult: (outputs: unknown[]) => ({ outputs }),
 }));
 vi.mock("../../src/workers/protocol/browser-virtual-files.ts", () => ({

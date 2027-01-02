@@ -57,6 +57,7 @@ fn headered_snes_rom() -> Vec<u8> {
 fn validate_command(input: &Path, patches: Vec<PathBuf>) -> PatchValidateCommand {
     PatchValidateCommand {
         input: input.to_path_buf(),
+        weave: ValidateWeaveArgs::default(),
         select: Vec::new(),
         patch_select: Vec::new(),
         filter: Vec::new(),
@@ -1292,4 +1293,44 @@ fn structural_patch_checks_preserve_io_errors_and_cancellation() {
     let error = patch_structure_failure(handler.as_ref(), &missing, &context)
         .expect_err("cancellation must propagate");
     assert!(matches!(error, RomWeaverError::Cancelled));
+}
+
+#[test]
+fn a_weave_check_keeps_the_n64_byte_order_choice() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let weave = temp.path().join("rom-weaver-weave.json");
+    fs::write(&weave, r#"{"version":2,"patches":[]}"#).expect("weave");
+    let command = |order| {
+        let mut args = validate_command(&temp.path().join("game.z64"), Vec::new());
+        args.weave.weave = Some(weave.clone());
+        args.n64_byte_order = order;
+        app()
+            .weave_check_command(args)
+            .expect("apply command")
+            .n64_byte_order
+    };
+    let order = PatchN64ByteOrderMode::BigEndian;
+    assert_eq!(command(Some(order)), [order]);
+    assert!(command(None).is_empty());
+}
+
+#[test]
+fn a_weave_check_keeps_the_header_choice_unless_it_is_the_default() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let weave = temp.path().join("rom-weaver-weave.json");
+    fs::write(&weave, r#"{"version":2,"patches":[]}"#).expect("weave");
+    for (chosen, kept) in [
+        (
+            Some(PatchApplyHeaderMode::Strip),
+            vec![PatchApplyHeaderMode::Strip],
+        ),
+        (Some(PatchApplyHeaderMode::Auto), Vec::new()),
+        (None, Vec::new()),
+    ] {
+        let mut args = validate_command(&temp.path().join("game.sfc"), Vec::new());
+        args.weave.weave = Some(weave.clone());
+        args.patch_header = chosen;
+        let apply = app().weave_check_command(args).expect("apply command");
+        assert_eq!(apply.patch_header, kept);
+    }
 }

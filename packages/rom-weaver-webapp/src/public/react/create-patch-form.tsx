@@ -1,3 +1,4 @@
+import { copyOutputToFile, MAX_SENT_BYTES } from "./sent-file.ts";
 import { ApplyPatchForm } from "./apply-patch-form.tsx";
 import { SharedInputPreparationCache } from "../../lib/workflow/shared-input-preparation.ts";
 import { CreateSourceModeToggle } from "./create-source-mode-toggle.tsx";
@@ -100,9 +101,6 @@ import {
 } from "./workflow-run-hooks.ts";
 import { deriveWorkflowRunTiming, useWorkflowRunLifecycle } from "./workflow-run-lifecycle.ts";
 import { useAgentWorkflow } from "../../webapp/agent/workflow-registry.ts";
-
-/** Apply takes a copy in memory, so a very large patch is left to the ordinary download. */
-const MAX_TRY_PATCH_BYTES = 64 * 1024 * 1024;
 
 /**
  * What the staging effect has to redo this pass. Settings changes rebuild the
@@ -441,13 +439,13 @@ const getDisplayFileName = (source: CreateDisplaySourceState | null, fallback: s
 
 /** Whether the finished patch can go to Apply. Its bytes and ROM are at hand, and it fits in memory. */
 const canHandToApply = (completedOutput: CompletedCreateOutput | null, original: BinarySource | null) =>
-  !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_TRY_PATCH_BYTES;
+  !!completedOutput?.getBlob && original instanceof File && (completedOutput.size ?? 0) <= MAX_SENT_BYTES;
 
-/** The drop zone's message about the files it was given, or null when there is none. */
 /** With the original loaded, the add row asks for the missing file by the same name as step 3. */
 const getAddRowMessageId = (original: BinarySource | null, modified: BinarySource | null) =>
   original && !modified ? "ui.create.needsModified" : "ui.drop.addRom";
 
+/** The drop zone's message about the files it was given, or null when there is none. */
 const renderDropFeedback = ({
   identicalSources,
   localizer,
@@ -475,7 +473,7 @@ const renderDropFeedback = ({
         </Notice>
       ) : null}
       {dropError ? (
-        <Notice id="patch-builder-input-error" level="error">
+        <Notice copyDetails id="patch-builder-input-error" level="error">
           <WorkflowErrorMessage message={dropError} />
         </Notice>
       ) : null}
@@ -509,6 +507,7 @@ const renderCreateOutputNotice = ({
   if (message && messagePlacement === "output") {
     return (
       <Notice
+        copyDetails
         id="patch-builder-row-error-message"
         level={errorCode === "AMBIGUOUS_SELECTION" ? "warn" : "error"}
         onDismiss={isDismissible ? onDismiss : undefined}
@@ -1193,8 +1192,8 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
   const tryPatch = async () => {
     if (!(completedOutput?.getBlob && original instanceof File)) return;
     try {
-      const bytes = await (await completedOutput.getBlob()).arrayBuffer();
-      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), new File([bytes], completedOutput.fileName)]);
+      const patch = await copyOutputToFile(completedOutput);
+      props.onTryPatch?.([...(sourceGroups.get(original) || [original]), patch]);
     } catch (error) {
       setOutputWorkflowMessage(error instanceof Error ? error : new Error(String(error)));
     }
@@ -1363,7 +1362,13 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
 
   const createFileInputAccept = getFileInputAcceptAttributes();
   // The selvage status strip mirrors this workflow's job state.
-  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: createQueued });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy,
+    completed: !!completedOutput,
+    failed: !!message,
+    queued: createQueued,
+    tool: "create patch",
+  });
 
   // Switching the naming source discards any hand-typed name: the toggle picks
   // which automatic name is used, and a manual name would hide the result.
@@ -1400,7 +1405,7 @@ function ModifiedRomCreateForm(props: InternalCreatePatchFormProps) {
               href: resolveAssetUrl(resolvedAssetBaseUrl, CREATE_SAMPLE_ARCHIVE),
               name: CREATE_SAMPLE_ARCHIVE,
             }}
-            loadingBody="rom-weaver is loading two tiny ROMs, then fingerprinting the untouched and edited versions."
+            loadingBody="ROM Weaver is loading two tiny ROMs, then fingerprinting the untouched and edited versions."
             onClose={closeSampleTutorial}
             ready={canStartCreate}
             steps={getCreateSampleTutorialSteps(localizer)}

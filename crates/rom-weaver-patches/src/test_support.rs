@@ -13,6 +13,10 @@ use rom_weaver_core::{
     PatchChecksumValidation, PatchCreateRequest, PatchHandler, ProgressSink, ThreadBudget,
 };
 
+#[path = "../tests/support/deadline.rs"]
+mod deadline;
+use deadline::Deadline;
+
 static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
 static TEST_CLOCK: OnceLock<Instant> = OnceLock::new();
 static LAST_TEST_ACTIVITY_MILLIS: AtomicU64 = AtomicU64::new(0);
@@ -96,6 +100,25 @@ impl Drop for TestDir {
         let _ = fs::remove_dir_all(&self.path);
         note_test_activity();
     }
+}
+
+/// Runs `read` on a file that holds `bytes`.
+pub(crate) fn with_temp_file<T>(bytes: &[u8], read: impl FnOnce(&Path) -> T) -> T {
+    let temp = TestDir::new();
+    let path = temp.child("input.bin");
+    fs::write(&path, bytes).expect("temp file");
+    read(&path)
+}
+
+/// Runs `read` on two files that hold `first` and `second`.
+pub(crate) fn with_temp_files<T>(
+    first: &[u8],
+    second: &[u8],
+    read: impl FnOnce(&Path, &Path) -> T,
+) -> T {
+    with_temp_file(first, |first| {
+        with_temp_file(second, |second| read(first, second))
+    })
 }
 
 pub(crate) fn test_context_with_threads(temp: &TestDir, threads: usize) -> OperationContext {
@@ -373,35 +396,10 @@ pub(crate) fn assert_implausible_output_rejected(
     assert!(!output.exists(), "no output may be left behind");
 }
 
-/// Runs `work` on a helper thread and returns its result. A loop that stops advancing would hang
-/// the whole test run, so a missed 20 s deadline ends the test process. A panic in `work`
-/// is re-raised, so an ordinary assertion failure fails only its own test.
-pub(crate) fn finishes_within_deadline<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-) -> T {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let worker = std::thread::spawn(move || {
-        let _ = sender.send(work());
-    });
-    match receiver.recv_timeout(std::time::Duration::from_secs(20)) {
-        Ok(value) => {
-            worker.join().expect("worker finished after sending");
-            value
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-            // Written to the real stderr: libtest captures `eprintln!` and the exit discards it.
-            let _ = writeln!(
-                std::io::stderr(),
-                "test `{}`: work did not finish within 20 seconds",
-                std::thread::current().name().unwrap_or("<unnamed>")
-            );
-            std::process::exit(101)
-        }
-        Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => match worker.join() {
-            Err(panic) => std::panic::resume_unwind(panic),
-            Ok(()) => panic!("worker ended without a result"),
-        },
-    }
+/// Runs `work` and returns its result. Ends the test process when `work` takes over 20 s.
+pub(crate) fn finishes_within_deadline<T>(work: impl FnOnce() -> T) -> T {
+    let _deadline = Deadline::start("work", Duration::from_secs(20));
+    work()
 }
 
 /// Round-trips a target a few bytes longer than the 4 MiB scan chunk through `create` with one

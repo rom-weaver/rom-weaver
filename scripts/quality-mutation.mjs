@@ -21,7 +21,7 @@ const CONFIGS = {
     testTimeoutSeconds: 300,
     note: "scope, test-file and save-catalog exclusions; no equivalent claims",
     excluded: {
-      path: "crates/rom-weaver-core/src/save/schema/catalog/**",
+      path: "crates/rom-weaver-save/src/schema/catalog/**",
       reason: "Declarative save field offsets are too many to mutate weekly",
     },
   },
@@ -105,6 +105,17 @@ export function parseShard(shard) {
   return [index, count];
 }
 
+/**
+ * Whether surviving and timed-out mutants are listed without failing the run. The nightly sweeps
+ * set this: each night mutates code no earlier night reached. Every other failure still fails.
+ */
+export function gapsReported(env) {
+  const mode = env.QUALITY_MUTATION_GAPS ?? "";
+  if (mode !== "" && mode !== "report")
+    throw new Error('QUALITY_MUTATION_GAPS must be "report" or unset');
+  return mode === "report";
+}
+
 export function assertSubprocessFinished(result) {
   if (result.error || result.signal || result.status === null) {
     throw new Error(
@@ -139,7 +150,9 @@ export function mutationArgs({
   if (diff) args.push("--in-diff", diff);
   if (shard) {
     parseShard(shard);
-    args.push("--shard", shard);
+    // Consecutive ranges put all of one slow crate in one shard, which then ran past 4 hours.
+    // Dealing the mutants out one at a time gives every shard a share of each crate.
+    args.push("--shard", shard, "--sharding", "round-robin");
   }
   if (list) args.push("--list", "--json");
   return args;
@@ -159,6 +172,8 @@ export function runMutation(
     throw new Error("Usage: quality-mutation.mjs [broad|wide|diff|list] [shard or base]");
   const sweep = mode === "broad" || mode === "wide";
   const config = mode === "wide" ? CONFIGS.wide : CONFIGS.default;
+  // A diff run checks changed lines, so its gaps always fail.
+  const reportGaps = gapsReported(env) && sweep;
   fs.mkdirSync(output, { recursive: true });
   const report = path.join(output, "mutants.out", "outcomes.json");
   // Stale results MUST never provide evidence for a failed new invocation.
@@ -227,8 +242,11 @@ export function runMutation(
     const summary = mutationSummary(JSON.parse(fs.readFileSync(report, "utf8")), config);
     fs.writeFileSync(path.join(output, "summary.json"), `${JSON.stringify(summary, null, 2)}\n`);
     console.log(JSON.stringify(summary, null, 2));
-    if (summary.baselineFailures || summary.timeouts || summary.surviving) return 1;
-    if (result.status !== 0) return result.status;
+    const gaps = summary.timeouts + summary.surviving;
+    if (summary.baselineFailures || (gaps && !reportGaps)) return 1;
+    // cargo-mutants exits 3 when a mutant timed out, and 2 when one only survived.
+    const listedStatus = gaps ? (summary.timeouts ? 3 : 2) : undefined;
+    if (result.status !== 0 && result.status !== listedStatus) return result.status;
     // Every selected mutant failing to build points at the scratch build, not the code.
     if (summary.caught === 0 && summary.unviable) {
       console.log(
@@ -239,6 +257,12 @@ export function runMutation(
     if (summary.caught === 0) {
       console.log("No selected mutants; this run provides no mutation evidence.");
       return mode === "diff" ? 0 : 1;
+    }
+    if (gaps) {
+      console.log(
+        `Listed ${summary.surviving} surviving and ${summary.timeouts} timed-out mutants; this sweep does not fail on them.`,
+      );
+      return 0;
     }
   }
   return result.status ?? 1;

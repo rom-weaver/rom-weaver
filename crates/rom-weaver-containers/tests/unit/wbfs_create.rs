@@ -853,6 +853,32 @@ fn wbfs_create_refuses_output_that_is_split_sibling_of_input() {
 }
 
 #[test]
+fn split_commit_replaces_nothing_when_one_part_cannot_be_flushed() {
+    let dir = temp_dir("commit-cleanup");
+    let iso_path = dir.join("wii.iso");
+    fs::write(&iso_path, build_synthetic_wii_iso(1, false)).expect("wii iso");
+    let out_path = dir.join("game.wbfs");
+    let part1_path = wbfs_split_part_path(&out_path, 1);
+    fs::write(&part1_path, b"old continuation").expect("existing continuation");
+    fs::write(&out_path, b"old first part").expect("existing first part");
+    let mut writer = SplitWbfsWriter::open(SplitWbfsConfig {
+        first_part: &out_path,
+        input: &iso_path,
+        split_size: 16,
+        overwrite: true,
+    })
+    .expect("open split writer");
+    writer.write_all(&[0u8; 32]).expect("write two parts");
+    fs::remove_file(writer.parts[0].staged.path()).expect("remove staged part 0");
+
+    writer
+        .commit(&[])
+        .expect_err("a part that cannot be flushed fails the commit");
+    assert_eq!(fs::read(&out_path).expect("part 0"), b"old first part");
+    assert_eq!(fs::read(&part1_path).expect("part 1"), b"old continuation");
+}
+
+#[test]
 fn wbfs_split_commit_failure_cleans_up_uncommitted_new_parts() {
     let dir = temp_dir("commit-cleanup");
     let iso_path = dir.join("wii.iso");
@@ -890,5 +916,21 @@ fn wbfs_split_commit_failure_cleans_up_uncommitted_new_parts() {
             .starts_with(".rw-partial-")),
         "staging files must be removed"
     );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn continuation_parts_report_a_folder_that_cannot_be_read() {
+    let dir = temp_dir("unreadable-folder");
+    let missing = dir.join("missing").join("game.wbfs");
+    assert!(
+        wbfs_existing_continuation_parts(&missing)
+            .unwrap()
+            .is_empty()
+    );
+    // Longer than any file system allows, so the folder cannot even be looked up.
+    let unreadable = dir.join("a".repeat(4096)).join("game.wbfs");
+    assert!(wbfs_existing_continuation_parts(&unreadable).is_err());
     let _ = fs::remove_dir_all(&dir);
 }

@@ -13,8 +13,6 @@ use rom_weaver_core::{
 };
 
 use crate::checksum_validation_suffix;
-#[cfg(test)]
-use crate::shared::checked::read_u16_le;
 use crate::shared::checked::{bytes_available, read_u32_le};
 use crate::shared::labels::append_warning_labels;
 use crate::shared::runs::{AdjacentRun, merge_adjacent_runs};
@@ -29,17 +27,13 @@ const PPF_VALIDATION_BLOCK_SIZE: usize = 1024;
 const PPF2_BLOCKCHECK_OFFSET: u64 = 0x9320;
 const PPF3_BIN_BLOCKCHECK_OFFSET: u64 = 0x9320;
 const PPF3_GI_BLOCKCHECK_OFFSET: u64 = 0x80A0;
-#[cfg(test)]
-const FILE_ID_BEGIN_MARKER: &[u8] = b"@BEGIN_FILE_ID.DIZ";
-#[cfg(test)]
-const FILE_ID_END_MARKER: &[u8] = b"@END_FILE_ID.DIZ";
 const FILE_ID_TRAILER_MAGIC: &[u8; 4] = b".DIZ";
 const PPF2_FILE_ID_OVERHEAD: usize = 38;
 const PPF3_FILE_ID_OVERHEAD: usize = 36;
 const PPF3_FILE_ID_PADDED_OVERHEAD: usize = 38;
 const PPF3_DEFAULT_DESCRIPTION: &str = "rom-weaver PPF3 patch";
 const PPF3_ENCODING_METHOD: u8 = 0x02;
-const CREATE_COMPARE_BUFFER_SIZE: usize = 64 * 1024;
+const CREATE_COMPARE_BUFFER_SIZE: usize = 65_536;
 const CREATE_THREAD_SCAN_CHUNK_BYTES: usize = 4 * 1024 * 1024;
 
 pub struct PpfPatchHandler {
@@ -587,22 +581,6 @@ fn parse_ppf_file(path: &Path) -> Result<ParsedPpfPatch> {
     }
 }
 
-#[cfg(test)]
-fn parse_ppf_bytes(bytes: &[u8]) -> Result<ParsedPpfPatch> {
-    if bytes.len() < PPF_HEADER_MIN_SIZE {
-        return Err(RomWeaverError::Validation(
-            "PPF patch is too small to contain a valid header".into(),
-        ));
-    }
-
-    let version = detect_version(bytes)?;
-    match version {
-        PpfVersion::V1 => parse_ppf_v1(bytes),
-        PpfVersion::V2 => parse_ppf_v2(bytes),
-        PpfVersion::V3 => parse_ppf_v3(bytes),
-    }
-}
-
 fn create_ppf3_patch_streaming(
     original_path: &Path,
     original_len: u64,
@@ -1104,209 +1082,6 @@ fn detect_version(bytes: &[u8]) -> Result<PpfVersion> {
     Ok(version_from_digits)
 }
 
-#[cfg(test)]
-fn parse_ppf_v1(bytes: &[u8]) -> Result<ParsedPpfPatch> {
-    let records = parse_records_v1_v2(bytes, PPF_HEADER_MIN_SIZE, bytes.len())?;
-    Ok(ParsedPpfPatch {
-        version: PpfVersion::V1,
-        expected_input_len: None,
-        undo_enabled: false,
-        blockcheck: None,
-        records,
-    })
-}
-
-#[cfg(test)]
-fn parse_ppf_v2(bytes: &[u8]) -> Result<ParsedPpfPatch> {
-    if bytes.len() < PPF2_HEADER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "PPF2 patch is too small to contain a validation header".into(),
-        ));
-    }
-
-    let expected_input_len = u64::from(read_u32_le(bytes, 56)?);
-    let file_id_len = detect_file_id_len_v2(bytes, PPF2_HEADER_SIZE)?;
-    let payload_end = bytes.len().checked_sub(file_id_len).ok_or_else(|| {
-        RomWeaverError::Validation("PPF2 file_id length exceeded file size".into())
-    })?;
-    if payload_end < PPF2_HEADER_SIZE {
-        return Err(RomWeaverError::Validation(
-            "PPF2 payload ended before record data started".into(),
-        ));
-    }
-
-    let records = parse_records_v1_v2(bytes, PPF2_HEADER_SIZE, payload_end)?;
-    let expected = bytes[60..(60 + PPF_VALIDATION_BLOCK_SIZE)].to_vec();
-
-    Ok(ParsedPpfPatch {
-        version: PpfVersion::V2,
-        expected_input_len: Some(expected_input_len),
-        undo_enabled: false,
-        blockcheck: Some(PpfBlockcheck {
-            input_offset: PPF2_BLOCKCHECK_OFFSET,
-            expected,
-        }),
-        records,
-    })
-}
-
-#[cfg(test)]
-fn parse_ppf_v3(bytes: &[u8]) -> Result<ParsedPpfPatch> {
-    if bytes.len() < PPF3_HEADER_BASE_SIZE {
-        return Err(RomWeaverError::Validation(
-            "PPF3 patch is too small to contain a valid header".into(),
-        ));
-    }
-
-    let imagetype = bytes[56];
-    let blockcheck_enabled = bytes[57] != 0;
-    let undo_enabled = bytes[58] != 0;
-
-    let (payload_start, blockcheck) = if blockcheck_enabled {
-        if bytes.len() < PPF2_HEADER_SIZE {
-            return Err(RomWeaverError::Validation(
-                "PPF3 patch enabled blockcheck but omitted the validation block".into(),
-            ));
-        }
-        let input_offset = if imagetype == 0 {
-            PPF3_BIN_BLOCKCHECK_OFFSET
-        } else {
-            PPF3_GI_BLOCKCHECK_OFFSET
-        };
-        (
-            PPF2_HEADER_SIZE,
-            Some(PpfBlockcheck {
-                input_offset,
-                expected: bytes[60..(60 + PPF_VALIDATION_BLOCK_SIZE)].to_vec(),
-            }),
-        )
-    } else {
-        (PPF3_HEADER_BASE_SIZE, None)
-    };
-
-    let file_id_len = detect_file_id_len_v3(bytes, payload_start)?;
-    let payload_end = bytes.len().checked_sub(file_id_len).ok_or_else(|| {
-        RomWeaverError::Validation("PPF3 file_id length exceeded file size".into())
-    })?;
-    if payload_end < payload_start {
-        return Err(RomWeaverError::Validation(
-            "PPF3 payload ended before record data started".into(),
-        ));
-    }
-
-    let records = parse_records_v3(bytes, payload_start, payload_end, undo_enabled)?;
-
-    Ok(ParsedPpfPatch {
-        version: PpfVersion::V3,
-        expected_input_len: None,
-        undo_enabled,
-        blockcheck,
-        records,
-    })
-}
-
-#[cfg(test)]
-fn parse_records_v1_v2(bytes: &[u8], mut cursor: usize, end: usize) -> Result<Vec<PpfRecord>> {
-    let mut records = Vec::new();
-    while cursor < end {
-        let header_end = cursor
-            .checked_add(5)
-            .ok_or_else(|| RomWeaverError::Validation("PPF record header overflowed".into()))?;
-        if header_end > end {
-            return Err(RomWeaverError::Validation(
-                "PPF record header exceeded patch bounds".into(),
-            ));
-        }
-
-        let offset = u64::from(read_u32_le(bytes, cursor)?);
-        let len = usize::from(bytes[cursor + 4]);
-        cursor = header_end;
-
-        let data_end = cursor
-            .checked_add(len)
-            .ok_or_else(|| RomWeaverError::Validation("PPF record length overflowed".into()))?;
-        if data_end > end {
-            return Err(RomWeaverError::Validation(
-                "PPF record data exceeded patch bounds".into(),
-            ));
-        }
-
-        records.push(PpfRecord {
-            offset,
-            data: bytes[cursor..data_end].to_vec(),
-            undo_data: None,
-        });
-        cursor = data_end;
-    }
-
-    Ok(records)
-}
-
-#[cfg(test)]
-fn parse_records_v3(
-    bytes: &[u8],
-    mut cursor: usize,
-    end: usize,
-    undo_enabled: bool,
-) -> Result<Vec<PpfRecord>> {
-    let mut records = Vec::new();
-    while cursor < end {
-        let header_end = cursor
-            .checked_add(9)
-            .ok_or_else(|| RomWeaverError::Validation("PPF3 record header overflowed".into()))?;
-        if header_end > end {
-            return Err(RomWeaverError::Validation(
-                "PPF3 record header exceeded patch bounds".into(),
-            ));
-        }
-
-        let offset = read_u64_le(bytes, cursor)?;
-        if offset > i64::MAX as u64 {
-            return Err(RomWeaverError::Validation(
-                "PPF3 record offset exceeded supported range".into(),
-            ));
-        }
-        let len = usize::from(bytes[cursor + 8]);
-        cursor = header_end;
-
-        let data_end = cursor
-            .checked_add(len)
-            .ok_or_else(|| RomWeaverError::Validation("PPF3 record length overflowed".into()))?;
-        if data_end > end {
-            return Err(RomWeaverError::Validation(
-                "PPF3 record data exceeded patch bounds".into(),
-            ));
-        }
-
-        let data = bytes[cursor..data_end].to_vec();
-        cursor = data_end;
-
-        let undo_data = if undo_enabled {
-            let undo_end = cursor
-                .checked_add(len)
-                .ok_or_else(|| RomWeaverError::Validation("PPF3 undo length overflowed".into()))?;
-            if undo_end > end {
-                return Err(RomWeaverError::Validation(
-                    "PPF3 undo data exceeded patch bounds".into(),
-                ));
-            }
-            let undo_data = bytes[cursor..undo_end].to_vec();
-            cursor = undo_end;
-            Some(undo_data)
-        } else {
-            None
-        };
-
-        records.push(PpfRecord {
-            offset,
-            data,
-            undo_data,
-        });
-    }
-
-    Ok(records)
-}
-
 fn parse_records_v1_v2_from_path(path: &Path, start: u64, end: u64) -> Result<Vec<PpfRecord>> {
     let mut file = BufReader::new(File::open(path)?);
     file.seek(SeekFrom::Start(start))?;
@@ -1501,173 +1276,6 @@ fn detect_file_id_len_from_footer_magic_path(
     Ok(total)
 }
 
-#[cfg(test)]
-fn detect_file_id_len_v2(bytes: &[u8], payload_start: usize) -> Result<usize> {
-    detect_file_id_len(bytes, payload_start, FileIdTrailerKind::V2)
-}
-
-#[cfg(test)]
-fn detect_file_id_len_v3(bytes: &[u8], payload_start: usize) -> Result<usize> {
-    detect_file_id_len(bytes, payload_start, FileIdTrailerKind::V3)
-}
-
-#[cfg(test)]
-fn detect_file_id_len(
-    bytes: &[u8],
-    payload_start: usize,
-    kind: FileIdTrailerKind,
-) -> Result<usize> {
-    if let Some(file_id_len) = detect_file_id_len_from_markers(bytes, payload_start, kind)? {
-        return Ok(file_id_len);
-    }
-
-    match kind {
-        FileIdTrailerKind::V2 => {
-            detect_file_id_len_from_footer_magic(bytes, 4, PPF2_FILE_ID_OVERHEAD, "PPF2")
-        }
-        FileIdTrailerKind::V3 => {
-            let unpadded =
-                detect_file_id_len_from_footer_magic(bytes, 2, PPF3_FILE_ID_OVERHEAD, "PPF3")?;
-            if unpadded != 0 {
-                return Ok(unpadded);
-            }
-            detect_file_id_len_from_footer_magic(bytes, 4, PPF3_FILE_ID_PADDED_OVERHEAD, "PPF3")
-        }
-    }
-}
-
-#[cfg(test)]
-fn detect_file_id_len_from_markers(
-    bytes: &[u8],
-    payload_start: usize,
-    kind: FileIdTrailerKind,
-) -> Result<Option<usize>> {
-    let Some(begin_offset) = rfind_subslice(bytes, FILE_ID_BEGIN_MARKER) else {
-        return Ok(None);
-    };
-    if begin_offset < payload_start {
-        return Ok(None);
-    }
-
-    let diz_start = begin_offset
-        .checked_add(FILE_ID_BEGIN_MARKER.len())
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id begin offset overflowed".into()))?;
-    let Some(relative_end_offset) = find_subslice(&bytes[diz_start..], FILE_ID_END_MARKER) else {
-        return Ok(None);
-    };
-    let end_offset = diz_start
-        .checked_add(relative_end_offset)
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id end offset overflowed".into()))?;
-    let trailer_start = end_offset
-        .checked_add(FILE_ID_END_MARKER.len())
-        .ok_or_else(|| {
-            RomWeaverError::Validation("PPF file_id trailer offset overflowed".into())
-        })?;
-    if trailer_start > bytes.len() {
-        return Ok(None);
-    }
-
-    let diz_len = end_offset
-        .checked_sub(diz_start)
-        .ok_or_else(|| RomWeaverError::Validation("PPF file_id payload underflowed".into()))?;
-    let trailer = &bytes[trailer_start..];
-
-    let trailer_matches = match trailer.len() {
-        2 => usize::from(read_u16_le(trailer, 0)?) == diz_len,
-        4 => {
-            let u32_len = usize::try_from(read_u32_le(trailer, 0)?).map_err(|_| {
-                RomWeaverError::Validation("PPF file_id length exceeded platform limits".into())
-            })?;
-            let u16_len = usize::from(read_u16_le(trailer, 0)?);
-            if kind == FileIdTrailerKind::V2 {
-                u32_len == diz_len
-            } else {
-                u32_len == diz_len || (u16_len == diz_len && trailer[2] == 0 && trailer[3] == 0)
-            }
-        }
-        _ => false,
-    };
-
-    if !trailer_matches {
-        return Ok(None);
-    }
-
-    Ok(Some(bytes.len() - begin_offset))
-}
-
-#[cfg(test)]
-fn detect_file_id_len_from_footer_magic(
-    bytes: &[u8],
-    length_size: usize,
-    overhead: usize,
-    label: &str,
-) -> Result<usize> {
-    let minimum = length_size
-        .checked_add(FILE_ID_TRAILER_MAGIC.len())
-        .ok_or_else(|| RomWeaverError::Validation("file_id footer size overflowed".into()))?;
-    if bytes.len() < minimum {
-        return Ok(0);
-    }
-
-    let magic_offset = bytes
-        .len()
-        .checked_sub(minimum)
-        .ok_or_else(|| RomWeaverError::Validation("file_id footer offset overflowed".into()))?;
-    if &bytes[magic_offset..magic_offset + FILE_ID_TRAILER_MAGIC.len()] != FILE_ID_TRAILER_MAGIC {
-        return Ok(0);
-    }
-
-    let id_len = match length_size {
-        2 => usize::from(read_u16_le(bytes, bytes.len() - 2)?),
-        4 => usize::try_from(read_u32_le(bytes, bytes.len() - 4)?).map_err(|_| {
-            RomWeaverError::Validation(format!("{label} file_id length exceeded platform limits"))
-        })?,
-        _ => {
-            return Err(RomWeaverError::Validation(
-                "unsupported file_id length field width".into(),
-            ));
-        }
-    };
-
-    let total = id_len
-        .checked_add(overhead)
-        .ok_or_else(|| RomWeaverError::Validation(format!("{label} file_id size overflowed")))?;
-    if total > bytes.len() {
-        return Err(RomWeaverError::Validation(format!(
-            "{label} file_id length exceeded patch size"
-        )));
-    }
-
-    Ok(total)
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg(test)]
-enum FileIdTrailerKind {
-    V2,
-    V3,
-}
-
-#[cfg(test)]
-fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(0);
-    }
-    haystack
-        .windows(needle.len())
-        .position(|window| window == needle)
-}
-
-#[cfg(test)]
-fn rfind_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
-    if needle.is_empty() {
-        return Some(haystack.len());
-    }
-    haystack
-        .windows(needle.len())
-        .rposition(|window| window == needle)
-}
-
 /// PPF2 stores the original's size. ApplyPPF3 offers to continue on a mismatch, so this is a source
 /// check the checksum-validation override skips rather than a structural error.
 fn validate_ppf2_input_len(parsed: &ParsedPpfPatch, input_len: u64) -> Result<()> {
@@ -1741,19 +1349,6 @@ fn apply_records(file: &mut File, records: &[PpfRecord], context: &OperationCont
         file.write_all(&record.data)?;
     }
     Ok(())
-}
-
-#[cfg(test)]
-fn read_u64_le(bytes: &[u8], offset: usize) -> Result<u64> {
-    let end = offset
-        .checked_add(8)
-        .ok_or_else(|| RomWeaverError::Validation("u64 read overflowed".into()))?;
-    let slice = bytes
-        .get(offset..end)
-        .ok_or_else(|| RomWeaverError::Validation("u64 read exceeded patch bounds".into()))?;
-    let mut buf = [0u8; 8];
-    buf.copy_from_slice(slice);
-    Ok(u64::from_le_bytes(buf))
 }
 
 #[cfg(test)]

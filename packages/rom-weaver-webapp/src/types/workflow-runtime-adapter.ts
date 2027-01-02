@@ -26,6 +26,8 @@ import type {
   CompressionExtractResult,
   CompressionProbeInput,
   CompressionProbeResult,
+  CompressionVerifyInput,
+  CompressionVerifyResult,
   CreatePatchResult,
   PublicOutput,
   PatchInputRef,
@@ -67,11 +69,13 @@ type RuntimeWorkerSourceScope =
   | "checksum"
   | "chd"
   | "create-patch"
+  | "cso"
   | "disc-input"
   | "patch-validate"
   | "pbp"
   | "rvz"
-  | "z3ds";
+  | "z3ds"
+  | "zso";
 
 type RuntimeWorkerSourceRequest = {
   fallbackFileName: string;
@@ -178,6 +182,14 @@ type RuntimeRomSpecificCreateChdInput = RuntimeRomSpecificHooks & {
   sourceMode?: RuntimeRomSpecificCreateChdOptions["sourceMode"];
 };
 
+/** CSO and ZSO take one disc image and only a compression level. */
+type RuntimeRomSpecificCreateBlockImageInput = RuntimeRomSpecificHooks & {
+  compressionProfile?: RuntimeRomSpecificCreatePbpOptions["compressionProfile"];
+  fileName?: RuntimeRomSpecificCreateInputBase["fileName"];
+  outputName: RuntimeRomSpecificCreateInputBase["outputName"];
+  source: RuntimeRomSpecificCreateInputBase["source"];
+};
+
 type RuntimeRomSpecificCreatePbpInput = RuntimeRomSpecificHooks & {
   compressionProfile?: RuntimeRomSpecificCreatePbpOptions["compressionProfile"];
   discs?: RuntimeRomSpecificCreatePbpOptions["discs"];
@@ -207,26 +219,6 @@ type RuntimeRomSpecificCreateZ3dsInput = RuntimeRomSpecificHooks & {
   sourceFileName?: RuntimeRomSpecificCreateZ3dsOptions["sourceFileName"];
   source: RuntimeRomSpecificCreateInputBase["source"];
   underlyingMagic?: RuntimeRomSpecificCreateZ3dsOptions["underlyingMagic"];
-};
-
-type RuntimeRomSpecificExtractChdInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  mode?: RuntimeRomSpecificCreateChdOptions["mode"];
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
-  splitBin?: boolean;
-};
-
-type RuntimeRomSpecificExtractRvzInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
-};
-
-type RuntimeRomSpecificExtractZ3dsInput = RuntimeRomSpecificHooks & {
-  fileName: string;
-  outputName?: CompressionExtractInput["outputName"];
-  source: CompressionExtractInput["source"];
 };
 
 type RuntimePatchWorkerProgress = {
@@ -421,6 +413,7 @@ type WorkflowRuntimeCompression = {
   create?: (input: CompressionCreateInput) => Promise<CompressionCreateResult | PublicOutput>;
   extract?: (input: CompressionExtractInput) => Promise<CompressionExtractResult>;
   probe?: (input: CompressionProbeInput) => Promise<CompressionProbeResult>;
+  verify?: (input: CompressionVerifyInput) => Promise<CompressionVerifyResult>;
 };
 
 type WorkflowRuntimeBinary = {
@@ -799,13 +792,11 @@ export type {
   RuntimePatchValidateWorkerInput,
   RuntimePatchWorkerProgress,
   RuntimePublicOutputAdapter,
+  RuntimeRomSpecificCreateBlockImageInput,
   RuntimeRomSpecificCreateChdInput,
   RuntimeRomSpecificCreatePbpInput,
   RuntimeRomSpecificCreateRvzInput,
   RuntimeRomSpecificCreateZ3dsInput,
-  RuntimeRomSpecificExtractChdInput,
-  RuntimeRomSpecificExtractRvzInput,
-  RuntimeRomSpecificExtractZ3dsInput,
   RuntimeThreadBudgetInput,
   RuntimeTrimWorkerInput,
   RuntimeWorkerIo,

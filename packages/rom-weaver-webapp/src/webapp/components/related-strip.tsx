@@ -43,7 +43,6 @@ const RelatedStrip = ({ entryKey, locale, onSelectTab }: RelatedStripProps) => {
         {tools.map((tool) => {
           const label = (
             <>
-              <span className="related-kind mono">{localizer.message("ui.related.kindTool")}</span>
               <span className="related-label">{localizer.message(tool.labelId)}</span>
               <span className="related-hint">{localizer.message(tool.hintId ?? "ui.related.hintTool")}</span>
             </>
@@ -68,7 +67,6 @@ const RelatedStrip = ({ entryKey, locale, onSelectTab }: RelatedStripProps) => {
         {guideRoute ? (
           <li>
             <a className="related-row related-row-guide" href={appPathHref(guideRoute.slug, appBaseUrl, locale)}>
-              <span className="related-kind mono">{localizer.message("ui.related.kindGuide")}</span>
               <span className="related-label">{guideRoute.label}</span>
               <span className="related-hint">{localizer.message("ui.related.hintGuide")}</span>
             </a>

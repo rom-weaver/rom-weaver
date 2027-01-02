@@ -62,7 +62,13 @@ import { SectionNotice } from "./apply-section-notice.tsx";
 import { usePendingCardMorph } from "./apply-drop-after.tsx";
 import { clearGuidedSampleQuery } from "./guided-sample-start.ts";
 import { ApplyOutputSteps, buildApplyOutputProps, OutputNotice } from "./apply-form-output-steps.tsx";
-import { ApplyDropStep, ApplyGhostSteps, ApplyPatchStep, ApplyRomStep } from "./apply-form-sections.tsx";
+import {
+  ApplyDropStep,
+  ApplyGhostSteps,
+  ApplyPatchStep,
+  ApplyRomStep,
+  type DropError,
+} from "./apply-form-sections.tsx";
 import {
   type ApplyFormMode,
   areInputsStaging,
@@ -71,7 +77,9 @@ import {
   describePatchRows,
   describeWeaveJob,
   findPatchListError,
+  getAddCheatsLabelId,
   getSampleAsset,
+  isApplyCheatsPage,
   isOutputDisabled,
   type PatchEnablement,
   resolveEmulatorTarget,
@@ -86,106 +94,118 @@ const benchHoldsFiles = (romCount: number, patchCount: number, dropCount: number
 
 /** What the steps before any files need from the form: whether the bench is
     ready to tour, whether the Identify search is on the page, and the practice
-    files Continue loads when the reader has none. */
+    files that load when the reader has none. */
 type ApplyTutorialInputs = {
   loadPractice: () => void;
   loading: boolean;
+  /** The reader asked for the practice files, which are loading or unpacking. */
+  practiceAsked: boolean;
   ready: boolean;
   searchShown: boolean;
+  /** The bench holds something of the reader's own: a file, or a ROM picked in the search. */
+  started: boolean;
 };
 
 /**
  * The guided Apply run. It starts on the empty drop zone and waits there: the
  * reader adds files by any of the real routes, looks a ROM up instead, or
- * presses Continue on the search to use the practice files - so nothing
- * appears on the bench they did not ask for.
+ * presses the card's one button to use the practice files - so nothing appears
+ * on the bench they did not ask for.
  */
 const getApplySampleTutorialSteps = (
   localizer: ReturnType<typeof useUiLocalizer>,
   inputs: ApplyTutorialInputs,
-): readonly SampleTutorialStep[] => [
-  {
-    actions: [
-      ["drop", localizer.message("ui.apply.tutorial.dropFiles")],
-      ["drop", localizer.message("ui.apply.tutorial.browse")],
-      ["archive", localizer.message("ui.apply.tutorial.archives")],
-      ["download", localizer.message("ui.apply.tutorial.practiceFiles")],
-    ],
-    body: localizer.message("ui.apply.tutorial.addFiles.body"),
-    // Some files in but not all - a ROM without a patch - hide the search the
-    // next step frames, so Continue here waits for the rest or loads the
-    // practice files itself.
-    busy: !(inputs.ready || inputs.searchShown) && inputs.loading,
-    locked: !(inputs.ready || inputs.searchShown),
-    onContinue: inputs.loadPractice,
-    placement: "below",
-    target: "#rom-weaver-container .unified-drop-step",
-    title: localizer.message("ui.apply.tutorial.addFiles.title"),
-    tryIt: localizer.message(
-      inputs.ready ? "ui.apply.tutorial.addFiles.readyTryIt" : "ui.apply.tutorial.addFiles.tryIt",
-    ),
-  },
-  // The other way in: the search under the empty drop zone. The page hides it
-  // once a ROM is added or the patches supply the ROM checks, and the run then
-  // passes over this step. A chosen match moves the search into the ROM card,
-  // and the ring follows it there.
-  {
-    body: localizer.message("ui.apply.tutorial.identify.body"),
-    busy: !inputs.ready && inputs.loading,
-    locked: !inputs.ready,
-    onContinue: inputs.loadPractice,
-    skip: !inputs.searchShown,
-    target: "#rom-weaver-container .identify-search, #rom-weaver-row-file-rom",
-    title: localizer.message("ui.apply.tutorial.identify.title"),
-    tryIt: localizer.message(
-      inputs.ready
-        ? "ui.apply.tutorial.addFiles.readyTryIt"
-        : inputs.searchShown
-          ? "ui.apply.tutorial.identify.tryIt"
-          : "ui.apply.tutorial.addFiles.tryIt",
-    ),
-  },
-  getViewTutorialStep(localizer, "#rom-weaver-row-file-rom", {
-    actions: [
-      ["checks", localizer.message("ui.apply.tutorial.checks")],
-      ["remove", localizer.message("ui.apply.tutorial.remove")],
-    ],
-    body: localizer.message("ui.apply.tutorial.rom.body"),
-    target: "#rom-weaver-row-file-rom",
-    title: localizer.message("ui.apply.tutorial.rom.title"),
-    tryIt: localizer.message("ui.apply.tutorial.rom.tryIt"),
-  }),
-  {
-    actions: [
-      ["toggle", localizer.message("ui.apply.tutorial.toggle")],
-      ["reorder", localizer.message("ui.apply.tutorial.moveUp")],
-      ["reorder", localizer.message("ui.apply.tutorial.moveDown")],
-      ["header", localizer.message("ui.apply.tutorial.header")],
-      ["checks", localizer.message("ui.apply.tutorial.checks")],
-      ["replace", localizer.message("ui.apply.tutorial.replacePatch")],
-      ["menu", localizer.message("ui.apply.tutorial.patchDetails")],
-      ["menu", localizer.message("ui.apply.tutorial.addCheats")],
-    ],
-    body: localizer.message("ui.apply.tutorial.patches.body"),
-    openMenu: true,
-    target: "#rom-weaver-row-patch-stack",
-    title: localizer.message("ui.apply.tutorial.patches.title"),
-    tryIt: localizer.message("ui.apply.tutorial.patches.tryIt"),
-  },
-  {
-    actions: [
-      ["options", localizer.message("ui.apply.tutorial.outputName")],
-      ["options", localizer.message("ui.apply.tutorial.format")],
-      ["apply", localizer.message("ui.apply.tutorial.applyDownload")],
-    ],
-    body: localizer.message("ui.apply.tutorial.output.body"),
-    cta: ".btn.run",
-    placement: "top",
-    target: "#rom-weaver-row-output-file-name",
-    title: localizer.message("ui.apply.tutorial.output.title"),
-    tryIt: localizer.message("ui.apply.tutorial.output.tryIt"),
-  },
-];
+  addCheatsLabelId: ReturnType<typeof getAddCheatsLabelId>,
+): readonly SampleTutorialStep[] => {
+  const usesPractice = !(inputs.ready || inputs.started);
+  const waitsForFiles = !inputs.ready && (usesPractice || inputs.practiceAsked || !inputs.searchShown);
+  return [
+    {
+      actions: [
+        ["drop", localizer.message("ui.apply.tutorial.dropFiles")],
+        ["drop", localizer.message("ui.apply.tutorial.browse")],
+        ["archive", localizer.message("ui.apply.tutorial.archives")],
+        ["download", localizer.message("ui.apply.tutorial.practiceFiles")],
+      ],
+      body: localizer.message("ui.apply.tutorial.addFiles.body"),
+      // An empty bench loads the practice files here and goes straight to them.
+      // Some files in but not all move on to the search, unless a ROM hides it:
+      // then Continue loads the practice files too.
+      busy: waitsForFiles && inputs.loading,
+      ...(usesPractice ? { continueLabel: localizer.message("ui.tutorial.usePractice") } : {}),
+      locked: waitsForFiles,
+      onContinue: inputs.loadPractice,
+      placement: "below",
+      // The drop zone alone: its step also holds the page's About and FAQ text,
+      // which would push the card to the end of the page on a phone.
+      target: "#rom-weaver-container #rom-weaver-row-unified-drop",
+      title: localizer.message("ui.apply.tutorial.addFiles.title"),
+      tryIt: localizer.message(
+        inputs.ready ? "ui.apply.tutorial.addFiles.readyTryIt" : "ui.apply.tutorial.addFiles.tryIt",
+      ),
+    },
+    // The other way in: the search under the empty drop zone. The page hides it
+    // once a ROM is added or the patches supply the ROM checks, and the run then
+    // passes over this step. A chosen match moves the search into the ROM card,
+    // and the ring follows it there.
+    {
+      body: localizer.message("ui.apply.tutorial.identify.body"),
+      busy: !inputs.ready && inputs.loading,
+      locked: !inputs.ready,
+      onContinue: inputs.loadPractice,
+      skip: !inputs.searchShown,
+      target: "#rom-weaver-container .identify-search, #rom-weaver-row-file-rom",
+      title: localizer.message("ui.apply.tutorial.identify.title"),
+      tryIt: localizer.message(
+        inputs.ready
+          ? "ui.apply.tutorial.addFiles.readyTryIt"
+          : inputs.searchShown
+            ? "ui.apply.tutorial.identify.tryIt"
+            : "ui.apply.tutorial.addFiles.tryIt",
+      ),
+    },
+    getViewTutorialStep(localizer, "#rom-weaver-row-file-rom", {
+      actions: [
+        ["checks", localizer.message("ui.apply.tutorial.checks")],
+        ["remove", localizer.message("ui.apply.tutorial.remove")],
+      ],
+      body: localizer.message("ui.apply.tutorial.rom.body"),
+      target: "#rom-weaver-row-file-rom",
+      title: localizer.message("ui.apply.tutorial.rom.title"),
+      tryIt: localizer.message("ui.apply.tutorial.rom.tryIt"),
+    }),
+    {
+      actions: [
+        ["toggle", localizer.message("ui.apply.tutorial.toggle")],
+        ["reorder", localizer.message("ui.apply.tutorial.moveUp")],
+        ["reorder", localizer.message("ui.apply.tutorial.moveDown")],
+        ["header", localizer.message("ui.apply.tutorial.header")],
+        ["checks", localizer.message("ui.apply.tutorial.checks")],
+        ["replace", localizer.message("ui.apply.tutorial.replacePatch")],
+        ["menu", localizer.message("ui.apply.tutorial.patchDetails")],
+        ["menu", localizer.message(addCheatsLabelId)],
+      ],
+      body: localizer.message("ui.apply.tutorial.patches.body"),
+      openMenu: true,
+      target: "#rom-weaver-row-patch-stack",
+      title: localizer.message("ui.apply.tutorial.patches.title"),
+      tryIt: localizer.message("ui.apply.tutorial.patches.tryIt"),
+    },
+    {
+      actions: [
+        ["options", localizer.message("ui.apply.tutorial.outputName")],
+        ["options", localizer.message("ui.apply.tutorial.format")],
+        ["apply", localizer.message("ui.apply.tutorial.applyDownload")],
+      ],
+      body: localizer.message("ui.apply.tutorial.output.body"),
+      cta: ".btn.run",
+      placement: "top",
+      target: "#rom-weaver-row-output-file-name",
+      title: localizer.message("ui.apply.tutorial.output.title"),
+      tryIt: localizer.message("ui.apply.tutorial.output.tryIt"),
+    },
+  ];
+};
 
 const getCheatsTutorialSteps = (
   localizer: ReturnType<typeof useUiLocalizer>,
@@ -193,15 +213,13 @@ const getCheatsTutorialSteps = (
   cheatsPage: boolean,
 ): readonly SampleTutorialStep[] => [
   {
-    actions: [["checks", "Checks"]],
+    actions: [["checks", localizer.message("ui.apply.tutorial.checks")]],
     body: "This checksum-matched homebrew ROM unlocks a small practice catalog for this guide.",
     target: "#rom-weaver-row-file-rom",
     title: "Start with the practice ROM",
   },
   {
-    actions: [
-      ["menu", localizer.message(cheatsPage && !createPage ? "ui.home.goCheats" : "ui.apply.tutorial.addCheats")],
-    ],
+    actions: [["menu", localizer.message(getAddCheatsLabelId({ cheatsPage, createPage }))]],
     body: "Open the cheat picker, add practice cheats, and inspect the address, value, and optional compare byte.",
     target: "#rom-weaver-row-patch-stack",
     title: "Choose cheats",
@@ -326,10 +344,12 @@ const useGuidedSampleLoader = (input: {
   const [sampleLoading, setSampleLoading] = useState(false);
   const [sampleError, setSampleError] = useState("");
   const [sampleTutorial, setSampleTutorial] = useState<"apply" | "apply-cheats" | "weave" | null>(null);
+  const [practiceAsked, setPracticeAsked] = useState(false);
   const loadGenerationRef = useRef(0);
   const closeSampleTutorial = () => {
     loadGenerationRef.current += 1;
     setSampleLoading(false);
+    setPracticeAsked(false);
     setSampleTutorial(null);
   };
   useEffect(
@@ -354,6 +374,7 @@ const useGuidedSampleLoader = (input: {
       // close.
       if (guide !== "apply") setSampleTutorial(null);
       input.onPracticeCheatSampleChange?.(false);
+      setPracticeAsked(false);
       setSampleError(localizer.message("ui.apply.tutorial.sampleLoadFailed"));
     } finally {
       if (generation === loadGenerationRef.current) setSampleLoading(false);
@@ -364,10 +385,12 @@ const useGuidedSampleLoader = (input: {
   const startApplySample = () => {
     loadGenerationRef.current += 1;
     setSampleLoading(false);
+    setPracticeAsked(false);
     setSampleError("");
     setSampleTutorial("apply");
   };
   const loadApplyPractice = () => {
+    setPracticeAsked(true);
     void loadFirstWeave("apply");
   };
   // The instant sample stages the practice files without opening the walkthrough
@@ -409,6 +432,7 @@ const useGuidedSampleLoader = (input: {
   return {
     closeSampleTutorial,
     loadApplyPractice,
+    practiceAsked,
     sampleError,
     sampleLoading,
     sampleTutorial,
@@ -547,7 +571,7 @@ const ApplySampleTutorial = ({
 }) => {
   const localizer = useUiLocalizer();
   const guided = {
-    apply: () => getApplySampleTutorialSteps(localizer, inputs),
+    apply: () => getApplySampleTutorialSteps(localizer, inputs, getAddCheatsLabelId({ cheatsPage, createPage })),
     "apply-cheats": () => getCheatsTutorialSteps(localizer, createPage, cheatsPage),
     weave: () => getWeaveSampleTutorialSteps(localizer),
   };
@@ -657,7 +681,7 @@ function ApplyWorkflowFormView({
   patchEnablement?: PatchEnablement;
   patchInputBasis?: PatchInputBasis;
   onPatchInputBasisChange?: (index: number, basis: PatchInputBasis) => void;
-  dropError?: string | null;
+  dropError?: DropError | null;
   pendingDrops?: PendingDrop[];
   romLookupRequest?: RomLookupResultRequest;
   startup?: StartupState;
@@ -722,18 +746,16 @@ function ApplyWorkflowFormView({
   useStagedFiles(holdsApplyFiles(inputsStaging, romInputs, patches));
   const stagingStage = localizer.message("ui.drop.staging");
   useEffect(() => {
-    setWorkbenchActivity(
-      APPLY_ACTIVITY_KEY,
-      resolveApplyActivity({
-        applyDone,
-        applyFailed,
-        applyStage,
-        doneStage,
-        inputsStaging,
-        running: !!applyProgress,
-        stagingStage,
-      }),
-    );
+    const activity = resolveApplyActivity({
+      applyDone,
+      applyFailed,
+      applyStage,
+      doneStage,
+      inputsStaging,
+      running: !!applyProgress,
+      stagingStage,
+    });
+    setWorkbenchActivity(APPLY_ACTIVITY_KEY, { ...activity, tool: "apply" });
   }, [applyProgress, applyStage, applyFailed, applyDone, doneStage, inputsStaging, stagingStage]);
   const wovenSteps = running || applyDone;
 
@@ -944,14 +966,16 @@ function ApplyWorkflowFormView({
     return (
       <section className="panel" id="rom-weaver-container">
         <div className="step-body">
-          <Notice level="error">{startup.message || localizer.message("ui.apply.loadFailed")}</Notice>
+          <Notice copyDetails level="error">
+            {startup.message || localizer.message("ui.apply.loadFailed")}
+          </Notice>
         </div>
       </section>
     );
   }
 
   // Apply cheats asks for cheats first, and patch files become an extra. Creation keeps its own order.
-  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && cheatsPage && !createPage;
+  const cheatsLead = (stack?: CheatStackRenderState) => !!stack && isApplyCheatsPage({ cheatsPage, createPage });
   const renderPatchStep = (stack?: CheatStackRenderState) => (
     <ApplyPatchStep
       cheats={stack}
@@ -1051,8 +1075,10 @@ function ApplyWorkflowFormView({
           inputs={{
             loadPractice: guidedSample.loadApplyPractice,
             loading: sampleLoading,
+            practiceAsked: guidedSample.practiceAsked,
             ready: sampleTutorialReady,
             searchShown: canSearchRom,
+            started: !workflowEmpty,
           }}
           onClose={closeSampleTutorial}
           sampleError={guidedSample.sampleError}

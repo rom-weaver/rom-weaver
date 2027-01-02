@@ -5,6 +5,12 @@ The Save Editor changes persistent game save files across supported platforms an
 <!-- START doctoc -->
 ## Table of contents
 
+- [Save containers](#save-containers)
+- [Recognition](#recognition)
+- [Unsupported data](#unsupported-data)
+- [Save conversion](#save-conversion)
+  - [RetroArch saves](#retroarch-saves)
+- [Physical save formats](#physical-save-formats)
 - [Games by platform](#games-by-platform)
   - [Nintendo Entertainment System](#nintendo-entertainment-system)
   - [Super Nintendo](#super-nintendo)
@@ -30,17 +36,172 @@ The Save Editor changes persistent game save files across supported platforms an
 - [Original game definitions](#original-game-definitions)
 - [Editable fields](#editable-fields)
 - [Read-only fields](#read-only-fields)
-- [Recognition](#recognition)
 - [Integrity rules](#integrity-rules)
 - [Save generation](#save-generation)
 - [Built-in schema catalog](#built-in-schema-catalog)
-- [Save containers](#save-containers)
-- [Save conversion](#save-conversion)
-  - [RetroArch saves](#retroarch-saves)
-- [Physical save formats](#physical-save-formats)
-- [Unsupported data](#unsupported-data)
 
 <!-- END doctoc -->
+
+## Save containers
+
+The editor removes these emulator and memory card wrappers before reading your save and puts them back on output. Wrapper metadata stays unchanged, and if the container has a checksum, the editor updates it to match the changed save.
+
+| Container                         | Extensions     | Layout                                                      | Checksum             |
+| --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
+| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save (EEPROM saves have each 8 bytes reversed) | Recomputed on output |
+| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file (EEPROM saves have each 8 bytes reversed) | None                 |
+| DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
+| DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
+| Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
+| PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
+| Dreamcast VMU (Visual Memory Unit) | `.bin`, `.dci` | 128 KiB VMU image, or a single-file export with reversed words | File CRC checksum recomputed |
+| GameCube card file                | `.gci`         | 64-byte directory entry, then 8 KiB blocks                  | None                 |
+| PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
+| PS2 memory card                   | `.ps2`         | 8 MiB card, with or without ECC (error-correction data)     | ECC recomputed       |
+| PS2 PowerSave                     | `.psu`         | 512-byte entry headers, one save                            | None                 |
+| PS2 save export                   | `.psv`         | One PS2 save, saved type 2                                  | Not recomputed; warns |
+| PS2 Action Replay MAX save        | `.max`         | Compressed (LZARI) files of one save                        | Written as `.psu`    |
+| PS2 CodeBreaker save              | `.cbs`         | Encrypted, compressed (zlib) files of one save              | Written as `.psu`    |
+| PS2 SharkPort or X-Port save      | `.sps`, `.xps` | One save, with a header for each file                       | Written as `.psu`    |
+| PlayStation single save           | `.mcs`, `.ps1` | 128-byte card directory frame, one save of 8 KiB blocks     | None                 |
+| PlayStation Action Replay save    | `.psx`         | 54-byte header, one save of 8 KiB blocks                    | None                 |
+| Action Replay DS save             | `.duc`, `.dss` | 500-byte or 164-byte header, the raw save                   | None                 |
+| GameCube GameShark save           | `.gcs`         | 336-byte header, then 8 KiB blocks                          | None                 |
+| GameCube MaxDrive save            | `.sav`         | 192-byte header, then 8 KiB blocks                          | None                 |
+| GameCube memory card              | `.raw`, `.gcp` | 512 KiB to 16 MiB card with several games' saves            | None for save data   |
+| Nintendo 64 DexDrive Controller Pak | `.n64`       | 4160-byte header, one pak or four                             | None                 |
+| RetroArch compressed save         | `.srm`         | `#RZIPv` header, zlib or Zstandard chunks                   | Compressed again     |
+| no$gba save                       | `.sav`         | 80-byte header, the raw save as it is or run-length packed  | A packed save is written unpacked |
+| Save with a clock record          | `.sav`, `.srm` | Raw save, then a 16, 44, or 48-byte real-time clock record  | None                 |
+
+A `.psv`, `.mcs`, `.ps1`, or `.psx` opens as a 128 KiB card with the save in block 1. Only the save's blocks go back into the file. The `.psv` and `.vmp` security signatures are keyed PlayStation signatures (salted HMAC-SHA1) that the editor recalculates with the keys the PS3 and PSP use; a mismatch produces a warning.
+
+A GameShark SP checksum mismatch or a DeSmuME footer size mismatch produces a warning rather than rejecting the file. A cut or damaged container file causes an error in a conversion instead of falling back to a raw save.
+
+The editor reads the three PS2 cheat device exports (`.max`, `.cbs`, `.sps`/`.xps`) and writes the edited save as a `.psu`, which PS2 emulators and save tools import. `save identify` reports the extension to write as `output_extension` under `container`, along with `container`, `save_size`, and `file_size`.
+
+A game edits only its own file on a GameCube memory card; every other save on the card stays unchanged.
+
+## Recognition
+
+Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice (in the browser, **Choose game profile**; on the CLI, `--game`). For a Dreamcast memory card with several games, the CLI opens the first one unless you pass `--game`.
+
+Pokémon Red and Blue remain ambiguous without a selected game. The same rule applies to Gold/Silver, Ruby/Sapphire, and FireRed/LeafGreen.
+
+Pokémon Generation IV uses the block layout and stored game version after both save-block checks pass. Generation V checks the stored version and every primary block checksum, including the checksum table. A Link to the Past uses its file marker and checksum, and Super Mario World checks the file checksum and its backup.
+
+## Unsupported data
+
+Pokémon generations after VI remain unsupported. These saves have no editor:
+
+- variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar)
+- Final Fantasy VII Remake and Rebirth (over 8 MiB)
+- the Rogue Legacy player file
+- the Sonic Adventure 2: Battle Chao file
+
+Each Zelda game offers only the fields and physical variants that the catalog lists. In Pokémon Colosseum and Pokémon XD, the editor changes friendship, effort values, and individual values of party Pokémon. In other Generation I to VI games, it does not change party Pokémon or box contents. Generation IV to VI Pokédex data, and Generation IV and VI inventory, remain unsupported.
+
+Fields absent from a game's schema have no editing path. This is not unrestricted byte editing.
+
+A matching file size or supported container alone does not make a game editable; only games in [Games by platform](#games-by-platform) have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the in-game battery save instead.
+
+## Save conversion
+
+`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another format. Conversion reads only the file layout, so it works for games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
+
+| Target | `--format` | Browser name | Source | Output |
+| --- | --- | --- | --- | --- |
+| Raw save | `raw` | Raw save | A raw save, or any [container](#save-containers) that holds one, except PS2 and Dreamcast files | The save chip's bytes |
+| DeSmuME save | `dsv` | DeSmuME (.dsv) | As for raw, at 512 bytes, 8 KiB, 32 KiB, 64 KiB, or a power of two from 256 KiB to 64 MiB | Raw save and a 122-byte footer |
+| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB and the game's ROM, or at the size an existing `.sps` holds | SharkPortSave with a new checksum |
+| GameShark SP snapshot | `gsv` | GameShark SP snapshot (.gsv) | As for raw, and an existing `.gsv` | The existing file's header and the new save |
+| DexDrive memory card | `gme` | DexDrive memory card (.gme) | A 128 KiB PlayStation card, raw or wrapped | Card with a DexDrive header |
+| Virtual Game Station memory card | `vgs` | Virtual Game Station card (.mem) | A 128 KiB PlayStation card, raw or wrapped | Card with a 64-byte header |
+| PSP PlayStation memory card | `vmp` | PSP or PS Vita card (.vmp) | A 128 KiB PlayStation card, raw or wrapped | Signed card |
+| Mupen64Plus combined save | `n64-srm` | Mupen64Plus combined save (.srm) | Separate Nintendo 64 files, or another combined save | 296,960-byte `.srm` |
+| Separate Nintendo 64 files | `n64-files` | Separate Nintendo 64 files | A combined save, or separate files | `.eep`, `.mpk`, `.sra`, and `.fla` |
+| PlayStation single saves | `mcs` | PlayStation single saves (.mcs) | A PlayStation card or single save, raw or wrapped | One `.mcs` for each save |
+| PS3 PlayStation saves | `psv` | PS3 PlayStation saves (.psv) | A PlayStation card or single save, raw or wrapped | One signed `.psv` for each save |
+| PlayStation 2 memory card | `ps2` | PlayStation 2 memory card (.ps2) | A PS2 card, `.psu`, `.psv`, `.max`, `.cbs`, `.sps`, or `.xps` | 8 MiB card with ECC |
+| PlayStation 2 single saves | `psu` | PlayStation 2 single saves (.psu) | As for `ps2` | One `.psu` for each save |
+| GameCube saves | `gci` | GameCube saves (.gci) | A GameCube card, `.gci`, `.gcs`, or MaxDrive `.sav` | One `.gci` for each save |
+| Saturn backup RAM | `saturn-32k` | Saturn backup RAM, 32 KiB | Internal backup RAM of either size | 32 KiB |
+| Saturn backup RAM bus dump | `saturn-64k` | Saturn backup RAM, 64 KiB dump | Internal backup RAM of either size | 64 KiB, with data on odd bytes |
+| RetroArch save | `retroarch` | RetroArch save, by system | Any save of the chosen system | The file that system's RetroArch core reads |
+
+These options adjust the converted output (the browser has no fill-byte option):
+
+| Option | Browser name | Targets | Effect |
+| --- | --- | --- | --- |
+| `--system SYSTEM` | System | `retroarch` | Names the system, and is required. The [RetroArch table](#retroarch-saves) lists the values. |
+| `--size SIZE` | Save size | `raw` and the single-file emulator formats: `dsv`, `sps`, `gsv`, `gme`, `vgs`, `vmp` | Pads or trims the raw save before it is wrapped. Accepts bytes, or `K` and `M` suffixes, up to 128 MiB. |
+| `--fill BYTE` | None | As for `--size` | The hexadecimal byte that pads a save. The default is `ff`. |
+| `--truncate` | Cut data that doesn't fit | With a size | Lets a smaller size cut bytes that hold data. |
+| `--swap-words` | Swap byte order between flashcart and emulator | `raw`, `n64-srm`, `n64-files`, `retroarch` for Nintendo 64 | Reverses each 32-bit word. The Nintendo 64 targets swap SRAM and FlashRAM only. |
+| `--split-paks` | Write one file per Controller Pak | `n64-files` | Writes `-1.mpk` to `-4.mpk`, 32 KiB each, in place of one 128 KiB `.mpk`. |
+| `--rom FILE` | `Game Boy Advance ROM` (for `sps`), or `Genesis, Mega Drive, or 32X ROM (optional)` (for `retroarch` Genesis) | `sps`, `retroarch` for Genesis | Supplies the game name that emulators check on import, or how the Genesis save chip is wired. |
+| `--template FILE` | Existing save in this format | `dsv`, `sps`, `gsv`, `gme`, `vgs`, `vmp`, `n64-srm`, `ps2`, `retroarch` for Nintendo 64 and PS2 | Copies the header or footer of an existing file. For a Nintendo 64 save, keeps its bytes for each device without a source file. For a PS2 card, adds the saves to that card. The CLI alone takes one for `sps`. |
+
+- A smaller size removes a tail of `00` or `ff` bytes. Any other tail is an error unless cutting data is allowed.
+- A round trip returns the raw save's bytes. A wrapper's own header or footer comes back byte for byte only from a template.
+- A new `.dsv` names one of DeSmuME's save chip types. DeSmuME has no 128 KiB type.
+- A new `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning. A template `.sps` sets the size instead.
+- A `.psv`, `.mcs`, or `.psx` source becomes a card that holds only that save.
+- A target that writes one file for each save writes a single file when the source holds one save. Otherwise the CLI writes them into a folder, and the browser packs them into a ZIP.
+- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order. Two files with the same number are refused.
+- A save added to a PS2 card replaces the one with the same directory name.
+- A save with a damaged block chain is left out of a split PlayStation or GameCube card, with a warning.
+- A raw save keeps its clock record. Any other single-file target drops it with a warning.
+- `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device (cartridge save chip types: EEPROM, battery-backed SRAM, FlashRAM, or Controller Pak). For any other extension, the size and the Controller Pak checksum decide.
+- A combined save marks each device it lacks as blank. EEPROM, SRAM, and FlashRAM get `ff` bytes, and a Controller Pak is formatted. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
+- A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
+- Dreamcast VMU files and Saturn cartridge RAM have no conversion. Neither do emulator save states, which the CLI does not detect and so treats as raw saves. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
+
+### RetroArch saves
+
+The `retroarch` target writes what each system's RetroArch core reads. The browser's ROM Emulator runs the same cores and uses this conversion for a save that you drop on it.
+
+| `--system` | System | Core save |
+| --- | --- | --- |
+| `nes`, `snes`, `gb`, `gba`, `sms`, `pce`, `vb`, `ws` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear, PC Engine and TurboGrafx-16, Virtual Boy, WonderSwan and WonderSwan Color | Raw save, `.srm` |
+| `nds` | Nintendo DS | Raw save, `.sav` |
+| `n64` | Nintendo 64 | 296,960-byte Mupen64Plus save, `.srm` |
+| `psx` | PlayStation | Raw 128 KiB card, `.srm` |
+| `ps2` | PlayStation 2 | 8 MiB card with ECC, `.ps2` |
+| `gamecube` | GameCube | One `.gci` for each save |
+| `genesis` | Genesis, Mega Drive, and 32X | Save RAM at its cartridge addresses, `.srm` |
+| `saturn` | Sega Saturn | 64 KiB backup RAM bus dump, `.srm` |
+| `ngp` | Neo Geo Pocket and Color | NeoPop flash save, `.flash` |
+
+- Mupen64Plus stores SRAM and FlashRAM with each 32-bit word reversed. For most games that the editor recognizes, the conversion finds the byte order from the data. Otherwise it keeps the bytes and warns; swap the words if the game finds no save.
+- Some Genesis cartridges wire the save chip to every second byte. With the ROM, a save with its bytes back to back is spread over those addresses. Without the ROM, or when its header does not describe the save chip, the bytes are kept with a warning. A ROM with an `.smd` copier header or in an archive is not read.
+- The Atari 2600, Atari 7800, and Atari Lynx cores read no `.srm`. They have no conversion.
+- A wrapper of another system is an error. A raw save does not name its system, so it is not checked.
+
+[Convert saves in the browser](../how-to/convert-game-saves-browser.md) and [from the CLI](../how-to/convert-game-saves-cli.md) give the procedures.
+
+## Physical save formats
+
+An unsupported save still gets a physical format guess from its raw size (cartridge save memory chips include battery-backed SRAM, EEPROM, and FlashRAM). The report lists every format below that matches, under `potential_formats`. A size match alone does not prove the platform. A format with a signature check sorts first and sets `signature_checked`.
+
+| Platform                         | Formats                                                                                                             | Signature                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Game Boy and Game Boy Color      | Battery SRAM 512 B (MBC2), 2 KiB, 8 KiB, 32 KiB, 128 KiB                                                            | None                                                  |
+| Game Boy Advance                 | EEPROM 512 B, EEPROM 8 KiB, SRAM 32 KiB, Flash 64 KiB, Flash 128 KiB                                                | None                                                  |
+| Nintendo Entertainment System    | Battery WRAM 8 KiB                                                                                                  | None                                                  |
+| Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
+| Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
+| Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
+| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 8,240 B, 16 KiB, 32 KiB, 64 KiB                                                               | None                                                  |
+| Sega CD and Mega-CD | Internal backup RAM 8 KiB, internal backup RAM with a 64 KiB RAM cartridge, RAM cartridge 512 KiB | `SEGA_CD_ROM` near the end of the backup RAM |
+| Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
+| Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
+| Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
+| Nintendo GameCube                | Memory card file (`.gci`) of 1 to 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, 43, 48, 57, or 59 blocks                             | Alphanumeric game code and a valid directory entry    |
+| PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
+| Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
+
+The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Controller Paks, 131,072 bytes in total. The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. Both are also opened as saves. A game edits only its own window of the file. That window is its EEPROM, the pak holding its note, SRAM, or FlashRAM, including word-swapped SRAM and FlashRAM. Every other byte of the file stays unchanged. PSP saves are per-game directories and have no entry.
 
 <a id="supported-games"></a>
 
@@ -107,6 +268,8 @@ Zelda II stores no checksum. After the game is finished, its containers, items, 
 | The Legend of Zelda: A Link to the Past | 4 | Yes |
 
 Final Fantasy IV covers the Japanese version and the USA version, which is titled Final Fantasy II. The USA version is untested.
+
+When an ActRaiser save's level identifies its region, the other regions' profiles refuse it.
 
 The Final Fantasy IV, Final Fantasy V, Lufia, Seiken Densetsu 3, and Yoshi's Island profiles hold every slot of a save. A new level does not change the other values.
 
@@ -282,6 +445,8 @@ Perfect Dark has one cartridge-save profile and three Controller Pak note profil
 | Tomodachi Collection | 1 | Yes |
 | WWE SmackDown vs. Raw 2010 (Nintendo DS) | 1 | Yes |
 
+A Solatorobo save that was deleted in the game does not open.
+
 Automatically recognized games, except Pokémon Generation IV and V, accept saves of these sizes, raw or in a [container](#save-containers):
 
 - Bowser's Inside Story, New Super Mario Bros., SmackDown vs. Raw 2010, and Super Mario 64 DS: 8 KiB.
@@ -340,10 +505,9 @@ Animal Crossing: Wild World and Blue Rescue Team cover the USA and Europe versio
 
 These GameCube games accept only some regions:
 
-- Animal Crossing, Mario Party 5, Pikmin, and Pokémon Box: Europe and USA.
-- Mario Party 4, Mario Party 6, and Pikmin 2: USA.
+- Animal Crossing, Mario Kart: Double Dash!!, Pikmin, and Pokémon Box: Europe and USA.
+- Mario Party 4, Mario Party 5, Mario Party 6, Pikmin 2, and Tales of Symphonia: USA.
 - Super Monkey Ball: USA and Japan.
-- Tales of Symphonia: USA, Germany, and Japan.
 
 GameCube Ocarina of Time covers the disc it shares with Master Quest and the Collector's Edition. GameCube Majora's Mask covers the Collector's Edition. The original The Legend of Zelda and Zelda II from the Collector's Edition are not supported.
 
@@ -438,7 +602,9 @@ The editor finds Sonic CD and Shining Force CD saves in the backup RAM directory
 | Marvel vs. Capcom 2: New Age of Heroes | 1 | Yes |
 | Sonic Adventure | 1 | Yes |
 
-A memory card image that holds both games opens Marvel vs. Capcom 2.
+A card with both games reports both, and the web editor asks which one to open. On the command line, `--game` picks one; without it, Marvel vs. Capcom 2 opens. If the Marvel file is unreadable or appears twice, only Sonic Adventure is reported.
+
+Sonic Adventure supports both `SONICADV_INT` and the Japanese `SONICADV_SYS` save. On a card with both, the international save opens.
 
 ### PC Engine CD
 
@@ -448,7 +614,7 @@ A memory card image that holds both games opens Marvel vs. Capcom 2.
 
 ### PlayStation 2
 
-Each profile edits one file of a save. For .hack, it edits the system file joined with the twelve slot files. Containers are a memory card (`.ps2`, with or without ECC error-correction codes), `.psu`, and a PS2 `.psv`. A card, `.psu`, or `.psv` is rewritten in place. A card's ECC is recomputed. A PS2 `.psv` keeps its stored signature, which this editor cannot recompute. An edited file therefore needs re-signing, and the editor warns about it.
+Each profile edits one file of a save. For .hack, it edits the system file joined with the twelve slot files. Containers are a memory card (`.ps2`, with or without error-correction data, called ECC), `.psu`, and a PS2 `.psv`. A card, `.psu`, or `.psv` is rewritten in place, and a card's ECC is recomputed. A PS2 `.psv` keeps its stored signature, which this editor cannot recalculate, so an edited file needs re-signing with a PlayStation 2 signing tool (and the editor warns about it).
 
 An unselected container lists every catalog game that has a complete save in it. A single match opens without a choice. A card that holds one game in several slot directories lists one candidate per directory, as `GAME_ID@DIRECTORY`. `--game GAME_ID@DIRECTORY` selects that directory. A plain `GAME_ID` selects the first. An unknown directory is an error that lists the available ones.
 
@@ -536,7 +702,7 @@ Breath of Fire III and IV leave names, skills, items, and masters unchanged. Cra
 
 ## Original game definitions
 
-These 22 games have the original definitions. [Games by platform](#games-by-platform) lists every supported game.
+These 22 games have dedicated custom handlers; the remaining 2,013 profiles use the built-in schema catalog. [Games by platform](#games-by-platform) lists every supported game.
 
 | Game                                    | Platform         | Input             | Recognition limit                                       |
 | --------------------------------------- | ---------------- | ----------------- | ------------------------------------------------------- |
@@ -607,17 +773,9 @@ Zelda dungeon fields cover all 14 dungeon entries. Progression includes the game
 | Pokémon Generation III | Formatted play-time summary and security key   |
 | Pokémon Generation IV  | Formatted play-time summary                    |
 
-## Recognition
-
-Recognition returns `recognized`, `ambiguous`, or `unsupported`. An ambiguous result needs an explicit game choice.
-
-Red and Blue remain ambiguous without a selected game. The same rule applies to Gold/Silver, Ruby/Sapphire, and FireRed/LeafGreen.
-
-Generation IV uses the block layout and stored game version after both save-block checks pass. Generation V checks the stored version and every primary block checksum, including the checksum table. Zelda uses its file marker and checksum. Super Mario World checks the file checksum and its backup.
-
 ## Integrity rules
 
-- Generation I checks its complemented byte checksum, packed-decimal values, and inventory markers. Edits preserve the box storage and other bytes outside the edited fields and checksum.
+- Generation I checks its complemented byte checksum, binary-coded decimal (`packed-decimal`) values, and inventory markers. Edits preserve the box storage and other bytes outside the edited fields and checksum.
 - Generation II checks primary and backup additive checksums. Edits need both copies to pass.
 - Generation III checks all 14 sections. It changes only the active slot and each affected section checksum.
 - Generation IV checks redundant copies, block footers, counters, signatures, sizes, and CRC-16 (cyclic redundancy check) checksums.
@@ -634,7 +792,7 @@ Procedure: [How to use the online game save editor](../how-to/edit-game-saves.md
 
 ## Save generation
 
-Some profiles support fresh generation. They belong to these games:
+Some profiles support creating a brand-new save from scratch. They belong to these five games:
 
 - Super Mario World
 - The Legend of Zelda: A Link to the Past
@@ -642,44 +800,44 @@ Some profiles support fresh generation. They belong to these games:
 - Mario Kart 64
 - GoldenEye 007
 
-The catalog has fresh generation for these profiles:
+The profiles that support fresh creation are:
 
-- Super Mario World (original definition)
+- Super Mario World (all 3 files)
 - File 1 of Super Mario World
-- A Link to the Past (original definition)
+- A Link to the Past (all 3 files)
 - File 1 of A Link to the Past
 - Super Mario 64 Mario A
 - Mario Kart 64
 - GoldenEye 007 File 1
 
-Every other catalog profile requires a template.
+Every other catalog profile requires an existing template save file.
 
-Super Mario World and A Link to the Past each have two generation choices that write identical bytes. The browser shows one card per game, with one button per file of a multi-file save (**File 1**, **File 2**, and so on). A game that has only per-file profiles shows its name and those buttons:
+For Super Mario World and A Link to the Past, both options create the exact same starting save bytes, differing in what later edits change. In the browser, the main game card edits all three save files (with named equipment and item choices on A Link to the Past), while the **File 1** button edits only Slot 1 (keeping Slots 2 and 3 untouched) and uses raw numeric codes and character codes on A Link to the Past:
 
-| Browser choice | Game ID                                                              | Editable properties                                                                                                      |
+| Browser choice | CLI `--game` ID                                                      | Editable properties                                                                                                      |
 | -------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
 | Game card      | `super-mario-world`, `zelda-a-link-to-the-past`                      | Every file in the save. Zelda shows named equipment, inventory, and progress choices.                                    |
-| File 1 button  | `super-mario-world-schema`, `zelda-a-link-to-the-past-file-1-schema` | File 1 and its backup; other files are preserved. Zelda shows raw numeric codes and raw name glyphs instead of choices.  |
+| File 1 button  | `super-mario-world-schema`, `zelda-a-link-to-the-past-file-1-schema` | File 1 and its backup; other files are preserved. Zelda shows raw numeric codes and raw character codes instead of named choices.  |
 
 For Super Mario World the two choices expose the same 233 properties in File 1. The properties differ only for Zelda: 122 against 127.
 
 Super Mario World starts with one file at Yoshi's House, the original initial movement flags, a matching backup, and two empty slots.
 
-The Zelda save follows the original file initialization. Its image contains one file named `LINK`, three hearts, no acquired equipment, a valid backup, and two empty file slots. Its bytes follow the original game's file initialization. The browser shows only editable properties for a fresh save; the full document retains its read-only metadata.
+The Zelda save follows the original file initialization. Its image contains one file named `LINK`, three hearts, no acquired equipment, a valid backup, and two empty file slots. The browser shows only editable properties for a fresh save; the full document retains its read-only metadata.
 
-Fresh Pokémon generation is unavailable because structure and checksum checks do not prove a playable game state. Earlier generated Pokémon files may pass those checks while missing game initialization data. Pokémon templates require a save made by the matching game. Direct Rust handler calls enforce the same generation capability; synthetic Pokémon initializers remain test-only.
+Fresh Pokémon creation is unavailable because passing structure and checksum checks alone does not guarantee a playable game state (earlier generated Pokémon saves could pass checks while missing game initialization data). Pokémon templates require a save made by the matching game.
 
-Template generation supports every editable registry entry. It validates an existing save, applies optional field assignments, and writes a separate file. Without assignments, the output is byte-identical to the template. Container wrappers are retained. A template cannot be the output path.
+Template creation supports every editable game in the catalog. It validates an existing save, applies optional field assignments, and writes a separate file (identical to the template if no fields are changed, keeping any container wrapper). A template cannot be the output path.
 
-`save list-games` reports the game definitions and the IDs that support fresh generation. `save create` requires an output path unless it runs with `--dry-run`.
+`save list-games` reports the game definitions and the IDs that support fresh creation. `save create` requires an output path unless it runs with `--dry-run`.
 
 Procedures: [Create saves in the browser](../how-to/create-game-saves-browser.md) and [Create saves with the CLI](../how-to/create-game-saves-cli.md).
 
 ## Built-in schema catalog
 
-The application includes every supported game definition in its default registry. The catalog contains 2035 profiles. They are the original Pokémon, Super Mario World, and A Link to the Past definitions. The other 2013 are additional profiles.
+The application includes every supported game profile in its built-in registry (2,035 profiles total: the 22 custom-handled Pokémon, Super Mario World, and A Link to the Past definitions plus 2,013 schema profiles).
 
-Existing IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
+Existing CLI `--game` IDs remain stable, including IDs that end in `-schema`. The catalog and its profile counts are in [`data/save-schemas/README.md`](../../data/save-schemas/README.md).
 
 The **Automatic recognition** columns in [Games by platform](#games-by-platform) show which games open without a game selection. The editor recognizes them by one of these:
 
@@ -708,167 +866,10 @@ Some games keep each save slot in its own note. Rayman 2 and Micro Machines 64 T
 
 Shining Force III (scenarios 1 to 3) and Shining the Holy Ark read one internal Sega Saturn backup RAM file. The image is 32 KiB, or 64 KiB with data on odd bytes. The profile names the file by text its name contains. When several files match, each is one slot, ordered by name; a slot with no file is rejected. Edits change only that slot's file data bytes, and every other backup RAM byte stays unchanged. External cartridge RAM and raw emulator hook files are not accepted.
 
-Tekken 2 and Tekken 3 store their payload obfuscated with a chained byte cipher. The editor decodes it before reading fields, verifies the checksum on the decoded bytes, and encodes it again on output.
+Tekken 2 and Tekken 3 store their save data scrambled with a chained byte cipher. The editor decodes it before reading fields, verifies the checksum on the decoded bytes, and encodes it again on output.
 
-The built-in definitions use the shared storage, layout, checksum, recovery, and text engines. Game-specific Rust callbacks implement rules that need conditional fields, checked arithmetic, or linked writes. The CLI and browser use the same registry and editing engine.
+The built-in profiles share the same save-reading, checksum, and text-encoding engine, with custom game rules where fields depend on each other. The CLI and browser use the same registry and editing engine.
 
 Adding or changing a game definition requires an application update. The CLI does not load layout packs, and the browser does not import them. `save export-schema` exports the fields of an inspected save for user interfaces and automation. Its JSON output is not an importable game definition.
 
-Integer and packed-decimal fields use their stored range unless a definition sets a narrower constraint. A stored value or combination can still be invalid during play. Link’s Awakening, Final Fantasy VI, Chrono Trigger, ActRaiser, and Mystic Quest Legend accept an edit when its result keeps every quantity within its stored capacity, so an edit can repair a save that already exceeds one. An edit whose result still exceeds a capacity is rejected with that rule's error code and writes nothing. Unknown numeric choice values appear as `raw:<decimal>` and survive unrelated edits.
-
-## Save containers
-
-The editor removes these wrappers before recognition and puts them back on output. The wrapper metadata survives unchanged. If the container has a checksum, the editor updates it to match the changed save.
-
-| Container                         | Extensions     | Layout                                                      | Checksum             |
-| --------------------------------- | -------------- | ----------------------------------------------------------- | -------------------- |
-| GameShark SP save (SharkPortSave) | `.sps`, `.xps` | Length-prefixed strings, a 28-byte game block, the raw save. EEPROM saves have each 8 bytes reversed | Recomputed on output |
-| GameShark SP snapshot             | `.gsv`         | 1072-byte header, then the raw save: 128 KiB, or the size its save type gives in a shorter file. EEPROM saves have each 8 bytes reversed | None                 |
-| DeSmuME save                      | `.dsv`         | Raw save, then a 122-byte footer                            | None                 |
-| DexDrive memory card              | `.gme`         | 3904-byte header, 128 KiB raw card                          | None                 |
-| Virtual Game Station memory card  | `.mem`, `.vgs` | 64-byte header, 128 KiB raw card                            | None                 |
-| PS3 PlayStation save              | `.psv`         | 132-byte header, one save of 8 KiB blocks                   | Recomputed on output |
-| Dreamcast VMU (Visual Memory Unit) | `.bin`, `.dci` | 128 KiB VMU image, or a single-file export with reversed words | File CRC checksum recomputed |
-| GameCube card file                | `.gci`         | 0x40-byte directory entry, then 0x2000-byte blocks          | None                 |
-| PSP PlayStation memory card       | `.vmp`         | 128-byte header, 128 KiB raw card                           | Recomputed on output |
-| PS2 memory card                   | `.ps2`         | 8 MiB card, with or without ECC                             | ECC recomputed       |
-| PS2 PowerSave                     | `.psu`         | 512-byte entry headers, one save                            | None                 |
-| PS2 save export                   | `.psv`         | One PS2 save, saved type 2                                  | Not recomputed; warns |
-| PS2 Action Replay MAX save        | `.max`         | LZARI-packed files of one save                              | Written as `.psu`    |
-| PS2 CodeBreaker save              | `.cbs`         | Encrypted, zlib-packed files of one save                    | Written as `.psu`    |
-| PS2 SharkPort or X-Port save      | `.sps`, `.xps` | One save, with a header for each file                       | Written as `.psu`    |
-| PlayStation single save           | `.mcs`, `.ps1` | 128-byte card directory frame, one save of 8 KiB blocks     | None                 |
-| PlayStation Action Replay save    | `.psx`         | 54-byte header, one save of 8 KiB blocks                    | None                 |
-| Action Replay DS save             | `.duc`, `.dss` | 500-byte or 164-byte header, the raw save                   | None                 |
-| GameCube GameShark save           | `.gcs`         | 336-byte header, then 0x2000-byte blocks                    | None                 |
-| GameCube MaxDrive save            | `.sav`         | 192-byte header, then 0x2000-byte blocks                    | None                 |
-| GameCube memory card              | `.raw`, `.gcp` | 512 KiB to 16 MiB card with several games' saves            | None for save data   |
-| Nintendo 64 DexDrive Controller Pak | `.n64`       | 4160-byte header, one pak or four                             | None                 |
-| RetroArch compressed save         | `.srm`         | `#RZIPv` header, zlib or Zstandard chunks                   | Compressed again     |
-| no$gba save                       | `.sav`         | 80-byte header, the raw save as it is or run-length packed  | A packed save is written unpacked |
-| Save with a clock record          | `.sav`, `.srm` | Raw save, then a 16, 44, or 48-byte real-time clock record  | None                 |
-
-A `.psv`, `.mcs`, `.ps1`, or `.psx` opens as a 128 KiB card with the save in block 1. Only the save's blocks go back into the file. The `.psv` and `.vmp` signatures are salted HMAC-SHA1 values that the editor recomputes with the keys the PS3 and PSP use. A signature that does not match produces a warning.
-
-A GameShark SP checksum that does not match produces a warning, not a rejection. A DeSmuME footer whose padded size disagrees with the file produces a warning.
-
-A cut or damaged file of a listed container is an error in a conversion, never a raw save.
-
-The editor reads the three PS2 cheat device exports. It writes the edited save as a `.psu`, which PS2 emulators and save tools import. The `container` details of `save identify` name the extension to write as `output_extension`.
-
-A game edits its own file on a GameCube memory card. Every other save on the card stays unchanged.
-
-`save identify` reports the container under `container`, the raw save size under `save_size`, and the file size under `file_size`.
-
-## Save conversion
-
-`save convert` and [Convert save](https://rom-weaver.com/convert-save) in the browser app write a save in another layout. Conversion reads only the file layout, so it takes saves from games that have no editor. The Save Editor's output step also lists the layouts of the edited save's system.
-
-| Target | `--format` | Browser name | Source | Output |
-| --- | --- | --- | --- | --- |
-| Raw save | `raw` | Raw save | A raw save, or any [container](#save-containers) that holds one, except PS2 and Dreamcast files | The save chip's bytes |
-| DeSmuME save | `dsv` | DeSmuME (.dsv) | As for raw, at 512 bytes, 8 KiB, 32 KiB, 64 KiB, or a power of two from 256 KiB to 64 MiB | Raw save and a 122-byte footer |
-| GameShark SP save | `sps` | GameShark SP save (.sps) | As for raw, at 32, 64, or 128 KiB and the game's ROM, or at the size an existing `.sps` holds | SharkPortSave with a new checksum |
-| GameShark SP snapshot | `gsv` | GameShark SP snapshot (.gsv) | As for raw, and an existing `.gsv` | The existing file's header and the new save |
-| DexDrive memory card | `gme` | DexDrive memory card (.gme) | A 128 KiB PlayStation card, raw or wrapped | Card with a DexDrive header |
-| Virtual Game Station memory card | `vgs` | Virtual Game Station card (.mem) | A 128 KiB PlayStation card, raw or wrapped | Card with a 64-byte header |
-| PSP PlayStation memory card | `vmp` | PSP or PS Vita card (.vmp) | A 128 KiB PlayStation card, raw or wrapped | Signed card |
-| Mupen64Plus combined save | `n64-srm` | Mupen64Plus combined save (.srm) | Separate Nintendo 64 files, or another combined save | 296,960-byte `.srm` |
-| Separate Nintendo 64 files | `n64-files` | Separate Nintendo 64 files | A combined save, or separate files | `.eep`, `.mpk`, `.sra`, and `.fla` |
-| PlayStation single saves | `mcs` | PlayStation single saves (.mcs) | A PlayStation card or single save, raw or wrapped | One `.mcs` for each save |
-| PS3 PlayStation saves | `psv` | PS3 PlayStation saves (.psv) | A PlayStation card or single save, raw or wrapped | One signed `.psv` for each save |
-| PlayStation 2 memory card | `ps2` | PlayStation 2 memory card (.ps2) | A PS2 card, `.psu`, `.psv`, `.max`, `.cbs`, `.sps`, or `.xps` | 8 MiB card with ECC |
-| PlayStation 2 single saves | `psu` | PlayStation 2 single saves (.psu) | As for `ps2` | One `.psu` for each save |
-| GameCube saves | `gci` | GameCube saves (.gci) | A GameCube card, `.gci`, `.gcs`, or MaxDrive `.sav` | One `.gci` for each save |
-| Saturn backup RAM | `saturn-32k` | Saturn backup RAM, 32 KiB | Internal backup RAM of either size | 32 KiB |
-| Saturn backup RAM bus dump | `saturn-64k` | Saturn backup RAM, 64 KiB dump | Internal backup RAM of either size | 64 KiB, with data on odd bytes |
-| RetroArch save | `retroarch` | RetroArch save, by system | Any save of the chosen system | The file that system's RetroArch core reads |
-
-The options change the result. The browser has no fill byte option.
-
-| Option | Browser name | Targets | Effect |
-| --- | --- | --- | --- |
-| `--system SYSTEM` | System | `retroarch` | Names the system, and is required. The [RetroArch table](#retroarch-saves) lists the values. |
-| `--size SIZE` | Save size | `raw` and the single-file emulator formats: `dsv`, `sps`, `gsv`, `gme`, `vgs`, `vmp` | Pads or trims the raw save before it is wrapped. Accepts bytes, or `K` and `M` suffixes, up to 128 MiB. |
-| `--fill BYTE` | None | As for `--size` | The hexadecimal byte that pads a save. The default is `ff`. |
-| `--truncate` | Cut data that doesn't fit | With a size | Lets a smaller size cut bytes that hold data. |
-| `--swap-words` | Swap byte order between flashcart and emulator | `raw`, `n64-srm`, `n64-files`, `retroarch` for Nintendo 64 | Reverses each 32-bit word. The Nintendo 64 targets swap SRAM and FlashRAM only. |
-| `--split-paks` | Write one file per Controller Pak | `n64-files` | Writes `-1.mpk` to `-4.mpk`, 32 KiB each, in place of one 128 KiB `.mpk`. |
-| `--rom FILE` | Game Boy Advance ROM, or Genesis ROM | `sps`, `retroarch` for Genesis | Supplies the game name that emulators check on import, or how the Genesis save chip is wired. |
-| `--template FILE` | Existing save in this format | `dsv`, `sps`, `gsv`, `gme`, `vgs`, `vmp`, `n64-srm`, `ps2`, `retroarch` for Nintendo 64 and PS2 | Copies the header or footer of an existing file. For a Nintendo 64 save, keeps its bytes for each device without a source file. For a PS2 card, adds the saves to that card. The CLI alone takes one for `sps`. |
-
-- A smaller size removes a tail of `00` or `ff` bytes. Any other tail is an error unless cutting data is allowed.
-- A round trip returns the raw save's bytes. A wrapper's own header or footer comes back byte for byte only from a template.
-- A new `.dsv` names one of DeSmuME's save chip types. DeSmuME has no 128 KiB type.
-- A new `.sps` holds at least 64 KiB, so a 32 KiB save is padded and reported with a warning. A template `.sps` sets the size instead.
-- A `.psv`, `.mcs`, or `.psx` source becomes a card that holds only that save.
-- A target that writes one file for each save writes a single file when the source holds one save. Otherwise the CLI writes them into a folder, and the browser packs them into a ZIP.
-- `-1.mpk` to `-4.mpk` at the end of a 32 KiB pak file's name put it in that slot. Paks without a number fill the free slots in order. Two files with the same number are refused.
-- A save added to a PS2 card replaces the one with the same directory name.
-- A save with a damaged block chain is left out of a split PlayStation or GameCube card, with a warning.
-- A raw save keeps its clock record. Any other single-file target drops it with a warning.
-- `.eep`, `.sra`, `.fla`, and `.mpk` name their Nintendo 64 device. For any other extension, the size and the Controller Pak checksum decide.
-- A combined save marks each device it lacks as blank. EEPROM, SRAM, and FlashRAM get `ff` bytes, and a Controller Pak is formatted. Splitting writes no file for a blank device. RetroArch gives each pak a random serial number, so its own `.srm` files always give an `.mpk`.
-- A 512-byte `.eep` is padded to the 2 KiB that Mupen64Plus uses, and splitting returns 2 KiB.
-- Dreamcast VMU files and Saturn cartridge RAM have no conversion. Neither do emulator save states, which the CLI does not detect and so treats as raw saves. Neither have PSP, Nintendo 3DS, and Wii saves, which are folders of several files.
-
-### RetroArch saves
-
-The `retroarch` target writes what each system's RetroArch core reads. The browser's ROM Emulator runs the same cores and uses this conversion for a save that you drop on it.
-
-| `--system` | System | Core save |
-| --- | --- | --- |
-| `nes`, `snes`, `gb`, `gba`, `sms`, `pce`, `vb`, `ws` | NES, Super Nintendo, Game Boy and Game Boy Color, Game Boy Advance, Master System and Game Gear, PC Engine and TurboGrafx-16, Virtual Boy, WonderSwan and WonderSwan Color | Raw save, `.srm` |
-| `nds` | Nintendo DS | Raw save, `.sav` |
-| `n64` | Nintendo 64 | 296,960-byte Mupen64Plus save, `.srm` |
-| `psx` | PlayStation | Raw 128 KiB card, `.srm` |
-| `ps2` | PlayStation 2 | 8 MiB card with ECC, `.ps2` |
-| `gamecube` | GameCube | One `.gci` for each save |
-| `genesis` | Genesis, Mega Drive, and 32X | Save RAM at its cartridge addresses, `.srm` |
-| `saturn` | Sega Saturn | 64 KiB backup RAM bus dump, `.srm` |
-| `ngp` | Neo Geo Pocket and Color | NeoPop flash save, `.flash` |
-
-- Mupen64Plus stores SRAM and FlashRAM with each 32-bit word reversed. For most games that the editor recognizes, the conversion finds the byte order from the data. Otherwise it keeps the bytes and warns; swap the words if the game finds no save.
-- Some Genesis cartridges wire the save chip to every second byte. With the ROM, a save with its bytes back to back is spread over those addresses. Without the ROM, or when its header does not describe the save chip, the bytes are kept with a warning. A ROM with an `.smd` copier header or in an archive is not read.
-- The Atari 2600, Atari 7800, and Atari Lynx cores read no `.srm`. They have no conversion.
-- A wrapper of another system is an error. A raw save does not name its system, so it is not checked.
-
-[Convert saves in the browser](../how-to/convert-game-saves-browser.md) and [from the CLI](../how-to/convert-game-saves-cli.md) give the procedures.
-
-## Physical save formats
-
-An unsupported save still gets a physical format guess from its raw size. The report lists every format below that matches, under `potential_formats`. A size match alone does not prove the platform. A format with a signature check sorts first and sets `signature_checked`.
-
-| Platform                         | Formats                                                                                                             | Signature                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Game Boy and Game Boy Color      | Battery SRAM 512 B (MBC2), 2 KiB, 8 KiB, 32 KiB, 128 KiB                                                            | None                                                  |
-| Game Boy Advance                 | EEPROM 512 B, EEPROM 8 KiB, SRAM 32 KiB, Flash 64 KiB, Flash 128 KiB                                                | None                                                  |
-| Nintendo Entertainment System    | Battery WRAM 8 KiB                                                                                                  | None                                                  |
-| Super Nintendo                   | Battery SRAM 2 KiB, 8 KiB, 32 KiB, 64 KiB, 128 KiB                                                                  | None                                                  |
-| Nintendo 64                      | EEPROM 512 B, EEPROM 2 KiB, SRAM 32 KiB, FlashRAM 128 KiB, Controller Pak 32 KiB, Mupen64Plus Controller Pak set 128 KiB, Mupen64Plus combined save 290 KiB | None                                                  |
-| Nintendo DS                      | 512 B, 8 KiB, 64 KiB, 128 KiB, 256 KiB, 512 KiB, 1 MiB, 8 MiB, 32 MiB                                               | None                                                  |
-| Sega Genesis and Mega Drive      | Cartridge SRAM 8 KiB, 8,240 B, 16 KiB, 32 KiB, 64 KiB                                                               | None                                                  |
-| Sega CD and Mega-CD | Internal backup RAM 8 KiB, internal backup RAM with a 64 KiB RAM cartridge, RAM cartridge 512 KiB | `SEGA_CD_ROM` near the end of the backup RAM |
-| Sega Master System and Game Gear | Cartridge SRAM 8 KiB, 32 KiB                                                                                        | None                                                  |
-| Sony PlayStation                 | Memory card 128 KiB                                                                                                 | `MC` at offset 0                                      |
-| Sony PlayStation 2               | Memory card 8 MiB, 8 MiB with ECC                                                                                   | `Sony PS2 Memory Card Format ` at offset 0             |
-| Nintendo GameCube                | Memory card file (`.gci`) of 1 to 5, 7, 9, 11, 12, 15, 17, 19, 21, 22, 27, 43, 48, 57, or 59 blocks                             | Alphanumeric game code and a valid directory entry    |
-| PC Engine / TurboGrafx-CD         | Backup RAM 2 KiB | `HUBM` at offset 0 |
-| Sega Saturn                      | Internal backup RAM 32 KiB, 64 KiB (16-bit dump)                                                                    | `BackUpRam Format` header, contiguous or on odd bytes |
-
-The Mupen64Plus Controller Pak set is Mupen64Plus' own `.mpk`: four 32 KiB Controller Paks, 131,072 bytes in total. The Mupen64Plus combined save is the libretro core's `.srm`: EEPROM, four Controller Paks, SRAM, then FlashRAM, 296,960 bytes in total. Both are also opened as saves. A game edits only its own window of the file. That window is its EEPROM, the pak holding its note, SRAM, or FlashRAM, including word-swapped SRAM and FlashRAM. Every other byte of the file stays unchanged. PSP saves are per-game directories and have no entry.
-
-## Unsupported data
-
-Pokémon generations after VI remain unsupported. These saves have no editor:
-
-- variable-length or serialized PC formats (Bloodstained, Octopath Traveler, and similar)
-- Final Fantasy VII Remake and Rebirth (over 8 MiB)
-- the Rogue Legacy player file
-- the Sonic Adventure 2: Battle Chao file
-
-Each Zelda game offers only the fields and physical variants that the catalog lists. In Pokémon Colosseum and Pokémon XD, the editor changes friendship, effort values, and individual values of party Pokémon. In other Generation I to VI games, it does not change party Pokémon or box contents. Generation IV to VI Pokédex data, and Generation IV and VI inventory, remain unsupported.
-
-Fields absent from a game's schema have no editing path. This is not unrestricted byte editing.
-
-A physical format match or a removed container does not make a save editable. Only games in the built-in registry have an editor. The browser editor rejects files with emulator save-state extensions such as `.state`, `.st0`, and `.ss0`; export the battery save instead.
+Integer and binary-coded decimal (`packed-decimal`) fields use their stored range unless a definition sets a narrower constraint. A stored value or combination can still be invalid during play. Link’s Awakening, Final Fantasy VI, Chrono Trigger, ActRaiser, and Mystic Quest Legend accept an edit when its result keeps every quantity within its stored capacity, so an edit can repair a save that already exceeds one. An edit whose result still exceeds a capacity is rejected with that rule's error code and writes nothing. Unknown numeric choice values appear as `raw:<decimal>` and survive unrelated edits.

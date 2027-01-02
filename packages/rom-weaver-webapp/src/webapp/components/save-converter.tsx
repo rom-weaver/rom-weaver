@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { setWorkbenchActivity } from "../../lib/activity-store.ts";
 import { sanitizeTypedOutputName } from "../../lib/path-utils.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { SendFilesButton } from "../../public/react/send-files-button.tsx";
 import { DropdownSelect } from "../../public/react/components/ds/dropdown-select.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
@@ -85,6 +86,7 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
   useEffect(() => {
     setWorkbenchActivity(ACTIVITY_KEY, {
       state: activityState({ busy, error, hasResult: !!result, hasFiles: staged.length > 0 }),
+      tool: "save converter",
     });
   }, [busy, error, result, staged.length]);
   useEffect(() => () => setWorkbenchActivity(ACTIVITY_KEY, { state: "idle" }), []);
@@ -204,12 +206,25 @@ export const SaveConverter = ({ hidden, onHandOver, onSessionChange, pageDrop }:
             }}
             onFormatChange={() => undefined}
             outputExtensions={[extension]}
-            secondary={
-              <>
-                {error ? <Notice level="error">{error}</Notice> : null}
-                <StartOverButton disabled={busy} onStartOver={startOver} show={!!result} />
-              </>
+            next={
+              <SendFilesButton
+                disabled={busy}
+                files={[result?.file]}
+                label={{
+                  full: localizer.message("ui.result.editSave"),
+                  short: localizer.message("ui.result.editSaveShort"),
+                }}
+                view="save-editor"
+              />
             }
+            secondary={
+              error ? (
+                <Notice copyDetails level="error">
+                  {error}
+                </Notice>
+              ) : null
+            }
+            startOver={<StartOverButton disabled={busy} onStartOver={startOver} show={!!result} />}
             title={localizer.message("ui.apply.outputOptions.output")}
             woven={!!result}
           />

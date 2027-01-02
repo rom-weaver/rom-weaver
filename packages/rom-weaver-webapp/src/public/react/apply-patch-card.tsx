@@ -45,11 +45,13 @@ type PatchCardProps = {
   /** A loaded weave's patch list matches this card list; metadata may still be landing. */
   weaveSessionMatches?: boolean;
   canReorder: boolean;
-  /** Plain-language chain verdict for the Checks drawer header readout. */
+  /** Plain-language chain verdict for the Properties drawer header readout. */
   chainChip?: { text: string; warn?: boolean } | null;
   /** The loaded weave's name for the ROM this run needs. */
   expectedRomName?: string;
   handleProps: ReorderHandleProps;
+  /** An enabled patch sits above this one, so there is a patch output to run on. */
+  hasEarlierPatch: boolean;
   /** An earlier enabled patch writes to this patch's implicit target lane. */
   hasImplicitPredecessor: boolean;
   index: number;
@@ -224,12 +226,12 @@ const resolvePatchCardStatus = (
   isDisabled: boolean,
   wrongRomAllowance: WrongRomAllowance | undefined,
 ) => {
-  // Keep the Extract and Checks drawers mounted to limit layout shifts.
+  // Keep the Extract and Properties drawers mounted to limit layout shifts.
   // The Reading status covers patch extraction and parsing; verification follows.
   const staging = !!item.progress;
   const stagingProps = staging ? toWorkflowFileProgressProps(item.progress) : null;
   // A disabled patch is out of the run: its (stale) verification verdict
-  // stays off the card; the Checks drawer stays editable (metadata only).
+  // stays off the card; the Properties drawer stays editable (metadata only).
   const verdict = getPatchCardVerdict(item.validationState, isDisabled);
   const needsAnotherRom = verdict === "bad" && isWrongRomPatch(item);
   const settledState: typeof verdict | "warn" = needsAnotherRom && wrongRomAllowance ? "warn" : verdict;
@@ -243,7 +245,7 @@ const resolvePatchCardStatus = (
     staging,
     verdict,
     // Verification runs once the ROM is ready, as a deferred dry run on the full card body (Extract +
-    // Checks). A top-edge bar shows that work, after the "Reading…" staging bar.
+    // Properties). A top-edge bar shows that work, after the "Reading…" staging bar.
     verifying: !(staging || isDisabled) && item.validationState === "verifying",
   };
 };
@@ -288,6 +290,7 @@ const PatchRunOptions = ({
 const PatchCardControls = ({
   basisChoice,
   basisDisabled,
+  hasEarlierPatch,
   hasImplicitPredecessor,
   index,
   inert,
@@ -306,6 +309,7 @@ const PatchCardControls = ({
   PatchCardProps,
   | "basisChoice"
   | "basisDisabled"
+  | "hasEarlierPatch"
   | "hasImplicitPredecessor"
   | "index"
   | "isDisabled"
@@ -320,16 +324,21 @@ const PatchCardControls = ({
   | "stripDisabled"
 > & { inert: boolean; status: ReturnType<typeof resolvePatchCardStatus> }) => {
   const localizer = useUiLocalizer();
+  const { detailedViewEnabled = false } = useRomWeaverSettings();
   const showRunOptions = !(staging || isDisabled || item.dcp);
+  // With no patch above it, the ROM is the only input, so Simple leaves the target out.
+  // A weave that names a patch output keeps it, so a bad reference stays fixable.
+  const hasTargetChoice = hasEarlierPatch || (!!meta?.input && "patch" in meta.input);
+  // A DCP runs alone on the whole disc: the engine picks the data track, and it has no
+  // header, byte order, chain basis, or checks to choose.
+  const showRunsOn = !(staging || item.dcp) && (detailedViewEnabled || hasTargetChoice);
   return (
     <span className="patch-card-meta-controls" inert={inert}>
       {onTogglePatch ? (
         <PatchEnableToggle disabled={isDisabled} fileName={item.fileName} onToggle={() => onTogglePatch(index)} />
       ) : null}
       <PatchAuthoredMeta index={index} meta={meta} />
-      {/* A DCP runs alone on the whole disc: the engine picks the data track, and it has no
-              header, byte order, chain basis, or checks to choose. */}
-      {staging || item.dcp ? null : (
+      {showRunsOn ? (
         <PatchRunsOnSelect
           basis={basisChoice}
           disabled={basisDisabled || !!item.optionsDisabled}
@@ -343,7 +352,7 @@ const PatchCardControls = ({
           predecessors={predecessors}
           previousBasisAvailable={previousBasisAvailable}
         />
-      )}
+      ) : null}
       {showRunOptions ? (
         <PatchRunOptions
           index={index}
@@ -373,6 +382,7 @@ const PatchCard = ({
   chainChip,
   expectedRomName,
   handleProps,
+  hasEarlierPatch,
   hasImplicitPredecessor,
   index,
   orderIndex = index,
@@ -451,6 +461,7 @@ const PatchCard = ({
         <PatchCardControls
           basisChoice={basisChoice}
           basisDisabled={basisDisabled}
+          hasEarlierPatch={hasEarlierPatch}
           hasImplicitPredecessor={hasImplicitPredecessor}
           index={index}
           inert={menuOpen}
@@ -514,7 +525,7 @@ const PatchCard = ({
               typeLabel={item.format?.toUpperCase()}
             />
           ) : null}
-          {/* Reserve the Checks drawer through staging even before the parse
+          {/* Reserve the Properties drawer through staging even before the parse
               lands - a patch still loading has no requirements yet, so it
               renders collapsed and empty (identical to a resolved no-checks
               patch). Mirrors the ROM card: keeping the drawer mounted holds the

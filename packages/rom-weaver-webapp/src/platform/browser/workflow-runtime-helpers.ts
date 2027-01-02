@@ -143,27 +143,6 @@ const normalizeRomSpecificEntryNameForSource = (
   return String(normalized?.fileName || entryName || "");
 };
 
-const replaceProgressSourceLabel = <TProgress extends { label?: string; message?: string }>(
-  progress: TProgress,
-  sourcePath: string,
-  displayFileName: string,
-): TProgress => {
-  const displayName = getPathBaseName(displayFileName, displayFileName);
-  if (!displayName) return progress;
-  const sourceName = getPathBaseName(sourcePath, sourcePath);
-  const replaceSource = (value: string | undefined) => {
-    const normalized = String(value || "");
-    if (!normalized) return value;
-    let next = normalized;
-    if (sourcePath) next = next.replaceAll(sourcePath, displayName);
-    if (sourceName && sourceName !== displayName) next = next.replaceAll(sourceName, displayName);
-    return next === normalized ? value : next;
-  };
-  const label = replaceSource(progress.label);
-  const message = replaceSource(progress.message);
-  return label === progress.label && message === progress.message ? progress : { ...progress, label, message };
-};
-
 type ExtractedFileEntry = {
   checksums?: Record<string, string>;
   discFormat?: string;
@@ -221,7 +200,6 @@ export {
   joinPath,
   normalizeEntryPath,
   normalizeRomSpecificEntryNameForSource,
-  replaceProgressSourceLabel,
   toLevelProfile,
   uniqueNonEmptyStrings,
   withCodecLevel,

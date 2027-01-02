@@ -17,11 +17,13 @@ test("expectedTransferBytes: a .br sidecar does not replace the on-the-fly estim
   assert.ok(withoutSidecar > 1);
 });
 
-test("expectedTransferBytes: the app wasm's .br sidecar size wins, capped at the raw size", () => {
+test("expectedTransferBytes: a wasm module's .br sidecar size wins, capped at the raw size", () => {
   const dir = makeTempDir("transfer-size-wasm-");
-  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm"), text);
-  writeFileSync(path.join(dir, "rom-weaver-app-Ab_1-2.wasm.br"), Buffer.alloc(123));
-  assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-Ab_1-2.wasm")), 123);
+  for (const name of ["rom-weaver-app-Ab_1-2.wasm", "rom-weaver-save-Ab_1-2.wasm"]) {
+    writeFileSync(path.join(dir, name), text);
+    writeFileSync(path.join(dir, `${name}.br`), Buffer.alloc(123));
+    assert.equal(expectedTransferBytes(path.join(dir, name)), 123, name);
+  }
   writeFileSync(path.join(dir, "rom-weaver-app-big.wasm"), "x");
   writeFileSync(path.join(dir, "rom-weaver-app-big.wasm.br"), Buffer.alloc(5000));
   assert.equal(expectedTransferBytes(path.join(dir, "rom-weaver-app-big.wasm")), 1);

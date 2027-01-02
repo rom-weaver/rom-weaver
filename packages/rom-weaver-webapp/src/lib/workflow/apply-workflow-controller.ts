@@ -59,6 +59,7 @@ import {
   setApplyOutputFormat,
   setApplyOutputName,
 } from "./apply-output-state-machine.ts";
+import { buildSidecarManifestRequest, parseManifestPatches, sidecarPatchId } from "./apply-sidecar-manifest.ts";
 import { createPatchOutputLabel, resolvePatchOutputName } from "./apply-patch-output-naming.ts";
 import {
   assignApplyPatchTarget,
@@ -238,7 +239,7 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
   private readonly attemptedBareChecksums = new WeakMap<object, Set<string>>();
   /** Picks from an early sidecar dialog (opened off the streamed `patch-manifest` before the ROM
    * finished hashing), keyed by input stage id; `discoverImplicitPatches` applies them instead of
-   * re-opening the dialog. Values are chosen file names in apply order; empty = user picked nothing. */
+   * re-opening the dialog. Values are chosen candidate ids in apply order; empty = user picked nothing. */
   private earlySidecarSelections = new Map<string, string[]>();
   /** In-flight early sidecar dialogs keyed by input stage id, so a repeated `patch-manifest` event
    * never opens a second dialog and `discoverImplicitPatches` can await the pick before reconciling. */
@@ -652,29 +653,30 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     if (!stageId) return;
     // Surface once per input stage; the manifest can be re-emitted.
     if (this.earlySidecarSelectionInFlight.has(stageId) || this.earlySidecarSelections.has(stageId)) return;
-    const patchFileNames = (Array.isArray(manifest.patches) ? manifest.patches : [])
-      .map((patch) => (isRecord(patch) && typeof patch.file_name === "string" ? patch.file_name : undefined))
-      .filter((name): name is string => !!name);
+    const patches = parseManifestPatches(manifest.patches);
     // A lone sidecar auto-adds later (no prompt); only two or more open the multi-select dialog.
-    if (patchFileNames.length < 2) return;
-    this.trace("patch.implicit.early-surface.start", { count: patchFileNames.length, stageId });
-    this.earlySidecarSelectionInFlight.set(stageId, this.surfaceEarlySidecarSelection(stageId, patchFileNames));
+    if (patches.length < 2) return;
+    this.trace("patch.implicit.early-surface.start", { count: patches.length, stageId });
+    // `fileName` is the input stage's dropped name; the manifest's is the normalized virtual file name.
+    const sourceFileName = String(details.fileName || manifest.source_file_name || "");
+    this.earlySidecarSelectionInFlight.set(
+      stageId,
+      this.surfaceEarlySidecarSelection(stageId, buildSidecarManifestRequest(sourceFileName, patches)),
+    );
   }
 
-  private async surfaceEarlySidecarSelection(stageId: string, patchFileNames: string[]): Promise<void> {
+  private async surfaceEarlySidecarSelection(stageId: string, request: CandidateSelectionRequest): Promise<void> {
     try {
-      const selection = await this.resolveSelectionRequest(
-        this.buildSidecarManifestRequest(patchFileNames),
-        this.selectFile,
-      );
-      // Candidate ids ARE the patch file names, kept in pick order. A null selection records an
+      const selection = await this.resolveSelectionRequest(request, this.selectFile);
+      // Candidate ids are the patches' paths below the source archive, kept in pick order. A null selection records an
       // empty pick so the reconcile step does not re-open a fallback dialog.
       const selectedIds = selection
         ? Array.isArray(selection.ids) && selection.ids.length
           ? selection.ids
           : [selection.id]
         : [];
-      const picked = selectedIds.filter((id): id is string => typeof id === "string" && patchFileNames.includes(id));
+      const offered = new Set(request.candidates.map((candidate) => candidate.id));
+      const picked = selectedIds.filter((id): id is string => typeof id === "string" && offered.has(id));
       this.earlySidecarSelections.set(stageId, picked);
       this.trace("patch.implicit.early-surface.resolved", { picked, stageId });
     } catch (error) {
@@ -683,25 +685,6 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     } finally {
       this.earlySidecarSelectionInFlight.delete(stageId);
     }
-  }
-
-  /** Synthetic multi-select request over the streamed sidecar file names - dialog ids/labels only
-   * (each candidate id is its file name); the chosen leaves are applied later from `sidecarPatches`. */
-  private buildSidecarManifestRequest(patchFileNames: string[]): CandidateSelectionRequest {
-    return {
-      candidates: patchFileNames.map((fileName) => ({
-        fileName,
-        id: fileName,
-        kind: "patch",
-        patchable: true,
-        selectable: true,
-        type: "file",
-      })),
-      multiSelect: true,
-      role: "patch",
-      sourceName: patchFileNames[0] || "patch",
-      warnings: [],
-    };
   }
 
   /** Apply an early `patch-manifest` pick: await any in-flight dialog, then fan the chosen sidecars
@@ -715,11 +698,11 @@ class ApplyWorkflowController<TSource, TDestination> extends BaseWorkflowControl
     if (inFlight) await inFlight;
     const picked = this.earlySidecarSelections.get(stage.state.id);
     if (!picked) return false;
-    // Consume each match once so duplicate file names map to distinct leaves, preserving pick order.
+    // Consume each match once, preserving pick order.
     const remaining = [...sidecarPatches];
     const chosen: PreparedSidecarPatch[] = [];
-    for (const fileName of picked) {
-      const index = remaining.findIndex((sidecar) => sidecar.file.fileName === fileName);
+    for (const id of picked) {
+      const index = remaining.findIndex((sidecar) => sidecarPatchId(sidecar.archivePath, sidecar.file.fileName) === id);
       if (index !== -1) chosen.push(...remaining.splice(index, 1));
     }
     this.trace("patch.implicit.early-apply", {

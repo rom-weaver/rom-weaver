@@ -124,6 +124,11 @@ const createPatchedOutputPlan = ({
       }),
     );
   }
+  if (compression === "cso" || compression === "zso") {
+    return Object.assign({}, basePlan, {
+      inputFileName: getCompressionIntermediateFileName(patchedFileName, compression, romFile),
+    });
+  }
   if (compression === "pbp") {
     return Object.assign({}, basePlan, {
       inputFileName: getCompressionIntermediateFileName(patchedFileName, "pbp", romFile),

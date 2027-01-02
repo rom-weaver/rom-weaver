@@ -32,7 +32,9 @@ test("generates a manifest from the release checksum", () => {
       output,
     ]);
     const manifest = JSON.parse(readFileSync(output, "utf8"));
+    const rootPackage = JSON.parse(readFileSync("package.json", "utf8"));
     assert.equal(manifest.version, "1.2.3");
+    assert.equal(manifest.description, rootPackage.description);
     assert.equal(manifest.bin, "rom-weaver.exe");
     assert.equal(manifest.depends, undefined);
     assert.deepEqual(manifest.installer.script, [

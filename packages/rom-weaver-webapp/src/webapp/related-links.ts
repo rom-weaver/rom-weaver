@@ -66,6 +66,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/patch-snes-roms": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/patch-nes-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/patch-ds-roms": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
@@ -98,6 +101,27 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   },
   "docs/play-roms": {
     tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-ps2-games": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-gamecube-wii-games": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-3ds-roms": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/emulator-support": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/emulator-saves": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/play-from-folder-or-server": {
+    tools: [{ labelId: "ui.docs.toolTest", view: "test" }],
+  },
+  "docs/test-patched-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
   "docs/checksum-roms-browser": {
     tools: [{ labelId: "ui.docs.toolChecksum", view: "checksum" }],
@@ -223,15 +247,6 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
     // The page's own buttons already link Apply and the docs home.
     guide: { slug: "docs/faq" },
     tools: [{ labelId: "ui.related.testTool", view: "test" }],
-  },
-  identify: {
-    tools: [
-      {
-        hintId: "ui.related.hintCarriesSelection",
-        labelId: "ui.related.useRomInApply",
-        view: "patcher",
-      },
-    ],
   },
 };
 

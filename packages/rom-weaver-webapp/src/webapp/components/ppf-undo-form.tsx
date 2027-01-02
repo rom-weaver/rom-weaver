@@ -1,9 +1,10 @@
 import { Download, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { setWorkbenchActivity } from "../../lib/activity-store.ts";
+import { setWorkbenchActivity, type WorkbenchActivityUpdate } from "../../lib/activity-store.ts";
 import { getErrorMessage } from "../../lib/errors.ts";
 import { getLocalizedEngineErrorMessage } from "../../presentation/errors.ts";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
+import { UseInApplyButton } from "../../public/react/send-files-button.tsx";
 import { Notice } from "../../public/react/components/ds/feedback.tsx";
 import { OutputRunAction } from "../../public/react/components/ds/workflow-output-step.tsx";
 import { FileCard } from "../../public/react/components/ds/file-card.tsx";
@@ -169,7 +170,7 @@ const getPpfUndoActivity = ({
   error: string;
   hasInput: boolean;
   output: PublicOutput | null;
-}): Parameters<typeof setWorkbenchActivity>[1] => {
+}): WorkbenchActivityUpdate => {
   if (busy) return { stage: "Restore original ROM", state: "running" };
   if (error) return { state: "failed" };
   if (output) return { stage: "Original ROM restored", state: "done" };
@@ -216,10 +217,10 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
     onSessionChange(!!(rom || patch || output));
   }, [onSessionChange, output, patch, rom]);
   useEffect(() => {
-    setWorkbenchActivity(
-      PPF_UNDO_ACTIVITY_KEY,
-      getPpfUndoActivity({ busy, error, hasInput: !!(rom || patch), output }),
-    );
+    setWorkbenchActivity(PPF_UNDO_ACTIVITY_KEY, {
+      ...getPpfUndoActivity({ busy, error, hasInput: !!(rom || patch), output }),
+      tool: "ppf undo",
+    });
   }, [busy, error, output, patch, rom]);
 
   const afterRun = useCallback((task: () => void) => {
@@ -484,13 +485,14 @@ const PpfUndoForm = ({ onSessionChange, pageDrop }: PpfUndoFormProps) => {
                   saveStarted={saveStarted}
                 />
               }
+              next={<UseInApplyButton disabled={locked} files={[output]} />}
+              startOver={<StartOverButton disabled={locked} show={!!output} />}
             />
             {error ? (
-              <Notice level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
+              <Notice copyDetails level="error" onDismiss={() => setError("")} onRetry={runOrDownload}>
                 {error}
               </Notice>
             ) : null}
-            <StartOverButton disabled={locked} show={!!output} />
           </StepSection>
         </>
       )}

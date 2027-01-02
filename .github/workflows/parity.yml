@@ -1,8 +1,9 @@
 name: Nightly parity and performance
 
 # Nightly compression parity against live chdman and dolphin-tool releases, and command timings
-# against the latest release. It is non-blocking because those third-party tools change
-# independently of this repository and shared runners add timing noise.
+# against the latest release, natively and in the browser. It is non-blocking because those
+# third-party tools change independently of this repository and shared runners add timing noise.
+# A failing night opens an issue (the `nightly-alert` job).
 
 on:
   workflow_dispatch:
@@ -230,6 +231,8 @@ jobs:
             echo "## Performance vs ${{ steps.base.outputs.tag }}"
             echo
           } >> "$GITHUB_STEP_SUMMARY"
+          # Runners differ by CPU, and a slowdown can show on one type only, so name it.
+          { lscpu | sed -n 's/^Model name: */Runner CPU: /p'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
           python3 scripts/bench-compare.py \
             --base "$PERF_DIR/base/rom-weaver" \
             --candidate "$PERF_DIR/candidate/rom-weaver" \
@@ -246,3 +249,122 @@ jobs:
           if-no-files-found: warn
           # A rerun of a noisy failure would otherwise 409 on the first attempt's results.
           overwrite: true
+
+  # Times the same commands in Chrome with the WASM module and worker code of this commit and of the
+  # latest release. It waits for the parity job because that job waits for the night.
+  browser-perf:
+    name: Browser performance vs latest release
+    needs: parity
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PERF_DIR: ${{ github.workspace }}/.agent/perf
+      WEBAPP_DIR: packages/rom-weaver-webapp
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # main's own CI has usually built this commit's module.
+      - name: Restore built wasm module
+        id: wasm-cache
+        uses: ./.github/actions/wasm-cache
+        with:
+          variant: prod
+          save: "false"
+
+      - name: Set up the browser tests' environment
+        uses: ./.github/actions/setup-build-env
+        with:
+          tools: node
+          cargo-cache: "false"
+          webapp-deps: "true"
+
+      - name: Prepare ROM identify data
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/identify-data
+
+      - name: Build production WASM
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: ./.github/actions/wasm-build
+
+      # The base is what users run: the release's own source for the worker code, and the module from
+      # its published web app.
+      - name: Prepare the latest release
+        id: base
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          git worktree add --detach "$PERF_DIR/base" "$tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" \
+            --pattern rom-weaver-webapp.zip --dir "$PERF_DIR"
+          unzip -q -j "$PERF_DIR/rom-weaver-webapp.zip" 'assets/rom-weaver-app-*.wasm' -d "$PERF_DIR/module"
+          mv "$PERF_DIR"/module/rom-weaver-app-*.wasm "$PERF_DIR/base/$WEBAPP_DIR/src/wasm/rom-weaver-app.wasm"
+          # Vite reads this generated page while it loads the config. The timing test never opens it, and the
+          # module cache leaves it out, so a stand-in is enough.
+          for checkout in "$GITHUB_WORKSPACE" "$PERF_DIR/base"; do
+            notices="$checkout/$WEBAPP_DIR/src/wasm/notices.md"
+            [ -f "$notices" ] || printf "# Notices\n\nNot generated here.\n" > "$notices"
+          done
+          npm ci --prefix "$PERF_DIR/base/$WEBAPP_DIR" --no-audit --no-fund
+
+      # FAILS the job when a case is more than 15% slower than the release by both its median and its
+      # fastest run.
+      - name: Compare with ${{ steps.base.outputs.tag }}
+        env:
+          # ubuntu-24.04 already ships Chrome.
+          ROM_WEAVER_SYSTEM_CHROME: "1"
+        run: |
+          set -euo pipefail
+          {
+            echo "## Browser performance vs ${{ steps.base.outputs.tag }}"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Runners differ by CPU, and a slowdown can show on one type only, so name it.
+          { lscpu | sed -n 's/^Model name: */Runner CPU: /p'; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/bench-browser-compare.mjs \
+            --base "$PERF_DIR/base" \
+            --candidate "$GITHUB_WORKSPACE" \
+            --out "$PERF_DIR/out" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload browser performance results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-perf-compare
+          path: ${{ env.PERF_DIR }}/out/*.json
+          if-no-files-found: warn
+          # A rerun of a noisy failure would otherwise 409 on the first attempt's results.
+          overwrite: true
+
+  # Keeps one issue open while the nightly parity or performance checks fail
+  # (scripts/ci/nightly-alert.mjs). `issues: write` is granted to this job only, and the job exists only
+  # on the `schedule` event, so a manual run never opens or closes the issue.
+  nightly-alert:
+    name: Nightly alert
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: [parity, perf, browser-perf]
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Open, update, or close the parity and performance issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_WORKFLOW: parity.yml
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: node scripts/ci/nightly-alert.mjs

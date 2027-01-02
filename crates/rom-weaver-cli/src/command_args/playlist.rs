@@ -74,45 +74,16 @@ pub struct LplOptions {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[cfg_attr(not(target_arch = "wasm32"), derive(Args))]
 #[cfg_attr(feature = "typescript-types", derive(TS))]
 pub struct LplCommand {
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short = 'i',
-            long = "input",
-            value_name = "FILE",
-            required = true,
-            help = "A game file to list: a ROM such as a .sfc, or an archive that holds one ROM. Repeat for each game"
-        )
-    )]
     pub input: Vec<PathBuf>,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            short,
-            long,
-            value_name = "FILE",
-            help = "The .lpl playlist to write. RetroArch names the playlist after the file, such as `Nintendo - Super Nintendo Entertainment System.lpl`"
-        )
-    )]
     pub output: PathBuf,
-    #[cfg_attr(
-        not(target_arch = "wasm32"),
-        arg(
-            long,
-            help = "Overwrite the output file if it already exists (without this, the command stops instead)"
-        )
-    )]
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub lpl: LplOptions,
-    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub threading: ThreadArgs,
@@ -244,6 +215,10 @@ pub struct PlaylistCommand {
     #[serde(default)]
     #[cfg_attr(feature = "typescript-types", ts(optional, as = "Option<_>"))]
     pub force: bool,
+    #[cfg_attr(not(target_arch = "wasm32"), command(flatten))]
+    #[serde(flatten)]
+    #[cfg_attr(feature = "typescript-types", ts(flatten))]
+    pub file_names: FileNameArgs,
     /// Plan renaming the discs `<game> (Disc N)` where they are, for the browser to carry out.
     /// Only a dry run accepts it.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
@@ -268,7 +243,7 @@ pub struct PlaylistCommand {
     #[serde(flatten)]
     #[cfg_attr(feature = "typescript-types", ts(flatten))]
     pub lpl: LplOptions,
-    /// Set for the hidden `tools lpl` spelling. Such a run writes only a `.lpl` playlist.
+    /// Set for the `tools lpl` wire tag. Such a run writes only a `.lpl` playlist.
     #[cfg_attr(not(target_arch = "wasm32"), arg(skip))]
     #[serde(skip)]
     #[cfg_attr(feature = "typescript-types", ts(skip))]

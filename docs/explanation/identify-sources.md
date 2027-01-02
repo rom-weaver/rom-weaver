@@ -1,6 +1,8 @@
 # Where identify data comes from
 
-`identify` matches local checksums against packs that ship with rom-weaver. It never sends a checksum, file name, platform, or title to a lookup service.
+`identify` matches your file's digital fingerprints (checksums) locally against game databases that ship with ROM Weaver.
+
+It never sends a checksum, file name, platform, or title to a lookup service.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -16,27 +18,27 @@
 
 ## Primary and fallback data
 
-[Libretro Database](https://github.com/libretro/libretro-database) supplies the primary metadata. rom-weaver builds from an exact repository commit.
+[Libretro Database](https://github.com/libretro/libretro-database) supplies the main game info. ROM Weaver builds from one pinned version of that database.
 
-[OpenGood](https://github.com/SnowflakePowered/opengood) supplies historical GoodTools variants that Libretro does not know. rom-weaver also pins this source to an exact commit.
+[OpenGood](https://github.com/SnowflakePowered/opengood) supplies older GoodTools file records that Libretro does not know. ROM Weaver also pins this source to an exact version.
 
 ## Source precedence
 
-rom-weaver compares records by the hash algorithm, normalized hash, file size, and hash scope. Libretro owns the title, region, and revision when both sources contain the same record.
+ROM Weaver matches files by their size, digital fingerprint type, and whether the fingerprint covers the whole file or skips an extra header. When both databases know the game, Libretro provides the title, region, and revision, and the result credits both sources.
 
-An overlap has one lookup record. Its provenance lists both sources. OpenGood adds a record only when its hash key is absent from Libretro.
+An overlap produces one combined lookup entry that lists both sources. OpenGood adds an entry only when Libretro does not have that fingerprint.
 
 ## Legacy variants
 
-An OpenGood-only record has `legacy_variant: true`. It keeps its GoodTools tags, such as verified dumps, bad dumps, overdumps, hacks, and trainers.
+An entry found only in OpenGood is marked as a historical (legacy) variant. It keeps its GoodTools labels, such as verified dumps, broken files (bad dumps), padded oversized files (overdumps), fan hacks, and modified copies with built-in cheat menus (trainers).
 
-The tags describe the historical dump. They do not replace the title or change source precedence.
+Those labels describe the historical dump. They do not replace the title or override Libretro.
 
 ## Licensing
 
 Libretro Database uses CC-BY-SA-4.0. OpenGood uses CC0-1.0. The generated identify artifacts remain separate from the application license.
 
-Each RWFP1 manifest records each source name, URL, commit, license, and generation date. Each match also keeps the provenance that contributed its lookup record.
+Each identify database manifest records each source name, URL, exact source version, license, and build date. Each match also records which database supplied its entry.
 
 ## Local operation
 
@@ -46,7 +48,7 @@ The webapp downloads default packs during background preparation. Optional group
 
 The pack is an application asset; the checksum comparison happens locally. The request identifies the pack, not the ROM checksum or filename. Offline identification needs the relevant pack cached. [Prepare for offline use](../how-to/browser-settings.md#prepare-for-offline-use) covers the optional packs.
 
-A checksum with no file behind it - the expected ROM a weave or a patch declares - is looked up the same local way. rom-weaver still sends nothing.
+A checksum with no file behind it - the expected ROM a weave or a patch declares - is looked up the same local way. ROM Weaver still sends nothing.
 
 ## Related
 

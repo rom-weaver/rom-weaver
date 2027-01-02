@@ -173,3 +173,17 @@ pub(super) fn parse_fill_byte(raw: &str) -> std::result::Result<u8, String> {
 fn disc_id_value() -> clap::builder::PossibleValue {
     clap::builder::PossibleValue::new(rom_weaver_checksum::DISC_ID_ALGORITHM).hide(true)
 }
+
+/// One character that a file name can hold.
+pub fn parse_replace_char(value: &str) -> std::result::Result<char, String> {
+    let mut characters = value.chars();
+    match (characters.next(), characters.next()) {
+        (Some(character), None)
+            if rom_weaver_core::FileNameRule::with_replacement(character).is_some() =>
+        {
+            Ok(character)
+        }
+        (Some(_), None) => Err("a file name cannot hold this character either".to_string()),
+        _ => Err("pass one character, such as `_`".to_string()),
+    }
+}

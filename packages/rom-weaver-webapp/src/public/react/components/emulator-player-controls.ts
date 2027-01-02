@@ -40,6 +40,9 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  canRewind: boolean;
+  /** The browser has MediaRecorder. */
+  canRecord: boolean;
   disc: number;
   discCount: number;
   rewind: boolean;
@@ -84,6 +87,7 @@ type EmulatorPlayerCommand =
   | "cheat-add"
   | "cheat-toggle"
   | "cheat-remove"
+  | "cheat-update"
   | "pad-input"
   | "pad-watch"
   | "sync-settings";
@@ -95,7 +99,8 @@ type EmulatorPlayerCommand =
 const PLAYER_CONTROLS_STYLE = `
       html.rw-native-controls #game .ejs_menu_bar,html.rw-native-controls #game .ejs_context_menu{display:none!important}
       html.rw-native-controls #game .ejs_virtualGamepad_open{display:none!important}
-      #game .ejs_virtualGamepad_parent{display:none!important}`;
+      #game .ejs_virtualGamepad_parent{display:none!important}
+      #game .ejs_start_button,#game .ejs_loading_text,html:not(.rw-native-controls) #game .ejs_menu_bar{visibility:hidden!important}`;
 
 /** The EmulatorJS buttons the app's bar and menu replace or have no use for. */
 const HIDDEN_PLAYER_BUTTONS = [
@@ -152,7 +157,8 @@ const createPlayerControlsScript = ({
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
         const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
-        const post = (kind, extra) => window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*");
+        const post = (kind, extra, transfer = []) =>
+          window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*", transfer);
         let emulator = null;
         let lastState = "";
         let lastMenu = "";
@@ -161,6 +167,8 @@ const createPlayerControlsScript = ({
         let suppressSettings = false;
         const lastOptions = {};
         let quickLoadFromMemory = null;
+        // The slot that the load hotkey asked for, until its answer arrives.
+        let hotkeyLoadSlot = null;
         let recorder = null;
         // Whether the pad hears keyboard and gamepad presses, and what they hold.
         let watchPad = false;
@@ -263,6 +271,9 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS menus", error);
           }
         };
+        // The app page puts a stand-in object in place of a missing MediaRecorder.
+        const canRecord = () => typeof window.MediaRecorder === "function";
+        // A core without a feature hides EmulatorJS's setting for it. Use hidesSetting: the tagging script wraps the list's includes().
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -275,11 +286,9 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
-            canChangeSpeed: !Array.prototype.includes.call(
-              (emulator.config && emulator.config.hideSettings) || [],
-              "fastForward",
-            ),
+            canChangeSpeed: !hidesSetting(emulator, "fastForward"),
+            canRewind: !hidesSetting(emulator, "rewindEnabled"),
+            canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
             rewind: !!emulator.rewindEnabled,
@@ -345,6 +354,8 @@ ${PLAYER_MENU_SCRIPT}
             );
           });
         const takeGamePicture = async () => encodeGame(await copyGame());
+        // At the core's own size, which is quicker while the game runs on.
+        const takeSmallPicture = async () => encodeGame(await copyGame(), { upscale: 0 });
         // The core writes its own picture only while it runs. A paused game runs until the picture is there.
         const takeCorePicture = async () => {
           const wasPaused = emulator.paused;
@@ -386,45 +397,73 @@ ${PLAYER_MENU_SCRIPT}
           }
           // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
-          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
+          // The page takes the state's memory. A copy of a GameCube or Wii state would be another 159 MB.
+          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel }, [data.buffer]);
         };
         const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();
-        const stopPlace = (data) => {
-          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
+        const stopPlace = (data, takePicture = takeGamePicture) => {
+          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
         };
         // The page calls this as it removes the player. It MUST wait for the picture first.
-        window.__romWeaverTakeStopState = () => {
+        window.__romWeaverTakeStopState = (hasSmallPicture) => {
           if (${packsStopState} || !hasStopState()) return null;
-          return stopPlace(new Uint8Array(emulator.gameManager.getState()));
+          const data = new Uint8Array(emulator.gameManager.getState());
+          return stopPlace(data, hasSmallPicture ? takeSmallPicture : takeGamePicture);
         };
 ${TAKE_CORE_STATE_SCRIPT}
         // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies made
         // on the way can crash a phone's tab. This compresses it a part at a time, straight out of the core's memory.
-        const packState = async () => {
+        // The core frees that memory at its next state, so a newer call ends this one before it reads on.
+        let packTurn = 0;
+        let packs = 0;
+        let ownState = Promise.resolve();
+        const packState = async (isWanted) => {
+          packTurn += 1;
+          const turn = packTurn;
           const core = emulator.gameManager.Module;
           const state = takeCoreState(core);
           if (!state) throw new Error("The core gave no state");
           const { address, size } = state;
-          try {
-            const gzip = new CompressionStream("gzip");
-            const packed = new Response(gzip.readable).arrayBuffer();
-            const writer = gzip.writable.getWriter();
-            const part = 4 * 1024 * 1024;
-            // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
-            for (let at = address; at < address + size; at += part) {
-              await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
+          const gzip = new CompressionStream("gzip");
+          const packed = new Response(gzip.readable).arrayBuffer();
+          // A call that ends early never waits for this.
+          packed.catch(() => {});
+          const writer = gzip.writable.getWriter();
+          const part = 4 * 1024 * 1024;
+          // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
+          for (let at = address; at < address + size; at += part) {
+            if (turn !== packTurn || !isWanted()) {
+              void writer.abort().catch(() => {});
+              throw new Error("The state is no longer wanted");
             }
-            await writer.close();
-            return new Uint8Array(await packed);
-          } finally {
-            core._free(address);
+            await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
           }
+          await writer.close();
+          return new Uint8Array(await packed);
         };
-        // The same call for Stop on a core whose state is compressed. Its data is a promise.
-        window.__romWeaverPackStopState = () => {
+        // The same call on a core whose state takes a while. Its data is a promise. Stop takes over from a call under way.
+        // A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
+        window.__romWeaverPackStopState = (isWanted) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            if (!emulator || !window.__romWeaverCanStop() || !ownStates.isRunning() || (isWanted && packs)) return null;
+            packs += 1;
+            // Such a core takes one request at a time.
+            ownState = ownState.then(() => ownStates.take(isWanted));
+            const data = ownState.finally(() => {
+              packs -= 1;
+            });
+            ownState = ownState.catch(() => undefined);
+            return stopPlace(data);
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
-          return stopPlace(packState());
+          if (isWanted && packs) return null;
+          packs += 1;
+          const data = packState(isWanted || (() => true)).finally(() => {
+            packs -= 1;
+          });
+          return stopPlace(data);
         };
         let activityPostedAt = -Infinity;
         // A mouse over the frame sends the app no events of its own. The app's fullscreen bar hides without them.
@@ -477,7 +516,8 @@ ${TAKE_CORE_STATE_SCRIPT}
             if (!value && recorder) {
               recorder.stop();
               recorder = null;
-            } else if (value && !recorder) {
+            // Without MediaRecorder, screenRecord() throws after it starts a draw loop that never stops.
+            } else if (value && !recorder && canRecord()) {
               recorder = emulator.screenRecord();
               // A paused game records a still picture, so recording starts the game.
               if (recorder && menuSession) menuSession.resume = true;
@@ -543,10 +583,21 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
-            // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
-            if (message.kind === "load-state" && !message.data && message.slot) {
-              const path = "/" + message.slot + "-quick.state";
-              if (quickLoadFromMemory && emulator.gameManager.FS.analyzePath(path).exists) quickLoadFromMemory(message.slot);
+            if (message.kind === "load-failed") {
+              if (message.slot === hotkeyLoadSlot) hotkeyLoadSlot = null;
+              post("slot-load-failed", { slot: message.slot });
+              return;
+            }
+            if (message.kind === "load-state") {
+              const { data, slot } = message;
+              // The bridge script loads stored bytes. A slot the app does not hold may still be held by the core.
+              const isHeld = !data && !!slot && !!quickLoadFromMemory &&
+                emulator.gameManager.FS.analyzePath("/" + slot + "-quick.state").exists;
+              if (isHeld) quickLoadFromMemory(slot);
+              if (slot && slot === hotkeyLoadSlot) {
+                hotkeyLoadSlot = null;
+                post(data || isHeld ? "slot-loaded" : "slot-empty", { slot });
+              }
               return;
             }
             if (message.kind !== "player-command" || !Object.hasOwn(commands, message.command)) return;
@@ -573,6 +624,8 @@ ${TAKE_CORE_STATE_SCRIPT}
           if (!manager || typeof manager.getDiskCount !== "function") return;
           emulator = player;
           lastControls = serializeControls();
+          // EmulatorJS has just drawn its cheat list, which gives the core the disabled cheats too.
+          menu.applyCheats();
           const frontend = player.frontend;
           if (frontend && typeof frontend.changeSettingOption === "function") {
             const changeSettingOption = frontend.changeSettingOption;
@@ -621,9 +674,23 @@ ${TAKE_CORE_STATE_SCRIPT}
             manager.quickSave = function (slot) {
               const saved = quickSave.apply(this, arguments);
               if (saved) saveState(Number(slot) || 1);
+              else post("state-failed", { slot: Number(slot) || 1 });
               return saved;
             };
-            manager.quickLoad = (slot) => post("request-load-state", { slot: Number(slot) || 1 });
+            manager.quickLoad = (slot) => {
+              hotkeyLoadSlot = Number(slot) || 1;
+              post("request-load-state", { slot: hotkeyLoadSlot });
+            };
+          }
+          if (frontend) {
+            // EmulatorJS's own messages say that an empty slot loaded.
+            frontend.displayMessage = (text, _time, suffix) => {
+              if (text === "SET SAVE STATE SLOT TO") post("slot-chosen", { slot: Number(suffix) });
+            };
+            // EmulatorJS writes the missing title of its drop panel as "undefined".
+            const dropPanel = frontend.elements && frontend.elements.statePopupPanel;
+            const dropTitle = dropPanel && dropPanel.parentElement && dropPanel.parentElement.querySelector("h4");
+            if (dropTitle) dropTitle.remove();
           }
           const simulateInput = manager.simulateInput;
           if (simulateInput) {

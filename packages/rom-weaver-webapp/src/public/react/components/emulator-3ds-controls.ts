@@ -40,7 +40,14 @@ const N3DS_INPUT = `
         // EmulatorJS follows two hints in the core's build report that take controls away here. It locks the mouse on
         // a click. A locked mouse has no place on the touch screen. It sends keys to the core as a keyboard, not as
         // buttons. A 3DS has no keyboard. Neither setting is offered, and a stored choice does not count.
-        window.EJS_hideSettings = [...(window.EJS_hideSettings || []), "lockMouse", "keyboardInput"];
+        // Rewind is not offered either. The 3DS state grows after launch, so its buffer holds only the launch state.
+        window.EJS_hideSettings = [
+          ...(window.EJS_hideSettings || []),
+          "lockMouse",
+          "keyboardInput",
+          "rewindEnabled",
+          "rewind-granularity",
+        ];
         let emulator;
         const previous = Object.getOwnPropertyDescriptor(window, "EJS_emulator");
         Object.defineProperty(window, "EJS_emulator", {
@@ -51,6 +58,8 @@ const N3DS_INPUT = `
             if (previous && previous.set) previous.set(value);
             if (!value) return;
             Object.defineProperty(value, "enableMouseLock", { configurable: true, get: () => false, set: () => {} });
+            // A stored choice reaches the core's config through this.
+            Object.defineProperty(value, "rewindEnabled", { configurable: true, get: () => false, set: () => {} });
             const getSettingValue = value.getSettingValue;
             value.getSettingValue = function (name) {
               return name === "keyboardInput" ? "disabled" : getSettingValue.apply(this, arguments);

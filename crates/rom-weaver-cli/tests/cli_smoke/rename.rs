@@ -164,7 +164,7 @@ fn rename_playlist_needs_output_for_discs_in_different_folders() {
 
     let out = temp.path().join("out");
     let mut with_output = args.to_vec();
-    with_output.extend(["-o", out.to_str().expect("utf-8")]);
+    with_output.extend(["-o", out.to_str().expect("utf-8"), "--mode", "move"]);
     run(&with_output, 0);
 
     assert_eq!(
@@ -267,6 +267,68 @@ fn rename_copies_an_msu1_archive_only_when_asked() {
 }
 
 #[test]
+fn rename_into_a_folder_copies_unless_move_is_asked() {
+    for (mode, verb, done, stays) in [
+        (&[][..], "copy", "copied", true),
+        (&["--mode", "move"], "rename", "renamed", false),
+    ] {
+        let temp = setup_temp_dir();
+        let dir = temp.path().join("discs");
+        let one = write_disc(&dir, "d1");
+        let out = temp.path().join("out");
+        let out_text = out.to_str().expect("utf-8");
+        let before = tree(&dir);
+        let mut args = vec!["rename", "-i", &one, "--name", "X", "-o", out_text];
+        args.extend(mode);
+
+        let plan = run(&[&args[..], &["--dry-run"]].concat(), 0);
+        let label = plan["label"].as_str().expect("label");
+        assert!(label.contains(&format!("would {verb} these")), "{label}");
+        assert_eq!(tree(&dir), before);
+        assert!(!out.exists());
+
+        let report = run(&args, 0);
+        assert_eq!(report["label"], format!("{done} 2 file(s)"));
+        assert_eq!(text(&out.join("X (Disc 1).cue")), sheet("X (Disc 1).bin"));
+        assert_eq!(text(&out.join("X (Disc 1).bin")), "d1");
+        if stays {
+            assert_eq!(tree(&dir), before);
+        } else {
+            assert!(tree(&dir).is_empty());
+        }
+    }
+}
+
+#[test]
+fn rename_copies_an_msu1_pack_or_archive_into_a_folder() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("Pack");
+    fs::create_dir_all(&pack).expect("pack folder");
+    fs::write(pack.join("Old.msu"), "data").expect("msu");
+    let archive = temp.path().join("Pack.msu1");
+    super::msu1::write_zip(&archive, &[("Old.msu", b"data")]);
+    for (index, input) in [&pack, &archive].into_iter().enumerate() {
+        let out = temp.path().join(format!("out-{index}"));
+        run(
+            &[
+                "rename",
+                "-i",
+                input.to_str().expect("utf-8"),
+                "--name",
+                "New",
+                "-o",
+                out.to_str().expect("utf-8"),
+            ],
+            0,
+        );
+
+        assert_eq!(text(&out.join("New.msu")), "data");
+        assert!(input.exists());
+    }
+    assert_eq!(text(&pack.join("Old.msu")), "data");
+}
+
+#[test]
 fn playlist_folder_output_copies_discs_unless_move_is_asked() {
     for (mode, stays) in [(&[][..], true), (&["--mode", "move"], false)] {
         let temp = setup_temp_dir();
@@ -352,20 +414,6 @@ fn playlist_zip_and_compress_refuse_an_explicit_move_or_hardlink() {
     assert!(!zip.exists() && !folder.exists());
 }
 
-#[test]
-fn tools_msu1_is_hidden_from_help() {
-    let help = String::from_utf8(command_stdout(&["tools", "--help"], 0)).expect("utf-8");
-    assert!(!help.contains("msu1"), "{help}");
-}
-
-#[test]
-fn old_msu1_topic_opens_the_rename_man_page() {
-    assert_eq!(
-        command_stdout(&["man", "tools", "msu1"], 0),
-        command_stdout(&["man", "rename"], 0)
-    );
-}
-
 fn human(args: &[&str]) -> String {
     String::from_utf8(command_stdout(args, 0)).expect("utf-8")
 }
@@ -393,7 +441,9 @@ fn a_move_refuses_a_symlinked_disc_sheet_and_copy_keeps_the_link() {
 
         for args in [
             &["rename", "-i", link_text, "--name", "X"][..],
-            &["rename", "-i", link_text, "--name", "X", "-o", out_text],
+            &[
+                "rename", "-i", link_text, "--name", "X", "-o", out_text, "--mode", "move",
+            ],
             &["rename", "-i", link_text, "--name", "X", "--playlist"],
             &["rename", "-i", link_text, "--name", "X", "--dry-run"],
             &["playlist", "-i", link_text, "--rename", "--name", "X"],
@@ -602,6 +652,8 @@ fn a_move_that_cannot_delete_its_originals_fails_and_leaves_one_copy() {
             "X",
             "-o",
             out.to_str().expect("utf-8"),
+            "--mode",
+            "move",
         ],
         1,
     );
@@ -905,22 +957,17 @@ fn a_name_that_cannot_name_a_file_is_refused_before_anything_changes() {
     let pack = pack.to_str().expect("utf-8");
     let out = format!("{}/out/", temp.path().display());
     let before = tree(temp.path());
-    let names: &[&str] = if cfg!(windows) {
-        &["a/b", "a:b"]
-    } else {
-        &["a/b"]
-    };
-    for name in names {
-        for args in [
-            ["rename", "-i", &one, "--name", name].to_vec(),
-            ["rename", "-i", pack, "--name", name].to_vec(),
-            ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
-        ] {
-            let json = run(&args, 2);
+    // The commands clean other characters, such as `:`. A folder separator stays an error.
+    let name = "a/b";
+    for args in [
+        ["rename", "-i", &one, "--name", name].to_vec(),
+        ["rename", "-i", pack, "--name", name].to_vec(),
+        ["playlist", "-i", &one, "-o", &out, "--name", name].to_vec(),
+    ] {
+        let json = run(&args, 2);
 
-            assert!(json.to_string().contains(name), "{json}");
-            assert_eq!(tree(temp.path()), before, "{args:?}");
-        }
+        assert!(json.to_string().contains(name), "{json}");
+        assert_eq!(tree(temp.path()), before, "{args:?}");
     }
     if cfg!(windows) {
         let playlist = format!("{}/a:b.m3u", temp.path().display());

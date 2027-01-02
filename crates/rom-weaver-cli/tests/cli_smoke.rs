@@ -7,6 +7,9 @@ mod trim_batch;
 #[path = "cli_smoke/probe_extract.rs"]
 mod probe_extract;
 
+#[path = "cli_smoke/file_names.rs"]
+mod file_names;
+
 #[path = "cli_smoke/checksum.rs"]
 mod checksum;
 
@@ -45,6 +48,9 @@ mod weave;
 
 #[path = "cli_smoke/weave_unicode.rs"]
 mod weave_unicode;
+
+#[path = "cli_smoke/validate_weave.rs"]
+mod validate_weave;
 
 #[path = "cli_smoke/compress.rs"]
 mod compress;

@@ -511,6 +511,7 @@ impl SplitWbfsWriter {
 
     /// Commit continuation parts before part 0 so part 0 never points at an uncommitted part.
     fn commit_parts(&mut self, committed_new: &mut Vec<PathBuf>) -> Result<()> {
+        self.parts.iter().try_for_each(|part| part.staged.sync())?;
         while let Some(part) = self.parts.pop() {
             let target = part.target.clone();
             let created_new = part.created_new;
@@ -808,17 +809,17 @@ impl ContainerHandlerOperations for WbfsContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
-        Ok(WBFS_NOD_CORE.list_entries(&request.source))
+        Ok(WBFS_NOD_CORE.list_entries(&request.source, context))
     }
 
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
-        WBFS_NOD_CORE.list_entry_records_for_probe(&request.source)
+        WBFS_NOD_CORE.list_entry_records_for_probe(&request.source, context)
     }
 
     fn extract(

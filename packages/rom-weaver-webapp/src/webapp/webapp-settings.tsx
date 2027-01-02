@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { isCompressionCodecFieldKey } from "../lib/compression/codec-fields.ts";
 import type { MessageId } from "../presentation/localization/catalog.ts";
 import type { Localizer } from "../presentation/localization/index.ts";
@@ -14,7 +14,6 @@ import { EmulatorSettingsSection } from "./components/emulator-settings.tsx";
 import { InfoToggle } from "./components/info-toggle.tsx";
 import { THEME_CHOICES } from "./components/menu-tools.tsx";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
-import type { IdentifyPackGroupState } from "../platform/browser/identify-packs.ts";
 import { useTheme, type ThemePreference } from "./theme.ts";
 import type {
   SettingsChoiceOption,
@@ -74,8 +73,12 @@ const getDefaultValueString = (fieldKey: SettingsFieldKey): string => {
   return defaultValue === undefined || defaultValue === null ? "" : String(defaultValue);
 };
 
+/** Fields where empty is a choice of its own, so a server's default shows as an editable value. */
+const EMPTY_IS_A_CHOICE: ReadonlySet<SettingsFieldKey> = new Set<SettingsFieldKey>(["fileNameReplaceChar"]);
 const shouldRenderDefaultAsPlaceholder = (fieldKey: SettingsFieldKey): boolean =>
-  DEFAULT_PLACEHOLDER_KINDS.has(SETTINGS_FIELD_METADATA[fieldKey].kind) && getDefaultValueString(fieldKey) !== "";
+  DEFAULT_PLACEHOLDER_KINDS.has(SETTINGS_FIELD_METADATA[fieldKey].kind) &&
+  !EMPTY_IS_A_CHOICE.has(fieldKey) &&
+  getDefaultValueString(fieldKey) !== "";
 
 const cleanDefaultOptionLabel = (label: string): string => label.replace(/\s*\([^)]*default[^)]*\)\s*/i, "").trim();
 const formatDefaultLabel = (label: string, localizer: Localizer): string =>
@@ -457,75 +460,6 @@ const SettingsGroup = ({
   );
 };
 
-/**
- * Optional ROM databases are opt-in. An unticked group is never downloaded in
- * the background, but an identify run still fetches any single pack it needs on
- * demand - ticking a group only decides what is kept for offline use. Unticking
- * deletes what that group cached.
- */
-const IdentifyPackSettings = () => {
-  const localizer = useUiLocalizer();
-  const [groups, setGroups] = useState<IdentifyPackGroupState[] | null>(null);
-  const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    let active = true;
-    void import("../platform/browser/identify-packs.ts")
-      .then(({ getIdentifyPackGroupState }) => getIdentifyPackGroupState())
-      .then((state) => {
-        if (active) setGroups(state);
-      })
-      .catch(() => {
-        if (active) setGroups([]);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
-  if (!groups?.length) return null;
-  // Ticking downloads the group now, at normal priority, because the user is
-  // waiting on the choice they just made. Unticking removes it and its bytes.
-  const toggle = async (group: IdentifyPackGroupState, wanted: boolean) => {
-    setBusy((current) => ({ ...current, [group.id]: true }));
-    setError(null);
-    try {
-      const { getIdentifyPackGroupState, installIdentifyPackGroup, setIdentifyPackGroupWanted } =
-        await import("../platform/browser/identify-packs.ts");
-      if (wanted) {
-        await installIdentifyPackGroup(group.id);
-        setGroups(await getIdentifyPackGroupState());
-      } else {
-        setGroups(await setIdentifyPackGroupWanted(group.id, false));
-      }
-    } catch {
-      setError(localizer.message("ui.settings.identifyPacksFailed", { label: group.label }));
-    } finally {
-      setBusy((current) => ({ ...current, [group.id]: false }));
-    }
-  };
-  return (
-    <div className="setgroup" id={settingsGroupId("ROM databases")}>
-      <div className="gtitle">{localizer.message("ui.settings.identifyPacks")}</div>
-      <p className="identify-pack-note">{localizer.message("ui.settings.identifyPacksNote")}</p>
-      <div className="setchecks">
-        {groups.map((group) => (
-          <label className="popt opt identify-pack-opt" key={group.id}>
-            <input
-              checked={group.wanted}
-              disabled={busy[group.id] === true}
-              onChange={(event) => void toggle(group, event.currentTarget.checked)}
-              type="checkbox"
-            />
-            <span className="identify-pack-label">{group.label}</span>
-            <span className="identify-pack-size">{localizer.formatBytes(group.sizeBytes)}</span>
-          </label>
-        ))}
-      </div>
-      {error ? <span className="validation bad">{error}</span> : null}
-    </div>
-  );
-};
-
 function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: SettingsPanelProps): ReactNode {
   const advanced = useAdvancedSettings();
   const shared = {
@@ -542,7 +476,6 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
       ))}
       <EmulatorSettingsSection />
       <RemoteServerSettings />
-      <IdentifyPackSettings />
       {validation.messages.length ? (
         <div aria-live="polite" className="validation bad" id="settings-validation-message" role="alert">
           {validation.messages.join(" ")}
@@ -552,4 +485,13 @@ function SettingsPanel({ draftSettings, uiState, validation, onDraftChange }: Se
   );
 }
 
-export { SettingsPanel };
+/** The switch for one setting, as wide as its section. */
+const SettingsSwitch = ({ uiState, ...props }: SettingsPanelProps & { fieldKey: SettingsFieldKey }) => (
+  <div className="settings-panel settings-panel-wide">
+    <div className="setchecks">
+      <SettingsToggle {...props} uiState={uiState ?? getSettingsUiState(props.draftSettings)} />
+    </div>
+  </div>
+);
+
+export { SettingsPanel, SettingsSwitch };

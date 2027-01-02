@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { WASM_MODULES } from "./wasm-modules.mjs";
 import { createWasmSourceFingerprint } from "./wasm-source-fingerprint.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
@@ -28,6 +29,7 @@ function createProject() {
   // The fake cargo fails unless FAKE_CARGO_MODULE names a module to write. FAKE_CARGO_EDIT makes it rewrite that file mid-build. FAKE_CARGO_REVERT then restores the original text.
   const cargo = [
     '[ "$1" = "--version" ] && exit 0',
+    `[ "$1" = "metadata" ] && echo '{"packages":[{"name":"zstd-sys","manifest_path":"${dir}/zstd-sys/Cargo.toml"}]}' && exit 0`,
     'echo "$@" >> "$FAKE_CARGO_LOG"',
     '[ -n "$FAKE_CARGO_MODULE" ] || exit 1',
     '[ -z "$FAKE_CARGO_EDIT" ] || echo edited > "$FAKE_CARGO_EDIT"',
@@ -35,12 +37,13 @@ function createProject() {
     'mkdir -p "$(dirname "$FAKE_CARGO_MODULE")"',
     'echo built-module > "$FAKE_CARGO_MODULE"',
   ].join("\n");
-  const tools = { cargo, rustc: "echo /fake-sysroot", strip: "echo strip 1", clang: "echo clang 1" };
+  const tools = { cargo, rustc: "echo /fake-sysroot", strip: "echo strip 1", clang: 'for last; do :; done\n[ "$last" = --version ] && echo clang 1 && exit 0\necho zstd-module > "$last"' };
   for (const [name, body] of Object.entries(tools)) {
     write(path.join(bin, name), `#!/bin/sh\n${body}\n`);
     fs.chmodSync(path.join(bin, name), 0o755);
   }
   fs.mkdirSync(path.join(dir, "sysroot"));
+  for (const folder of ["common", "compress", "decompress"]) write(path.join(dir, "zstd-sys/zstd/lib", folder, `${folder}.c`), "");
   const wasmDir = path.join(root, "packages/rom-weaver-webapp/src/wasm");
   fs.mkdirSync(wasmDir, { recursive: true });
   const cargoLog = path.join(dir, "cargo.log");
@@ -62,7 +65,7 @@ function createProject() {
       },
     });
   const installModule = (recordedFingerprint) => {
-    fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm"), "production-module");
+    for (const name of WASM_MODULES) fs.writeFileSync(path.join(wasmDir, name), "production-module");
     fs.writeFileSync(path.join(wasmDir, "rom-weaver-app.wasm.source.sha256"), `${recordedFingerprint}\n`);
   };
   const cargoCalls = () => (fs.existsSync(cargoLog) ? fs.readFileSync(cargoLog, "utf8").trim().split("\n") : []);
@@ -106,14 +109,41 @@ test("a kept module gets a quick sidecar unless a production build made it", { s
   const project = createProject();
   try {
     project.installModule(project.fingerprint());
-    const sidecar = path.join(project.wasmDir, "rom-weaver-app.wasm.br");
+    const sidecars = WASM_MODULES.map((name) => path.join(project.wasmDir, `${name}.br`));
     assert.equal(project.run("fast").status, 0);
-    assert.ok(fs.existsSync(sidecar), "a module without a sidecar gets one");
+    for (const sidecar of sidecars) assert.ok(fs.existsSync(sidecar), `a module without a sidecar gets one: ${sidecar}`);
 
-    fs.rmSync(sidecar);
+    for (const sidecar of sidecars) fs.rmSync(sidecar);
     fs.writeFileSync(path.join(project.wasmDir, "rom-weaver-app.wasm.prod.sha256"), "production\n");
     assert.equal(project.run("fast").status, 0);
-    assert.ok(!fs.existsSync(sidecar), "a production module keeps its own sidecar state");
+    for (const sidecar of sidecars) assert.ok(!fs.existsSync(sidecar), `a production module keeps its own sidecar state: ${sidecar}`);
+  } finally {
+    fs.rmSync(project.dir, { recursive: true, force: true });
+  }
+});
+
+test("a fast build rebuilds when the save part is missing, and leaves it empty", { skip }, () => {
+  const project = createProject();
+  try {
+    project.installModule(project.fingerprint());
+    fs.rmSync(path.join(project.wasmDir, "rom-weaver-save.wasm"));
+    assert.equal(project.run("fast", { FAKE_CARGO_MODULE: project.builtModule }).status, 0);
+    assert.match(project.cargoCalls()[0], /--example rom-weaver-app --profile/);
+    assert.ok(WebAssembly.validate(fs.readFileSync(path.join(project.wasmDir, "rom-weaver-save.wasm"))));
+  } finally {
+    fs.rmSync(project.dir, { recursive: true, force: true });
+  }
+});
+
+test("a build also writes the zstd module, and a missing one starts a build", { skip }, () => {
+  const project = createProject();
+  try {
+    project.installModule(project.fingerprint());
+    const zstd = path.join(project.wasmDir, "rom-weaver-zstd.wasm");
+    fs.rmSync(zstd);
+    assert.equal(project.run("fast", { FAKE_CARGO_MODULE: project.builtModule }).status, 0);
+    assert.equal(fs.readFileSync(zstd, "utf8"), "zstd-module\n");
+    assert.ok(fs.existsSync(`${zstd}.br`));
   } finally {
     fs.rmSync(project.dir, { recursive: true, force: true });
   }

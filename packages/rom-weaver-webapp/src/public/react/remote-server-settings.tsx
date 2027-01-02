@@ -51,7 +51,7 @@ const RemoteServerSettings = () => {
   };
 
   return (
-    <div className="setgroup">
+    <div className="setgroup" id="settings-group-your-server">
       <div className="gtitle">{localizer.message("ui.remoteLibrary.title")}</div>
       <p className="identify-pack-note">{localizer.message("ui.remoteLibrary.settingsNote")}</p>
       {areAlphaToolsEnabled() && fields.kind === "webdav" ? (
@@ -133,6 +133,9 @@ const RemoteServerSettings = () => {
         <span className="validation bad" role="alert">
           {localizer.message("ui.remoteLibrary.addressInvalid")}
         </span>
+      ) : null}
+      {areAlphaToolsEnabled() && fields.kind === "webdav" && isRemoteServerAddress(address) ? (
+        <p className="identify-pack-note">{localizer.message("ui.saveSync.where")}</p>
       ) : null}
       {address ? (
         <div className="emulator-saves-actions">

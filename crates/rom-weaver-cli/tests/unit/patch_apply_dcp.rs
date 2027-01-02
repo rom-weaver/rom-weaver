@@ -230,3 +230,89 @@ fn a_dcp_apply_reports_a_disc_sheet_that_cannot_be_resolved() {
     );
     fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn a_dcp_dry_run_refuses_what_the_run_refuses() {
+    let dir = scratch_dir("dry-run");
+    let input = write_fixture(&dir, "disc.cue", b"");
+    let dcp = write_fixture(&dir, "mod.dcp", b"");
+    let (app, sink) = app_with_sink();
+
+    let variants: [fn(&mut PatchApplyCommand); 11] = [
+        |args| args.patches.push(args.patches[0].clone()),
+        |args| args.expect_in = vec!["crc32=00000000".to_string()],
+        |args| args.expect_out = vec!["crc32=00000000".to_string()],
+        |args| args.patch_input_check = vec!["crc32=00000000".to_string()],
+        |args| args.patch_header = vec![PatchApplyHeaderMode::Strip],
+        |args| args.output_header = Some(PatchApplyOutputHeaderMode::Strip),
+        |args| args.repair_checksum = true,
+        |args| args.n64_byte_order = vec![PatchN64ByteOrderMode::BigEndian],
+        |args| args.codes = vec!["01234567 89AB".to_string()],
+        |args| args.target = Some("track02".to_string()),
+        |args| {
+            args.no_compress = true;
+            args.compress_format = Some("chd".to_string());
+        },
+    ];
+    for apply_variant in variants {
+        let mut args = apply_args(&input, &dcp);
+        args.output = Some(dir.join("out.cue"));
+        apply_variant(&mut args);
+        let run = failure_label(&app, &sink, args.clone(), 2);
+
+        let outcome = app.plan_patch_apply_dry_run(&args);
+        let events = sink.snapshot();
+        let planned = events.last().expect("a terminal event");
+        assert_eq!(outcome.exit_code, 2, "{run}");
+        assert_eq!(planned.status, OperationStatus::Failed);
+        assert_eq!(planned.label, run);
+    }
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn an_archive_applies_as_a_dcp_only_when_that_is_its_one_patch() {
+    let dir = scratch_dir("archived");
+    let input = write_fixture(&dir, "disc.cue", b"");
+    let (app, _) = app_with_sink();
+    for (name, entries, expected) in [
+        ("dcp.zip", &["mod.dcp", "readme.txt"][..], true),
+        ("no-patch.zip", &["readme.txt"][..], false),
+        ("two.zip", &["a.dcp", "b.dcp"][..], false),
+        ("mixed.zip", &["mod.dcp", "other.ips"][..], false),
+    ] {
+        let mut zip = b"".to_vec();
+        let mut central = Vec::new();
+        for entry in entries {
+            let offset = zip.len() as u32;
+            let name_len = (entry.len() as u16).to_le_bytes();
+            zip.extend_from_slice(b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0");
+            zip.extend_from_slice(&[0; 12]);
+            zip.extend_from_slice(&name_len);
+            zip.extend_from_slice(&[0; 2]);
+            zip.extend_from_slice(entry.as_bytes());
+            central.extend_from_slice(b"PK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0");
+            central.extend_from_slice(&[0; 12]);
+            central.extend_from_slice(&name_len);
+            central.extend_from_slice(&[0; 12]);
+            central.extend_from_slice(&offset.to_le_bytes());
+            central.extend_from_slice(entry.as_bytes());
+        }
+        let central_offset = zip.len() as u32;
+        zip.extend_from_slice(&central);
+        zip.extend_from_slice(b"PK\x05\x06\0\0\0\0");
+        for _ in 0..2 {
+            zip.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        }
+        zip.extend_from_slice(&(central.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&central_offset.to_le_bytes());
+        zip.extend_from_slice(&[0; 2]);
+        let archive = write_fixture(&dir, name, &zip);
+        assert_eq!(
+            app.applies_dcp(&apply_args(&input, &archive)),
+            expected,
+            "{name}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

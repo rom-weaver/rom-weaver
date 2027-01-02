@@ -87,8 +87,8 @@ use constants::{
 use extract_support::{
     ContainerProgressContext, ExtractChunkWriter, ExtractHasher, ExtractedFileChecksum,
     IoBufferPool, OrderedExtract, SharedExtractBuffers, attach_extract_checksum_details,
-    copy_chunks_with_progress, create_extract_checksum, decode_tasks_ordered,
-    emit_container_indeterminate_progress, emit_container_step_progress,
+    attach_report_warnings, copy_chunks_with_progress, create_extract_checksum,
+    decode_tasks_ordered, emit_container_indeterminate_progress, emit_container_step_progress,
     ensure_extract_output_available, hash_extracted_file, reserve_ordered_extract,
     shared_pool_decode_threads, stream_extract_identity,
 };
@@ -246,7 +246,7 @@ mod nod_shared;
 #[cfg(test)]
 pub(crate) use nod_shared::write_disc_header_details;
 pub use nod_shared::write_raw_disc_header_details;
-pub(crate) use nod_shared::{CreateProgress, NodHandlerCore, attach_integrity_warnings};
+pub(crate) use nod_shared::{CreateProgress, NodHandlerCore};
 
 #[path = "handlers/gc_ciso.rs"]
 mod gc_ciso;

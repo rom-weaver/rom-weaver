@@ -255,6 +255,29 @@ const ZIP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutpu
     decompression_input_extensions: &["zip", "zipx"],
 };
 
+// CSO and ZSO have no per-format extract, so they list no decompression extensions.
+const CSO_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "cso",
+    label: "CSO",
+    output_extension: "cso",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["iso"],
+    decompression_input_extensions: &[],
+};
+
+const ZSO_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
+    format: "zso",
+    label: "ZSO",
+    output_extension: "zso",
+    output_extension_strategy: ContainerOutputExtensionStrategy::Replace,
+    automatic_parent_kinds: &[],
+    automatic_source_extensions: &[],
+    compression_input_extensions: &["iso"],
+    decompression_input_extensions: &[],
+};
+
 const PBP_DEFAULT_OUTPUT: ContainerDefaultOutputMetadata = ContainerDefaultOutputMetadata {
     format: "pbp",
     label: "PBP",
@@ -365,7 +388,7 @@ enum ContainerHandlerKind {
     Zip(ZipContainerFlavor),
     SevenZ,
     Rar,
-    Tar,
+    Tar(Option<StreamCompression>),
     Stream(StreamCompression),
     Cso(CsoKind),
     Pbp,
@@ -424,7 +447,7 @@ impl ContainerHandlerKind {
             Self::Zip(flavor) => Arc::new(ZipContainerHandler::new(descriptor, flavor)),
             Self::SevenZ => Arc::new(SevenZContainerHandler::new(descriptor)),
             Self::Rar => Arc::new(RarContainerHandler::new(descriptor)),
-            Self::Tar => Arc::new(TarContainerHandler::new(descriptor)),
+            Self::Tar(compression) => Arc::new(TarContainerHandler::new(descriptor, compression)),
             Self::Stream(compression) => {
                 Arc::new(StreamContainerHandler::new(descriptor, compression))
             }
@@ -536,25 +559,25 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
         descriptor: &TAR,
         capabilities: EXTRACT_ONLY_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Tar,
+        handler: ContainerHandlerKind::Tar(None),
     },
     ContainerFormatRegistration {
         descriptor: &TAR_GZ,
         capabilities: EXTRACT_ONLY_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Tar,
+        handler: ContainerHandlerKind::Tar(Some(StreamCompression::Gzip)),
     },
     ContainerFormatRegistration {
         descriptor: &TAR_BZ2,
         capabilities: EXTRACT_ONLY_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Tar,
+        handler: ContainerHandlerKind::Tar(Some(StreamCompression::Bzip2)),
     },
     ContainerFormatRegistration {
         descriptor: &TAR_XZ,
         capabilities: EXTRACT_ONLY_PARALLEL,
         default_output: None,
-        handler: ContainerHandlerKind::Tar,
+        handler: ContainerHandlerKind::Tar(Some(StreamCompression::Xz)),
     },
     ContainerFormatRegistration {
         descriptor: &GZ,
@@ -601,13 +624,13 @@ static CONTAINER_FORMAT_REGISTRY: &[ContainerFormatRegistration] = &[
     ContainerFormatRegistration {
         descriptor: &CSO,
         capabilities: CREATE_AND_EXTRACT_PARALLEL,
-        default_output: None,
+        default_output: Some(CSO_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Cso(CsoKind::Cso),
     },
     ContainerFormatRegistration {
         descriptor: &ZSO,
         capabilities: CREATE_AND_EXTRACT_PARALLEL,
-        default_output: None,
+        default_output: Some(ZSO_DEFAULT_OUTPUT),
         handler: ContainerHandlerKind::Cso(CsoKind::Zso),
     },
     ContainerFormatRegistration {

@@ -174,10 +174,7 @@ pub(super) fn command_spelling(command: &str) -> String {
 pub(super) fn changes_database(event: &ProgressEvent) -> bool {
     event.command == "setup"
         || (event.command == "database"
-            && matches!(
-                event.stage.as_str(),
-                "install-all" | "install-group" | "import" | "remove"
-            ))
+            && matches!(event.stage.as_str(), "install-group" | "import" | "remove"))
 }
 
 /// Whether `render_success` puts this event's result on stderr.

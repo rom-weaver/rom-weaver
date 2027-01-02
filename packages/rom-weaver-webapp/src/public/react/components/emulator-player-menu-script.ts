@@ -1,3 +1,5 @@
+import { REWIND_INPUT } from "../../../storage/browser/emulator-settings-schema.ts";
+
 /**
  * The frame half of the app's player menu. EmulatorJS builds its settings, control and cheat menus, and their state, in
  * the frame. This script reads them as plain data for the app to draw. It also applies the app's choices.
@@ -98,8 +100,12 @@ const TAG_PLAYER_SETTINGS = `
         });
       })();`;
 
-/** Declares `createPlayerMenu(getEmulator)` inside the player controls script. */
+/** Declares `hidesSetting` and `createPlayerMenu(getEmulator)` inside the player controls script. */
 const PLAYER_MENU_SCRIPT = `
+        // TAG_PLAYER_SETTINGS wraps the list's own includes() to name rows, so this MUST NOT call it.
+        const hidesSetting = (emulator, name) =>
+          Array.prototype.includes.call((emulator.config && emulator.config.hideSettings) || [], name);
+
         const createPlayerMenu = (getEmulator, { showSaveInterval = false, onControlsChanged, onCheatsChanged } = {}) => {
           const PLAYERS = 4;
           const all = (root, selector) => (root ? [...root.querySelectorAll(selector)] : []);
@@ -208,7 +214,11 @@ const PLAYER_MENU_SCRIPT = `
                   .filter((setting) => showSaveInterval || setting.name !== "save-save-interval")
                   .map(({ buttons, ...setting }) => setting),
               })),
-              controls: controlRows('[data-index="0"]').map((row) => {
+              // EmulatorJS lists the rewind key also for a core that hides the rewind setting.
+              controls: controlRows('[data-index="0"]').filter((row) => !(
+                Number(row.getAttribute("data-id")) === ${REWIND_INPUT} &&
+                hidesSetting(emulator, "rewindEnabled")
+              )).map((row) => {
                 const id = Number(row.getAttribute("data-id"));
                 return {
                   id,
@@ -292,8 +302,28 @@ const PLAYER_MENU_SCRIPT = `
             }
             return controls;
           };
+          // Some cores (FCEUmm, mGBA) turn on a cheat they are told is off.
+          // So clear the core's list, then give it only the enabled cheats.
+          // PCSX-ReARMed reads bytes. It drops a code with no "address value" line
+          // at or above 0x10000000. Send such codes last, so no slot stays empty.
+          const hasValuePair = (code) =>
+            Array.from(new TextEncoder().encode(String(code)), (byte) => String.fromCharCode(byte))
+              .join("")
+              .split(/[^0-9a-f]/i)
+              .some((part, i, parts) => i % 2 === 0 && parseInt(part, 16) >= 0x10000000 && !!parts[i + 1]);
+          const applyCheats = () => {
+            const emulator = getEmulator();
+            if (!(emulator.gameManager && emulator.gameManager.resetCheat)) return;
+            emulator.gameManager.resetCheat();
+            // PCSX leaves a cheat off when its index skips a slot.
+            (emulator.cheats || [])
+              .filter((cheat) => cheat.checked)
+              .sort((a, b) => hasValuePair(b.code) - hasValuePair(a.code))
+              .forEach((cheat, slot) => emulator.cheatChanged(true, cheat.code, slot));
+          };
           const cheatsChanged = () => {
             getEmulator().frontend.updateCheatUI();
+            applyCheats();
             getEmulator().saveSettings();
             onCheatsChanged?.();
           };
@@ -375,8 +405,14 @@ const PLAYER_MENU_SCRIPT = `
               if (!cheat) return;
               cheat.checked = !!value;
               emulator.cheatChanged(cheat.checked, cheat.code, index);
-              emulator.saveSettings();
-              onCheatsChanged?.();
+              cheatsChanged();
+            },
+            "cheat-update": ({ index, name, code }) => {
+              const cheat = getEmulator().cheats[index];
+              if (!cheat || cheat.is_permanent || !(name && code)) return;
+              cheat.desc = name;
+              cheat.code = code;
+              cheatsChanged();
             },
             "cheat-remove": (index) => {
               const emulator = getEmulator();
@@ -387,8 +423,8 @@ const PLAYER_MENU_SCRIPT = `
               cheatsChanged();
             },
           };
-          return { read, commands, cancelBinding };
+          return { read, commands, cancelBinding, applyCheats };
         };`;
 
-export type { PlayerMenuData, PlayerSetting };
+export type { PlayerCheat, PlayerMenuData, PlayerSetting };
 export { PLAYER_MENU_SCRIPT, TAG_PLAYER_SETTINGS };

@@ -9,6 +9,7 @@ mod disc_sheet;
 mod env;
 mod error;
 mod error_codes;
+mod file_name;
 mod formatting;
 mod io;
 mod media_topology;
@@ -23,7 +24,6 @@ mod progress;
 mod prompt;
 mod registry;
 mod report_details;
-pub mod save;
 mod selection;
 mod suggest;
 mod threads;
@@ -53,9 +53,11 @@ pub use context::{
     PatchEndpointSelection, PatchPolicy, XdeltaSecondaryMode,
 };
 pub use disc_sheet::{
-    DiscSheetKind, DiscSheetRefs, detect_disc_sheet, enumerate_disc_sheet_file_names,
-    enumerate_disc_sheet_refs, enumerate_gdi_file_offsets, parse_disc_sheet_refs_from_text,
-    sibling_gdi_path, split_byte_order_mark,
+    CUE_HIGH_DENSITY_MARKER, CUE_SINGLE_DENSITY_MARKER, DiscSheetKind, DiscSheetRefs,
+    detect_disc_sheet, disc_sheet_reference_range, disc_sheet_token_range,
+    enumerate_disc_sheet_file_names, enumerate_disc_sheet_refs, enumerate_gdi_file_offsets,
+    gdi_field_range, is_cue_rem_marker, parse_disc_sheet_refs_from_text, push_renamed_reference,
+    rename_disc_sheet_references, sibling_gdi_path, split_byte_order_mark,
 };
 pub use env::{app_version, env_u64, env_u64_opt};
 pub use error::{
@@ -78,6 +80,7 @@ pub use error_codes::{
     VALIDATION_CODE_EXTRACT_NO_CONTAINER, VALIDATION_CODE_WBFS_SIZE_MISMATCH, WorkflowErrorCode,
     failure_exit_code, workflow_error_code,
 };
+pub use file_name::{FileNameRule, number_file_name, shorten_file_stem};
 pub use formatting::format_human_bytes;
 pub use io::{
     BlockCacheReader, ChunkPlanner, DEFAULT_BLOCK_CACHE_MAX_BLOCKS, DEFAULT_BLOCK_CACHE_SIZE_BYTES,
@@ -129,19 +132,7 @@ pub use report_details::{
     build_known_emitted_file_detail, emitted_path_key, insert_thread_execution_details,
     operation_report_details,
 };
-pub use save::{
-    ConvertedSave, DEFAULT_SAVE_FILL, RAW_SAVE_FILE_EXTENSIONS, SAVE_ROM_HEADER_SIZE,
-    SaveChangePreview, SaveConfidence, SaveConstraint, SaveContainerKind, SaveConversion,
-    SaveConvertInput, SaveConvertOptions, SaveDetectionInput, SaveDocument, SaveEdit,
-    SaveEditResult, SaveField, SaveFieldChange, SaveFieldKind, SaveFieldValue, SaveFormatCandidate,
-    SaveGameCandidate, SaveGameDefinition, SaveGameFile, SaveGameIdentity, SaveGameRegistry,
-    SaveGameVariant, SaveIntegrity, SaveIntegrityIssue, SaveIntegrityState, SaveLayout,
-    SaveRecognition, SaveRecognitionConfidence, SaveRecognitionOutcome, SaveRecognitionReason,
-    SaveSection, SaveSystem, SaveValue, SchemaSaveHandler, apply_save_edits,
-    candidate_save_formats, convert_save, detect_save, parse_save, unwrap_save_container,
-    unwrap_save_container_for, validate_save_edits,
-};
-pub use selection::{SelectionMatcher, normalize_archive_name};
+pub use selection::{SelectionMatcher, literal_selection, normalize_archive_name};
 pub use suggest::{closest_name, did_you_mean_suffix};
 pub use threads::{
     SharedThreadPool, ThreadBudget, ThreadCapability, ThreadExecution, ThreadMode,

@@ -1,4 +1,4 @@
-use std::{env, fs};
+use std::{env, fs, fs::OpenOptions};
 
 use super::*;
 
@@ -229,4 +229,103 @@ fn repair_checksum_file_recursively_mirrors_snes_tail() {
             }
         }
     }
+}
+
+#[test]
+fn sms_repair_sums_up_to_the_size_the_header_declares() {
+    // One byte value everywhere, so the sum is the number of bytes read outside the header.
+    const HEADER: usize = 0x7FF0;
+    let directory = scratch_dir("sms-declared-size");
+    let path = directory.join("game.sms");
+    let mut rom = vec![1u8; 0x10_0123];
+    rom[HEADER..HEADER + 8].copy_from_slice(b"TMR SEGA");
+
+    let declared = [
+        (0xA, 0x2000usize),
+        (0xB, 0x4000),
+        (0xC, 0x8000),
+        (0xD, 0xC000),
+        (0xE, 0x1_0000),
+        (0xF, 0x2_0000),
+        (0x0, 0x4_0000),
+        (0x1, 0x8_0000),
+        (0x2, 0x10_0000),
+    ];
+    for (nibble, end) in declared {
+        // The high nibble is the region code and takes no part in the size.
+        rom[HEADER + 0x0F] = 0x40 | nibble;
+        fs::write(&path, &rom).expect("fixture");
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .expect("open");
+        let status = CliApp::repair_sms_tmr_checksum_file(&mut file, rom.len()).expect("repair");
+        assert!(status == HeaderRepairStatus::Repaired, "size {nibble:#X}");
+
+        let header_bytes_read = if end > HEADER { 16 } else { 0 };
+        let expected = ((end - header_bytes_read) & 0xFFFF) as u16;
+        let repaired = fs::read(&path).expect("repaired");
+        assert_eq!(
+            repaired[HEADER + 0x0A..HEADER + 0x0C],
+            expected.to_le_bytes(),
+            "size {nibble:#X}"
+        );
+    }
+    let _ = fs::remove_dir_all(directory);
+}
+
+#[test]
+fn n64_repair_writes_the_cic_6102_checksums() {
+    let directory = scratch_dir("n64-checksums");
+    let path = directory.join("game.z64");
+    let mut rom = vec![0u8; 0x10_1004];
+    rom[..4].copy_from_slice(&0x8037_1240u32.to_be_bytes());
+    // The first summed word equals the seed, the one value where `>` and `>=` differ. The
+    // zeros after it leave the running sum unchanged, which must not count as a carry.
+    rom[0x1000..0x1004].copy_from_slice(&0xF8CA_4DDCu32.to_be_bytes());
+    fs::write(&path, &rom).expect("fixture");
+
+    let repair = || {
+        let mut file = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .expect("open");
+        CliApp::repair_n64_checksum_file(&mut file, rom.len()).expect("repair")
+    };
+    assert!(repair() == HeaderRepairStatus::Repaired);
+    // Computed outside this crate with the published CIC-6102 algorithm.
+    let repaired = fs::read(&path).expect("repaired");
+    assert_eq!(repaired[0x10..0x14], 0x095E_D665u32.to_be_bytes());
+    assert_eq!(repaired[0x14..0x18], 0x1236_7389u32.to_be_bytes());
+    assert!(repair() == HeaderRepairStatus::MatchedNoChange);
+
+    // One right checksum of the two is still a wrong header.
+    let mut half_right = repaired;
+    half_right[0x14] ^= 0xFF;
+    fs::write(&path, half_right).expect("fixture");
+    assert!(repair() == HeaderRepairStatus::Repaired);
+    let _ = fs::remove_dir_all(directory);
+}
+
+/// A homebrew test image can be the 512-byte header alone.
+#[test]
+fn an_nds_image_of_only_the_header_gets_its_header_checksum() {
+    let dir = scratch_dir("nds-header-only");
+    let path = dir.join("rom.nds");
+    let mut expected = vec![0_u8; 0x200];
+    expected[0xC0..0xC4].copy_from_slice(&GBA_HEADER_MAGIC[..4]);
+    fs::write(&path, &expected).expect("NDS header");
+    let checksum = CliApp::nds_crc16(&expected[..0x15E]);
+    expected[0x15E..0x160].copy_from_slice(&checksum.to_le_bytes());
+
+    let outcome = CliApp::repair_checksum_file_in_place(&path, Some(&path)).expect("repair");
+    assert!(
+        outcome.repaired_profiles.contains(&"nds"),
+        "{:?}",
+        outcome.repaired_profiles
+    );
+    assert_eq!(fs::read(&path).expect("repaired header"), expected);
+    fs::remove_dir_all(dir).expect("cleanup");
 }

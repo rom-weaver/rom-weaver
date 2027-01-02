@@ -244,6 +244,50 @@ struct GdiPendingTrack {
     swap_audio_on_read: bool,
 }
 
+/// Splits a byte stream into CD frames, whatever the size of its chunks.
+#[derive(Default)]
+struct CdFrameSplitter {
+    /// The start of a frame that the last chunk cut off.
+    partial: Vec<u8>,
+}
+
+impl CdFrameSplitter {
+    const FRAME_BYTES: usize = ChdContainerHandler::CD_FRAME_BYTES as usize;
+
+    fn push(
+        &mut self,
+        mut chunk: &[u8],
+        on_frame: &mut impl FnMut(&[u8]) -> Result<()>,
+    ) -> Result<()> {
+        if !self.partial.is_empty() {
+            let missing = Self::FRAME_BYTES - self.partial.len();
+            let (head, rest) = chunk.split_at(missing.min(chunk.len()));
+            self.partial.extend_from_slice(head);
+            if self.partial.len() < Self::FRAME_BYTES {
+                return Ok(());
+            }
+            on_frame(&self.partial)?;
+            self.partial.clear();
+            chunk = rest;
+        }
+        let frames = chunk.chunks_exact(Self::FRAME_BYTES);
+        self.partial.extend_from_slice(frames.remainder());
+        for frame in frames {
+            on_frame(frame)?;
+        }
+        Ok(())
+    }
+
+    fn finish(self) -> Result<()> {
+        if !self.partial.is_empty() {
+            return Err(RomWeaverError::Validation(
+                "cd/gd chd payload ended with a partial frame".to_string(),
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl ChdContainerHandler {
     /// Resolve a cue sheet into unpadded CD-shaped tracks plus the number of the
     /// first track that falls inside a GD-ROM high-density area (when the sheet
@@ -266,7 +310,8 @@ impl ChdContainerHandler {
     /// that follows a `REM HIGH-DENSITY AREA` marker.
     fn parse_cue_pending_tracks(&self, path: &Path) -> Result<(Vec<CuePendingTrack>, Option<u32>)> {
         let cue_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut cue_reader = BufReader::new(File::open(path)?);
+        let text = fs::read_to_string(path)?;
+        let (_, lines) = split_byte_order_mark(&text);
         let mut tracks = Vec::<CuePendingTrack>::new();
         let mut current_file: Option<CuePendingFile> = None;
         let mut current_track: Option<usize> = None;
@@ -275,13 +320,8 @@ impl ChdContainerHandler {
         let mut high_density_first: Option<u32> = None;
         let mut next_track_high_density = false;
 
-        let mut raw_line = String::new();
-        loop {
-            raw_line.clear();
-            if cue_reader.read_line(&mut raw_line)? == 0 {
-                break;
-            }
-            let line = raw_line.trim();
+        for line in lines.lines() {
+            let line = line.trim();
             if line.is_empty() {
                 continue;
             }
@@ -290,7 +330,7 @@ impl ChdContainerHandler {
             let remainder = line[keyword_end..].trim_start();
             match keyword.as_str() {
                 "REM" => {
-                    if remainder.to_ascii_uppercase().contains("HIGH-DENSITY AREA") {
+                    if is_cue_rem_marker(line, CUE_HIGH_DENSITY_MARKER) {
                         next_track_high_density = true;
                     }
                 }
@@ -870,16 +910,12 @@ impl ChdContainerHandler {
 
     pub(super) fn parse_gdi_file(&self, path: &Path) -> Result<DiscLayout> {
         let gdi_dir = path.parent().unwrap_or_else(|| Path::new("."));
-        let mut gdi_reader = BufReader::new(File::open(path)?);
-        let mut raw_line = String::new();
+        let text = fs::read_to_string(path)?;
+        let (_, lines) = split_byte_order_mark(&text);
         let mut track_count = None::<usize>;
         let mut tracks = Vec::new();
-        loop {
-            raw_line.clear();
-            if gdi_reader.read_line(&mut raw_line)? == 0 {
-                break;
-            }
-            let line = raw_line.trim();
+        for line in lines.lines() {
+            let line = line.trim();
             if line.is_empty() {
                 continue;
             }
@@ -1309,40 +1345,11 @@ impl ChdContainerHandler {
     where
         F: FnMut(&[u8]) -> Result<()>,
     {
-        let frame_len = Self::CD_FRAME_BYTES as usize;
-        let mut frame = vec![0_u8; frame_len];
-        let mut filled = 0_usize;
+        let mut splitter = CdFrameSplitter::default();
         chd.stream_with_progress(thread_count, on_progress, cancel, |chunk| {
-            let mut offset = 0_usize;
-            while offset < chunk.len() {
-                if filled == 0 {
-                    let full_frame_bytes = ((chunk.len() - offset) / frame_len) * frame_len;
-                    let full_frame_end = offset + full_frame_bytes;
-                    while offset < full_frame_end {
-                        on_frame(&chunk[offset..offset + frame_len])?;
-                        offset += frame_len;
-                    }
-                    if offset == chunk.len() {
-                        break;
-                    }
-                }
-                let copy_len = (frame_len - filled).min(chunk.len() - offset);
-                frame[filled..filled + copy_len].copy_from_slice(&chunk[offset..offset + copy_len]);
-                filled += copy_len;
-                offset += copy_len;
-                if filled == frame_len {
-                    on_frame(&frame)?;
-                    filled = 0;
-                }
-            }
-            Ok(())
+            splitter.push(chunk, &mut on_frame)
         })?;
-        if filled != 0 {
-            return Err(RomWeaverError::Validation(
-                "cd/gd chd payload ended with a partial frame".to_string(),
-            ));
-        }
-        Ok(())
+        splitter.finish()
     }
 
     pub(super) fn extract_cd(
@@ -1371,7 +1378,7 @@ impl ChdContainerHandler {
             "chd extract cd start"
         );
         fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let cue_path = request.out_dir.join(format!("{stem}.cue"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
@@ -1526,9 +1533,10 @@ impl ChdContainerHandler {
         &self,
         chd: &ChdReadSession,
         request: &ContainerExtractRequest,
+        context: &OperationContext,
     ) -> Result<Vec<PathBuf>> {
         let layout = self.read_disc_tracks(chd, DiscKind::CdRom)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let plan = self.plan_cd_selection(&layout, request, stem)?;
         let outputs = cd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "cd")?;
@@ -1540,9 +1548,10 @@ impl ChdContainerHandler {
         &self,
         chd: &ChdReadSession,
         request: &ContainerExtractRequest,
+        context: &OperationContext,
     ) -> Result<Vec<PathBuf>> {
         let layout = self.read_disc_tracks(chd, DiscKind::GdRom)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
         let outputs = gd_plan_outputs(request, stem, &plan);
         ensure_disc_outputs_produced(request, plan.selection_requested, &outputs, "gd")?;
@@ -1630,7 +1639,12 @@ impl ChdContainerHandler {
         let mut cue_writer = if plan.write_cue {
             let writer = cleanup.create_output(cue_path, inputs.request.overwrite)?;
             produced_outputs.push(cue_path.to_path_buf());
-            Some(BufWriter::new(writer))
+            let mut writer = BufWriter::new(writer);
+            // chdman needs the opening marker to honor the high-density boundary.
+            if inputs.frames.high_density_first().is_some() {
+                writeln!(writer, "{CUE_SINGLE_DENSITY_MARKER}")?;
+            }
+            Some(writer)
         } else {
             None
         };
@@ -1763,7 +1777,7 @@ impl ChdContainerHandler {
         let mut output_frame_offset = 0_u32;
         for track in &layout.tracks {
             if high_density_first == Some(track.number) {
-                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
+                writeln!(writer, "{CUE_HIGH_DENSITY_MARKER}")?;
             }
             writer.write_all(
                 format!("  TRACK {:02} {}\n", track.number, track.mode.cue_label()).as_bytes(),
@@ -1885,7 +1899,7 @@ impl ChdContainerHandler {
                 continue;
             }
             if high_density_first == Some(track.number) {
-                writer.write_all(b"REM HIGH-DENSITY AREA\n")?;
+                writeln!(writer, "{CUE_HIGH_DENSITY_MARKER}")?;
             }
             let track_name = &split_track_names[track_index];
             writer.write_all(format!("FILE \"{track_name}\" BINARY\n").as_bytes())?;
@@ -1940,7 +1954,7 @@ impl ChdContainerHandler {
             "chd extract gd start"
         );
         fs::create_dir_all(&request.out_dir)?;
-        let stem = disc_output_stem(request);
+        let stem = &context.output_stem(&request.source);
         let gdi_path = request.out_dir.join(format!("{stem}.gdi"));
         let extract_progress = self.disc_extract_progress(context, &execution, header);
         let plan = self.plan_gd_selection(&layout, request, stem)?;
@@ -2330,16 +2344,6 @@ fn ensure_router_finished(
         )));
     }
     Ok(())
-}
-
-/// Output file stem taken from the source name, or `output` when it has none.
-fn disc_output_stem(request: &ContainerExtractRequest) -> &str {
-    request
-        .source
-        .file_stem()
-        .and_then(|value| value.to_str())
-        .filter(|value| !value.is_empty())
-        .unwrap_or("output")
 }
 
 /// The files a CD extract writes for `plan`.

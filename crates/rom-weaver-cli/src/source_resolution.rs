@@ -382,17 +382,7 @@ impl CliApp {
                         current.display()
                     )));
                 }
-                let selection = member
-                    .chars()
-                    .fold(String::new(), |mut selection, character| {
-                        match character {
-                            '*' => selection.push_str("[*]"),
-                            '?' => selection.push_str("[?]"),
-                            '[' => selection.push_str("[[]"),
-                            _ => selection.push(character),
-                        }
-                        selection
-                    });
+                let selection = literal_selection(&member);
                 let out_dir = context.temp_paths().next_path(labels.temp_prefix, None);
                 fs::create_dir_all(&out_dir)?;
                 cleanup_paths.push(out_dir.clone());
@@ -799,12 +789,39 @@ impl CliApp {
                 options.kind_filter,
             )?
         };
+        let candidates = if labels.family == OperationFamily::Checksum {
+            Self::prefer_named_candidates(current_source, candidates, select)
+        } else {
+            candidates
+        };
         self.select_auto_extract_candidate(
             current_source,
             candidates,
             labels.source_label,
             select_reaches,
         )
+    }
+
+    /// Keeps the files that `--select` names, or all candidates when none match. Selecting a disc's sheet also extracts its tracks.
+    fn prefer_named_candidates(
+        current_source: &Path,
+        candidates: Vec<ChecksumExtractCandidate>,
+        select: &[String],
+    ) -> Vec<ChecksumExtractCandidate> {
+        let mut matcher = SelectionMatcher::new(select);
+        let named = candidates
+            .iter()
+            .filter(|candidate| matcher.matches(&candidate.display_name))
+            .cloned()
+            .collect::<Vec<_>>();
+        trace!(
+            source = %current_source.display(),
+            candidate_count = candidates.len(),
+            named_count = named.len(),
+            "auto-extract looked for the candidates that --select names"
+        );
+        // An extracted file's name can differ from the one in the archive that --select matched.
+        if named.is_empty() { candidates } else { named }
     }
 
     /// The handler that reads `source` as an archive or disc container.

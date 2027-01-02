@@ -361,19 +361,23 @@ fn patch_apply_dry_run_writes_nothing() {
 }
 
 #[test]
-fn cheat_codes_cannot_be_combined_with_an_explicit_header_strip() {
+fn cheat_codes_cannot_be_combined_with_header_strip_or_byte_order_conversion() {
     let temp = assert_fs::TempDir::new().expect("temp dir");
     let input = temp.path().join("game.sfc");
     fs::write(&input, b"rom bytes").expect("rom fixture");
     let mut args = apply_command(&input, Vec::new());
     args.codes = vec!["AAAA-AAAA".to_string()];
-    args.patch_header = vec![PatchApplyHeaderMode::Strip];
     args.output = Some(temp.path().join("out.sfc"));
 
-    let (outcome, terminal) = run_apply(args);
-
-    assert_eq!(outcome.status, OperationStatus::Failed);
-    assert!(terminal.label.contains("--code cannot be combined with"));
+    let mut strip = args.clone();
+    strip.patch_header = vec![PatchApplyHeaderMode::Strip];
+    args.n64_byte_order = vec![PatchN64ByteOrderMode::ByteSwapped];
+    for command in [strip, args] {
+        let (outcome, terminal) = run_apply(command);
+        assert_eq!(outcome.status, OperationStatus::Failed);
+        assert!(terminal.label.contains("--code cannot be combined with"));
+        assert_eq!(terminal.exit_code(), 2);
+    }
 }
 
 #[test]
@@ -2075,6 +2079,7 @@ fn a_disc_apply_rejects_the_rom_compatibility_transforms() {
             "{}",
             report.label
         );
+        assert_eq!(report.into_event("patch-apply").exit_code(), 2);
     }
 }
 
@@ -2093,6 +2098,7 @@ fn a_disc_apply_rejects_expect_out_because_it_writes_several_files() {
 
     assert_eq!(report.status, OperationStatus::Failed);
     assert!(report.label.contains("--expect-out"), "{}", report.label);
+    assert_eq!(report.into_event("patch-apply").exit_code(), 2);
 }
 
 #[test]
@@ -2402,4 +2408,120 @@ fn bare_input_match_reuses_seeded_checksums_and_seeds_the_rest() {
         context.seeded_checksum(&input, "crc32").as_deref(),
         Some(crc)
     );
+}
+
+#[test]
+fn a_reversible_patch_may_start_from_the_prepared_or_the_original_base() {
+    let representation = |headerless| patch_plan::BaseRepresentation {
+        headerless: Some(headerless),
+        n64_byte_order: None,
+    };
+    let (prepared, original) = (Path::new("prepared.bin"), Path::new("original.bin"));
+    let listed = |inputs: Vec<(&Path, &str, patch_plan::BaseRepresentation)>| {
+        inputs
+            .into_iter()
+            .map(|(path, variant, representation)| {
+                (
+                    path.display().to_string(),
+                    variant.to_string(),
+                    representation.headerless,
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        listed(CliApp::base_endpoint_inputs(
+            (prepared, representation(true)),
+            (original, representation(false)),
+        )),
+        [
+            (
+                "prepared.bin".to_string(),
+                "prepared-raw".to_string(),
+                Some(true)
+            ),
+            ("original.bin".to_string(), "raw".to_string(), Some(false)),
+        ]
+    );
+    assert_eq!(
+        listed(CliApp::base_endpoint_inputs(
+            (original, representation(true)),
+            (original, representation(false)),
+        )),
+        [("original.bin".to_string(), "raw".to_string(), Some(true))]
+    );
+}
+
+#[test]
+fn only_a_failure_of_the_scratch_copy_is_blamed_on_the_requested_output() {
+    let blamed = |path: &str| {
+        let error = RomWeaverError::io_path(
+            rom_weaver_core::IoOp::Create,
+            Path::new(path),
+            std::io::Error::from(std::io::ErrorKind::PermissionDenied),
+        );
+        CliApp::blame_requested_output(error, Path::new("scratch.bin"), Path::new("wanted.zip"))
+            .to_string()
+    };
+    assert!(blamed("scratch.bin").contains("wanted.zip"));
+    let other = blamed("other.bin");
+    assert!(other.contains("other.bin"), "{other}");
+    assert!(!other.contains("wanted.zip"), "{other}");
+}
+
+#[test]
+fn a_second_size_requirement_must_agree_with_the_first() {
+    let merge = |size, expected: &mut Option<u64>| {
+        app()
+            .merge_expected_input_requirements(
+                "patch-apply",
+                "patch file name",
+                &FilenameRequirements {
+                    checksums: BTreeMap::new(),
+                    size: Some(size),
+                },
+                &mut BTreeMap::new(),
+                expected,
+                None,
+            )
+            .map(|report| report.label)
+    };
+    let mut expected = None;
+    assert_eq!(merge(16, &mut expected), None);
+    assert_eq!(expected, Some(16));
+    assert_eq!(merge(16, &mut expected), None);
+    let conflict = merge(17, &mut expected).expect("a conflicting size fails");
+    assert!(
+        conflict.contains("input size 17 byte(s) but 16 byte(s)"),
+        "{conflict}"
+    );
+    assert_eq!(expected, Some(16));
+}
+
+#[test]
+fn a_second_checksum_requirement_must_agree_with_the_first() {
+    let merge = |crc32: &str, expected: &mut BTreeMap<String, String>| {
+        app()
+            .merge_expected_input_requirements(
+                "patch-apply",
+                "patch file name",
+                &FilenameRequirements {
+                    checksums: BTreeMap::from([("crc32".to_string(), crc32.to_string())]),
+                    size: None,
+                },
+                expected,
+                &mut None,
+                None,
+            )
+            .map(|report| report.label)
+    };
+    let mut expected = BTreeMap::new();
+    assert_eq!(merge("deadbeef", &mut expected), None);
+    assert_eq!(merge("deadbeef", &mut expected), None);
+    let conflict = merge("a684c7c6", &mut expected).expect("a conflicting checksum fails");
+    assert!(
+        conflict.contains("input crc32 a684c7c6 but deadbeef was already requested"),
+        "{conflict}"
+    );
+    assert_eq!(expected["crc32"], "deadbeef");
 }

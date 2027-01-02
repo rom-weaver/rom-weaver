@@ -154,8 +154,19 @@ describe("groupDocNavigationRoutes", () => {
       "docs/patch-3ds-roms",
       "docs/patch-gba-roms",
       "docs/patch-snes-roms",
+      "docs/patch-nes-roms",
       "docs/patch-ds-roms",
       "docs/patch-ps1-games",
+    ]);
+    expect(slugsOn("Play & test")).toEqual([
+      "docs/play-roms",
+      "docs/play-ps2-games",
+      "docs/play-gamecube-wii-games",
+      "docs/play-3ds-roms",
+      "docs/emulator-saves",
+      "docs/play-from-folder-or-server",
+      "docs/test-patched-roms",
+      "docs/test-roms-cli",
     ]);
     expect(slugsOn("Edit saves")).toEqual([
       "docs/edit-game-saves",
@@ -325,12 +336,12 @@ describe("createDocsSeoMetadata", () => {
   it("builds a canonical url and page title", () => {
     const meta = createDocsSeoMetadata(route);
     expect(meta.canonicalUrl).toBe(`${SITE_ORIGIN}/docs/faq`);
-    expect(meta.title).toBe("FAQ | rom-weaver");
+    expect(meta.title).toBe("FAQ | ROM Weaver");
   });
 
   it("appends a channel label to the site name when given", () => {
     const meta = createDocsSeoMetadata(route, "Beta");
-    expect(meta.title).toBe("FAQ | rom-weaver Beta");
+    expect(meta.title).toBe("FAQ | ROM Weaver Beta");
   });
 
   it("includes description and og/twitter metadata tags", () => {

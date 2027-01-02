@@ -919,18 +919,7 @@ impl CliApp {
         length: u64,
         fill_byte: u8,
     ) -> io::Result<()> {
-        if length == 0 {
-            return Ok(());
-        }
-
-        let chunk = [fill_byte; 8192];
-        let mut remaining = length;
-        while remaining > 0 {
-            let write_len =
-                usize::try_from(remaining.min(chunk.len() as u64)).unwrap_or(chunk.len());
-            writer.write_all(&chunk[..write_len])?;
-            remaining -= write_len as u64;
-        }
+        io::copy(&mut io::repeat(fill_byte).take(length), writer)?;
         Ok(())
     }
 

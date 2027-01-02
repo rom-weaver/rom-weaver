@@ -54,14 +54,14 @@ const parseChecks = (value: unknown): ParsedWeaveChecks | undefined => {
 
 const parsePatchInput = (value: unknown): ParsedWeavePatchInput | undefined => {
   if (value === undefined || value === null) return undefined;
-  const record = asRecord(value);
-  if (record?.rom === true && record.patch === undefined) {
+  const record = asRecord(value) ?? {};
+  if (record.rom === true && record.patch === undefined) {
     const member = toStringValue(record.member);
     return { rom: true, ...(member ? { member } : {}) };
   }
-  const patch = toStringValue(record?.patch);
-  if (patch && record?.rom === undefined) {
-    const member = toStringValue(record?.member);
+  const patch = toStringValue(record.patch);
+  if (patch && record.rom === undefined) {
+    const member = toStringValue(record.member);
     return { patch, ...(member ? { member } : {}) };
   }
   throw new Error("Weave patch input is invalid");
@@ -142,13 +142,13 @@ const parseWeaveOutput = (value: unknown): ParsedWeaveOutput | undefined => {
  * the webapp has no resolver of its own.
  */
 const overlayResolvedChecks = (weave: ParsedWeave, record: Record<string, unknown>): void => {
-  const sources = Array.isArray(record.patch_sources) ? record.patch_sources : [];
+  const sources = record.patch_sources;
   const romChecks = parseChecks(record.rom_checks);
   if (weave.rom && romChecks) weave.rom.checks = romChecks;
   const outputChecks = parseChecks(record.output_checks);
   if (weave.output && outputChecks) weave.output.checks = outputChecks;
   for (const [index, patch] of weave.patches.entries()) {
-    const source = asRecord(sources[index]);
+    const source = Array.isArray(sources) ? asRecord(sources[index]) : undefined;
     const input = parseChecks(source?.input_checks);
     if (input) patch.inputChecks = input;
     const output = parseChecks(source?.output_checks);
@@ -208,10 +208,10 @@ const toWarnings = (value: unknown): string[] =>
  * them; say so rather than reduce the weave silently. The CLI reproduces such a weave in full.
  */
 const cheatWarnings = (weaveRecord: unknown): string[] => {
-  const cheats = asRecord(weaveRecord)?.cheats;
+  const cheats = (asRecord(weaveRecord) ?? {}).cheats;
   if (!Array.isArray(cheats) || cheats.length === 0) return [];
   return [
-    `this weave records ${cheats.length} cheat selection${cheats.length === 1 ? "" : "s"}, which this app does not apply yet; apply it with the rom-weaver CLI to include them`,
+    `this weave records ${cheats.length} cheat selection${cheats.length === 1 ? "" : "s"}, which this app does not apply yet; apply it with the ROM Weaver CLI to include them`,
   ];
 };
 

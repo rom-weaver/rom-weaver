@@ -2,9 +2,16 @@
  * Which section of the player menu holds what. EmulatorJS's settings are placed by their own names. One that is not
  * named here goes to Core options, so none can disappear.
  */
+import type { autoSaveChoices } from "./emulator-player-preferences.ts";
 import { padRows, type PadMenu } from "./emulator-pad-menu.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import { EMULATOR_ASPECT_RATIOS, type EmulatorAspectRatio } from "../../storage/browser/emulator-settings-schema.ts";
+import {
+  EMULATOR_ASPECT_RATIOS,
+  EMULATOR_AUTO_SAVE_MINUTES,
+  EMULATOR_STOP_SAVES,
+  type EmulatorAspectRatio,
+  type EmulatorStopSave,
+} from "../../storage/browser/emulator-settings-schema.ts";
 import { EMULATOR_RECENT_SAVE_COUNTS } from "../../storage/browser/emulator-state-slots.ts";
 import type { EmulatorPlayerCommand, EmulatorPlayerState } from "./components/emulator-player-controls.ts";
 import type { PlayerMenuData, PlayerSetting } from "./components/emulator-player-menu-script.ts";
@@ -84,6 +91,8 @@ type MenuContext = {
   /** Undefined while save storage is off, when stored saves stay as they are. */
   savesKept: number | undefined;
   setSavesKept: (count: number) => void;
+  autoSaves: ReturnType<typeof autoSaveChoices>;
+  changeAutoSaves: (change: Partial<ReturnType<typeof autoSaveChoices>>) => void;
   /** Unset while there is no save to export. */
   exportSave: (() => void) | undefined;
   importSave: (file: File) => void;
@@ -209,7 +218,7 @@ const speedRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
     ...settings.pick("sm-ratio", at("ui.player.setting.slowRatio", "ui.player.setting.timesSlower")),
   ];
   // The other speed rows are EmulatorJS's own, which such a core hides. This one is the app's.
-  if (player?.canChangeSpeed !== false) {
+  if (player?.canChangeSpeed !== false && player?.canRewind !== false) {
     rows.push({
       ...at("ui.player.bar.rewind", "ui.player.setting.rewindNote"),
       control: { checked: context.rewind, kind: "toggle", onChange: context.setRewind },
@@ -291,6 +300,52 @@ const playRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
   ];
 };
 
+const autoSaveRows = ({ localizer, autoSaves, changeAutoSaves }: MenuContext): MenuRow[] => {
+  const text = localizer.message.bind(localizer);
+  const shared = { ejsName: "", group: text("ui.player.autoSave"), tab: "states" as const };
+  const interval: MenuRow = {
+    ...shared,
+    control: {
+      kind: "select",
+      onChange: (value) => changeAutoSaves({ autoSaveMinutes: Number(value) }),
+      options: EMULATOR_AUTO_SAVE_MINUTES.map((count) => ({
+        label: text("ui.player.setting.minutes", { count }),
+        value: String(count),
+      })),
+      value: String(autoSaves.autoSaveMinutes),
+    },
+    key: "autoSaveMinutes",
+    label: text("ui.player.setting.autoSaveMinutes"),
+    note: text("ui.player.setting.autoSaveMinutesNote"),
+  };
+  return [
+    {
+      ...shared,
+      control: {
+        checked: autoSaves.autoSave,
+        kind: "toggle",
+        onChange: (autoSave) => changeAutoSaves({ autoSave }),
+      },
+      key: "autoSave",
+      label: text("ui.player.setting.autoSave"),
+      note: text("ui.player.setting.autoSaveNote"),
+    },
+    ...(autoSaves.autoSave ? [interval] : []),
+    {
+      ...shared,
+      control: {
+        kind: "select",
+        onChange: (value) => changeAutoSaves({ stopSave: value as EmulatorStopSave }),
+        options: EMULATOR_STOP_SAVES.map((value) => ({ label: text(`ui.player.setting.stopSave.${value}`), value })),
+        value: autoSaves.stopSave,
+      },
+      key: "stopSave",
+      label: text("ui.player.setting.stopSave"),
+      note: text("ui.player.setting.stopSaveNote"),
+    },
+  ];
+};
+
 const stateRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => {
   const { localizer, slotSize } = context;
   const text = localizer.message.bind(localizer);
@@ -312,6 +367,7 @@ const stateRows = (context: MenuContext, settings: SettingPicker): MenuRow[] => 
       searchOnly: true,
       tab: "states",
     },
+    ...autoSaveRows(context),
     ...settings.pick("save-state-location", { group, label: text("ui.player.setting.stateLocation"), tab: "states" }),
     {
       control: { kind: "file", onFile: context.loadStateFile, text: text("ui.player.setting.choose") },
@@ -400,6 +456,23 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
   const shot = text("ui.player.group.screenshot");
   const recording = text("ui.player.group.recording");
   const at = (group: string, label: MessageId): Placement => ({ group, label: text(label), tab: "capture" });
+  // Build the rows even when left out, or their settings land in the core section.
+  const recordingRows: MenuRow[] = [
+    {
+      control: { checked: player?.recording === true, kind: "toggle", onChange: (on) => send("record", on) },
+      ejsName: "Start Screen Recording, Stop Screen Recording",
+      group: recording,
+      key: "record",
+      label: text("ui.player.record"),
+      needsGame: true,
+      tab: "capture",
+    },
+    ...settings.pick("screenRecordFPS", at(recording, "ui.player.setting.frameRate")),
+    ...settings.pick("screenRecordFormat", at(recording, "ui.player.setting.format")),
+    ...settings.pick("screenRecordUpscale", at(recording, "ui.player.setting.size")),
+    ...settings.pick("screenRecordVideoBitrate", at(recording, "ui.player.setting.videoQuality")),
+    ...settings.pick("screenRecordAudioBitrate", at(recording, "ui.player.setting.audioQuality")),
+  ];
   return [
     action(
       {
@@ -415,20 +488,7 @@ const captureRows = (context: MenuContext, settings: SettingPicker): MenuRow[] =
     ...settings.pick("screenshotSource", at(shot, "ui.player.setting.source")),
     ...settings.pick("screenshotFormat", at(shot, "ui.player.setting.format")),
     ...settings.pick("screenshotUpscale", at(shot, "ui.player.setting.size")),
-    {
-      control: { checked: player?.recording === true, kind: "toggle", onChange: (on) => send("record", on) },
-      ejsName: "Start Screen Recording, Stop Screen Recording",
-      group: recording,
-      key: "record",
-      label: text("ui.player.record"),
-      needsGame: true,
-      tab: "capture",
-    },
-    ...settings.pick("screenRecordFPS", at(recording, "ui.player.setting.frameRate")),
-    ...settings.pick("screenRecordFormat", at(recording, "ui.player.setting.format")),
-    ...settings.pick("screenRecordUpscale", at(recording, "ui.player.setting.size")),
-    ...settings.pick("screenRecordVideoBitrate", at(recording, "ui.player.setting.videoQuality")),
-    ...settings.pick("screenRecordAudioBitrate", at(recording, "ui.player.setting.audioQuality")),
+    ...(player?.canRecord === false ? [] : recordingRows),
   ];
 };
 

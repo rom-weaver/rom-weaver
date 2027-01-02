@@ -4,6 +4,7 @@ import {
   type ClassifiedCheatRecord,
   type CheatDatabaseEntry,
   type CheatDatabaseIndex,
+  type CheatDatabaseRecord,
   type CheatGameMatch,
   type CheatGameRecord,
   type CheatRomIdentity,
@@ -188,12 +189,23 @@ export const selectManualGame = (shard: CheatSystemShard | undefined, gameId: st
   return game ? { kind: "manual", game } : { kind: "none" };
 };
 
+const matchesCheatSearch = (
+  { description, rawCode }: Pick<CheatDatabaseRecord, "description" | "rawCode">,
+  needle: string,
+): boolean => normalizeCheatSearchText(`${description} ${rawCode ?? ""}`).includes(needle);
+
+export const searchCheatRecords = <T extends CheatDatabaseRecord>(
+  records: readonly T[],
+  query: string,
+): readonly T[] => {
+  const needle = normalizeCheatSearchText(query);
+  return needle ? records.filter((record) => matchesCheatSearch(record, needle)) : records;
+};
+
 export const filterCheats = (cheats: ClassifiedCheatRecord[], query: string): ClassifiedCheatRecord[] => {
   const needle = normalizeCheatSearchText(query);
   if (!needle) return cheats;
-  return cheats.filter((cheat) =>
-    normalizeCheatSearchText(`${cheat.record.description} ${cheat.record.rawCode ?? ""}`).includes(needle),
-  );
+  return cheats.filter((cheat) => matchesCheatSearch(cheat.record, needle));
 };
 
 export const reconcileSelectedCheatIds = (

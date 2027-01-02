@@ -81,68 +81,44 @@ function cli(...args) {
 }
 
 async function checkCli() {
-  for (const alias of ["weave", "bundle"]) {
-    for (const input of [
-      "rom-weaver-weave.json",
-      "rom-weaver-bundle.json",
-      "rom-weaver-weave.json.gz",
-      "rom-weaver-bundle.json.gz",
-      "weave.zip",
-      "bundle.zip",
-    ]) {
-      const { details } = cli(alias, "parse", "--input", input);
-      assert.deepEqual(details.bundle.bundle, details.weave.weave);
-      assert.equal(details.bundle.bundle.version, 1);
-      console.log(`PASS ${alias} parse ${input}`);
-    }
-    for (const flag of ["--weave", "--bundle"]) {
-      const stem = `${alias}-${flag.slice(2)}`;
-      cli(
-        alias,
-        "create",
-        "--input",
-        "source.bin",
-        "--patch",
-        "patch.ips",
-        "--output",
-        `${stem}.json`,
-        flag,
-        `${stem}.zip`,
-      );
-      run("python3", [
-        "-c",
-        `import sys,zipfile
-with zipfile.ZipFile(sys.argv[1]) as z:
- assert z.read('rom-weaver-weave.json') == z.read('rom-weaver-bundle.json')`,
-        join(scratch, `${stem}.zip`),
-      ]);
-      cli(
-        "patch",
-        "apply",
-        "--input",
-        "source.bin",
-        flag,
-        `${stem}.zip`,
-        "--output",
-        `${stem}.bin`,
-        "--no-compress",
-      );
-      assert.deepEqual(await readFile(join(scratch, `${stem}.bin`)), expected);
-      console.log(`PASS ${alias} create / patch apply ${flag}, dual recipes and exact bytes`);
-    }
+  for (const input of [
+    "rom-weaver-weave.json",
+    "rom-weaver-bundle.json",
+    "rom-weaver-weave.json.gz",
+    "rom-weaver-bundle.json.gz",
+    "weave.zip",
+    "bundle.zip",
+  ]) {
+    const { details } = cli("weave", "parse", "--input", input);
+    assert.deepEqual(details.bundle.bundle, details.weave.weave);
+    assert.equal(details.bundle.bundle.version, 1);
+    console.log(`PASS weave parse ${input}`);
   }
   cli(
     "weave",
+    "create",
     "--input",
     "source.bin",
-    "--weave",
-    "bundle.zip",
+    "--patch",
+    "patch.ips",
     "--output",
-    "legacy-weave.bin",
-    "--no-compress",
+    "created.json",
+    "--weave",
+    "created.zip",
   );
-  assert.deepEqual(await readFile(join(scratch, "legacy-weave.bin")), expected);
-  console.log("PASS legacy bare weave invocation");
+  run("python3", [
+    "-c",
+    `import sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+ assert z.read('rom-weaver-weave.json') == z.read('rom-weaver-bundle.json')`,
+    join(scratch, "created.zip"),
+  ]);
+  for (const weave of ["created.zip", "bundle.zip"]) {
+    const output = `${weave}.bin`;
+    cli("patch", "apply", "--input", "source.bin", "--weave", weave, "--output", output, "--no-compress");
+    assert.deepEqual(await readFile(join(scratch, output)), expected);
+    console.log(`PASS patch apply --weave ${weave}, dual recipes and exact bytes`);
+  }
 }
 
 async function start(name, image, extra = []) {
@@ -416,7 +392,7 @@ async function checkBrowser(origins) {
       await page
         .locator("#rom-weaver-list-input-stack")
         .getByText(/^758d6336$/i)
-        // The simple view keeps the Checks drawer that holds the checksum closed.
+        // The simple view keeps the Properties drawer that holds the checksum closed.
         .waitFor({ state: "attached", timeout: 60_000 });
       await page
         // A passed preflight shows the "Ready to apply" check mark and no chip.

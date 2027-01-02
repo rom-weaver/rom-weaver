@@ -1,8 +1,9 @@
 import { CircleX, Info, TriangleAlert, X } from "lucide-react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import type { CSSProperties, ReactNode, Ref, RefObject } from "react";
 import { useEffect, useRef } from "react";
 import { usePressThroughLayoutShift } from "../../../../presentation/react/use-press-through-layout-shift.ts";
 import { useUiLocalizer } from "../../settings-context.tsx";
+import { CopyDetailsButton } from "./copy-details-button.tsx";
 import { join } from "./cx.ts";
 import { prefersReducedMotion } from "./flat-transition.ts";
 import { StorageFullRecovery } from "../../storage-full-recovery.tsx";
@@ -20,23 +21,28 @@ const Notice = ({
   id,
   children,
   className,
+  copyDetails,
   dismissLabel,
   onDismiss,
   onRetry,
+  ref,
 }: {
   level: NoticeLevel;
   id?: string;
   children: ReactNode;
   className?: string;
+  /** Set where work failed, not where the visitor only has to change an entry. Only an error shows the button. */
+  copyDetails?: boolean;
   dismissLabel?: string;
   onDismiss?: () => void;
   onRetry?: () => void;
+  ref?: Ref<HTMLDivElement>;
 }) => {
   const localizer = useUiLocalizer();
   const resolvedDismissLabel = dismissLabel ?? localizer.message("ui.common.dismiss");
   const Icon = level === "error" ? CircleX : level === "info" ? Info : TriangleAlert;
   return (
-    <div className={join("notice", level, className)} id={id} role={level === "error" ? "alert" : "status"}>
+    <div className={join("notice", level, className)} id={id} ref={ref} role={level === "error" ? "alert" : "status"}>
       <Icon aria-hidden="true" />
       <span className="body notice-copy">
         {children}
@@ -44,6 +50,7 @@ const Notice = ({
           <StorageFullRecovery message={children} onRetry={onRetry} />
         ) : null}
       </span>
+      {copyDetails && level === "error" ? <CopyDetailsButton /> : null}
       {onDismiss ? (
         <button
           aria-label={resolvedDismissLabel}
@@ -211,7 +218,7 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
   const kind = download.action || download.format;
   return (
     <>
-      {download.action ? null : <span className="sr-only">{localizer.message("ui.common.download")} </span>}
+      {download.action ? null : <span className="sr-only dl-verb">{localizer.message("ui.common.download")} </span>}
       {kind ? <span className="dl-kind mono dl-fmt">{kind}</span> : null}
       {download.name ? <span className="dl-delta mono dl-name">{download.name}</span> : null}
       {download.size ? (
@@ -228,6 +235,8 @@ const RunButtonDownloadSummary = ({ download }: { download: DownloadMeta }) => {
           <b>{download.total}</b>
         </span>
       ) : null}
+      {/* Shown instead of the name and format in a narrow result card (result-actions.css). */}
+      <span className="dl-short">{localizer.message("ui.common.download")}</span>
     </>
   );
 };

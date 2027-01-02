@@ -82,6 +82,22 @@ pub struct IdentifyPlatformCatalogEntry {
     pub canonicalization_version: u32,
 }
 
+impl IdentifyPlatformCatalogEntry {
+    /// Whether both entries describe one platform: they name the same pack or share a name.
+    /// Sources spell one platform differently, and the catalog rejects a repeated name.
+    pub fn is_same_platform(&self, other: &Self) -> bool {
+        let names = |entry: &Self| {
+            std::iter::once(&entry.canonical_platform)
+                .chain(&entry.aliases)
+                .map(|name| normalize_platform_name(name))
+                .collect::<Vec<_>>()
+        };
+        let other_names = names(other);
+        self.pack_slug == other.pack_slug
+            || names(self).iter().any(|name| other_names.contains(name))
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CatalogFile {
@@ -399,6 +415,28 @@ mod tests {
             assert_eq!(entry.canonical_platform, "Sony PlayStation");
         }
         assert!(catalog.resolve_platform("ps2").is_none());
+    }
+
+    #[test]
+    fn entries_with_one_pack_or_one_name_are_the_same_platform() {
+        let entry = |canonical: &str, aliases: &[&str], slug: &str| {
+            serde_json::from_value::<IdentifyPlatformCatalogEntry>(platform_json(
+                canonical, aliases, slug,
+            ))
+            .expect("entry parses")
+        };
+        let playstation = entry("Sony PlayStation", &["psx"], "sony-playstation");
+        let same_pack = entry("PS One", &["ps1"], "sony-playstation");
+        let same_name = entry("PlayStation", &["PSX"], "playstation");
+        let other = entry("Sega Saturn", &["saturn"], "sega-saturn");
+        for (left, right, same) in [
+            (&playstation, &same_pack, true),
+            (&playstation, &same_name, true),
+            (&playstation, &other, false),
+        ] {
+            assert_eq!(left.is_same_platform(right), same, "{left:?} {right:?}");
+            assert_eq!(right.is_same_platform(left), same, "{right:?} {left:?}");
+        }
     }
 
     #[test]

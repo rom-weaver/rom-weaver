@@ -1,3 +1,5 @@
+import { DropZone } from "../../src/public/react/components/ds/layout.tsx";
+import { MenuRows } from "../../src/public/react/emulator-menu-row.tsx";
 // @vitest-environment happy-dom
 import { fireEvent, render, waitFor } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
@@ -50,7 +52,7 @@ describe("HomePage", () => {
     );
     const convert = container.querySelector(".home-tile[href='/tools/convert-files']");
     const extract = container.querySelector(".home-tile[href='/tools/extract-files']");
-    expect(convert?.textContent).toContain("Convert a file");
+    expect(convert?.textContent).toContain("Convert files");
     expect(convert?.textContent).toContain("such as CHD, RVZ, ISO, or ZIP");
     expect(extract?.textContent).toContain("ISO or BIN/CUE");
     const guides = container.querySelector(".home-guides");
@@ -66,10 +68,12 @@ describe("HomePage", () => {
       "Patch GameCube and Wii games",
     );
     expect(guides?.querySelector("a[href='/tools/docs/patch-3ds-roms']")?.textContent).toBe("Patch Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/apply-ppf-patch']")?.textContent).toBe("Apply a PPF patch");
     expect(guides?.querySelector("a[href='/tools/docs/patch-gba-roms']")?.textContent).toBe(
       "Patch Game Boy Advance ROMs",
     );
     expect(guides?.querySelector("a[href='/tools/docs/patch-snes-roms']")?.textContent).toBe("Patch SNES ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/patch-nes-roms']")?.textContent).toBe("Patch NES ROMs");
     expect(guides?.querySelector("a[href='/tools/docs/patch-ds-roms']")?.textContent).toBe("Patch Nintendo DS ROMs");
     expect(guides?.querySelector("a[href='/tools/docs/patch-ps1-games']")?.textContent).toBe(
       "Patch PlayStation 1 games",
@@ -80,6 +84,7 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/convert-cso-to-iso']")?.textContent).toBe(
       "Decompress CSO to ISO",
     );
+    expect(guides?.querySelector("a[href='/tools/docs/convert-ecm-to-bin']")?.textContent).toBe("Decode ECM to BIN");
     expect(guides?.querySelector("a[href='/tools/docs/extract-pbp']")?.textContent).toBe("Extract PlayStation PBP");
     expect(guides?.querySelector("a[href='/tools/docs/merge-bin-cue']")?.textContent).toBe("Merge or split BIN/CUE");
     expect(guides?.querySelector("a[href='/tools/docs/retroachievements-hash']")?.textContent).toBe(
@@ -102,18 +107,31 @@ describe("HomePage", () => {
     expect(guides?.querySelector("a[href='/tools/docs/convert-game-saves-browser']")?.textContent).toBe(
       "Convert game saves",
     );
+    expect(guides?.querySelector("a[href='/tools/docs/play-roms']")?.textContent).toBe("Play and test ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/emulator-support']")?.textContent).toBe(
+      "Supported emulated systems",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/play-ps2-games']")?.textContent).toBe("Play PS2 games");
+    expect(guides?.querySelector("a[href='/tools/docs/play-gamecube-wii-games']")?.textContent).toBe(
+      "Play GameCube and Wii games",
+    );
+    expect(guides?.querySelector("a[href='/tools/docs/play-3ds-roms']")?.textContent).toBe("Play Nintendo 3DS ROMs");
+    expect(guides?.querySelector("a[href='/tools/docs/emulator-saves']")?.textContent).toBe(
+      "Save and back up emulator progress",
+    );
     expect(Array.from(guides?.querySelectorAll("h3") ?? [], (heading) => heading.textContent)).toEqual([
       "Patching guides",
       "Converting guides",
       "Checksum guides",
       "Save editing guides",
+      "Emulator guides",
     ]);
     const offline = container.querySelector("a[href='/tools/docs/browser-settings#prepare-for-offline-use']");
     expect(offline?.textContent).toBe("Prepare for offline use");
     expect(offline?.parentElement?.textContent).toContain("separate downloads");
   });
 
-  it("lists the tools before explaining what rom-weaver is", () => {
+  it("lists the tools before explaining what ROM Weaver is", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/tools/" />
@@ -122,6 +140,24 @@ describe("HomePage", () => {
     const routes = container.querySelector(".home-routes") as Element;
     const about = container.querySelector(".home-about") as Element;
     expect(routes.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names each tool list after its group and counts the tools in it", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/tools/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const lists = Array.from(container.querySelectorAll(".home-tile-list"), (list) => [
+      document.getElementById(list.getAttribute("aria-labelledby") ?? "")?.textContent,
+      list.querySelectorAll(".home-tile").length,
+    ]);
+    expect(lists).toEqual([
+      ["Patches", 4],
+      ["Cheats", 2],
+      ["ROMs", 5],
+      ["Files", 5],
+    ]);
   });
 
   it("builds sub-path-safe workflow links and includes the public workflow copy", async () => {
@@ -135,21 +171,29 @@ describe("HomePage", () => {
       "/tools/apply-rom-patches",
       "/tools/create-rom-patch",
       "/tools/weave-rom-patches",
-      "/tools/rom-emulator",
-      "/tools/convert-files",
-      "/tools/extract-files",
-      "/tools/identify-rom",
-      "/tools/file-checksum",
+      "/tools/ppf-undo",
       "/tools/apply-cheats",
-      "/tools/rom-save-editor",
+      "/tools/create-rom-cheat-patch",
+      "/tools/identify-rom",
       "/tools/trim-rom",
       "/tools/create-m3u-playlist",
+      "/tools/rom-emulator",
+      "/tools/rom-save-editor",
+      "/tools/file-checksum",
+      "/tools/compress-files",
+      "/tools/convert-files",
+      "/tools/convert-save",
+      "/tools/extract-files",
     ]);
     expect(container.querySelector(".home-tile[href='/tools/rom-save-editor'] .home-tile-beta")?.textContent).toBe(
       "Beta",
     );
-    expect(container.querySelector(".home-routes-more a[href='/tools/compress-files']")?.textContent).toBe("Compress");
-    expect(container.querySelector(".home-routes-more a[href='/tools/ppf-undo']")?.textContent).toBe("PPF undo");
+    expect(container.querySelectorAll(".home-tile-beta")).toHaveLength(1);
+    const tileText = (slug: string) => container.querySelector(`.home-tile[href='/tools/${slug}']`)?.textContent;
+    expect(tileText("compress-files")).toMatch(/^Compress files.*ZIP or 7z/);
+    expect(tileText("ppf-undo")).toMatch(/^PPF undo.*undo data/);
+    expect(tileText("create-rom-cheat-patch")).toMatch(/^Create cheat patch.*cheat codes/);
+    expect(tileText("convert-save")).toMatch(/^Convert save.*another emulator or flashcart/);
     expect(container.querySelector("a[href='/tools/docs/apply-bps-patch']")?.textContent).toBe("BPS guide");
     expect(container.querySelector("a[href='/tools/docs/fix-checksum-errors']")?.textContent).toBe(
       "Fix checksum errors",
@@ -183,10 +227,10 @@ describe("HomePage", () => {
       "Create can write 10 of these formats: .ips, .bps, .ups, .xdelta, .aps, .rup, .ppf, .ebp, .bdf, and .mod.",
     );
     expect(container.querySelector(".home-format-group:nth-child(2) .home-format-note")?.textContent).toBe(
-      "Compress can write .zip, .7z, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
+      "Compress can write .zip, .7z, .cso, .zso, .pbp, .chd, .rvz, and .z3ds. The rest are extract-only.",
     );
     expect(container.querySelectorAll(".home-faq details")).toHaveLength(8);
-    expect(container.querySelector(".home-about h2")?.textContent).toBe("What is rom-weaver?");
+    expect(container.querySelector(".home-about h2")?.textContent).toBe("What is ROM Weaver?");
     expect(container.querySelector(".home-about")?.textContent).toContain("ROM patcher");
     expect(container.querySelector(".home-loom-caption")?.textContent).toContain("Patches apply in the order shown");
     expect(Array.from(container.querySelectorAll(".home-trust-list h3"), (item) => item.textContent)).toEqual([
@@ -263,6 +307,24 @@ describe("HomePage", () => {
     expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc", "hack.ips"]]);
   });
 
+  it("has a button that picks one file, which CSS shows on iPhone and iPad", () => {
+    const picked: File[][] = [];
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/" onFiles={(files) => picked.push(files)} />
+      </RomWeaverSettingsProvider>,
+    );
+    expect(container.querySelector(".home-pick")?.textContent).toBe("Choose files");
+    expect(container.querySelector<HTMLInputElement>("#home-file-input")?.multiple).toBe(true);
+    expect(container.querySelector(".single-file")?.textContent).toBe(
+      "Pick just one fileFiles reopens in the same folder",
+    );
+    const single = container.querySelector(".single-file input") as HTMLInputElement;
+    expect(single.multiple).toBe(false);
+    fireEvent.change(single, { target: { files: [new File(["rom"], "game.sfc")] } });
+    expect(picked.map((batch) => batch.map((file) => file.name))).toEqual([["game.sfc"]]);
+  });
+
   it("leaves the picker open to any file on desktop", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
@@ -283,6 +345,29 @@ describe("HomePage", () => {
           "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
       }),
     );
+    const pickers = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <DropZone label="Add files" onFiles={vi.fn()} />
+        <DropZone label="Limited" accept=".gba" onFiles={vi.fn()} />
+        <MenuRows
+          rows={[
+            {
+              key: "save",
+              tab: "save",
+              label: "Save",
+              ejsName: "Save",
+              control: { kind: "file", text: "Import", onFile: vi.fn() },
+            },
+          ]}
+          stopped={false}
+          onOpenTab={vi.fn()}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    const inputs = pickers.container.querySelectorAll<HTMLInputElement>('input[type="file"]');
+    expect(inputs[0]?.accept).toContain("application/octet-stream");
+    expect(inputs[1]?.accept).toBe(".gba");
+    expect(inputs[2]?.accept).toContain("application/octet-stream");
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
         <HomePage baseUrl="https://example.com/" />
@@ -329,7 +414,7 @@ describe("HomePage", () => {
       </RomWeaverSettingsProvider>,
     );
     expect(container.querySelector("#home-title")?.textContent).toContain("Online-ROM-Patcher und Toolkit.");
-    expect(container.querySelector(".home-tile")?.textContent).toContain("Patch anwenden");
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Patches anwenden");
     expect(container.querySelector(".home-practice")?.textContent).toContain("Noch keine Dateien?");
     expect(container.textContent).toContain("Befehlszeile");
 
@@ -341,7 +426,7 @@ describe("HomePage", () => {
     expect(container.querySelector("#home-title")?.textContent).toContain(
       "Parcheador de ROMs en línea y kit de herramientas.",
     );
-    expect(container.querySelector(".home-tile")?.textContent).toContain("Aplicar un parche");
+    expect(container.querySelector(".home-tile")?.textContent).toContain("Aplicar parches");
     expect(container.querySelector(".home-practice")?.textContent).toContain("¿Aún no tienes archivos?");
     expect(container.textContent).toContain("Línea de comandos");
   });

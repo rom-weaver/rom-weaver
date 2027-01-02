@@ -3,6 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createSharedCompressionRuntime } from "../../src/lib/runtime/workflow-runtime-core.ts";
 import { useWeaveExport } from "../../src/public/react/weave-export.tsx";
+import { recordRunSteps } from "./run-steps.ts";
 
 const { weaveCreate, compressionCreate, saveAs, cheatRun, applyPatch } = vi.hoisted(() => ({
   weaveCreate: vi.fn(),
@@ -183,6 +184,58 @@ describe("useWeaveExport", () => {
     expect(result.current.error).toBe("A staged ROM is required to export a weave");
     expect(weaveCreate).not.toHaveBeenCalled();
     expect(result.current.busy).toBe(false);
+  });
+
+  it("logs a failed export and a failed second download as failed runs", async () => {
+    const log = recordRunSteps();
+    const { result, unmount } = renderHook(() => useWeaveExport(hookOptions()));
+    // Each run fails in a later act, so the hook renders it as running first.
+    const failRun = async (mock: typeof saveAs, reason: string) => {
+      let fail: (cause: Error) => void = () => undefined;
+      mock.mockReturnValueOnce(new Promise((_resolve, reject) => (fail = reject)));
+      let running = Promise.resolve();
+      await act(async () => {
+        running = result.current.runExport();
+      });
+      await waitFor(() => expect(mock).toHaveBeenCalled());
+      await act(async () => {
+        fail(new Error(reason));
+        await running;
+      });
+    };
+    await failRun(weaveCreate, "The engine failed");
+    expect(log.steps).toEqual(["weave: running", "weave: failed"]);
+    await act(async () => result.current.runExport());
+    saveAs.mockClear();
+    log.steps.length = 0;
+    await failRun(saveAs, "download failed");
+    expect(log.steps).toEqual(["weave: saving the output", "weave: failed"]);
+    unmount();
+    log.stop();
+  });
+
+  it.each([
+    ["My Hack", "My-Hack.zip"],
+    ["Zelda: Two?", "Zelda-Two.zip"],
+    ["a / b - c", "a-b-c.zip"],
+    ["CON", "CON_.zip"],
+    ["??", "rw-weave.zip"],
+    [undefined, "rw-weave.zip"],
+    ["n".repeat(300), `${"n".repeat(251)}.zip`],
+  ])("names the weave of %j", async (name, expected) => {
+    const { result } = renderHook(() =>
+      useWeaveExport(
+        hookOptions({
+          getName: name === undefined ? undefined : () => name,
+          initialFormat: "zip",
+          patchBasis: "previous",
+        }),
+      ),
+    );
+
+    await act(async () => result.current.runExport());
+
+    expect(weaveCreate.mock.calls[0]?.[0]).toMatchObject({ weaveFileName: expected });
   });
 
   it("builds, downloads, and then invalidates an export when its options change", async () => {

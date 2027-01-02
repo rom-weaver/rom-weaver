@@ -1,6 +1,6 @@
 # Appliquer un patch IPS à une ROM en ligne
 
-Appliquez un patch IPS à une ROM avec la page [Appliquer](https://rom-weaver.com/apply-rom-patches) de rom-weaver. Un patch IPS ne peut pas indiquer quelle ROM il attend : vérifiez la ROM d'abord.
+Appliquez un patch IPS à une ROM avec la page [Appliquer](https://rom-weaver.com/apply-rom-patches) de ROM Weaver. Un patch IPS ne peut pas indiquer quelle ROM il attend : vérifiez la ROM d'abord.
 
 Les fichiers restent sur votre appareil.
 
@@ -22,7 +22,7 @@ Les fichiers restent sur votre appareil.
 
 - Le patch `.ips` ou `.ips32`. Il ne contient que les modifications, pas le jeu.
 - Votre propre copie de la ROM indiquée par l'auteur du patch.
-- Les notes de l'auteur : région, révision, état de l'en-tête et somme de contrôle lorsqu'il en fournit une.
+- Les notes de l'auteur : région, révision, nécessité éventuelle d'un en-tête de copieur supplémentaire de 512 octets sur la ROM, et une somme de contrôle (empreinte numérique du fichier) s'il en fournit une.
 
 Une archive ZIP ou 7z contenant l'un des fichiers fonctionne directement.
 
@@ -31,7 +31,7 @@ Une archive ZIP ou 7z contenant l'un des fichiers fonctionne directement.
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches).
 2. Déposez la ROM et le fichier `.ips` dans **Entrées**, ou choisissez **Ajouter des fichiers**.
 3. Attendez la fin de **Calcul des sommes de contrôle**.
-4. [Vérifiez la ROM vous-même](#vérifier-la-rom-vous-même). La ligne **Vérifications** de la carte du patch affiche **Prêt, non vérifié** pour n'importe quelle ROM, car le patch ne contient aucune somme à comparer. En vue **Simple**, elle affiche aussi **IPS**.
+4. [Vérifiez la ROM vous-même](#vérifier-la-rom-vous-même). La ligne **Propriétés** de la carte du patch affiche **Prêt, non vérifié** pour n'importe quelle ROM, car le patch ne contient aucune somme à comparer. En vue **Simple**, elle affiche aussi **IPS**.
 5. Choisissez **Appliquer et télécharger** et enregistrez la ROM modifiée.
 
 Le téléchargement porte le nom de la ROM et du patch, par exemple `game [hack].sfc`. Votre ROM d'origine reste inchangée. [Choisir la sortie et appliquer](apply-rom-patches.md) traite du nom de fichier, de la sortie ZIP ou 7z et des autres options.
@@ -42,8 +42,8 @@ Un patch IPS n'enregistre aucune somme de contrôle de la ROM, du résultat ni d
 
 Lorsque l'auteur fournit un CRC32, un MD5 ou un SHA-1, laissez Appliquer le comparer :
 
-1. Ouvrez **Vérifications** sur la carte du patch.
-2. À côté de **Entrée**, ouvrez **Ajouter** et choisissez le type de somme de contrôle.
+1. Ouvrez **Propriétés** sur la carte du patch.
+2. À côté de **Input: Original ROM (detected)** (ou **Input: Automatic detection**), ouvrez **Add** et choisissez le type de somme de contrôle.
 3. Collez la valeur de l'auteur et appuyez sur Entrée.
 
 La bonne ROM affiche **Correspond à la ROM**. Une mauvaise ROM affiche **Ce patch nécessite une autre ROM** et bloque **Appliquer et télécharger**. [Corriger une erreur de somme de contrôle](fix-checksum-errors.md) liste les causes ; une nouvelle ROM déposée dans **Entrées** remplace la mauvaise.
@@ -52,9 +52,9 @@ Si l'auteur ne fournit aucune somme, vérifiez la région et la révision d'apr�
 
 ## En-têtes et patchs IPS
 
-Certains dumps de cartouche commencent par un en-tête de copieur, souvent 512 octets. Il décale chaque position où le patch IPS écrit.
+Certains dumps de cartouche commencent par un en-tête de copieur (512 octets supplémentaires ajoutés par d'anciens appareils de sauvegarde). Il décale chaque position où le patch IPS écrit.
 
-rom-weaver lit le patch pour déceler la forme qu'il attend. Un indice n'est pas une preuve. Gardez le choix automatique sauf indication contraire de l'auteur ; [Différences d'en-tête de cartouche](fix-checksum-errors.md#différences-den-tête-de-cartouche) traite des réglages.
+ROM Weaver lit le patch pour déceler la forme qu'il attend. Un indice n'est pas une preuve. Gardez le choix automatique dans **ROM header** sauf indication contraire de l'auteur ; [Différences d'en-tête de cartouche](fix-checksum-errors.md#différences-den-tête-de-cartouche) traite des réglages.
 
 ## IPS32 et grandes ROM
 
@@ -64,10 +64,10 @@ Un patch IPS ne peut pas commencer une modification à 16 Mio ou au-delà. Les p
 
 1. Enregistrez [hello-world.nes](https://rom-weaver.com/hello-world.nes), une petite ROM homebrew, et [hello-to-rom.ips](../../samples/practice-patches/hello-to-rom.ips), un patch de 18 octets.
 2. Ajoutez les deux à [Appliquer](https://rom-weaver.com/apply-rom-patches).
-3. Comparez vous-même le CRC32 de la carte ROM avec `3e30b9b3`. Le patch IPS ne peut pas le vérifier pour vous.
+3. Ouvrez **Propriétés** sur la carte du patch. À côté de **Input: Original ROM (detected)** (ou **Input: Automatic detection**), ouvrez **Add**, choisissez **CRC32**, et collez `3e30b9b3`. Le patch IPS ne peut pas le vérifier pour vous : cela permet à Appliquer de le faire.
 4. Choisissez **Appliquer et télécharger**.
 
-Le message du jeu passe de `HELLO WORLD` à `ROM WORLD`. La ROM modifiée fait toujours 24 592 octets. Son SHA-1 dans [Checksum](https://rom-weaver.com/file-checksum) est `888a122bc19f2146fb459420f99166b3649a7029`.
+Le message du jeu passe de `HELLO WORLD` à `ROM WORLD`. La ROM modifiée fait toujours 24 592 octets. Pour la vérifier dans [Checksum de fichier](https://rom-weaver.com/file-checksum), collez `888a122bc19f2146fb459420f99166b3649a7029` dans **Compare with an expected checksum**.
 
 ## Tester la ROM modifiée
 

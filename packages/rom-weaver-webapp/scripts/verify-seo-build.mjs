@@ -23,7 +23,8 @@ import {
   resolveSiteOrigin,
 } from "./vite-config/channel.mjs";
 import { matchPagesHeaders, parsePagesHeaders } from "./pages-headers.mjs";
-import { isAppWasm } from "./vite-config/transfer-size.mjs";
+import { WASM_MODULES } from "../../../scripts/wasm/wasm-modules.mjs";
+import { isWasmModule } from "./vite-config/transfer-size.mjs";
 import {
   ALPHA_WORKFLOW_ROUTES,
   CHANGELOG_DATA_SCRIPT_ID,
@@ -409,6 +410,7 @@ assertIncludes(llmsTxt, `](${siteOrigin}/trim-rom)`, "llms.txt trim link");
 assertIncludes(llmsTxt, `](${siteOrigin}/create-m3u-playlist)`, "llms.txt playlist link");
 assertIncludes(llmsTxt, `](${siteOrigin}/convert-files)`, "llms.txt convert link");
 assertIncludes(llmsTxt, `](${siteOrigin}/docs/apply-ppf-patch)`, "llms.txt PPF guide link");
+assertIncludes(llmsTxt, `](${siteOrigin}/docs/patch-nes-roms)`, "llms.txt NES guide link");
 assertIncludes(llmsTxt, `](${siteOrigin}/index.md)`, "llms.txt Markdown link");
 assertIncludes(read("index.md"), `](${siteOrigin}/docs.md)`, "home Markdown documentation link");
 if (openapi.servers?.[0]?.url !== siteOrigin) throw new Error(`OpenAPI server must be ${siteOrigin}`);
@@ -433,10 +435,12 @@ assertExcludes(headers, "/rom-weaver-service-worker.js\n  ! Cache-Control", "ser
 for (const pattern of ["/assets/*.pack", "/assets/*.bin"])
   assertIncludes(headers, `${pattern}\n  Content-Type: application/x-protobuf\n`, "compressible identify content type");
 const functionRoutes = JSON.parse(read("_routes.json"));
-// A routed asset invokes a Pages Function on every request, so only the wasm may be listed.
+// A routed asset invokes a Pages Function on every request. Only the wasm modules may be listed.
 const assetRoutes = functionRoutes.include.filter((route) => route.startsWith("/assets/"));
-if (!(assetRoutes.length === 1 && isAppWasm(assetRoutes[0])))
-  throw new Error(`_routes.json must route only the app wasm under /assets/, found: ${JSON.stringify(assetRoutes)}`);
+if (!(assetRoutes.length === WASM_MODULES.length && assetRoutes.every(isWasmModule)))
+  throw new Error(
+    `_routes.json must route only the wasm modules under /assets/, found: ${JSON.stringify(assetRoutes)}`,
+  );
 const matchesFunctionRoute = (pathname, patterns) =>
   patterns.some((pattern) =>
     new RegExp(
@@ -573,6 +577,10 @@ for (const url of [
   `${siteOrigin}/docs/cli-get-started`,
   `${siteOrigin}/docs/compression-formats`,
   `${siteOrigin}/docs/supported-formats`,
+  `${siteOrigin}/docs/emulator-support`,
+  `${siteOrigin}/docs/play-ps2-games`,
+  `${siteOrigin}/docs/play-gamecube-wii-games`,
+  `${siteOrigin}/docs/play-3ds-roms`,
   `${siteOrigin}/docs/create-bundles`,
   `${siteOrigin}/docs/create-rom-patches`,
   `${siteOrigin}/docs/faq`,
@@ -614,7 +622,10 @@ assertIncludes(homeHtml, 'id="home-file-input"', "home drop zone picker");
 assertIncludes(homeHtml, 'href="/create-rom-patch"', "home Create card");
 assertIncludes(homeHtml, 'href="/apply-cheats"', "home Cheats card");
 assertIncludes(homeHtml, 'href="/trim-rom"', "home Trim link");
-assertIncludes(homeHtml, 'href="/ppf-undo"', "home PPF undo link");
+assertIncludes(homeHtml, 'class="home-tile" href="/ppf-undo"', "home PPF undo card");
+assertIncludes(homeHtml, 'class="home-tile" href="/create-rom-cheat-patch"', "home Create cheat patch card");
+assertIncludes(homeHtml, 'class="home-tile" href="/compress-files"', "home Compress card");
+assertIncludes(homeHtml, 'class="home-tile" href="/convert-save"', "home Convert save card");
 assertIncludes(homeHtml, 'href="/create-m3u-playlist"', "home Make playlist link");
 assertIncludes(homeHtml, 'href="/docs/features"', "home feature reference link");
 assertIncludes(homeHtml, 'href="/docs/apply-bps-patch"', "home BPS patch guide link");
@@ -628,12 +639,15 @@ assertIncludes(homeHtml, 'href="/docs/convert-to-z3ds"', "home Z3DS compress gui
 assertIncludes(homeHtml, 'href="/docs/search-rom-checksums"', "home checksum search guide link");
 assertIncludes(homeHtml, 'href="/docs/checksum-roms-browser"', "home checksum guide link");
 for (const slug of [
+  "docs/apply-ppf-patch",
   "docs/patch-gba-roms",
   "docs/patch-snes-roms",
+  "docs/patch-nes-roms",
   "docs/patch-ds-roms",
   "docs/patch-ps1-games",
   "docs/convert-wbfs-to-iso",
   "docs/convert-cso-to-iso",
+  "docs/convert-ecm-to-bin",
   "docs/extract-pbp",
   "docs/merge-bin-cue",
   "docs/retroachievements-hash",
@@ -642,6 +656,10 @@ for (const slug of [
   "docs/n64-save-editor",
   "docs/ps2-save-editor",
   "docs/snes-save-editor",
+  "docs/emulator-support",
+  "docs/play-ps2-games",
+  "docs/play-gamecube-wii-games",
+  "docs/play-3ds-roms",
 ]) {
   assertIncludes(homeHtml, `href="/${slug}"`, `home ${slug} guide link`);
 }
@@ -735,6 +753,10 @@ assertIncludes(
 );
 assertIncludes(testHtml, `href="https://rom-weaver.com/${WORKFLOW_SEO_ROUTES.test.slug}"`, "test canonical");
 assertIncludes(testHtml, WORKFLOW_SEO_ROUTES.test.description, "test description");
+assertIncludes(testHtml, 'href="/docs/emulator-support"', "test emulator support guide link");
+assertIncludes(testHtml, 'href="/docs/play-ps2-games"', "test PS2 guide link");
+assertIncludes(testHtml, 'href="/docs/play-gamecube-wii-games"', "test GameCube and Wii guide link");
+assertIncludes(testHtml, 'href="/docs/play-3ds-roms"', "test 3DS guide link");
 assertIncludes(read("test/index.html"), WORKFLOW_SEO_ROUTES.test.description, "static-host test description");
 assertIncludes(
   applyHtml,
@@ -1101,7 +1123,7 @@ for (const { slug } of [
   socialImages.add(image);
 }
 
-for (const [slug, title] of [["whats-new", "What's new | rom-weaver"]]) {
+for (const [slug, title] of [["whats-new", "What's new | ROM Weaver"]]) {
   const html = read(`${slug}/index.html`);
   assertIncludes(html, `<title>${title}`, `${slug} title`);
   assertIncludes(html, `property="og:title" content="${title}`, `${slug} og:title`);

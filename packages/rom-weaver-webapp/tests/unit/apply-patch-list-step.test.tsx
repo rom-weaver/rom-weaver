@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApplyPatchListStep } from "../../src/public/react/apply-patch-list-step.tsx";
 import type { CheatStackRenderState } from "../../src/public/react/components/cheat-database-section.tsx";
@@ -25,7 +25,7 @@ const item = (index: number, overrides: Partial<PatchStackItemState> = {}): Patc
     validationState: "valid",
     sourceChecksumState: "valid",
     validationValues: ["in crc32=1234abcd", "in size=2048", "out sha1=0123456789abcdef0123456789abcdef01234567"],
-    validationLabel: "Checks",
+    validationLabel: "Properties",
     validationMessage: "",
     validationActualValue: "",
     targetOptions: [
@@ -54,10 +54,15 @@ const stack = (overrides: Partial<PatcherStackController> = {}): PatcherStackCon
     ...overrides,
   }) as PatcherStackController;
 
-const renderList = (overrides: Partial<Parameters<typeof ApplyPatchListStep>[0]> = {}) => {
+const DETAILED = { detailedViewEnabled: true };
+
+const renderList = (
+  overrides: Partial<Parameters<typeof ApplyPatchListStep>[0]> = {},
+  settings: { detailedViewEnabled?: boolean } = {},
+) => {
   const patchStack = overrides.patchStack || stack();
   return render(
-    <RomWeaverSettingsProvider settings={{}}>
+    <RomWeaverSettingsProvider settings={settings}>
       <ApplyPatchListStep patches={overrides.patches || [item(0), item(1)]} patchStack={patchStack} {...overrides} />
     </RomWeaverSettingsProvider>,
   );
@@ -292,7 +297,7 @@ describe("ApplyPatchListStep", () => {
   });
 
   it("names each patch menu on the card", () => {
-    const { container } = renderList({ patches: [item(0, { showN64ByteOrderOption: true })] });
+    const { container } = renderList({ patches: [item(0, { showN64ByteOrderOption: true })] }, DETAILED);
 
     const labels = Array.from(container.querySelectorAll<HTMLLabelElement>(".card-meta label.target-lab"), (label) => [
       label.textContent,
@@ -309,6 +314,48 @@ describe("ApplyPatchListStep", () => {
     expect(screen.getByRole("combobox", { name: "ROM header handling before patching" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "N64 byte order before patching" })).toBeTruthy();
   });
+
+  it("offers the target in Simple view only when a patch has more than one input", () => {
+    const target = (container: HTMLElement, index: number) =>
+      container.querySelector(`#rom-weaver-select-patch-target-${index}`);
+    const simple = renderList().container;
+    expect(target(simple, 0)).toBeNull();
+    expect(target(simple, 1)).not.toBeNull();
+    cleanup();
+
+    // With the first patch off, the second has only the ROM to run on.
+    const firstOff = renderList({ disabledFlags: [true, false] }).container;
+    expect(target(firstOff, 1)).toBeNull();
+    cleanup();
+
+    const detailed = renderList({}, DETAILED).container;
+    expect(target(detailed, 0)).not.toBeNull();
+    expect(target(detailed, 1)).not.toBeNull();
+  });
+
+  it("keeps a lone patch's target in Simple view when a weave names a patch output", () => {
+    const { container } = renderList({
+      patches: [item(0)],
+      weaveMeta: [{ input: { patch: "missing" } }],
+      onWeaveMetaChange: vi.fn(),
+    });
+    expect(container.querySelector("#rom-weaver-select-patch-target-0")).not.toBeNull();
+  });
+
+  it.each([
+    ["a passed check with nothing to compare", {}, "Patch has no checksum"],
+    ["a pending check", { validationState: "pending" }, undefined],
+    ["a check still running", { validationState: "verifying" }, undefined],
+    ["a failed check", { validationState: "invalid" }, undefined],
+    ["a compared checksum", { checksumCompared: true }, undefined],
+    ["a patch that may hold a checksum", { noChecksum: false }, undefined],
+  ] as [string, Partial<PatchStackItemState>, string | undefined][])(
+    "explains a missing checksum in the Properties header only for %s",
+    (_name, overrides, expected) => {
+      const { container } = renderList({ patches: [item(0, { noChecksum: true, ...overrides })] });
+      expect(container.querySelector("#rom-weaver-patch-no-checksum-0")?.textContent).toBe(expected);
+    },
+  );
 
   it("takes the strip header option away while cheats are on", () => {
     const offered = renderList().container.querySelector(
@@ -327,7 +374,7 @@ describe("ApplyPatchListStep", () => {
     const patchStack = stack();
     const onWeaveMetaChange = vi.fn();
     const onTogglePatch = vi.fn();
-    const { container } = renderList({ patchStack, onWeaveMetaChange, onTogglePatch });
+    const { container } = renderList({ patchStack, onWeaveMetaChange, onTogglePatch }, DETAILED);
 
     fireEvent.change(container.querySelector("#rom-weaver-select-patch-target-0") as HTMLSelectElement, {
       target: { value: "rom" },

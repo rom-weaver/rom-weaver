@@ -12,8 +12,10 @@ use crate::dcp::rebuild_track_to_writer;
 use crate::gdrom::{GD_HIGH_DENSITY_START_LBA, GdRomFs, IsoTimestamp};
 
 use super::patch_apply::warn_on_rom_name_mismatch;
+use super::patch_apply_disc::DiscContext;
 use super::weave_apply::WeaveApplyResolution;
 use super::*;
+use crate::patch_apply::{dcp_flag_conflict, flag_conflict_report};
 
 struct CompressDcpDiscInputs<'a> {
     output: &'a Path,
@@ -36,14 +38,18 @@ fn dcp_writes_track_only(
     !compression_options.enabled && detect_disc_sheet(output).is_none()
 }
 
+pub(super) const DCP_NEEDS_DISC_SHEET: &str =
+    "a .dcp patch requires a disc-sheet (.cue/.gdi) input";
+
 impl CliApp {
+    /// Whether this applies a `.dcp` without a weave, which could name the output and the disc.
+    pub(super) fn is_plain_dcp_apply(&self, args: &PatchApplyCommand) -> bool {
+        self.applies_dcp(args) && matches!(self.detect_weave_apply_source(args), Ok(None))
+    }
+
     /// Fails a `.dcp` apply whose output format cannot store its disc sheet, for the run and the dry run.
     pub(super) fn plan_dcp_compression_input(&self, args: &PatchApplyCommand) -> Result<()> {
-        let is_dcp = args.patches.iter().any(|patch| Self::is_dcp_patch(patch));
-        let Some(output) = args.output.as_deref() else {
-            return Ok(());
-        };
-        if !is_dcp || detect_disc_sheet(&args.input).is_none() {
+        if !self.applies_dcp(args) {
             return Ok(());
         }
         let options = Self::parse_patch_apply_compression_options(
@@ -52,8 +58,64 @@ impl CliApp {
             args.compress_codec.clone(),
             args.compress_level,
         )?;
+        let Some(output) = args.output.as_deref() else {
+            return Ok(());
+        };
+        if detect_disc_sheet(&args.input).is_none() {
+            if !self.is_plain_dcp_apply(args) {
+                return Ok(());
+            }
+            return self.validate_patch_apply_compression_plan(output, &args.input, &options);
+        }
         self.plan_patch_apply_compression(output, &args.input, &options, Some(&args.input))
             .map(|_plan| ())
+    }
+
+    /// Refuses an output that would overwrite a source, or a disc file without `--force`.
+    fn check_dcp_destinations(
+        &self,
+        args: &PatchApplyCommand,
+        disc: &DiscContext,
+        options: &PatchApplyCompressionOptions,
+        sources: &[PathBuf],
+    ) -> Result<()> {
+        let Some(output) = args.output.as_deref() else {
+            return Ok(());
+        };
+        let with_disc = || [sources, &Self::disc_source_paths(disc)].concat();
+        if options.enabled {
+            let plan = self.resolve_patch_apply_compression_plan(output, &args.input, options)?;
+            Self::ensure_patch_output_preserves_sources(
+                &plan.output_path,
+                &with_disc(),
+                Some(plan.format.as_str()),
+            )?;
+            // The preflight checked the name without its extension.
+            if plan.extension_appended {
+                rom_weaver_core::check_output_available(&plan.output_path, args.force)?;
+            }
+            return Ok(());
+        }
+        if dcp_writes_track_only(output, options) {
+            return Self::ensure_patch_output_preserves_sources(output, &with_disc(), None);
+        }
+        Self::validate_disc_output_destinations(disc, output, sources, args.force)
+    }
+
+    /// [`Self::check_dcp_destinations`] for a dry run of a disc sheet.
+    pub(super) fn plan_dcp_destinations(&self, args: &PatchApplyCommand) -> Result<()> {
+        let Some(disc) = self.read_dcp_disc(&args.input)? else {
+            return Ok(());
+        };
+        let options = Self::parse_patch_apply_compression_options(
+            args.no_compress,
+            args.compress_format.clone(),
+            args.compress_codec.clone(),
+            args.compress_level,
+        )?;
+        let mut sources = args.patches.clone();
+        sources.push(args.input.clone());
+        self.check_dcp_destinations(args, &disc, &options, &sources)
     }
 
     /// Run `patch apply` for a `.dcp` patch. Invoked from
@@ -69,9 +131,6 @@ impl CliApp {
         let fail = |stage: &str, message: String| {
             OperationReport::failed(OperationFamily::Patch, None, stage, message, single.clone())
         };
-        let refuse_flags = |message: String| {
-            fail("validate", message).with_error_code(rom_weaver_core::ERROR_CODE_INVALID_ARGUMENTS)
-        };
         let fail_error = |stage: &str, error: RomWeaverError| {
             OperationReport::failed_with_error(
                 OperationFamily::Patch,
@@ -82,45 +141,8 @@ impl CliApp {
             )
         };
 
-        // A `.dcp` rebuilds the whole data track, so the byte-level header /
-        // checksum transforms and chaining do not apply.
-        if args.patches.len() != 1 {
-            return refuse_flags(
-                "a .dcp patch must be applied on its own (no patch chaining)".to_string(),
-            );
-        }
-        // Per-patch checks are comma-separated and a blank value means "none".
-        let has_declared_check = |checks: &[String]| {
-            checks
-                .iter()
-                .any(|check| check.split(',').any(|token| !token.trim().is_empty()))
-        };
-        if !args.expect_in.is_empty()
-            || !args.expect_out.is_empty()
-            || has_declared_check(&args.patch_input_check)
-            || has_declared_check(&args.patch_output_check)
-        {
-            return refuse_flags("a .dcp patch cannot be combined with --expect-in, --expect-out, --patch-input-check, or --patch-output-check; checksum guards are unsupported for rebuilt GD-ROM filesystems".to_string());
-        }
-        if args.patch_header.contains(&PatchApplyHeaderMode::Strip)
-            || args.output_header.is_some()
-            || args.repair_checksum
-            || args
-                .n64_byte_order
-                .iter()
-                .any(|mode| mode.target().is_some())
-        {
-            return refuse_flags("a .dcp patch cannot be combined with --patch-header strip, --output-header, --repair-checksum, or --n64-byte-order".to_string());
-        }
-        // A `.dcp` rebuilds the GD-ROM filesystem rather than patching ROM bytes,
-        // and it auto-selects the high-density data track. Cheats (which patch
-        // byte offsets) and an explicit `--target` track have no effect here, so
-        // reject them instead of silently dropping them.
-        if !args.codes.is_empty() {
-            return refuse_flags("a .dcp patch cannot be combined with --code; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
-        }
-        if !args.cheat_records.is_empty() || !args.cheat_selection.cheats.is_empty() {
-            return refuse_flags("a .dcp patch cannot be combined with --cheat or other database cheats; cheats patch ROM byte offsets, not a rebuilt GD-ROM filesystem".to_string());
+        if let Some(message) = dcp_flag_conflict(&args) {
+            return flag_conflict_report(message, single.clone());
         }
         // Optional weave cheats are skipped like the other patch formats do;
         // a required one cannot be baked into a rebuilt GD-ROM filesystem.
@@ -159,10 +181,6 @@ impl CliApp {
                 })
                 .collect::<Vec<_>>();
         }
-        if args.target.is_some() {
-            return refuse_flags("a .dcp patch ignores --target; the GD-ROM high-density data track is selected automatically".to_string());
-        }
-
         let dcp_path = args.patches[0].clone();
         if let Some(report) =
             self.require_readable_file(OperationFamily::Patch, None, &args.input, single.clone())
@@ -201,44 +219,14 @@ impl CliApp {
         let disc = match self.build_dcp_disc_context(&args.input) {
             Ok(Some(disc)) => disc,
             Ok(None) => {
-                return fail(
-                    "validate",
-                    "a .dcp patch requires a disc-sheet (.cue/.gdi) input".to_string(),
-                );
+                return fail("validate", DCP_NEEDS_DISC_SHEET.to_string());
             }
             Err(error) => return fail_error("prepare", error),
         };
         let mut sources = additional_sources.to_vec();
         sources.extend([args.input.clone(), dcp_path.clone()]);
-        let output = args
-            .output
-            .as_deref()
-            .expect("output validated by run_patch_apply");
-        if compression_options.enabled {
-            let plan = match self.resolve_patch_apply_compression_plan(
-                output,
-                &args.input,
-                &compression_options,
-            ) {
-                Ok(plan) => plan,
-                Err(error) => return fail_error("validate", error),
-            };
-            sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(
-                &plan.output_path,
-                &sources,
-                Some(plan.format.as_str()),
-            ) {
-                return fail_error("validate", error);
-            }
-        } else if dcp_writes_track_only(output, &compression_options) {
-            sources.extend(Self::disc_source_paths(&disc));
-            if let Err(error) = Self::ensure_patch_output_preserves_sources(output, &sources, None)
-            {
-                return fail_error("validate", error);
-            }
-        } else if let Err(error) =
-            Self::validate_disc_output_destinations(&disc, output, &sources, args.force)
+        if let Err(error) =
+            self.check_dcp_destinations(&args, &disc, &compression_options, &sources)
         {
             return fail_error("validate", error);
         }
@@ -256,6 +244,10 @@ impl CliApp {
         );
         #[cfg(not(target_arch = "wasm32"))]
         if args.tui {
+            let output = args
+                .output
+                .as_deref()
+                .expect("output validated by run_patch_apply");
             let output_paths = if compression_options.enabled {
                 match self.resolve_patch_apply_compression_plan(
                     output,

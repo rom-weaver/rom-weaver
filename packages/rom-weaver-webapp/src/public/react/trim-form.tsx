@@ -44,6 +44,7 @@ import {
 } from "./trim-form-state.ts";
 import { TrimPatchFormView, type TrimPatchFormViewModel } from "./trim-form-view.tsx";
 import { TrimModeToggle } from "./trim-mode-toggle.tsx";
+import { SendFilesButton } from "./send-files-button.tsx";
 import { type CompletedTrimOutput, TrimOutputAction, TrimOutputInfo } from "./trim-output-action.tsx";
 import {
   getSourceExtension,
@@ -110,7 +111,7 @@ const TrimNotice = ({
   onRetry?: () => void;
 }) =>
   message ? (
-    <Notice id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
+    <Notice copyDetails id={id} level={level} onDismiss={onDismiss} onRetry={onRetry}>
       {message}
     </Notice>
   ) : null;
@@ -290,6 +291,7 @@ const assertTrimCandidateSelected = (trimWorkflow: BrowserTrimWorkflow) => {
 
 const toCompletedTrimOutput = (result: BrowserTrimResult): CompletedTrimOutput => ({
   fileName: result.output.fileName,
+  getBlob: result.output.getBlob,
   inputSize: result.sizeSummary?.inputSize,
   rawSize: result.sizeSummary?.rawSize,
   saveAs: result.output.saveAs,
@@ -1113,7 +1115,13 @@ function TrimPatchForm(props: TrimPatchFormProps) {
   );
 
   // The selvage status strip mirrors this workflow's job state.
-  useWorkbenchActivity(workflowIdRef.current, { busy, completed: !!completedOutput, queued: trimQueued });
+  useWorkbenchActivity(workflowIdRef.current, {
+    busy,
+    completed: !!completedOutput,
+    failed: !!message,
+    queued: trimQueued,
+    tool: "trim",
+  });
 
   const createOutputModel = (): TrimPatchFormViewModel["output"] => ({
     action: (
@@ -1130,6 +1138,15 @@ function TrimPatchForm(props: TrimPatchFormProps) {
         queued={trimQueued}
         sourceInputSize={sourceState?.size}
         waitingProgressProps={waitingProgressProps}
+      />
+    ),
+    next: (
+      <SendFilesButton
+        disabled={actionDisabled}
+        files={[completedOutput]}
+        label={{ full: localizer.message("ui.finished.play") }}
+        romName={resolvedSourceFileName}
+        view="test"
       />
     ),
     compress: buildOutputCompressionPanel({

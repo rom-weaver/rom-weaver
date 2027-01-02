@@ -9,6 +9,7 @@ use rom_weaver_core::ValidationCodeError;
 
 use super::identify_command::{IdentifyDatabaseSet, IdentifyStatus};
 use super::patch_filename_checksum::FilenameRequirements;
+use super::selection_resolution::MEMBER_ARCHIVE_FORMATS;
 use super::weave_load::{LoadedWeaveSource, is_stream_codec_format_name};
 use super::weave_parse::{
     is_weave_json_candidate, parse_weave_bytes, weave_bytes_are_valid, weave_file_name_codec,
@@ -610,7 +611,7 @@ impl CliApp {
             }
             return Ok(None);
         };
-        if is_stream_codec_format_name(handler.descriptor().name) {
+        if !MEMBER_ARCHIVE_FORMATS.contains(&handler.descriptor().name) {
             return Ok(None);
         }
         match self.load_weave_source(&args.input) {
@@ -1675,6 +1676,28 @@ mod tests {
         assert_eq!(state.size, Some(2352));
         component.crc32 = None;
         assert!(component_plan_state(&component).is_none());
+    }
+
+    #[test]
+    fn a_chain_mismatch_needs_two_declared_states_that_differ() {
+        let weave: RomWeaverWeave = serde_json::from_value(serde_json::json!({
+            "version": 2,
+            "patches": [
+                { "path": "a.ips", "outputChecks": { "checksums": { "crc32": "11111111" } } },
+                { "path": "b.ips", "inputChecks": { "checksums": { "crc32": "11111111" } } },
+                { "path": "c.ips", "inputChecks": { "checksums": { "crc32": "22222222" } } },
+                { "path": "d.ips" },
+            ],
+        }))
+        .expect("weave");
+        let mismatch = |previous: usize, index: usize| {
+            weave_chain_mismatch(&weave, &[previous, index], 1, &weave.patches[index])
+                .expect("checks resolve")
+        };
+        assert!(!mismatch(0, 1), "the declared states agree");
+        assert!(mismatch(0, 2), "the declared states differ");
+        assert!(!mismatch(0, 3), "the second patch declares no input");
+        assert!(!mismatch(3, 2), "the first patch declares no output");
     }
 
     #[test]

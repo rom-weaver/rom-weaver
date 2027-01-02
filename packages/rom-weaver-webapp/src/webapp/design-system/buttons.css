@@ -112,6 +112,12 @@
   opacity: 0.45;
   transform: none;
 }
+/* Phones: the first step has nowhere to go back to, and its main button's longer label needs the room. */
+@media (max-width: 640px) {
+  .rw-app .sample-tutorial-dialog[data-step="1"] .sample-tutorial-actions > .btn.ghost {
+    display: none;
+  }
+}
 /* The home hero's picker is the page's one big call to action. `.btn.lg` is in this layer. */
 .rw-app .btn.home-pick {
   min-height: 54px;
@@ -119,20 +125,50 @@
   font-size: 1.125rem;
   font-weight: 750;
 }
+/* Only iPhone and iPad support -webkit-touch-callout, so only they show the link.
+   The prerendered page has it from first paint. */
+.rw-app .single-file {
+  display: none;
+  flex-direction: column;
+  gap: var(--sp-xs);
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: var(--sp-xs) var(--sp-m);
+  text-align: center;
+  cursor: pointer;
+}
+.rw-app .single-file[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+.rw-app .single-file-action {
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.rw-app .single-file-why {
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+.rw-app .single-file:active .single-file-action {
+  color: var(--thread-text);
+}
+.rw-app .single-file:has(:focus-visible) {
+  outline: 2px solid var(--thread-text);
+  outline-offset: 2px;
+}
+@supports (-webkit-touch-callout: none) {
+  .rw-app .single-file {
+    display: flex;
+  }
+}
 /* The finished run scrolls this button into view (see `RunButton`); the margin is
    what keeps it off the phone dock, which is fixed over the end of the column.
    `--dock-h` is 0 above the dock threshold, so desktop just gets the breathing
    room. */
-/* "Clear and start over" follows the finished output and spans its column. */
-.rw-app .btn.start-over {
-  width: 100%;
-  margin-block-start: var(--sp-m);
-}
-@media (max-width: 999px) {
-  .rw-app .btn.start-over {
-    min-height: 44px;
-  }
-}
 .rw-app .btn.run {
   width: 100%;
   height: auto;

@@ -1,10 +1,10 @@
 # Patch a compressed CHD disc in the browser
 
-Apply two supplied patches to a compressed disc, download another CHD, and verify the extracted bytes.
+Apply two supplied patches to a compressed disc image (CHD), download a patched CHD, and verify its unpacked data.
 
 You need only a browser and the three practice files below.
 
-This tiny synthetic disc contains test data, not a commercial game. It is not a playable disc; this exercise checks the patching workflow.
+This small test disc holds test data, not a commercial game. It is not a playable game; this exercise checks the patching workflow.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -21,49 +21,46 @@ This tiny synthetic disc contains test data, not a commercial game. It is not a 
 
 Save these three files to your device:
 
-- [practice-disc.chd](../samples/compressed-disc/practice-disc.chd): the compressed starting disc.
+- [practice-disc.chd](../samples/compressed-disc/practice-disc.chd): the compressed starting disc image.
 - [01-first.bps](../samples/compressed-disc/01-first.bps): the first change.
-- [02-second.bps](../samples/compressed-disc/02-second.bps): a change that requires the first patch's result.
+- [02-second.bps](../samples/compressed-disc/02-second.bps): a second change that requires the first patch's result.
 
-Keep the original CHD. Each patch changes the same 16-byte region in its extracted BIN, so the order matters.
+Keep the original CHD. Both patches edit the same 16-byte section of the disc's unpacked data (its BIN file), so patch order matters.
 
 ## Step 2: add the compressed input and patches
 
-1. Open [Apply Patches](https://rom-weaver.com/apply-rom-patches).
-2. Add the CHD and both BPS files to **Inputs**.
-3. Wait for reading and checksumming to finish. If asked to choose a file from the CHD, select its `.bin` entry.
-4. Open **Checks** on the ROM card. The extracted BIN's SHA-1 should be `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
+1. Open [Apply](https://rom-weaver.com/apply-rom-patches).
+2. Add `practice-disc.chd` and both `.bps` files to **Inputs**.
+3. Wait for reading and checksumming (digital fingerprint checks) to finish. If asked to choose a file from the CHD, select its `.bin` entry.
 
-The patch runs on the extracted BIN, not on the CHD's compressed bytes. The CHD can also supply a CUE sheet describing the disc.
+The patches run on the unpacked disc data file (BIN), not on the compressed CHD wrapper. The CHD also holds a CUE sheet (a text file listing the disc's tracks).
 
 ## Step 3: set the patch order
 
-1. Put `01-first.bps` above `02-second.bps` in **Patches & Cheats**. Drag a numbered handle if necessary.
+1. Put `01-first.bps` above `02-second.bps` in **Patches & Cheats**. Drag a numbered handle if needed.
 2. Keep both patches switched on.
-3. Set the first patch's input to **Original ROM**.
-4. Set the second patch's input to **Previous patch's result**.
-5. Leave checksum validation enabled.
+3. Confirm the first patch's **Applies to** menu shows **Original ROM (detected)**, or choose **Original ROM**.
+4. Confirm the second patch's **Applies to** menu shows **Previous patch's result (detected)**, or choose **Previous patch's result**.
+5. Confirm both patch cards pass their checks (no mismatch warning appears).
 
-The first patch produces a BIN with SHA-1 `b94e0943f9d487bb1a8961dfdce4494bf83d2160`. The second patch expects that intermediate result. Applying it directly to the original fails its source checksum.
+The first patch produces an updated BIN with SHA-1 `b94e0943f9d487bb1a8961dfdce4494bf83d2160`. The second patch expects that middle result. Applying `02-second.bps` directly to the original disc fails its starting-file check (source checksum). If `01-first.bps` shows a mismatch warning, open **Properties** on the ROM card and confirm the unpacked BIN's SHA-1 is `ba1af47af57aed5590c30358f4b7dc247cf26e94`.
 
 ## Step 4: download a compressed result
 
-1. In **Apply**, enter `practice-patched` as the output filename, without an extension.
-2. Choose **CHD** in **Output format**.
-3. Choose **Apply & download**, wait for completion, and save `practice-patched.chd`.
+1. In **Apply**, type `practice-patched` as the output filename, without an extension.
+2. Check that the format dropdown next to the filename box shows **.chd** (choose **.chd** if it shows another format).
+3. Choose **Apply & download**, wait for it to finish, and save `practice-patched.chd`.
 
-Keep the default compression settings. The compressed file's checksum is not the checksum of the BIN inside it.
+Keep the default compression settings. A compressed CHD file's checksum differs from the checksum of the BIN data inside it.
 
 ## Step 5: verify the result
 
-1. Open [Extract](https://rom-weaver.com/extract-files) and add `practice-patched.chd`.
-2. Wait for the files to appear in **Files**. This disc has one track, so you get one BIN.
-3. In **Files**, choose **Clear all**, select only the `.bin` file, then choose **Download 1 file**.
-4. Open [Checksum file](https://rom-weaver.com/file-checksum) and add that BIN.
-5. Confirm **SHA-1** is checked (it is on by default) and compare its value with `ebce631d802abe7c450e3f6cb658f9679701fdd6`.
+1. Open [Checksum file](https://rom-weaver.com/file-checksum) and add `practice-patched.chd`. (**Auto extract** is on by default, so ROM Weaver reads the files inside the CHD.)
+2. If asked to choose a file from the CHD, select its `.bin` entry.
+3. Wait for **Checksums** to finish, then paste `ebce631d802abe7c450e3f6cb658f9679701fdd6` into **Compare with an expected checksum** and check the verdict below the box.
 
-The extracted BIN is 32,768 bytes. A matching SHA-1 confirms the supplied patches produced the expected disc data after decompression.
+The unpacked BIN is 32,768 bytes, and a matching SHA-1 proves both patches updated the disc data cleanly after decompression.
 
-This verifies the patched BIN, not emulator compatibility or a byte-identical CHD encoding. Your original CHD remains the starting point for another run.
+This verifies the patched disc data itself, not emulator compatibility or identical compressed bytes inside the CHD wrapper. Your original `practice-disc.chd` stays untouched for another run.
 
 For your own discs, follow [Apply ROM patches](../how-to/apply-rom-patches.md). For GameCube and Wii compression, see [Convert ISO to RVZ](../how-to/convert-to-rvz-browser.md).

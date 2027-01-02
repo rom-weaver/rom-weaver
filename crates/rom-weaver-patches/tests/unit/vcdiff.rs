@@ -1047,6 +1047,37 @@ fn create_vcdiff_patch_round_trips() {
 }
 
 #[test]
+fn created_xdelta_patch_applies_when_source_and_target_copies_are_adjacent() {
+    // The source's end copy and the target's start copy have adjacent addresses.
+    let input: Vec<u8> = (0..64).collect();
+    let repeated: Vec<u8> = (200..216).collect();
+    let expected = [&repeated[..], &input[32..], &repeated].concat();
+
+    let temp = create_temp_dir();
+    let input_path = temp.join("input.bin");
+    let modified_path = temp.join("modified.bin");
+    let patch_path = temp.join("update.xdelta");
+    fs::write(&input_path, &input).expect("write input");
+    fs::write(&modified_path, &expected).expect("write modified");
+
+    VcdiffPatchHandler::new(&crate::xdelta::XDELTA)
+        .create(
+            &PatchCreateRequest {
+                original: input_path,
+                modified: modified_path,
+                output: patch_path.clone(),
+                format: "xdelta".into(),
+            },
+            &test_context(),
+        )
+        .expect("create xdelta patch");
+
+    let patch = fs::read(patch_path).expect("read patch");
+    let target = crate::xdelta::apply_patch_bytes(&input, &patch).expect("apply created patch");
+    assert_eq!(target, expected);
+}
+
+#[test]
 fn apply_patch_bytes_round_trips_in_memory() {
     finishes_within_deadline(|| {
         let input = b"hello old world, this is the source payload";
@@ -1308,7 +1339,7 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
         use rom_weaver_core::XdeltaSecondaryMode as Mode;
         // (label, family, length, mode, expected secondary id)
         let cases: [(&str, u8, usize, Mode, Option<u8>); 5] = [
-            // base 186, djw 154, lzma 231
+            // base 145, djw 143, lzma 230
             (
                 "djw smaller than lzma",
                 0,
@@ -1316,19 +1347,19 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
                 Mode::Auto,
                 Some(XDELTA_DJW_SECONDARY_ID),
             ),
-            // base 1072, djw 721, lzma 717
+            // base 481, djw 308, lzma 302
             (
                 "lzma smaller than djw",
-                0,
-                2186,
+                2,
+                4172,
                 Mode::Auto,
                 Some(XDELTA_LZMA_SECONDARY_ID),
             ),
-            // base 479, djw 310, lzma 310
+            // base 483, djw 315, lzma 315
             (
                 "djw and lzma tie",
                 2,
-                4178,
+                4238,
                 Mode::Auto,
                 Some(XDELTA_DJW_SECONDARY_ID),
             ),
@@ -1341,7 +1372,7 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
                 None,
             ),
             // base 188, lzma 188: a candidate equal to the baseline does not win
-            ("lzma ties the baseline", 2, 1292, Mode::Lzma, None),
+            ("lzma ties the baseline", 2, 1275, Mode::Lzma, None),
         ];
         for (label, family, len, mode, expected_id) in cases {
             let target = secondary_selection_target(family, len);
@@ -2683,6 +2714,9 @@ fn generated_large_streaming_source_and_target() -> (Vec<u8>, Vec<u8>) {
     ] {
         target[offset..offset + replacement.len()].copy_from_slice(replacement);
     }
+    // New data that compresses, so that LZMA makes the patch smaller.
+    let added = secondary_selection_target(2, 4172);
+    target[2_000_000..2_000_000 + added.len()].copy_from_slice(&added);
 
     source[128_000..128_000 + b"SOURCE-ONLY-DATA".len()].copy_from_slice(b"SOURCE-ONLY-DATA");
 
@@ -4546,6 +4580,26 @@ fn armored_patch_verifies_source_and_target_digests() {
 }
 
 #[test]
+fn parse_reports_the_armored_source_digest() {
+    for (header, expected) in [
+        (
+            armored_header(HELLO_OLD_BLAKE3, HELLO_NEW_BLAKE3),
+            serde_json::json!(HELLO_OLD_BLAKE3),
+        ),
+        ("tgt.bin//src.bin/".to_string(), serde_json::Value::Null),
+    ] {
+        let temp = create_temp_dir();
+        let patch_path = temp.join("armored.xdelta");
+        fs::write(&patch_path, armored_hello_patch(header)).expect("write patch");
+        let report = VcdiffPatchHandler::new(&crate::xdelta::XDELTA)
+            .parse(&patch_path, &test_context())
+            .expect("parse patch");
+        let details = report.details.expect("parse details");
+        assert_eq!(details["patch"]["source_blake3"], expected);
+    }
+}
+
+#[test]
 fn app_headers_without_a_full_armor_digest_stay_opaque() {
     let uppercase = HELLO_OLD_BLAKE3.to_uppercase();
     let headers = [
@@ -4723,13 +4777,19 @@ fn xdelta_create_with_two_secondary_candidates_reports_the_diff_and_recode_bands
 
 #[test]
 fn xdelta_create_with_one_secondary_candidate_reports_progress_for_each_window() {
-    // Two windows (8 MiB, then the rest): the first covers 8 / 9.03 of the 35-percent diff band,
-    // and the single LZMA candidate then reports each window in turn.
+    // Reading the original for moved data takes the first quarter of the 35-percent diff band.
+    // Two windows (8 MiB, then the rest) share what is left: the first covers 8 / 9.03 of it.
+    // The single LZMA candidate then reports each window in turn.
     let (source, target) = generated_large_streaming_source_and_target();
     let (context, sink) = recording_context(1);
     let context = context.with_xdelta_secondary_mode(rom_weaver_core::XdeltaSecondaryMode::Lzma);
     let percents = create_percents(&crate::xdelta::XDELTA, &context, &sink, (&source, &target));
-    assert_eq!(percents, vec![31.0, 35.0, 65.0, 95.0, 98.0]);
+    assert_eq!(
+        percents,
+        vec![
+            0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 32.0, 35.0, 65.0, 95.0, 98.0
+        ]
+    );
 }
 
 /// A window whose three sections sit back to back, each filled from `sections`, plus the

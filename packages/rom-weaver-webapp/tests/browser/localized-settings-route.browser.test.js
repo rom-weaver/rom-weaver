@@ -6,7 +6,7 @@ import {
   serializeSettingsForStorage,
 } from "../../src/webapp/settings/settings-state.ts";
 
-test("saving a Settings language change on a localized route keeps the new localized URL", async () => {
+test("a Settings language change on a localized route keeps the new localized URL", async () => {
   const previousUrl = location.href;
   const previousStorage = localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID);
   const stored = serializeSettingsForStorage({ ...getDefaultSettings(), language: "de" });
@@ -34,14 +34,40 @@ test("saving a Settings language change on a localized route keeps the new local
     language.dispatchEvent(new Event("change", { bubbles: true }));
     await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
 
-    await page.elementLocator(document.querySelector(".settings-save")).click();
     await expect.poll(() => location.pathname).toBe("/pt-br/apply-rom-patches");
+    const getCloseButton = () => document.querySelector(".log-dlg .console-head .dlg-x");
+    // The locator goes by the button's name, so wait until the new language has loaded.
+    await expect.poll(() => getCloseButton()?.getAttribute("aria-label")).toBe("Fechar");
+    await page.elementLocator(getCloseButton()).click();
     await expect.poll(() => document.querySelector(".log-dlg")).toBeNull();
     expect(document.title).toContain("Patcher de ROM online");
     await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");
     expect(ogLocale.getAttribute("content")).toBe("pt_BR");
     expect(ogUrl.getAttribute("content")).toBe("https://rom-weaver.com/pt-br/apply-rom-patches");
     expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("pt-br");
+
+    // Back leaves Settings through the page's older history entry, which still has the old locale.
+    await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
+    await expect.poll(() => document.querySelector("#settings-language")?.value).toBe("pt-br");
+    const reopened = document.querySelector("#settings-language");
+    reopened.value = "fr";
+    reopened.dispatchEvent(new Event("change", { bubbles: true }));
+    await expect.poll(() => location.pathname).toBe("/fr/apply-rom-patches");
+    history.back();
+    await expect.poll(() => document.querySelector(".log-dlg")).toBeNull();
+    await expect.poll(() => location.pathname).toBe("/fr/apply-rom-patches");
+    expect(JSON.parse(localStorage.getItem(LOCAL_STORAGE_SETTINGS_ID) ?? "{}").common?.language).toBe("fr");
+    await expect.poll(() => canonical.getAttribute("href")).toBe("https://rom-weaver.com/fr/apply-rom-patches");
+
+    // Back under the reset question MUST NOT leave it answerable.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(location.hash).toBe("");
+    await page.elementLocator(document.querySelector(".topbar-tools .settings-tool")).click();
+    await expect.poll(() => document.querySelector(".log-dlg .settings-defaults")).toBeTruthy();
+    document.querySelector(".log-dlg .settings-defaults").click();
+    await expect.poll(() => page.getByRole("dialog").elements().length).toBe(2);
+    history.back();
+    await expect.poll(() => page.getByRole("dialog").elements().length).toBe(0);
   } finally {
     if (previousStorage === null) localStorage.removeItem(LOCAL_STORAGE_SETTINGS_ID);
     else localStorage.setItem(LOCAL_STORAGE_SETTINGS_ID, previousStorage);

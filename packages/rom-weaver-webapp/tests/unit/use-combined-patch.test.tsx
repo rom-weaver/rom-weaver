@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BrowserCreateResult } from "../../src/platform/browser/browser-api.ts";
 import { getEnabledPatchTargetSizes } from "../../src/public/react/apply-workflow-snapshot-store.ts";
@@ -11,6 +11,7 @@ import {
   getEmulatorSessionState,
 } from "../../src/public/react/emulator-session-store.ts";
 import { useCombinedPatch } from "../../src/public/react/use-combined-patch.tsx";
+import { recordRunSteps } from "./run-steps.ts";
 
 vi.mock("../../src/public/react/settings-context.tsx", () => ({
   useUiLocalizer: () => ({ message: (key: string) => key }),
@@ -70,7 +71,7 @@ describe("useCombinedPatch", () => {
     await act(async () => {
       void result.current.run();
     });
-    expect(run.mock.calls[0][0].settings).toMatchObject({ output: { outputName: "Zelda Hack-combined.bps" } });
+    expect(run.mock.calls[0][0].settings).toMatchObject({ output: { outputName: "Zelda - Hack-combined.bps" } });
     rerender({ name: ":", revision: "patch-b" });
     await act(async () => {
       void result.current.run();
@@ -202,6 +203,25 @@ describe("useCombinedPatch", () => {
     expect(patch.downloaded).toEqual([[...patch.bytes]]);
   });
 
+  it("logs a failed download as a failed run", async () => {
+    const patch = createdPatch();
+    vi.mocked(patch.result.output.saveAs).mockRejectedValueOnce(new Error("download failed"));
+    const created = deferred<BrowserCreateResult>();
+    const run = vi.fn<Options["run"]>(() => created.promise);
+    const log = recordRunSteps();
+    const { result } = renderHook(() => useCombinedPatch(options(run)));
+    let running = Promise.resolve();
+    await act(async () => {
+      running = result.current.run();
+    });
+    await act(async () => {
+      created.resolve(patch.result);
+      await running;
+    });
+    expect(log.steps).toEqual(["combined patch: running", "combined patch: failed"]);
+    log.stop();
+  });
+
   it("keeps a created patch after download failure and retries without creating it again", async () => {
     const patch = createdPatch();
     vi.mocked(patch.result.output.saveAs).mockRejectedValueOnce(new Error("download failed"));
@@ -253,6 +273,9 @@ describe("useCombinedPatch", () => {
     await act(async () => result.current.run());
     expect(result.current.busy).toBe(false);
     expect(onError).toHaveBeenCalledOnce();
+    const failed = render(<>{result.current.outputProps.action}</>);
+    expect(failed.getByRole("button", { name: "ui.common.copyDetails" })).toBeTruthy();
+    failed.unmount();
     await act(async () => result.current.run());
     expect(run).toHaveBeenCalledTimes(2);
     unmount();

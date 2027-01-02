@@ -1,7 +1,7 @@
 diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_write_set_format_7zip.c
 --- a/libarchive/archive_write_set_format_7zip.c
 +++ b/libarchive/archive_write_set_format_7zip.c
-@@ -491,7 +491,7 @@
+@@ -486,7 +486,7 @@
  	zip->opt_zstd_compression_level = 3;
  #endif
  
@@ -10,7 +10,7 @@ diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_wri
  
  	a->format_data = zip;
  
-@@ -3443,7 +3443,8 @@
+@@ -3423,7 +3423,8 @@
  		return (ARCHIVE_FATAL);
  	}
  

@@ -17,6 +17,7 @@ import { buildStoredZip } from "../tests/wasm/stored-zip-fixture.mjs";
 import { chooseFilesByKeyboard, runAccessibleNavigationAudit, tabTo } from "./accessible-navigation-audit.mjs";
 import { summarizeCssCoverage } from "./css-coverage.mjs";
 import { createGuidedLoadingAudit } from "./guided-loading-audit.mjs";
+import { runLeftGameJourney } from "./left-game-journey.mjs";
 import { mapConcurrently } from "./map-concurrently.mjs";
 import {
   runChecksumJourney,
@@ -159,7 +160,7 @@ export const assertPrebuiltWebappDist = (readFile) => {
   } catch (error) {
     throw new Error(`webapp-dist has an invalid manifest.json: ${error?.message || error}`);
   }
-  if (manifest.name !== "rom-weaver" || manifest.short_name !== "rom-weaver") {
+  if (manifest.name !== "ROM Weaver" || manifest.short_name !== "ROM Weaver") {
     throw new Error("webapp-dist is not a production bundle: manifest.json has a channel-specific name");
   }
 };
@@ -275,6 +276,11 @@ const openSettingsPanel = async (page) => {
   const settings = page.locator(".shell-head-tools .settings-tool:visible, .topbar-tools .settings-tool:visible");
   await settings.first().click();
   await page.getByRole("dialog").waitFor({ state: "visible" });
+};
+
+const closeSettingsPanel = async (page) => {
+  await page.locator("dialog.log-dlg .dlg-x:visible").first().click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
 };
 
 const hydrationRuntimeProblems = (result, testCase) => {
@@ -1015,7 +1021,7 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
         await setTheme(theme);
         await openSettingsPanel(page);
         await scanLiveApp(page, `Settings (${viewport.label}, ${theme})`);
-        await page.locator(".settings-actions .btn.primary:visible").click();
+        await closeSettingsPanel(page);
       }
       for (const tab of ["patcher", "creator"]) {
         await openNav();
@@ -1059,8 +1065,7 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
     await page.locator(".codec-combobox-list").waitFor({ state: "visible" });
     await scanVariants(page, "codec combobox");
     await page.locator(".codec-combobox-option").first().click();
-    await page.locator(".settings-actions .btn.primary:visible").click();
-    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await closeSettingsPanel(page);
 
     await openNav();
     await navRow("logs").click();
@@ -1102,14 +1107,20 @@ const runAccessibilityAudit = async (createContext, baseUrl) => {
     await guidedApply.waitFor({ state: "visible", timeout: 60_000 });
     const tutorial = page.locator(".sample-tutorial-dialog");
     // Guided Apply opens on the drop zone and loads nothing until asked, so its
-    // first step and the Identify search after it are scanned waiting for
-    // files; Continue on the search loads the practice files and moves on by
-    // itself once they are in.
+    // first step is scanned waiting for files. A patch with no ROM then brings
+    // up the Identify search, whose Continue loads the practice files and moves
+    // on by itself once they are in.
     await guidedApply.click();
     await page
       .locator('.sample-tutorial-dialog[data-step="1"][data-step-count="5"]:not([data-moving])')
       .waitFor({ state: "visible", timeout: 60_000 });
     await scanVariants(page, "guided Apply 1/5 (waiting for files)");
+    await page.locator("#rom-weaver-input-file-unified").setInputFiles({
+      buffer: Buffer.from("PATCH\0\0\0\0\x01NEOF", "latin1"),
+      mimeType: "application/octet-stream",
+      name: "early.ips",
+    });
+    await page.locator("#rom-weaver-list-patch-stack").getByText("early").first().waitFor({ timeout: 60_000 });
     await tutorial.locator(".sample-tutorial-next").click();
     for (let step = 2; step <= 5; step += 1) {
       await page
@@ -1408,7 +1419,7 @@ const createWorkerReuseCorpus = () => {
 const configureUncompressedOutput = async (page) => {
   await openSettingsPanel(page);
   await page.locator("#settings-default-compression").selectOption("none");
-  await page.locator(".settings-actions .btn.primary:visible").click();
+  await closeSettingsPanel(page);
 };
 
 const buildPpfUndoPatch = (records, undo = true) => {
@@ -1952,6 +1963,9 @@ const main = async () => {
         );
         await scenario("Save Editor exact edit/reopen", (createContext) =>
           runSaveEditorJourney(createContext, journeysBaseUrl),
+        );
+        await scenario("closed tab keeps the place of its game", (createContext) =>
+          runLeftGameJourney(createContext, journeysBaseUrl),
         );
       }
       if (RUN_ARCHIVE_JOURNEY) {

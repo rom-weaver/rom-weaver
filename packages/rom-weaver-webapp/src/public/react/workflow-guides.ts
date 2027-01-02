@@ -111,9 +111,22 @@ const APPLY_FORMAT_GUIDES = [
   { path: "docs/patch-3ds-roms", label: "ui.hero.patch3dsGuide" },
   { path: "docs/patch-gba-roms", label: "ui.hero.patchGbaGuide" },
   { path: "docs/patch-snes-roms", label: "ui.hero.patchSnesGuide" },
+  { path: "docs/patch-nes-roms", label: "ui.hero.patchNesGuide" },
   { path: "docs/patch-ds-roms", label: "ui.hero.patchDsGuide" },
   { path: "docs/patch-ps1-games", label: "ui.hero.patchPs1Guide" },
   { path: "docs/fix-checksum-errors", label: "ui.hero.fixChecksumGuide" },
+] as const satisfies readonly WorkflowGuide[];
+
+/** Browser emulator support, console guides, and save management guides. */
+const EMULATOR_ABOUT_GUIDES = [
+  WORKFLOW_GUIDES.test,
+  { path: "docs/emulator-support", label: "ui.hero.emulatorSupportGuide" },
+  { path: "docs/play-ps2-games", label: "ui.hero.playPs2Guide" },
+  { path: "docs/play-gamecube-wii-games", label: "ui.hero.playGcWiiGuide" },
+  { path: "docs/play-3ds-roms", label: "ui.hero.play3dsGuide" },
+  { path: "docs/emulator-saves", label: "ui.hero.emulatorSavesGuide" },
+  { path: "docs/play-from-folder-or-server", label: "ui.hero.playFolderServerGuide" },
+  { path: "docs/test-patched-roms", label: "ui.hero.testPatchedGuide" },
 ] as const satisfies readonly WorkflowGuide[];
 
 /**
@@ -146,6 +159,7 @@ export {
   CONVERT_ABOUT_GUIDES,
   CONVERT_FORMAT_GUIDES,
   CREATE_EXTRA_GUIDES,
+  EMULATOR_ABOUT_GUIDES,
   EXTRACT_FORMAT_GUIDES,
   IDENTIFY_EXTRA_GUIDES,
   SAVE_EDITOR_GUIDES,

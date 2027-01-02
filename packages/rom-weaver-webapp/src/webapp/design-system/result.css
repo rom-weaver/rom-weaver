@@ -170,15 +170,8 @@
 }
 /* The negative margin keeps the larger tap area from making the row taller. */
 .rw-app .emulator-save-status > button {
-  width: 44px;
   height: 36px;
   margin-block: -9px;
-  color: var(--ink-2);
-  border-radius: var(--r-s);
-}
-.rw-app .emulator-save-status > button svg {
-  width: 18px;
-  height: 18px;
 }
 /* A see-through row over the top of the game. The blur keeps the game's own text from mixing with the words. */
 .rw-app .emulator-save-offer {
@@ -250,18 +243,21 @@
 .rw-app .emulator-save-offer .btn:not(.primary) {
   background: var(--plate);
 }
-.rw-app .emulator-player-copy {
-  overflow: hidden;
-  border-block-end: 1px solid var(--seam);
-  border-radius: 0;
+.rw-app .emulator-game-card {
+  margin-block-end: var(--sp-s);
 }
-.rw-app .emulator-player-copy .ckrows {
-  display: flex;
-  margin-inline: 0;
-}
-.rw-app .emulator-player-copy .ck:not(.req) {
-  width: 100%;
-  margin-inline: 0;
+@media (pointer: coarse) {
+  .rw-app .emulator-save-age-slot > .btn.slim {
+    position: relative;
+  }
+  .rw-app .emulator-save-age-slot > .btn.slim::after {
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 44px;
+    content: "";
+    translate: 0 -50%;
+  }
 }
 /**
  * The core aspect ratio determines player width at the bounded viewport-relative height.
@@ -324,14 +320,14 @@
 .rw-app .emulator-player-stage > * {
   grid-area: 1 / 1;
 }
-.rw-app .emulator-stopped {
+.rw-app :is(.emulator-stopped, .emulator-saving) {
   position: relative;
   z-index: 2;
   display: grid;
   place-items: center;
   padding: var(--sp-m);
 }
-.rw-app .emulator-stopped > img {
+.rw-app :is(.emulator-stopped, .emulator-saving) > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -341,8 +337,22 @@
 }
 /* A narrow player is tall. The card in its middle would cover the middle of the picture. */
 @container emulator-player (max-width: 34rem) {
-  .rw-app .emulator-stopped > img {
+  .rw-app :is(.emulator-stopped, .emulator-saving) > img {
     object-position: center top;
+  }
+}
+/* Covers a game that runs on while its place is saved. */
+.rw-app .emulator-saving.has-picture {
+  background: #000;
+}
+/* Most places are saved before this shows. */
+.rw-app .emulator-saving > .fileprog {
+  position: relative;
+  animation: emulator-saving-in 0.2s 0.3s backwards;
+}
+@keyframes emulator-saving-in {
+  from {
+    opacity: 0;
   }
 }
 .rw-app .emulator-stopped-card {
@@ -364,13 +374,39 @@
 .rw-app .emulator-stopped-card p {
   color: var(--ink-2);
 }
+.rw-app .emulator-stopped-card > .x {
+  position: absolute;
+  inset-block-start: var(--sp-s);
+  inset-inline-end: var(--sp-s);
+  padding: 0;
+}
+/* Keeps the title clear of the button in the corner. */
+.rw-app .emulator-stopped-card:has(> .x) > h3 {
+  padding-inline-end: var(--ctrl-h);
+}
 .rw-app .emulator-stopped-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--sp-s);
 }
-.rw-app .emulator-stopped-actions .btn {
+.rw-app .emulator-stopped-actions .btn,
+.rw-app .emulator-status > .btn {
   min-block-size: 44px;
+}
+/* Covers the player until there is a game to see, so nothing of EmulatorJS's own screens shows. */
+.rw-app .emulator-status {
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: var(--sp-m);
+  background: #000;
+}
+/* The last picture stays behind the card. */
+.rw-app .emulator-status.is-crashed {
+  background: rgb(0 0 0 / 65%);
+}
+.rw-app :is(.emulator-status, .emulator-saving) > .fileprog {
+  inline-size: min(100%, 22rem);
 }
 .rw-app .emulator-player-frame {
   position: relative;
@@ -583,6 +619,18 @@
   flex: none;
   height: 44px;
 }
+.rw-app .emulator-toast-card .emulator-pending-discard {
+  height: 44px;
+}
+.rw-app :is(.emulator-save-status, .emulator-toast-card) > .emulator-pending-discard {
+  width: 44px;
+  color: var(--ink-2);
+  border-radius: var(--r-s);
+}
+.rw-app :is(.emulator-save-status, .emulator-toast-card) > .emulator-pending-discard svg {
+  width: 18px;
+  height: 18px;
+}
 @container emulator-player (max-width: 340px) {
   .rw-app .emulator-bar {
     padding-inline: var(--sp-2xs);
@@ -684,45 +732,9 @@
 .rw-app .emulator-load-progress {
   margin-block-start: var(--sp-s);
 }
-/* The play button sits under the run button as its quieter twin: same full
-   width and uppercase weave, dyed with the accent thread instead of filled by
-   it, so the download stays the loudest thing on a finished apply. */
 .rw-app .emulatorjs-test {
   display: grid;
   gap: var(--sp-xs);
-}
-.rw-app .btn.play {
-  width: 100%;
-  height: auto;
-  min-height: 40px;
-  padding-block: 6px;
-  color: var(--thread-text);
-  background: color-mix(in oklab, var(--thread) 9%, transparent);
-  border-color: color-mix(in oklab, var(--thread) 42%, var(--seam-strong));
-}
-.rw-app .btn.play svg {
-  width: 17px;
-  height: 17px;
-}
-@media (hover: hover) {
-  .rw-app .btn.play:hover {
-    background: color-mix(in oklab, var(--thread) 16%, transparent);
-    border-color: color-mix(in oklab, var(--thread) 70%, transparent);
-  }
-}
-.rw-app .btn.play:active {
-  background: color-mix(in oklab, var(--thread) 16%, transparent);
-  border-color: color-mix(in oklab, var(--thread) 70%, transparent);
-}
-.rw-app .btn.play .play-core {
-  padding: 2px 7px;
-  font-size: 0.7rem;
-  color: var(--ink-3);
-  text-transform: none;
-  letter-spacing: 0;
-  background: var(--well);
-  border: 1px solid var(--seam-soft);
-  border-radius: var(--r-s);
 }
 /* The boot check result sits under the play button as a one-line verdict. */
 .rw-app .boot-check {

@@ -314,19 +314,6 @@ fn lzma2_sdk_ring_blocks(block: u64, block_threads: u64) -> u64 {
     blocks.min(LZMA2_SDK_MAX_RING_BLOCKS)
 }
 
-/// First-pass per-block-thread cost, used only to bracket the search that
-/// `lzma2_sdk_peak_bytes` then refines: an encoder (~12x the dictionary) and
-/// its input buffer, plus one output buffer.
-#[cfg(not(target_family = "wasm"))]
-fn lzma2_sdk_block_budget_bytes(total_bytes: u64, level: u32) -> u64 {
-    let dict = lzma2_effective_dict_bytes(total_bytes, level);
-    let block = lzma2_sdk_block_size_bytes(total_bytes, level);
-    dict.saturating_mul(12)
-        .saturating_add(block)
-        .saturating_add(lzma2_sdk_out_buf_bytes(block))
-        .max(1)
-}
-
 /// Peak encoder memory for `block_threads` SDK block threads: one
 /// match-finder-backed encoder and one input buffer each, plus MtCoder's whole
 /// output ring.
@@ -358,15 +345,11 @@ pub(crate) fn lzma2_sdk_threads_for_budget_with_limits(
     budget_bytes: u64,
     max_threads: Option<usize>,
 ) -> usize {
-    let per_block = lzma2_sdk_block_budget_bytes(total_bytes, level);
-    let mut blocks = usize::try_from((budget_bytes / per_block).max(1))
-        .unwrap_or(usize::MAX)
-        .min(LZMA2_SDK_MAX_BLOCK_THREADS);
-    // The per-thread bracket above ignores the output ring, which outnumbers
-    // the workers; step down until the whole footprint fits.
-    while blocks > 1 && lzma2_sdk_peak_bytes(total_bytes, level, blocks as u64) > budget_bytes {
-        blocks -= 1;
-    }
+    // The output ring outnumbers the workers, so size the whole footprint for each count.
+    let blocks = (1..=LZMA2_SDK_MAX_BLOCK_THREADS)
+        .rev()
+        .find(|blocks| lzma2_sdk_peak_bytes(total_bytes, level, *blocks as u64) <= budget_bytes)
+        .unwrap_or(1);
     let sdk_threads = blocks.saturating_mul(lzma2_sdk_threads_per_block(level));
     let sdk_threads = max_threads
         .map(|limit| sdk_threads.min(limit.max(1)))

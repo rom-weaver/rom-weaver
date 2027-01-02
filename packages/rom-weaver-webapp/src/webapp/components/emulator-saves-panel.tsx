@@ -1,6 +1,6 @@
 import { isStandaloneEmulatorSettingsFileName } from "../../storage/shared/emulator-backup-file-name.ts";
 import { Download, RefreshCw, Trash2, Upload } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Localizer } from "../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../../public/react/settings-context.tsx";
 import { formatByteSize } from "../../presentation/workflow-presentation.ts";
@@ -19,6 +19,7 @@ import {
   deleteEmulatorStateSlot,
   importEmulatorSavePart,
   importPs2MemoryCard,
+  importReplacesStoredData,
   listEmulatorSaves,
   loadEmulatorSaveSlots,
   PS2_MEMORY_CARD_ID,
@@ -195,10 +196,12 @@ type BackedUpEntryLookup = { includesSettings: boolean; save?: EmulatorSaveRecor
 const lookupBackedUpEntry = async (backup: EmulatorSaveBackup): Promise<BackedUpEntryLookup> => {
   const parsed = await parseEmulatorSaveBackup(backup);
   if (parsed.kind === "settings") return { includesSettings: true };
-  return { includesSettings: false, save: await readEmulatorSave(parsed.save.gameId) };
+  const stored = await readEmulatorSave(parsed.save.gameId);
+  const replaced = stored && importReplacesStoredData(stored, parsed.save);
+  return { includesSettings: false, save: replaced ? stored : undefined };
 };
 
-/** The stored saves a file's backups match, and whether it carries settings. Import reports unreadable backups. */
+/** The stored saves a file's backups would replace, and whether it carries settings. Import reports unreadable backups. */
 const findBackedUpSaves = async (file: File): Promise<SaveImportPreview> => {
   const backups = await readSaveBackups(file);
   const found = await Promise.allSettled(backups.map(lookupBackedUpEntry));
@@ -487,11 +490,14 @@ const EmulatorSavesPanel = ({
   active = true,
   importRequest = null,
   onImportStarted,
+  setting,
 }: {
   active?: boolean;
   importRequest?: EmulatorSaveImportRequest | null;
   /** Called once the request is taken, so a remounted panel does not import it again. */
   onImportStarted?: () => void;
+  /** The switch that decides whether new saves are stored. */
+  setting?: ReactNode;
 }) => {
   const localizer = useUiLocalizer();
   const emulatorSettings = useEmulatorSettings();
@@ -673,6 +679,7 @@ const EmulatorSavesPanel = ({
           onRefresh={() => void refresh()}
         />
       </div>
+      {setting}
       <ImportResultNotices {...importResult} />
       {error ? (
         <p className="emulator-saves-error" role="alert">
@@ -772,7 +779,7 @@ const EmulatorSavesPanel = ({
                 ) : null}
                 <span className="emulator-save-sizes">
                   {save.stop && !hasExportableSave(save)
-                    ? localizer.message("ui.player.whereStopped")
+                    ? localizer.message("ui.player.autoSave")
                     : localizer.message("ui.saves.emulator.sizes", {
                         sram: formatSaveSize(save.sram, localizer),
                         state: formatSaveSize(save.state, localizer),

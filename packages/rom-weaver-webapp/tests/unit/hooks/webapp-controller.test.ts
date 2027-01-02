@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { getDefaultSettings } from "../../../src/webapp/settings/settings-schema.ts";
+import { cleanFileName, setFileNameSettings } from "../../../src/lib/file-name-rule.ts";
 import { setThemePreference } from "../../../src/webapp/theme.ts";
 import { ALPHA_WORKFLOW_VIEWS, matchAppRoute } from "../../../src/webapp/app-routes.ts";
 import { createWebappRootController } from "../../../src/webapp/webapp-controller.ts";
@@ -29,7 +30,6 @@ const createController = (storage = createStorage()) =>
   createWebappRootController({
     onApplySettings: vi.fn(),
     onCreatorViewRequested: vi.fn(() => true),
-    onFocusField: vi.fn(),
     onLocalizationChange: vi.fn(),
     storage,
   });
@@ -56,7 +56,6 @@ describe("createWebappRootController over the vanilla store", () => {
     const controller = createWebappRootController({
       onApplySettings: vi.fn(),
       onCreatorViewRequested: vi.fn(() => true),
-      onFocusField: vi.fn(),
       onLocalizationChange: vi.fn(),
       storage,
     });
@@ -71,7 +70,6 @@ describe("createWebappRootController over the vanilla store", () => {
       initialHistoryMode: "none",
       onApplySettings: vi.fn(),
       onCreatorViewRequested: vi.fn(() => true),
-      onFocusField: vi.fn(),
       onLocalizationChange: vi.fn(),
       storage: createStorage(),
     });
@@ -114,6 +112,19 @@ describe("createWebappRootController over the vanilla store", () => {
     onTestFinished(() => (ALPHA_WORKFLOW_VIEWS as Set<string>).delete("save-editor"));
   };
 
+  it("applies saved and changed file name settings", () => {
+    onTestFinished(() => setFileNameSettings({ keepNames: false, replaceChar: "" }));
+    const storage = createStorage();
+    createController(storage).updateDraftSetting("fileNameReplaceChar", "_");
+    expect(cleanFileName("A: B")).toBe("A_ B");
+
+    setFileNameSettings({ keepNames: false, replaceChar: "" });
+    const reloaded = createController(storage);
+    expect(cleanFileName("A: B")).toBe("A_ B");
+    reloaded.updateDraftSetting("keepFileNames", true);
+    expect(cleanFileName("A: B")).toBe("A: B");
+  });
+
   it("keeps Identify available while gating alpha workflows", () => {
     gateSaveEditorAsAlpha();
     const controller = createController();
@@ -122,12 +133,10 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().currentView).toBe("patcher");
 
     controller.updateDraftSetting("alphaToolsEnabled", true);
-    expect(controller.saveDraftSettings()).toBe(true);
     expect(controller.selectView("save-editor")).toBe("save-editor");
     expect(controller.getState().currentView).toBe("save-editor");
 
     controller.updateDraftSetting("alphaToolsEnabled", false);
-    expect(controller.saveDraftSettings()).toBe(true);
     expect(controller.getState().currentView).toBe("patcher");
     expect(controller.selectView("save-editor")).toBe("patcher");
   });
@@ -139,11 +148,9 @@ describe("createWebappRootController over the vanilla store", () => {
     onTestFinished(controller.subscribe(() => rendered.push(attribute())));
 
     controller.updateDraftSetting("alphaToolsEnabled", true);
-    controller.saveDraftSettings();
     expect(rendered.at(-1)).toBe("true");
 
     controller.updateDraftSetting("alphaToolsEnabled", false);
-    controller.saveDraftSettings();
     expect(attribute()).toBe("false");
   });
 
@@ -152,7 +159,6 @@ describe("createWebappRootController over the vanilla store", () => {
     window.history.replaceState({}, "", "/rom-save-editor");
     const controller = createController();
     controller.updateDraftSetting("alphaToolsEnabled", true);
-    expect(controller.saveDraftSettings()).toBe(true);
 
     controller.setOnboardingEnabled(false);
 
@@ -307,6 +313,36 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["zipCodec", "zs"],
+    ["chdCreateCdCodecs", "cdlz:"],
+  ] as const)("keeps the saved %s while its text is not valid", (field, text) => {
+    const controller = createController();
+    controller.openSettings();
+    const saved = controller.getState().settings[field];
+
+    controller.updateDraftSetting(field, text);
+
+    expect(controller.getState().draftSettings[field]).toBe(text);
+    expect(controller.getState().settings[field]).toBe(saved);
+    expect(controller.getState().validation.invalidFields).toHaveLength(1);
+  });
+
+  it("writes a burst of edits once more after the first, with the latest value", () => {
+    vi.useFakeTimers();
+    const storage = createStorage();
+    const setItem = vi.spyOn(storage, "setItem");
+    const controller = createController(storage);
+    controller.openSettings();
+
+    for (const language of ["de", "es", "fr"]) controller.updateDraftSetting("language", language);
+    expect(setItem).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(500);
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.language).toBe("fr");
+    vi.useRealTimers();
+  });
+
   it("commits and persists a language change", () => {
     const controller = createController();
     controller.setLanguage("de");
@@ -314,7 +350,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().draftSettings.language).toBe("de");
   });
 
-  it("commits the offline-copy choice and keeps unrelated unsaved draft fields", () => {
+  it("commits the offline-copy choice and keeps the other settings", () => {
     const storage = createStorage();
     const controller = createController(storage);
     controller.updateDraftSetting("language", "de");
@@ -323,17 +359,46 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().settings.offlineCopyEnabled).toBe(false);
     expect(controller.getState().draftSettings.offlineCopyEnabled).toBe(false);
     expect(controller.getState().draftSettings.language).toBe("de");
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.offlineCopyEnabled).toBe(false);
 
     controller.setOfflineCopyEnabled(true);
     expect(controller.getState().settings.offlineCopyEnabled).toBe(true);
     expect(controller.getState().draftSettings.language).toBe("de");
-    expect(storage.getItem("rom-weaver-settings")).toBeNull();
+    controller.flushSettings();
+    expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common).toEqual({ language: "de" });
 
     controller.updateDraftSetting("offlineCopyEnabled", false);
     controller.setOfflineCopyEnabled(true);
     expect(controller.getState().draftSettings.offlineCopyEnabled).toBe(true);
     expect(controller.getState().draftSettings.language).toBe("de");
+  });
+
+  it("saves each valid edit at once and keeps the last saved value of a field that is not valid", () => {
+    const storage = createStorage();
+    const controller = createController(storage);
+    const stored = () => JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").apply;
+    controller.openSettings();
+
+    controller.updateDraftSetting("threads", "1");
+    expect(controller.getState().settings.threads).toBe(1);
+    expect(stored().compression.threads).toBe(1);
+
+    controller.updateDraftSetting("threads", "not-a-number");
+    expect(controller.getState().draftSettings.threads).toBe("not-a-number");
+    expect(controller.getState().validation.invalidFields).toHaveLength(1);
+    expect(controller.getState().settings.threads).toBe(1);
+
+    controller.updateDraftSetting("weavePackage", "rom");
+    controller.flushSettings();
+    expect(stored().compression.threads).toBe(1);
+    expect(stored().output.weavePackage).toBe("rom");
+    expect(controller.getState().validation.invalidFields).toHaveLength(1);
+
+    controller.closeSettings();
+    expect(controller.getState().settingsDialogOpen).toBe(false);
+    expect(controller.getState().draftSettings).toEqual(controller.getState().settings);
+    expect(controller.getState().validation.messages).toEqual([]);
   });
 
   it("rejects a language with no shipped catalog", () => {
@@ -348,7 +413,6 @@ describe("createWebappRootController over the vanilla store", () => {
     const controller = createWebappRootController({
       onApplySettings: vi.fn(),
       onCreatorViewRequested: vi.fn(() => true),
-      onFocusField: vi.fn(),
       onLocalizationChange: vi.fn(),
       storage,
     });
@@ -361,12 +425,11 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(controller.getState().settings.accent).toBe("woad");
   });
 
-  it("restores the theme and accent immediately along with the staged defaults", () => {
+  it("restores the theme and accent along with the other defaults", () => {
     const storage = createStorage();
     const controller = createWebappRootController({
       onApplySettings: vi.fn(),
       onCreatorViewRequested: vi.fn(() => true),
-      onFocusField: vi.fn(),
       onLocalizationChange: vi.fn(),
       storage,
     });
@@ -377,6 +440,7 @@ describe("createWebappRootController over the vanilla store", () => {
     expect(document.documentElement.getAttribute("data-theme-preference")).toBe("auto");
     expect(controller.getState().settings.accent).toBe(getDefaultSettings().accent);
     expect(controller.getState().draftSettings.accent).toBe(getDefaultSettings().accent);
+    controller.flushSettings();
     expect(JSON.parse(storage.getItem("rom-weaver-settings") ?? "{}").common?.accent).not.toBe("woad");
   });
 
@@ -385,7 +449,6 @@ describe("createWebappRootController over the vanilla store", () => {
     const controller = createWebappRootController({
       onApplySettings: vi.fn(),
       onCreatorViewRequested: vi.fn(() => true),
-      onFocusField: vi.fn(),
       onLocalizationChange: vi.fn(),
       storage,
     });

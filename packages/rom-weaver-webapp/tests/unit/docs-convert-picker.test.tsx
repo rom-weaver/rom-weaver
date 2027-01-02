@@ -65,6 +65,19 @@ describe("DocsConvertPicker", () => {
     }
   });
 
+  it("has a button that picks one file only where the guide takes several", () => {
+    const picks: string[][] = [];
+    const { container } = renderPicker("docs/merge-bin-cue", async (files) => {
+      picks.push(files.map((file) => file.name));
+    });
+    expect(container.querySelector<HTMLInputElement>(".docs-convert-btn input")?.multiple).toBe(true);
+    const single = container.querySelector(".single-file input") as HTMLInputElement;
+    expect(single.multiple).toBe(false);
+    fireEvent.change(single, { target: { files: [new File(["a"], "disc.cue")] } });
+    expect(picks).toEqual([["disc.cue"]]);
+    expect(renderPicker("docs/extract-chd").container.querySelector(".single-file")).toBeNull();
+  });
+
   it("stays out of related-strip, whose stylesheet hides a strip with no tool links", () => {
     const { container } = renderPicker("docs/extract-chd");
     expect(container.querySelector(".related-strip")).toBeNull();

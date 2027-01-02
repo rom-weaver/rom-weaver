@@ -8,14 +8,29 @@ use rom_weaver_core::{
     PatchValidateRequest, ProbeConfidence, ThreadCapability,
 };
 
-use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler, create_pmsr_patch_bytes, parse_pmsr_bytes};
+use super::{CREATE_SCAN_CHUNK_BYTES, PmsrPatchHandler};
 use crate::{
     MOD,
     test_support::{
         RoundTripCase, TestDir, assert_round_trip, finishes_within_deadline, report_endpoints,
-        test_context_with_threads,
+        test_context_with_threads, with_temp_file, with_temp_files,
     },
 };
+
+/// Parses `bytes` from a file, as the shipped parser reads a patch.
+fn parse_pmsr_bytes(bytes: &[u8]) -> rom_weaver_core::Result<super::ParsedPmsrPatch> {
+    with_temp_file(bytes, super::parse_pmsr_file)
+}
+
+/// Creates a patch from `source` and `target`, each read from a file.
+fn create_pmsr_patch_bytes(
+    source: &[u8],
+    target: &[u8],
+) -> rom_weaver_core::Result<super::CreatedPmsrPatch> {
+    with_temp_files(source, target, |source, target| {
+        super::create_pmsr_patch_streaming(source, target)
+    })
+}
 
 fn streaming_create(
     original: &Path,
@@ -185,6 +200,32 @@ fn create_uses_parallel_threads_for_large_input() {
         )
         .expect("apply");
     assert_eq!(fs::read(output_path).expect("output"), target);
+}
+
+#[test]
+fn create_scans_in_four_mebibyte_chunks() {
+    let temp = TestDir::new();
+    let source_path = temp.child("source.bin");
+    let target_path = temp.child("target.bin");
+
+    // Written out, so a change of the chunk size changes how many threads this gets.
+    let len = 4 * 1024 * 1024 + 64;
+    fs::write(&source_path, vec![0u8; len]).expect("fixture");
+    fs::write(&target_path, vec![0x5Au8; len]).expect("fixture");
+
+    let report = PmsrPatchHandler::new(&MOD)
+        .create(
+            &PatchCreateRequest {
+                original: source_path,
+                modified: target_path,
+                output: temp.child("update.mod"),
+                format: "MOD".into(),
+            },
+            &test_context_with_threads(&temp, 8),
+        )
+        .expect("create");
+    let execution = report.thread_execution.expect("thread execution");
+    assert_eq!(execution.effective_threads, 2);
 }
 
 #[test]

@@ -23,7 +23,7 @@ const SiteIcon = ({ site }: { site: string }) => {
 
 /**
  * Links from the matched titles to their ROM hack website pages, or to site searches.
- * A closed card section like Checks, so it must render inside a card. Its header
+ * A closed card section like Properties, so it must render inside a card. Its header
  * links each site by icon, and the body has one named row per link. A search
  * link carries a magnifier in both places.
  */

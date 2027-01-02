@@ -58,6 +58,7 @@ export const REPO_LINT_CI_HELPERS = new Set([
 // request. Their tests MUST run in `repo-lint` without webapp dependencies;
 // `classify-changes.test.mjs` checks that its test step lists every one.
 export const ROOT_LEAF_SCRIPTS = [
+  "bench-browser-compare",
   "bench-disc-tools",
   "generate-compressed-disc-sample",
   "markdownlint-no-soft-line-breaks",
@@ -145,6 +146,7 @@ const WASM_RUNTIME_SUPPORT = new Set([
   "packages/rom-weaver-webapp/src/lib/compression/rom-specific-format-support.ts",
   "packages/rom-weaver-webapp/src/lib/compression/z3ds-subtypes.ts",
   "packages/rom-weaver-webapp/src/lib/errors.ts",
+  "packages/rom-weaver-webapp/src/lib/file-name-rule.ts",
   "packages/rom-weaver-webapp/src/lib/identify/checksum-router.mjs",
   "packages/rom-weaver-webapp/src/lib/identify/identify-catalog.ts",
   "packages/rom-weaver-webapp/src/lib/identify/serial-index.mjs",

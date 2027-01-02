@@ -7,6 +7,7 @@ import { join } from "./cx.ts";
 import { Drawer } from "./drawer.tsx";
 import { DropdownSelect } from "./dropdown-select.tsx";
 import { OutputDetailsDrawer, type OutputDetailsPanel } from "./output-details.tsx";
+import { ResultSections, type ResultSectionsProps } from "./result-actions.tsx";
 
 /**
  * Output section: the filename field grouped with a format selector, an
@@ -31,7 +32,7 @@ type OutputCompressPanel = {
   formatId?: string;
   onFormatChange?: (value: string) => void;
 };
-type OutputCardProps = {
+type OutputCardProps = ResultSectionsProps & {
   className?: string;
   fileName: string;
   onFileNameChange: (value: string) => void;
@@ -48,7 +49,6 @@ type OutputCardProps = {
   compress?: OutputCompressPanel | null;
   details?: OutputDetailsPanel | null;
   disabled?: boolean;
-  action?: ReactNode;
   /**
    * Toggle between the ROM's identified title and the name derived from the
    * input file. Absent when the ROM carries no single confident title.
@@ -200,6 +200,11 @@ const OutputCard = ({
   details,
   disabled,
   action,
+  jobs,
+  jobsTitle,
+  leadingJobs,
+  next,
+  startOver,
   nameSource,
   outputExtensions,
 }: OutputCardProps) => {
@@ -263,10 +268,14 @@ const OutputCard = ({
         </Drawer>
       ) : null}
       <OutputDetailsDrawer details={details} />
-      {action}
-      {/* The support prompt shows here, under the download it follows (support-prompt.tsx).
-          Only with an action, so an integrated options drawer stays the card's last child. */}
-      {action ? <div className="support-prompt-slot" /> : null}
+      <ResultSections
+        action={action}
+        jobs={jobs}
+        jobsTitle={jobsTitle}
+        leadingJobs={leadingJobs}
+        next={next}
+        startOver={startOver}
+      />
     </div>
   );
 };

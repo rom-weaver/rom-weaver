@@ -66,12 +66,7 @@ const TrimPatchFormView = ({
           <WorkflowRomInputStep {...sourceStep} />
           <WorkflowOutputStep
             {...output}
-            secondary={
-              <>
-                {output.secondary}
-                <StartOverButton disabled={output.disabled} show={Boolean(done)} />
-              </>
-            }
+            startOver={<StartOverButton disabled={output.disabled} show={Boolean(done)} />}
           />
           {done && onSelectTab ? <RelatedStrip entryKey="trim" onSelectTab={onSelectTab} /> : null}
         </>

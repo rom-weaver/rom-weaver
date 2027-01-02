@@ -6545,7 +6545,7 @@ fn weave_archive_prefers_canonical_over_legacy_in_either_order() {
         write_tar_gz_fixture(&entries, archive.path());
         let events = run_json_events(
             &[
-                "bundle",
+                "weave",
                 "parse",
                 "--input",
                 archive.path().to_str().expect("path"),
@@ -6589,7 +6589,7 @@ fn oversized_legacy_member_does_not_reject_valid_canonical_recipe() {
     );
     let events = run_json_events(
         &[
-            "bundle",
+            "weave",
             "parse",
             "--input",
             archive.path().to_str().expect("path"),
@@ -7481,7 +7481,7 @@ fn ctrl_c_while_weave_create_packs_leaves_no_output() {
     let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin!("rom-weaver"));
     command
         .args(["weave", "create", "--input", "game.bin", "--patch"])
-        .args(["change.ips", "--output", "out.json", "--bundle", "out.zip"])
+        .args(["change.ips", "--output", "out.json", "--weave", "out.zip"])
         // The CLI resolves its temp parent from PWD, which a child does not update itself.
         .env("PWD", temp.path())
         .current_dir(temp.path())
@@ -7559,7 +7559,7 @@ fn a_full_disk_keeps_the_weave_create_outputs() {
             json.display().to_string(),
         ];
         if archive {
-            args.push("--bundle".to_string());
+            args.push("--weave".to_string());
             args.push(destination.display().to_string());
         }
 

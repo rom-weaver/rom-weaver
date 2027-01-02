@@ -172,9 +172,48 @@
 .rw-app .log-dlg .dock {
   display: none;
 }
+/* The tabs join the sidebar's own column.
+   The open Settings tab's groups can sit right under it. */
 .rw-app .console-tabs {
+  display: contents;
+}
+.rw-app .console-tab:not([data-logtab="settings"]) {
+  order: 2;
+}
+.rw-app .console-sections {
   display: grid;
-  gap: 2px;
+  gap: 1px;
+  order: 1;
+  padding: 0;
+  margin: 0 0 var(--sp-xs) 27px;
+  list-style: none;
+}
+.rw-app .settings-section-link {
+  width: 100%;
+  padding: 5px 10px;
+  font-size: 0.8rem;
+  font-weight: 550;
+  color: var(--ink-3);
+  text-align: start;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+.rw-app .settings-section-link[aria-current] {
+  color: var(--thread-text);
+}
+@media (hover: hover) {
+  .rw-app .settings-section-link:not([aria-current]):hover {
+    color: var(--ink);
+  }
+}
+.rw-app .settings-section-link:not([aria-current]):active {
+  color: var(--ink);
+}
+/* The phone's copy of the section list (log-dialog.tsx). */
+.rw-app .settings-sections-bar {
+  display: none;
 }
 .rw-app .console-tab {
   display: flex;
@@ -216,6 +255,7 @@
 .rw-app .console-nav-foot {
   display: grid;
   gap: var(--sp-s);
+  order: 3;
   padding-block-start: var(--sp-m);
   margin-block-start: auto;
   border-block-start: 1px solid var(--seam-soft);
@@ -411,6 +451,31 @@
   }
   .rw-app .console-nav {
     display: none;
+  }
+  .rw-app .settings-sections-bar {
+    position: relative;
+    display: flex;
+    flex: none;
+    padding: 0 max(10px, var(--safe-r)) 0 max(10px, var(--safe-l));
+    margin: 0;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: none;
+    border-block-end: 1px solid var(--seam-soft);
+  }
+  .rw-app .settings-sections-bar .settings-section-link {
+    min-block-size: 44px;
+    padding: 0 10px;
+    font-size: 0.84rem;
+    white-space: nowrap;
+    border-radius: 0;
+  }
+  .rw-app .settings-sections-bar .settings-section-link[aria-current] {
+    box-shadow: inset 0 -3px var(--thread);
+  }
+  /* Clear of `.console-edge`, which takes every touch on the first 20px. */
+  .rw-app .log-dlg .settings-body {
+    padding-inline: max(20px, var(--safe-l)) max(20px, var(--safe-r));
   }
   /* In the frame's flow rather than fixed: the frame slides, and the dock rides with it. */
   .rw-app .log-dlg .dock {
@@ -732,21 +797,22 @@
   }
 }
 
-/* Settings tab of the unified dialog. Viewport units avoid a cyclic width under
-   inline-size containment. The named container drives the two-column rule below;
-   each group's rows query their own `setgroup` container instead. */
+/* Settings tab of the unified dialog: one column of plain groups. Each group's
+   rows query their own `setgroup` container. */
 .rw-app .log-dlg .settings-body {
+  /* Holds the fields' hidden inputs. Placed against the dialog instead, they
+     gave it a second scroll bar. */
+  position: relative;
   padding-block-end: max(var(--sp-l), env(safe-area-inset-bottom));
-  container: settings-card / inline-size;
 }
-@container settings-card (min-width: 688px) {
-  .rw-app .settings-panel {
-    columns: 2;
-    column-gap: var(--sp-m);
-  }
-  .rw-app .settings-panel .validation {
-    column-span: all;
-  }
+.rw-app .settings-panel {
+  max-inline-size: 720px;
+  margin-inline: auto;
+}
+/* As wide as the section, like the other rows there. */
+.rw-app .settings-panel-wide {
+  max-inline-size: none;
+  margin-inline: 0;
 }
 /* Deep link landing cue: the focus ring says where, this says "here". */
 .rw-app .field-flash {
@@ -1256,13 +1322,15 @@
   gap: var(--sp-xs);
   margin-block-start: var(--sp-s);
 }
-.rw-app .pick-row {
+.rw-app :is(.pick-row, .pick-group) {
   position: relative;
   display: flex;
   gap: var(--sp-m);
+  cursor: pointer;
+}
+.rw-app .pick-row {
   align-items: flex-start;
   padding: var(--sp-xs) var(--sp-m);
-  cursor: pointer;
   background: var(--plate-2);
   border: 1px solid var(--seam);
   border-radius: var(--r-m);
@@ -1279,16 +1347,12 @@
 .rw-app .pick-row:active {
   border-color: color-mix(in oklab, var(--thread) 40%, var(--seam));
 }
-.rw-app .pick-row:has(input:checked) {
-  background: color-mix(in oklab, var(--thread) 7%, var(--plate-2));
-  border-color: var(--thread);
-}
-.rw-app .pick-row.skip {
+.rw-app :is(.pick-row, .pick-group).skip {
   cursor: not-allowed;
   opacity: 0.55;
 }
 /* Visually clip inputs while preserving keyboard and screen-reader behavior. */
-.rw-app .pick-row .pick-input {
+.rw-app :is(.pick-row, .pick-group) .pick-input {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1298,27 +1362,39 @@
   border: 0;
   clip-path: inset(50%);
 }
-.rw-app .pick-row:has(.pick-input:focus-visible) {
+.rw-app :is(.pick-row, .pick-group):has(.pick-input:focus-visible) {
   outline: 2px solid var(--thread-text);
   outline-offset: 2px;
 }
-/* Pair color with edge and weight selection cues. */
-.rw-app .pick-row::before {
-  position: absolute;
-  inset-block: -1px;
-  inset-inline-start: -1px;
-  width: 4px;
-  content: "";
-  background: transparent;
-  border-start-start-radius: var(--r-m);
-  border-end-start-radius: var(--r-m);
-  transition: background 0.15s;
+/* Checklist rows and their archive headings are plain lines with a tick box, not one card each. */
+.rw-app .selcheckwrap :is(.pick-row, .pick-group) {
+  align-items: center;
+  min-block-size: 44px;
+  padding-inline: 0;
+  background: none;
+  border: solid var(--seam-soft);
+  border-width: 0 0 1px;
+  border-radius: 0;
 }
-.rw-app .pick-row:has(.pick-input:checked)::before {
+.rw-app .pick-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  color: var(--thread-ink);
+  background: var(--plate);
+  border: 2px solid var(--ink-3);
+  border-radius: var(--r-s);
+}
+.rw-app .pick-box:is([data-state="all"], [data-state="some"]) {
   background: var(--thread);
+  border-color: var(--thread);
 }
-.rw-app .pick-row:has(.pick-input:checked) .pick-name {
-  font-weight: 750;
+.rw-app .pick-box svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
 }
 .rw-app .pick-row .pick-main {
   display: flex;
@@ -1326,6 +1402,32 @@
   flex-direction: column;
   gap: var(--sp-2xs);
   min-width: 0;
+}
+.rw-app .pick-group-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .pick-group-name {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.rw-app .pick-group-parent,
+.rw-app .pick-group-count {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.rw-app .pick-group-count {
+  flex: none;
+}
+.rw-app .pick-rows {
+  display: contents;
+}
+.rw-app .pick-group-rows {
+  margin-inline-start: var(--sp-m);
 }
 /* Preserve paths that distinguish duplicate filenames. */
 .rw-app .pick-row .pick-crumb {
@@ -1376,7 +1478,6 @@
   background: var(--plate-2);
   border: 1px solid var(--seam);
   border-radius: var(--r-m);
-  break-inside: avoid;
 }
 .rw-app .setgroup > * {
   grid-column: 1 / -1;
@@ -1418,6 +1519,31 @@
 .rw-app .gtitle .info {
   margin-inline-start: 8px;
 }
+/* On the settings panel a group has no plate.
+   Its title and the lines between its rows hold it together. */
+.rw-app .settings-panel > .setgroup {
+  padding: 0;
+  margin-block-end: var(--sp-xl);
+  scroll-margin-block-start: var(--sp-s);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.rw-app .settings-panel > .setgroup > .gtitle {
+  padding: 0;
+  margin: 0;
+  font-size: 1rem;
+  background: transparent;
+  border-block-end: 0;
+  border-radius: 0;
+}
+.rw-app .settings-panel > .setgroup > :is(.setrow, .srange) + :is(.setrow, .srange, .setchecks) {
+  padding-block-start: var(--sp-m);
+  border-block-start: 1px solid var(--seam-soft);
+}
+.rw-app .settings-panel .setchecks > * + * {
+  border-block-start: 1px solid var(--seam-soft);
+}
 .rw-app .setrow .select {
   height: 38px;
   font-size: 0.8rem;
@@ -1445,6 +1571,28 @@
 .rw-app .setchecks .slabel > .info {
   /* Reserve the mobile help button's 44px hit area around its 24px graphic. */
   margin-inline: 10px;
+}
+/* On the settings panel each switch ends its row, with its help just before it.
+   The help sits over the label's gap, so the label stays the whole row. */
+.rw-app .settings-panel .setchecks > .slabel {
+  position: relative;
+  display: flex;
+}
+.rw-app .settings-panel .setchecks .popt {
+  flex: 1 1 auto;
+}
+.rw-app .settings-panel .setchecks .popt > input[type="checkbox"] {
+  order: 1;
+  margin-inline-start: auto;
+}
+.rw-app .settings-panel .setchecks > .slabel:has(> .info) > .popt {
+  column-gap: 44px;
+}
+.rw-app .settings-panel .setchecks > .slabel > .info {
+  position: absolute;
+  inset-block-start: calc(50% - 12px);
+  inset-inline-end: 54px;
+  margin: 0;
 }
 /* Each optional database carries what it costs, so the choice is made against
    the download size rather than the name alone. The size parks at the far end
@@ -2310,6 +2458,11 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
   font-size: 0.74rem;
   color: var(--ink-3);
 }
+.rw-app .emulator-cheat-database {
+  display: grid;
+  gap: var(--sp-s);
+  min-width: 0;
+}
 .rw-app .emulator-cheat-form {
   --fld-h: 44px;
   padding-block-end: var(--sp-m);
@@ -2334,9 +2487,6 @@ html.vt-mode .drop:has(#ppf-undo-input-picker),
 }
 
 /* Emulator settings */
-.rw-app .settings-emulator-group {
-  column-span: all;
-}
 .rw-app .emulator-settings-note {
   margin: 0;
   font-size: 0.76rem;

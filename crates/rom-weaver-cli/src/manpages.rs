@@ -83,6 +83,7 @@ fn collect_pages(
 pub fn generated_man_pages() -> BTreeMap<String, Vec<u8>> {
     let mut command = crate::cli::cli_command();
     command.build();
+    crate::cli_inputs::mark_required_save_values(&mut command);
     let root = command.get_name().to_string();
     assert_documented(&command, std::slice::from_ref(&root));
     let mut pages = BTreeMap::new();
@@ -91,11 +92,6 @@ pub fn generated_man_pages() -> BTreeMap<String, Vec<u8>> {
         .expect("root command carries the package version")
         .to_string();
     collect_pages(&command, &version, &[root], &mut pages);
-    for suffix in ["", "-create", "-parse", "-schema"] {
-        let canonical = format!("rom-weaver-weave{suffix}.1");
-        let legacy = format!("rom-weaver-bundle{suffix}.1");
-        pages.insert(legacy, pages[&canonical].clone());
-    }
     pages
 }
 
@@ -152,15 +148,9 @@ pub fn write_man_pages(
 }
 
 /// Hidden old command paths, which get no page, and the paths that replaced them.
-const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[
-    (&["identify", "database"], &["database"]),
-    (&["tools", "ppf-undo"], &["patch", "undo"]),
-    (&["tools", "chd-verify"], &["verify"]),
-    (&["tools", "msu1"], &["rename"]),
-    (&["tools", "lpl"], &["playlist"]),
-];
+const MOVED_COMMANDS: &[(&[&str], &[&str])] = &[(&["identify", "database"], &["database"])];
 
-/// Like [`page_name`], but maps alternate names (`inspect`, `bundle`, ...) and
+/// Like [`page_name`], but maps alternate names (such as `inspect`) and
 /// [`MOVED_COMMANDS`] to canonical commands.
 pub fn page_name_with_aliases(topics: &[String]) -> String {
     let mut command = crate::cli::cli_command();
@@ -225,13 +215,11 @@ mod tests {
     }
 
     #[test]
-    fn legacy_recipe_pages_match_canonical_pages() {
+    fn every_page_belongs_to_a_current_command() {
         let pages = generated_man_pages();
         for suffix in ["", "-create", "-parse", "-schema"] {
-            assert_eq!(
-                pages[&format!("rom-weaver-bundle{suffix}.1")],
-                pages[&format!("rom-weaver-weave{suffix}.1")],
-            );
+            assert!(pages.contains_key(&format!("rom-weaver-weave{suffix}.1")));
+            assert!(!pages.contains_key(&format!("rom-weaver-bundle{suffix}.1")));
         }
     }
 

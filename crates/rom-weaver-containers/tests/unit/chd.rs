@@ -946,6 +946,59 @@ fn has_valid_mbr_partition_table_accepts_and_rejects() {
     assert!(!handler.has_valid_mbr_partition_table(&overruns, HD_VOLUME_BYTES));
 }
 
+#[test]
+fn has_valid_mbr_partition_table_checks_every_entry() {
+    let handler = ChdContainerHandler;
+    for index in 0..4 {
+        // A lone partition may sit in any slot.
+        let mut lone = signed_sector();
+        write_mbr_entry(&mut lone, index, 0x00, 0x83, 1, 10);
+        assert!(
+            handler.has_valid_mbr_partition_table(&lone, HD_VOLUME_BYTES),
+            "lone partition in slot {index}"
+        );
+    }
+    for index in 1..4 {
+        // A damaged entry rejects the table even when the first entry is valid.
+        let mut damaged = signed_sector();
+        write_mbr_entry(&mut damaged, 0, 0x80, 0x83, 1, 10);
+        write_mbr_entry(&mut damaged, index, 0x00, 0x83, 50, 60);
+        assert!(
+            !handler.has_valid_mbr_partition_table(&damaged, HD_VOLUME_BYTES),
+            "damaged partition in slot {index}"
+        );
+    }
+}
+
+#[test]
+fn has_valid_mbr_partition_table_rejects_partly_filled_entries() {
+    let handler = ChdContainerHandler;
+    // Only an entry whose type, start and length are all zero is unused; any other zero is damage.
+    for (partition_type, start_lba, sector_count) in [
+        (0, 20, 10),
+        (0x83, 0, 10),
+        (0x83, 20, 0),
+        (0, 0, 10),
+        (0, 20, 0),
+        (0x83, 0, 0),
+    ] {
+        let mut sector = signed_sector();
+        write_mbr_entry(&mut sector, 0, 0x80, 0x83, 1, 10);
+        write_mbr_entry(
+            &mut sector,
+            1,
+            0x00,
+            partition_type,
+            start_lba,
+            sector_count,
+        );
+        assert!(
+            !handler.has_valid_mbr_partition_table(&sector, HD_VOLUME_BYTES),
+            "type {partition_type:#x}, start {start_lba}, length {sector_count}"
+        );
+    }
+}
+
 /// Build a minimal GPT primary header sector that passes every field check.
 fn valid_gpt_sector() -> Vec<u8> {
     let mut sector = vec![0_u8; ChdContainerHandler::HD_SECTOR_BYTES as usize];
@@ -1716,4 +1769,141 @@ fn chd_raw_extract_sizes_output_before_streaming() {
         "known-size output must have its final length throughout streaming: {lengths:?}"
     );
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_compressed_hunk_is_empty_only_when_it_duplicates_a_stored_one() {
+    use crate::chd_rs::header::CodecType;
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const HUNK_BYTES: u32 = 4096;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(HUNK_BYTES, 512).compression(&[CodecType::ZLibV5]),
+    )
+    .expect("writer");
+    let mut compressor = writer.compressor().expect("compressor");
+    let hunk = vec![7; HUNK_BYTES as usize];
+
+    let first = compressor.compress(&hunk).expect("first hunk");
+    assert!(!first.is_empty());
+    writer.write_compressed_hunk(first).expect("store hunk");
+
+    let duplicate = compressor.compress(&hunk).expect("same hunk again");
+    assert_eq!(duplicate.len(), 0);
+    assert!(duplicate.is_empty());
+}
+
+#[test]
+fn chd_metadata_can_be_one_byte_short_of_sixteen_mebibytes() {
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const LIMIT: usize = 16 * 1024 * 1024;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(4096, 512),
+    )
+    .expect("writer");
+    let data = vec![1_u8; LIMIT];
+    writer
+        .add_metadata(1_u32, &data[..LIMIT - 1], true)
+        .expect("largest entry");
+    assert!(matches!(
+        writer.add_metadata(1_u32, data.as_slice(), true),
+        Err(crate::chd_rs::Error::InvalidParameter)
+    ));
+}
+
+#[test]
+fn chd_metadata_entries_are_stored_back_to_back() {
+    use crate::chd_rs::Chd;
+    use crate::chd_rs::metadata::METADATA_HEADER_SIZE;
+    use crate::chd_rs::write::{ChdWriteOptions, ChdWriter};
+
+    const V5_HEADER_BYTES: u64 = 124;
+    let mut writer = ChdWriter::new(
+        std::io::Cursor::new(Vec::new()),
+        ChdWriteOptions::new(4096, 512),
+    )
+    .expect("writer");
+    for value in [&[1_u8; 5][..], &[2; 3], &[3; 9]] {
+        writer.add_metadata(1_u32, value, true).expect("metadata");
+    }
+    writer.write_hunk(&[1; 4096]).expect("hunk");
+
+    let mut chd = Chd::open(writer.finish().expect("finish"), None).expect("open");
+    let offsets: Vec<u64> = chd
+        .metadata_refs()
+        .map(|entry| entry.expect("metadata entry").offset)
+        .collect();
+    let header = METADATA_HEADER_SIZE as u64;
+    let second = V5_HEADER_BYTES + header + 5;
+    assert_eq!(offsets, [V5_HEADER_BYTES, second, second + header + 3]);
+}
+
+#[test]
+fn every_raw_codec_tag_maps_to_its_codec_and_label() {
+    let handler = ChdContainerHandler;
+    for (raw, codec, label) in [
+        (0, ChdCodec::NONE, "store"),
+        (1, ChdCodec::ZLIB, "zlib"),
+        (2, ChdCodec::ZLIB, "zlib"),
+        (ChdCodec::ZLIB.raw(), ChdCodec::ZLIB, "zlib"),
+        (ChdCodec::ZSTD.raw(), ChdCodec::ZSTD, "zstd"),
+        (ChdCodec::LZMA.raw(), ChdCodec::LZMA, "lzma"),
+        (ChdCodec::HUFFMAN.raw(), ChdCodec::HUFFMAN, "huff"),
+        (ChdCodec::AVHUFF.raw(), ChdCodec::AVHUFF, "avhuff"),
+        (ChdCodec::FLAC.raw(), ChdCodec::FLAC, "flac"),
+        (ChdCodec::CD_ZLIB.raw(), ChdCodec::CD_ZLIB, "cdzl"),
+        (ChdCodec::CD_ZSTD.raw(), ChdCodec::CD_ZSTD, "cdzs"),
+        (ChdCodec::CD_LZMA.raw(), ChdCodec::CD_LZMA, "cdlz"),
+        (ChdCodec::CD_FLAC.raw(), ChdCodec::CD_FLAC, "cdfl"),
+        (3, ChdCodec::NONE, "store"),
+    ] {
+        let mapped = ChdReadSession::codec_from_raw(raw);
+        assert_eq!(mapped, codec, "{raw:#x}");
+        assert_eq!(handler.codec_label(mapped), label, "{raw:#x}");
+    }
+    assert_eq!(handler.codec_label(ChdCodec(3)), "unknown");
+}
+
+#[test]
+fn a_wave_file_that_cannot_be_read_reports_the_read_error() {
+    /// Serves `bytes`, then fails where a file would end.
+    struct FailsAtEnd(std::io::Cursor<Vec<u8>>);
+    impl Read for FailsAtEnd {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            match self.0.read(buf)? {
+                0 => Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+                count => Ok(count),
+            }
+        }
+    }
+    impl Seek for FailsAtEnd {
+        fn seek(&mut self, position: SeekFrom) -> std::io::Result<u64> {
+            self.0.seek(position)
+        }
+    }
+
+    let mut wave = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0".to_vec();
+    wave.extend_from_slice(&1_u16.to_le_bytes());
+    wave.extend_from_slice(&2_u16.to_le_bytes());
+    wave.extend_from_slice(&44_100_u32.to_le_bytes());
+    wave.extend_from_slice(&176_400_u32.to_le_bytes());
+    wave.extend_from_slice(&4_u16.to_le_bytes());
+    wave.extend_from_slice(&16_u16.to_le_bytes());
+    wave.extend_from_slice(b"data");
+    wave.extend_from_slice(&2352_u32.to_le_bytes());
+    wave.extend_from_slice(&[7; 2352]);
+
+    let path = Path::new("track.wav");
+    let whole = ChdContainerHandler::parse_wave_chunks(std::io::Cursor::new(wave.clone()), path);
+    assert_eq!(whole.unwrap(), (44, 2352));
+    let error =
+        ChdContainerHandler::parse_wave_chunks(FailsAtEnd(std::io::Cursor::new(wave)), path)
+            .unwrap_err();
+    assert!(
+        matches!(&error, RomWeaverError::Io(source) if source.kind() == std::io::ErrorKind::PermissionDenied),
+        "{error:?}"
+    );
 }

@@ -595,7 +595,7 @@ const richRomRow = (fileName) => {
 };
 
 // Three patches spanning every drawer/verdict the patch card can show: one from
-// an archive with input+output requirements (Extract + Checks + Options), one
+// an archive with input+output requirements (Extract + Properties + Options), one
 // with a strippable-header option, one that fails source verification. Each also
 // carries the reorder/remove affordances (move-up/down, remove) so those touch
 // targets ride along.
@@ -868,7 +868,6 @@ const DIALOGS = {
       onClose: noop,
       onLevelChange: noop,
       onRestoreDefaults: noop,
-      onSaveSettings: noop,
       open: true,
       settingsPanel: createElement(SettingsPanel, {
         draftSettings: settingsDraft,

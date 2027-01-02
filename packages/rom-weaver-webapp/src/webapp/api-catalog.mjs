@@ -15,11 +15,11 @@ const API_CATALOG_CONTENT_TYPE = `application/linkset+json; profile="${API_CATAL
 const createOpenApiDocument = (siteOrigin) => ({
   openapi: "3.1.0",
   info: {
-    title: "rom-weaver webapp integration API",
+    title: "ROM Weaver webapp integration API",
     version: "1.0.0",
-    summary: "Preload a rom-weaver patch session through the webapp URL.",
+    summary: "Preload a ROM Weaver patch session through the webapp URL.",
     description:
-      "rom-weaver runs entirely in the browser and exposes no server-side data API. " +
+      "ROM Weaver runs entirely in the browser and exposes no server-side data API. " +
       "These GET routes accept query parameters that the client reads once at startup to " +
       `preload a session. See ${siteOrigin}${WEBAPP_URL_SESSION_DOC_PATH}.`,
     license: { identifier: "AGPL-3.0-or-later", name: "AGPL-3.0-or-later" },
@@ -70,7 +70,7 @@ const createOpenApiDocument = (siteOrigin) => ({
         parameters: [
           {
             description:
-              "HTTP(S) URL reference for a rom-weaver weave to preload. Relative references resolve against the webapp base URL.",
+              "HTTP(S) URL reference for a ROM Weaver weave to preload. Relative references resolve against the webapp base URL.",
             in: "query",
             name: "weave",
             required: false,

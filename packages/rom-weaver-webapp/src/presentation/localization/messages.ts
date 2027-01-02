@@ -30,7 +30,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.compress.xisoTrimNotice": msg({
     id: "ui.compress.xisoTrimNotice",
-    message: "Compress cannot write XISO images, but Trim can rebuild this Xbox disc image as an XISO.",
+    message: "XISO is not an output format here, but Trim can rebuild this Xbox disc image as an XISO.",
   }),
   "ui.compress.xisoTrimAction": msg({ id: "ui.compress.xisoTrimAction", message: "Trim to XISO instead" }),
   "ui.compress.keepPacked": msg({ id: "ui.compress.keepPacked", message: "Keep packed" }),
@@ -55,13 +55,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.compress.z3dsNeeds3ds",
     message: "Z3DS only stores Nintendo 3DS files, and {name} is not one. Choose another output format.",
   }),
-  "ui.confirm.discardBody": msg({
-    id: "ui.confirm.discardBody",
-    message: "You have unsaved settings changes. Close settings and discard them?",
-  }),
   "ui.confirm.discardCancel": msg({ id: "ui.confirm.discardCancel", message: "Keep editing" }),
   "ui.confirm.discardConfirm": msg({ id: "ui.confirm.discardConfirm", message: "Discard changes" }),
-  "ui.confirm.discardTitle": msg({ id: "ui.confirm.discardTitle", message: "Discard settings changes?" }),
   "ui.confirm.leaveBody": msg({
     id: "ui.confirm.leaveBody",
     message: "Leaving the app may lose your added files and finished output. Open the link anyway?",
@@ -72,10 +67,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.confirm.reloadPlaylist": msg({
     id: "ui.confirm.reloadPlaylist",
     message: "Leaving Make playlist now can leave discs half renamed or lose its ZIP. Leave anyway?",
-  }),
-  "ui.confirm.reloadSettings": msg({
-    id: "ui.confirm.reloadSettings",
-    message: "You have unsaved settings changes. Reload and lose them?",
   }),
   "ui.confirm.reloadTitle": msg({ id: "ui.confirm.reloadTitle", message: "Reload and lose changes?" }),
   "ui.confirm.reloadWork": msg({
@@ -105,6 +96,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.convert.modeLabel": msg({ id: "ui.convert.modeLabel", message: "What to convert" }),
   "ui.convert.modeFiles": msg({ id: "ui.convert.modeFiles", message: "ROMs and files" }),
   "ui.convert.modeSaves": msg({ id: "ui.convert.modeSaves", message: "Saves" }),
+  "ui.convert.chooseInside": msg({ id: "ui.convert.chooseInside", message: "Choose files inside" }),
   "ui.convert.drop": msg({ id: "ui.convert.drop", message: "Drop a ROM or disc image to convert it" }),
   "ui.convert.tap": msg({ id: "ui.convert.tap", message: "Tap to add a ROM or disc image to convert" }),
   "ui.convert.local": msg({
@@ -133,6 +125,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "For NFS, select the hif_*.nfs parts and htk.bin together. For a split WBFS, select the .wbfs and every .wbf1, .wbf2, ... part together.",
   }),
+  "ui.convert.usedGdi": msg({
+    id: "ui.convert.usedGdi",
+    message: "Used {gdi} instead of {cue} to keep the track positions.",
+  }),
   "ui.extract.skipped": msg({
     id: "ui.extract.skipped",
     message:
@@ -140,15 +136,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.extract.extracting": msg({ id: "ui.extract.extracting", message: "Extracting {name}…" }),
   "ui.extract.nested": msg({ id: "ui.extract.nested", message: "Checking for archives inside {name}…" }),
-  "ui.extract.readingTracks": msg({ id: "ui.extract.readingTracks", message: "Reading the tracks in {name}…" }),
   "ui.extract.creatingZip": msg({ id: "ui.extract.creatingZip", message: "Creating {name}…" }),
   "ui.extract.unavailable": msg({
     id: "ui.extract.unavailable",
     message: "Extraction is not available in this browser.",
-  }),
-  "ui.extract.readUnavailable": msg({
-    id: "ui.extract.readUnavailable",
-    message: "Reading files is not available in this browser.",
   }),
   "ui.extract.zipUnavailable": msg({
     id: "ui.extract.zipUnavailable",
@@ -159,10 +150,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.extract.waitForDownload",
     message: "Wait for the download to finish, then add the file again.",
   }),
-  "ui.extract.cancelled": msg({
-    id: "ui.extract.cancelled",
-    message: "Extraction cancelled. Choose Extract again to pick a track layout.",
-  }),
   "ui.extract.ciaUseConvert": msg({
     id: "ui.extract.ciaUseConvert",
     message: "{name} is a Nintendo 3DS package, not an archive. Convert turns it into a CCI cartridge image.",
@@ -170,7 +157,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.extract.openInConvert": msg({ id: "ui.extract.openInConvert", message: "Open in Convert" }),
   "ui.extract.ciaEncrypted": msg({
     id: "ui.extract.ciaEncrypted",
-    message: "{name} is encrypted, and rom-weaver has no console keys. Decrypt it first, then convert it.",
+    message: "{name} is encrypted, and ROM Weaver has no console keys. Decrypt it first, then convert it.",
   }),
   "ui.extract.ciaUnsupportedTitle": msg({
     id: "ui.extract.ciaUnsupportedTitle",
@@ -353,10 +340,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.output.filename": msg({ id: "ui.output.filename", message: "Output filename" }),
   "ui.output.format": msg({ id: "ui.output.format", message: "Output format" }),
   "ui.output.nameFromIdentified": msg({ id: "ui.output.nameFromIdentified", message: "Name from identified title" }),
-  "ui.output.notSaved": msg({
-    id: "ui.output.notSaved",
-    message: "These choices are not saved. Change your defaults in Settings.",
-  }),
   "ui.output.options": msg({ id: "ui.output.options", message: "Options" }),
   "ui.output.profile": msg({ id: "ui.output.profile", message: "Profile" }),
   "ui.output.showDetails": msg({ id: "ui.output.showDetails", message: "Show {label} details" }),
@@ -463,14 +446,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.fileTypes.patches": msg({ id: "ui.apply.fileTypes.patches", message: "Patches" }),
   "ui.apply.fileTypes.roms": msg({ id: "ui.apply.fileTypes.roms", message: "ROMs" }),
   "ui.apply.removeDisc": msg({ id: "ui.apply.removeDisc", message: "Remove disc" }),
-  "ui.apply.removeRom": msg({ id: "ui.apply.removeRom", message: "Remove ROM" }),
   "ui.apply.titleLookupUnavailable": msg({
     id: "ui.apply.titleLookupUnavailable",
     message: "Title lookup unavailable",
   }),
   "ui.home.commandLine": msg({ id: "ui.home.commandLine", message: "Command line" }),
-  "ui.home.flowApply": msg({ id: "ui.home.flowApply", message: "Apply Patches" }),
-  "ui.home.webapp": msg({ id: "ui.home.webapp", message: "Webapp" }),
   "ui.patch.addCheck": msg({ id: "ui.patch.addCheck", message: "Add {side} check" }),
   "ui.patch.addCheckLabel": msg({ id: "ui.patch.addCheckLabel", message: "Add" }),
   "ui.patch.applyToAll": msg({ id: "ui.patch.applyToAll", message: "Apply to all" }),
@@ -478,14 +458,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.patch.archiveSupport",
     message: "Patches can be chosen from supported, including nested, archives.",
   }),
-  "ui.patch.basisHelp": msg({
-    id: "ui.patch.basisHelp",
-    message: "Choose whether these checks are for the original ROM or for the previous patch's result.",
-  }),
-  "ui.patch.basisLabel": msg({ id: "ui.patch.basisLabel", message: "These checks are for" }),
   "ui.patch.bulkEdit": msg({ id: "ui.patch.bulkEdit", message: "Bulk edit" }),
   "ui.patch.bulkEditHelp": msg({ id: "ui.patch.bulkEditHelp", message: "Set metadata values for every patch." }),
-  "ui.patch.checks": msg({ id: "ui.patch.checks", message: "Checks" }),
+  "ui.patch.checks": msg({ id: "ui.patch.checks", message: "Properties" }),
   "ui.patch.disabledCount": msg({
     id: "ui.patch.disabledCount",
     message: "{count, plural, one {# off} other {# off}}",
@@ -585,15 +560,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.select.noSelectableFiles",
     message: "No selectable files in this source",
   }),
-  "ui.select.filesHint": msg({
-    id: "ui.select.filesHint",
-    message: "Select the files you want to add, then choose Add files.",
-  }),
-  "ui.select.patchesHint": msg({
-    id: "ui.select.patchesHint",
-    message: "Select the patches you want to add, then choose Add patches.",
-  }),
   "ui.select.romsTitle": msg({ id: "ui.select.romsTitle", message: "More than one ROM was dropped" }),
+  "ui.select.foundIn": msg({ id: "ui.select.foundIn", message: "Found in {source}" }),
+  "ui.select.whichPatches": msg({ id: "ui.select.whichPatches", message: "Which patches?" }),
+  "ui.select.whichFiles": msg({ id: "ui.select.whichFiles", message: "Which files?" }),
   "ui.drop.splitWbfs": msg({
     id: "ui.drop.splitWbfs",
     message:
@@ -610,31 +580,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.add.romOrPatches": msg({ id: "ui.apply.add.romOrPatches", message: "Add the ROM or patches" }),
   "ui.apply.reviewOutput": msg({ id: "ui.apply.reviewOutput", message: "Review output" }),
-  "ui.apply.archive.info.apply": msg({
-    id: "ui.apply.archive.info.apply",
-    message: "The weave supplies instructions and verification data; rom-weaver still applies the patches.",
-  }),
-  "ui.apply.archive.info.contents": msg({
-    id: "ui.apply.archive.info.contents",
-    message:
-      "The archive holds that index and the patch files. Including the original ROM is optional; a patch-only weave asks the player for a matching file.",
-  }),
-  "ui.apply.archive.info.index": msg({
-    id: "ui.apply.archive.info.index",
-    message:
-      "The required rom-weaver-weave.json index contains the schema version, ROM details and checks, ordered patches, and output defaults and checks.",
-  }),
-  "ui.apply.archive.info.recipe": msg({
-    id: "ui.apply.archive.info.recipe",
-    message:
-      "A rom-weaver weave is a portable recipe for applying a patch chain to a ROM; it is not a pre-patched ROM.",
-  }),
-  "ui.apply.archive.summary": msg({
-    id: "ui.apply.archive.summary",
-    message: "Exports this session as a portable rom-weaver weave defined by rom-weaver-weave.json.",
-  }),
-  "ui.apply.archive.title": msg({ id: "ui.apply.archive.title", message: "Archive" }),
-  "ui.apply.archive.type": msg({ id: "ui.apply.archive.type", message: "Archive type" }),
   "ui.apply.weaveTutorial.weavePatches": msg({
     id: "ui.apply.weaveTutorial.weavePatches",
     message: "Weave + patches",
@@ -715,7 +660,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.drop.info.weave": msg({
     id: "ui.apply.drop.info.weave",
     message:
-      "A rom-weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM.",
+      "A ROM Weaver weave is a portable patch recipe: a rom-weaver-weave.json index, archived with its patches and optionally a ROM.",
   }),
   "ui.apply.drop.info.compressed": msg({
     id: "ui.apply.drop.info.compressed",
@@ -799,7 +744,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.inputHandling.weaveIndex": msg({
     id: "ui.apply.inputHandling.weaveIndex",
     message:
-      "A rom-weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index.",
+      "A ROM Weaver weave is a recipe for applying a patch chain to a ROM. Its rom-weaver-weave.json file is the required index.",
   }),
   "ui.apply.inputHandling.compressed": msg({
     id: "ui.apply.inputHandling.compressed",
@@ -816,7 +761,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.inputHandling.title": msg({ id: "ui.apply.inputHandling.title", message: "How files are opened" }),
   "ui.apply.itemCount": msg({ id: "ui.apply.itemCount", message: "{count, plural, one {# item} other {# items}}" }),
-  "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "rom-weaver didn't load. Reload the page." }),
+  "ui.apply.loadFailed": msg({ id: "ui.apply.loadFailed", message: "ROM Weaver didn't load. Reload the page." }),
   "ui.apply.needsPatches": msg({ id: "ui.apply.needsPatches", message: "Add your patch files" }),
   "ui.apply.needsPatchesOptional": msg({
     id: "ui.apply.needsPatchesOptional",
@@ -832,17 +777,33 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.combinedPatch.description",
     message: "Combine the enabled patches and cheats into one patch for the original ROM.",
   }),
-  "ui.combinedPatch.working": msg({ id: "ui.combinedPatch.working", message: "Creating combined patch…" }),
+  "ui.combinedPatch.working": msg({ id: "ui.combinedPatch.working", message: "Creating single patch…" }),
   "ui.combinedPatch.download": msg({ id: "ui.combinedPatch.download", message: "Download patch" }),
   "ui.combinedPatch.create": msg({ id: "ui.combinedPatch.create", message: "Create patch & download" }),
   "ui.combinedPatch.title": msg({ id: "ui.combinedPatch.title", message: "Create patch" }),
-  "ui.combinedPatch.downloadTitle": msg({ id: "ui.combinedPatch.downloadTitle", message: "Download a combined patch" }),
+  "ui.combinedPatch.downloadTitle": msg({ id: "ui.combinedPatch.downloadTitle", message: "Download a single patch" }),
   "ui.combinedPatch.needsRom": msg({
     id: "ui.combinedPatch.needsRom",
-    message: "Add one original ROM to create a combined patch.",
+    message: "Add one original ROM to create a single patch.",
   }),
   "ui.player.menu": msg({ id: "ui.player.menu", message: "Menu" }),
   "ui.player.sound": msg({ id: "ui.player.sound", message: "Sound" }),
+  "ui.player.startFailed": msg({
+    id: "ui.player.startFailed",
+    message: "The game did not start. The app log has the details.",
+  }),
+  "ui.player.startRetryDefaults": msg({
+    id: "ui.player.startRetryDefaults",
+    message: "The game did not start. Trying default settings. Your settings are kept.",
+  }),
+  "ui.player.startRetryDownload": msg({
+    id: "ui.player.startRetryDownload",
+    message: "The game did not start. Downloading the emulator again.",
+  }),
+  "ui.player.startedWithDefaults": msg({
+    id: "ui.player.startedWithDefaults",
+    message: "Started with default settings. Your settings are kept, and one of them may stop this game.",
+  }),
   "ui.player.resume": msg({ id: "ui.player.resume", message: "Resume" }),
   "ui.player.loading": msg({ id: "ui.player.loading", message: "Loading…" }),
   "ui.player.restartNeeded": msg({
@@ -867,6 +828,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.cheatCode": msg({ id: "ui.player.cheatCode", message: "Code" }),
   "ui.player.addCheat": msg({ id: "ui.player.addCheat", message: "Add cheat" }),
   "ui.player.removeCheat": msg({ id: "ui.player.removeCheat", message: "Remove {name}" }),
+  "ui.player.editCheat": msg({ id: "ui.player.editCheat", message: "Edit {name}" }),
+  "ui.player.editCheatTitle": msg({ id: "ui.player.editCheatTitle", message: "Edit cheat" }),
+  "ui.player.saveCheat": msg({ id: "ui.player.saveCheat", message: "Save cheat" }),
+  "ui.player.cheatDatabase": msg({ id: "ui.player.cheatDatabase", message: "Cheat database" }),
+  "ui.player.cheatNoGame": msg({
+    id: "ui.player.cheatNoGame",
+    message: "No game in the {platform} cheat database matches this ROM. Choose a game below.",
+  }),
   "ui.player.record": msg({ id: "ui.player.record", message: "Start recording" }),
   "ui.player.stopRecording": msg({ id: "ui.player.stopRecording", message: "Stop recording" }),
   "ui.player.about": msg({ id: "ui.player.about", message: "Powered by" }),
@@ -917,6 +886,16 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Only this page holds your place. Closing the game loses it.",
   }),
   "ui.player.close.plain": msg({ id: "ui.player.close.plain", message: "The game closes." }),
+  "ui.player.autoSave": msg({ id: "ui.player.autoSave", message: "Auto save" }),
+  "ui.player.savedAgo": msg({ id: "ui.player.savedAgo", message: "Saved {age}" }),
+  "ui.player.stopSave.title": msg({ id: "ui.player.stopSave.title", message: "Auto save before you stop?" }),
+  "ui.player.stopSave.body": msg({
+    id: "ui.player.stopSave.body",
+    message: "Resume then brings you back to this moment. Your in-game save is kept either way.",
+  }),
+  "ui.player.stopSave.confirm": msg({ id: "ui.player.stopSave.confirm", message: "Auto save and stop" }),
+  "ui.player.stopSave.skip": msg({ id: "ui.player.stopSave.skip", message: "Stop without it" }),
+  "ui.player.saving": msg({ id: "ui.player.saving", message: "Saving your place" }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
     id: "ui.player.stopped.saved",
@@ -959,7 +938,41 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.player.stopped.unstored",
     message: "The in-game save could not be stored.",
   }),
+  "ui.player.stopped.skipped": msg({
+    id: "ui.player.stopped.skipped",
+    message: "This Stop was not auto saved. The in-game save is kept.",
+  }),
+  "ui.player.stopped.skippedNoSave": msg({
+    id: "ui.player.stopped.skippedNoSave",
+    message: "This Stop was not auto saved.",
+  }),
+  "ui.player.stopped.lastAutoSave": msg({ id: "ui.player.stopped.lastAutoSave", message: "Last auto save: {age}." }),
+  "ui.player.stopped.newerSave": msg({
+    id: "ui.player.stopped.newerSave",
+    message: "Your in-game save is newer than this place. To use that save, start from the beginning.",
+  }),
+  "ui.player.stopped.otherBuild": msg({
+    id: "ui.player.stopped.otherBuild",
+    message: "The emulator was updated since then, so this place may not open.",
+  }),
   "ui.player.stopped.startOver": msg({ id: "ui.player.stopped.startOver", message: "Start from the beginning" }),
+  "ui.player.crashed.title": msg({ id: "ui.player.crashed.title", message: "The game stopped working" }),
+  "ui.player.crashed.saved": msg({ id: "ui.player.crashed.saved", message: "Your last in-game save is kept." }),
+  "ui.player.crashed.startAgain": msg({ id: "ui.player.crashed.startAgain", message: "Start again" }),
+  "ui.player.failed.title": msg({ id: "ui.player.failed.title", message: "This game didn't start" }),
+  "ui.player.failed.game": msg({
+    id: "ui.player.failed.game",
+    message: "The {system} emulator can't read {fileName}. The file may be damaged, or for another system.",
+  }),
+  "ui.player.failed.core": msg({ id: "ui.player.failed.core", message: "The emulator could not start this game." }),
+  "ui.player.failed.download": msg({ id: "ui.player.failed.download", message: "The emulator didn't download" }),
+  "ui.player.failed.start": msg({
+    id: "ui.player.failed.start",
+    message: "The emulator ran into a problem while it was starting.",
+  }),
+  "ui.player.loading.download": msg({ id: "ui.player.loading.download", message: "Downloading the {system} emulator" }),
+  "ui.player.loading.start": msg({ id: "ui.player.loading.start", message: "Starting the game" }),
+  "ui.player.loading.unpack": msg({ id: "ui.player.loading.unpack", message: "Unpacking the {system} emulator" }),
   "ui.player.stopFailed.summary": msg({ id: "ui.player.stopFailed.summary", message: "The game is still running." }),
   "ui.player.stopFailed.detail": msg({
     id: "ui.player.stopFailed.detail",
@@ -1000,7 +1013,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.inUse": msg({ id: "ui.player.inUse", message: "In use" }),
   "ui.player.loadSlot": msg({ id: "ui.player.loadSlot", message: "Load slot {slot}" }),
   "ui.player.loadedFile": msg({ id: "ui.player.loadedFile", message: "Loaded {fileName}" }),
-  "ui.player.loadedStopped": msg({ id: "ui.player.loadedStopped", message: "Loaded where you stopped" }),
+  "ui.player.loadedStopped": msg({ id: "ui.player.loadedStopped", message: "Auto save loaded" }),
   "ui.player.needsGame": msg({ id: "ui.player.needsGame", message: "Start the game to use these." }),
   "ui.player.noMatches": msg({ id: "ui.player.noMatches", message: 'Nothing matches "{query}". Try a shorter word.' }),
   "ui.player.noSaveList": msg({
@@ -1022,7 +1035,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.restartedWithSave": msg({ id: "ui.player.restartedWithSave", message: "Restarted with that save" }),
   "ui.player.saveHere": msg({ id: "ui.player.saveHere", message: "Save here" }),
   "ui.player.saveHereNext": msg({ id: "ui.player.saveHereNext", message: "Save here next" }),
-  "ui.player.savedByStop": msg({ id: "ui.player.savedByStop", message: "Saved by Stop, {age}" }),
   "ui.player.savesIntro": msg({
     id: "ui.player.savesIntro",
     message: "Stored as soon as the game saves. Pick one to restart the game from it.",
@@ -1085,6 +1097,28 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.setting.rotation": msg({ id: "ui.player.setting.rotation", message: "Rotation" }),
   "ui.player.setting.saveInterval": msg({ id: "ui.player.setting.saveInterval", message: "Save interval" }),
   "ui.player.setting.saveSlot": msg({ id: "ui.player.setting.saveSlot", message: "Save to a slot" }),
+  "ui.player.setting.autoSave": msg({ id: "ui.player.setting.autoSave", message: "Auto save as you play" }),
+  "ui.player.setting.autoSaveNote": msg({
+    id: "ui.player.setting.autoSaveNote",
+    message: "Also when you leave. Resume then brings you back",
+  }),
+  "ui.player.setting.autoSaveMinutes": msg({ id: "ui.player.setting.autoSaveMinutes", message: "Auto save every" }),
+  "ui.player.setting.autoSaveMinutesNote": msg({
+    id: "ui.player.setting.autoSaveMinutesNote",
+    message: "GameCube, Wii, PSP, PS2 and 3DS save only when you leave",
+  }),
+  "ui.player.setting.minutes": msg({
+    id: "ui.player.setting.minutes",
+    message: "{count, plural, one {# minute} other {# minutes}}",
+  }),
+  "ui.player.setting.stopSave": msg({ id: "ui.player.setting.stopSave", message: "Auto save on Stop" }),
+  "ui.player.setting.stopSaveNote": msg({
+    id: "ui.player.setting.stopSaveNote",
+    message: "The in-game save is always kept",
+  }),
+  "ui.player.setting.stopSave.yes": msg({ id: "ui.player.setting.stopSave.yes", message: "Yes" }),
+  "ui.player.setting.stopSave.no": msg({ id: "ui.player.setting.stopSave.no", message: "No" }),
+  "ui.player.setting.stopSave.ask": msg({ id: "ui.player.setting.stopSave.ask", message: "Ask" }),
   "ui.player.setting.savesKept": msg({ id: "ui.player.setting.savesKept", message: "Saves to keep" }),
   "ui.player.setting.savesKeptNote": msg({ id: "ui.player.setting.savesKeptNote", message: "The oldest go first" }),
   "ui.player.setting.screenshot": msg({ id: "ui.player.setting.screenshot", message: "Take a screenshot" }),
@@ -1135,7 +1169,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.tab.play": msg({ id: "ui.player.tab.play", message: "Play" }),
   "ui.player.tab.save": msg({ id: "ui.player.tab.save", message: "In-game save" }),
   "ui.player.tab.states": msg({ id: "ui.player.tab.states", message: "Save states" }),
-  "ui.player.whereStopped": msg({ id: "ui.player.whereStopped", message: "Where you stopped" }),
+  "ui.player.earlierAutoSave": msg({ id: "ui.player.earlierAutoSave", message: "Earlier auto save" }),
   "ui.player.saveInSlot": msg({ id: "ui.player.saveInSlot", message: "Save to slot {slot}" }),
   "ui.player.restart": msg({ id: "ui.player.restart", message: "Restart" }),
   "ui.player.rewind": msg({ id: "ui.player.rewind", message: "Rewind (hold)" }),
@@ -1150,6 +1184,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.cheats": msg({ id: "ui.player.cheats", message: "Cheats" }),
   "ui.player.screenshot": msg({ id: "ui.player.screenshot", message: "Screenshot" }),
   "ui.player.slot": msg({ id: "ui.player.slot", message: "Slot {slot}" }),
+  "ui.player.slotEmpty": msg({ id: "ui.player.slotEmpty", message: "Slot {slot} is empty" }),
+  "ui.player.loadSlotFailed": msg({ id: "ui.player.loadSlotFailed", message: "Slot {slot} could not be loaded." }),
   "ui.player.emptySlot": msg({ id: "ui.player.emptySlot", message: "Empty" }),
   "ui.player.storageOff": msg({
     id: "ui.player.storageOff",
@@ -1176,7 +1212,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.test.playerFailed.detail": msg({
     id: "ui.test.playerFailed.detail",
-    message: "Check your connection, then select Stop and load the game again.",
+    message: "Check your connection, then try again.",
   }),
   "ui.test.playerSlow.summary": msg({
     id: "ui.test.playerSlow.summary",
@@ -1286,7 +1322,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.romHeader.noHeader": msg({
     id: "ui.romHeader.noHeader",
-    message: "rom-weaver found no ROM header that it can read in {fileName}.",
+    message: "ROM Weaver found no ROM header that it can read in {fileName}.",
   }),
   "ui.combinedPatch.romChoice.title": msg({ id: "ui.combinedPatch.romChoice.title", message: "Use this ROM as" }),
   "ui.combinedPatch.romChoice.subtitle": msg({
@@ -1308,10 +1344,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.combinedPatch.romChoice.modifiedNote": msg({
     id: "ui.combinedPatch.romChoice.modifiedNote",
     message: "Switch to Modified ROM and compare it with the current original.",
-  }),
-  "ui.combinedPatch.unavailable": msg({
-    id: "ui.combinedPatch.unavailable",
-    message: "The combined patch is unavailable in this browser.",
   }),
   "ui.secondary.downloadRom": msg({ id: "ui.secondary.downloadRom", message: "Download patched ROM" }),
   "ui.secondary.downloadThisRom": msg({ id: "ui.secondary.downloadThisRom", message: "Download this ROM" }),
@@ -1342,12 +1374,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.addFiles.body": msg({
     id: "ui.apply.tutorial.addFiles.body",
     message:
-      "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. rom-weaver sorts each file onto the right card.",
+      "Drop a ROM and its patches here: single files, a folder, a ZIP or 7z archive, or a weave. ROM Weaver sorts each file onto the right card.",
   }),
   "ui.apply.tutorial.addFiles.title": msg({ id: "ui.apply.tutorial.addFiles.title", message: "Add your files" }),
   "ui.apply.tutorial.applyDownload": msg({ id: "ui.apply.tutorial.applyDownload", message: "Apply & download" }),
   "ui.apply.tutorial.browse": msg({ id: "ui.apply.tutorial.browse", message: "Add files" }),
-  "ui.apply.tutorial.checks": msg({ id: "ui.apply.tutorial.checks", message: "Checks" }),
+  "ui.apply.tutorial.checks": msg({ id: "ui.apply.tutorial.checks", message: "Properties" }),
   "ui.apply.tutorial.createWeave": msg({ id: "ui.apply.tutorial.createWeave", message: "Start a practice weave" }),
   "ui.apply.tutorial.downloadTestWeave": msg({
     id: "ui.apply.tutorial.downloadTestWeave",
@@ -1407,7 +1439,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.apply.tutorial.toggle": msg({ id: "ui.apply.tutorial.toggle", message: "On / Off" }),
   "ui.apply.tutorial.rom.tryIt": msg({
     id: "ui.apply.tutorial.rom.tryIt",
-    message: "Open Checks to see the CRC32, MD5 and SHA-1.",
+    message: "Open Properties to see the CRC32, MD5 and SHA-1.",
   }),
   "ui.apply.tutorial.patches.tryIt": msg({
     id: "ui.apply.tutorial.patches.tryIt",
@@ -1415,7 +1447,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.apply.tutorial.addFiles.tryIt": msg({
     id: "ui.apply.tutorial.addFiles.tryIt",
-    message: "Add a ROM and at least one patch. No files yet? Press Continue twice to use the practice files.",
+    message: "Add a ROM and at least one patch. No files yet? Use ours: a tiny free game and two patches.",
   }),
   "ui.apply.tutorial.addFiles.readyTryIt": msg({
     id: "ui.apply.tutorial.addFiles.readyTryIt",
@@ -1440,7 +1472,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.create.tutorial.original.tryIt": msg({
     id: "ui.create.tutorial.original.tryIt",
-    message: "Open Checks to see its checksums.",
+    message: "Open Properties to see its checksums.",
   }),
   "ui.create.tutorial.modified.title": msg({ id: "ui.create.tutorial.modified.title", message: "Add the changed ROM" }),
   "ui.create.tutorial.modified.body": msg({
@@ -1463,24 +1495,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.create.tutorial.addFiles.tryIt": msg({
     id: "ui.create.tutorial.addFiles.tryIt",
     message: "Nothing to add for this run. Continue.",
-  }),
-  "ui.create.tutorial.cheats.title": msg({
-    id: "ui.create.tutorial.cheats.title",
-    message: "Optional: build from patches & cheats",
-  }),
-  "ui.create.tutorial.cheats.body": msg({
-    id: "ui.create.tutorial.cheats.body",
-    message:
-      "Choose Patches & cheats above the file picker to build from ordered changes. Modified ROM is the default; switching modes keeps your inputs.",
-  }),
-  "ui.create.tutorial.cheats.tryIt": msg({
-    id: "ui.create.tutorial.cheats.tryIt",
-    message: "Switch to Patches & cheats and open the practice catalog.",
-  }),
-  "ui.create.tutorial.cheatCodes": msg({ id: "ui.create.tutorial.cheatCodes", message: "Patches & cheats" }),
-  "ui.create.tutorial.pickCheats": msg({
-    id: "ui.create.tutorial.pickCheats",
-    message: "Pick from the cheat database",
   }),
   "ui.create.tutorial.output.title": msg({
     id: "ui.create.tutorial.output.title",
@@ -1586,7 +1600,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.test.storageOff.detail": msg({
     id: "ui.test.storageOff.detail",
     message:
-      "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Settings.",
+      "Save storage is off, so in-game saves are lost when the game closes. To keep them, turn on “Store emulator saves on this device” in Saves & storage.",
   }),
   "ui.test.saveNotStored.summary": msg({
     id: "ui.test.saveNotStored.summary",
@@ -1631,7 +1645,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.checks.matchesRom": msg({ id: "ui.checks.matchesRom", message: "Matches the ROM" }),
   "ui.checks.mismatch": msg({ id: "ui.checks.mismatch", message: "mismatch" }),
   "ui.checks.mismatchesRom": msg({ id: "ui.checks.mismatchesRom", message: "Does not match the ROM" }),
-  "ui.checks.title": msg({ id: "ui.checks.title", message: "Checks" }),
+  "ui.checks.title": msg({ id: "ui.checks.title", message: "Properties" }),
   "ui.checks.value": msg({ id: "ui.checks.value", message: "value" }),
   "ui.common.cancelOperation": msg({ id: "ui.common.cancelOperation", message: "Cancel operation" }),
   "ui.common.download": msg({ id: "ui.common.download", message: "Download" }),
@@ -1642,95 +1656,24 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.drop.readingFolder": msg({ id: "ui.drop.readingFolder", message: "Reading folder…" }),
   "ui.file.files": msg({ id: "ui.file.files", message: "Files" }),
   "ui.file.patchTarget": msg({ id: "ui.file.patchTarget", message: "Apply patch into" }),
-  "ui.home.bring": msg({ id: "ui.home.bring", message: "Bring" }),
-  "ui.home.weaveProof": msg({ id: "ui.home.weaveProof", message: "The weave is the proof" }),
-  "ui.home.weaveProofDescription": msg({
-    id: "ui.home.weaveProofDescription",
-    message:
-      "A weave records the input checksum, every patch in order, and the expected output. Months later you can show where a file came from, or hand the weave to someone and they get the same bytes.",
-  }),
-  "ui.home.cliFoot": msg({
-    id: "ui.home.cliFoot",
-    message:
-      "Release binaries have the identify and cheat databases built in, including those from cargo-binstall and mise. A cargo install source build needs rom-weaver setup to download them. Every install method, with checksums and shell completions, is in the install guide.",
-  }),
-  "ui.home.cliItem2": msg({
-    id: "ui.home.cliItem2",
-    message: "Every command can print line-delimited JSON for scripts.",
-  }),
   "ui.home.cliItem3": msg({
     id: "ui.home.cliItem3",
     message: "Script batch jobs: compress, verify, and patch from the command line.",
   }),
   "ui.home.cliWalkthrough": msg({ id: "ui.home.cliWalkthrough", message: "Get started with the CLI" }),
-  "ui.home.codecCompressionSettings": msg({
-    id: "ui.home.codecCompressionSettings",
-    message: "with codec-aware compression settings",
-  }),
-  "ui.home.containers": msg({ id: "ui.home.containers", message: "Containers" }),
-  "ui.home.copierHeader": msg({ id: "ui.home.copierHeader", message: "with copier-header detection and repair" }),
   "ui.home.filesStayDescription": msg({
     id: "ui.home.filesStayDescription",
     message: "Files are read and saved on your device.",
-  }),
-  "ui.home.flowApplyBring": msg({
-    id: "ui.home.flowApplyBring",
-    message: "A ROM and one or more patches, in any order you choose.",
-  }),
-  "ui.home.flowApplyGet": msg({
-    id: "ui.home.flowApplyGet",
-    message: "The patched ROM with checksums checked. Save the chain as a weave to replay or share it.",
-  }),
-  "ui.home.flowWeaveBringAfter": msg({ id: "ui.home.flowWeaveBringAfter", message: "someone sent you." }),
-  "ui.home.flowWeaveBringBefore": msg({
-    id: "ui.home.flowWeaveBringBefore",
-    message: "A patch chain you have set up in Apply, or a",
-  }),
-  "ui.home.flowWeaveGet": msg({
-    id: "ui.home.flowWeaveGet",
-    message:
-      "One file that pins patch order, expected checksums, and output names. Open it and the workflow is ready to run.",
-  }),
-  "ui.home.flowCreateBring": msg({
-    id: "ui.home.flowCreateBring",
-    message: "An original file and your modified copy.",
-  }),
-  "ui.home.flowCreateGet": msg({
-    id: "ui.home.flowCreateGet",
-    message: "A patch in the format you choose, small enough to share.",
-  }),
-  "ui.home.flowTestBring": msg({ id: "ui.home.flowTestBring", message: "A ROM you just patched, or one from disk." }),
-  "ui.home.flowTestGet": msg({
-    id: "ui.home.flowTestGet",
-    message: "The ROM running in this tab, so you can check the patch before you save it.",
   }),
   "ui.home.formatsTitle": msg({
     id: "ui.home.formatsTitle",
     message: "Open any of these directly, with no need to extract first.",
   }),
-  "ui.home.frontendsDescription": msg({
-    id: "ui.home.frontendsDescription",
-    message: "Pick the one that fits the job. Both use the same engine.",
-  }),
-  "ui.home.frontendsEyebrow": msg({ id: "ui.home.frontendsEyebrow", message: "One engine, two frontends" }),
-  "ui.home.frontendsTitle": msg({
-    id: "ui.home.frontendsTitle",
-    message: "The same Rust core, in a tab or in a shell.",
-  }),
   "ui.home.fullInstallGuide": msg({ id: "ui.home.fullInstallGuide", message: "Other install methods" }),
-  "ui.home.fullTable": msg({ id: "ui.home.fullTable", message: "full table" }),
-  "ui.home.get": msg({ id: "ui.home.get", message: "Get" }),
-  "ui.home.installCli": msg({ id: "ui.home.installCli", message: "Install the CLI" }),
-  "ui.home.installWith": msg({ id: "ui.home.installWith", message: "Install with one of" }),
   "ui.home.lede": msg({
     id: "ui.home.lede",
     message:
-      "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. rom-weaver opens the right tool.",
-  }),
-  "ui.home.localFirstEyebrow": msg({ id: "ui.home.localFirstEyebrow", message: "Why local-first" }),
-  "ui.home.localFirstTitle": msg({
-    id: "ui.home.localFirstTitle",
-    message: "Your collection is yours. The tool should act like it.",
+      "Add a ROM and its patches, an original and an edited ROM, or a ROM and its save. ROM Weaver opens the right tool.",
   }),
   "ui.home.loomCaption": msg({
     id: "ui.home.loomCaption",
@@ -1740,43 +1683,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.loomChecked": msg({ id: "ui.home.loomChecked", message: "SHA-1 checked" }),
   "ui.home.loomOriginal": msg({ id: "ui.home.loomOriginal", message: "Original" }),
   "ui.home.loomPatched": msg({ id: "ui.home.loomPatched", message: "Patched" }),
-  "ui.home.mostUsed": msg({ id: "ui.home.mostUsed", message: "most used" }),
-  "ui.home.nestedArchives": msg({ id: "ui.home.nestedArchives", message: "and nested archives" }),
-  "ui.home.open": msg({ id: "ui.home.open", message: "Open" }),
-  "ui.home.openFlow": msg({ id: "ui.home.openFlow", message: "Open {flow}" }),
   "ui.home.openSource": msg({ id: "ui.home.openSource", message: "Open source" }),
   "ui.home.openSourceDescription": msg({
     id: "ui.home.openSourceDescription",
     message: "AGPL-3.0 licensed. Read the code, build it yourself, or host the webapp on your own domain.",
   }),
-  "ui.home.applyPatchCta": msg({ id: "ui.home.applyPatchCta", message: "Apply Patches" }),
   "ui.home.patches": msg({ id: "ui.home.patches", message: "Patches" }),
-  "ui.home.reads": msg({ id: "ui.home.reads", message: "reads" }),
-  "ui.home.readsAndWrites": msg({ id: "ui.home.readsAndWrites", message: "reads and writes" }),
   "ui.home.selfHostingGuide": msg({ id: "ui.home.selfHostingGuide", message: "Self-hosting guide" }),
   "ui.home.title": msg({ id: "ui.home.title", message: "Online ROM patcher and toolkit." }),
   "ui.home.titleEmphasis": msg({ id: "ui.home.titleEmphasis", message: "Keep your files on your device." }),
   "ui.home.practicePrompt": msg({ id: "ui.home.practicePrompt", message: "No files yet?" }),
   "ui.home.tryLink": msg({ id: "ui.home.tryLink", message: "Patch a practice ROM, step by step" }),
-  "ui.home.webappFoot": msg({
-    id: "ui.home.webappFoot",
-    message: "Want your own copy? Host it yourself from static files or a Docker image.",
-  }),
-  "ui.home.webappItem1": msg({
-    id: "ui.home.webappItem1",
-    message: "No install, no account. Open a page and drop files in.",
-  }),
   "ui.home.webappItem2": msg({
     id: "ui.home.webappItem2",
     message:
       "Cache the app in Settings before going offline. Databases, practice files, and emulator cores may need separate downloads.",
   }),
-  "ui.home.webappItem4": msg({
-    id: "ui.home.webappItem4",
-    message: "Open a weave link and the patch chain is staged for you.",
-  }),
-  "ui.home.workflowsEyebrow": msg({ id: "ui.home.workflowsEyebrow", message: "Pick a workflow" }),
-  "ui.home.writes": msg({ id: "ui.home.writes", message: "writes" }),
   "ui.home.aboutAudience": msg({
     id: "ui.home.aboutAudience",
     message:
@@ -1785,9 +1707,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.aboutBody": msg({
     id: "ui.home.aboutBody",
     message:
-      "rom-weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install.",
+      "ROM Weaver is a free, open-source ROM patcher and ROM toolkit that runs in your browser. Apply BPS, IPS, UPS, and xdelta patches, make a patch from an original and an edited ROM, compress disc images to CHD or RVZ, extract archives, identify a dump by its checksum, and add supported cheat codes, with nothing to install.",
   }),
-  "ui.home.aboutTitle": msg({ id: "ui.home.aboutTitle", message: "What is rom-weaver?" }),
+  "ui.home.aboutTitle": msg({ id: "ui.home.aboutTitle", message: "What is ROM Weaver?" }),
   "ui.home.checksumTypes": msg({ id: "ui.home.checksumTypes", message: "{count} checksum types" }),
   "ui.home.containerFormats": msg({ id: "ui.home.containerFormats", message: "{count} archive and disc formats" }),
   "ui.home.factNoTelemetry": msg({ id: "ui.home.factNoTelemetry", message: "No account, no telemetry" }),
@@ -1826,12 +1748,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.faqFreeAnswer",
     message: "Yes. It is free and open source under AGPL-3.0, and it needs no account.",
   }),
-  "ui.home.faqFreeQuestion": msg({ id: "ui.home.faqFreeQuestion", message: "Is rom-weaver free?" }),
+  "ui.home.faqFreeQuestion": msg({ id: "ui.home.faqFreeQuestion", message: "Is ROM Weaver free?" }),
   "ui.home.faqGamesAnswer": msg({
     id: "ui.home.faqGamesAnswer",
     message: "No. Bring your own files. Practice runs use a tiny homebrew NES ROM made for them.",
   }),
-  "ui.home.faqGamesQuestion": msg({ id: "ui.home.faqGamesQuestion", message: "Does rom-weaver include games?" }),
+  "ui.home.faqGamesQuestion": msg({ id: "ui.home.faqGamesQuestion", message: "Does ROM Weaver include games?" }),
   "ui.home.faqMore": msg({ id: "ui.home.faqMore", message: "Read the full FAQ" }),
   "ui.home.faqOriginalAnswer": msg({
     id: "ui.home.faqOriginalAnswer",
@@ -1853,7 +1775,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.validation.fixChecksum",
     message: "Compare the expected ROM before bypassing checks (opens in a new tab)",
   }),
-  "ui.home.goPpfUndo": msg({ id: "ui.home.goPpfUndo", message: "PPF undo" }),
   "ui.home.installMethod": msg({ id: "ui.home.installMethod", message: "Install method" }),
   "ui.home.installMethodGuide": msg({ id: "ui.home.installMethodGuide", message: "{method} install guide" }),
   "ui.home.patchFormats": msg({ id: "ui.home.patchFormats", message: "{count} patch formats" }),
@@ -1876,22 +1797,18 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.about.supportedFormats": msg({ id: "ui.about.supportedFormats", message: "See all supported formats" }),
   "ui.nav.groupCheats": msg({ id: "ui.nav.groupCheats", message: "Cheats" }),
-  "ui.home.routeExtract": msg({ id: "ui.home.routeExtract", message: "Extract files" }),
   "ui.home.routeExtractBody": msg({
     id: "ui.home.routeExtractBody",
     message: "Extract a CHD to ISO or BIN/CUE, or open an archive.",
   }),
-  "ui.home.routeSave": msg({ id: "ui.home.routeSave", message: "Edit a save" }),
   "ui.home.routeSaveBody": msg({
     id: "ui.home.routeSaveBody",
     message: "Edit a game save in the browser and download it with every checksum recalculated.",
   }),
-  "ui.home.routeTrim": msg({ id: "ui.home.routeTrim", message: "Trim a ROM" }),
   "ui.home.routeTrimBody": msg({
     id: "ui.home.routeTrimBody",
     message: "Remove unused padding from Nintendo DS, Game Boy Advance, Nintendo 3DS, and Xbox XISO images.",
   }),
-  "ui.home.routePlaylist": msg({ id: "ui.home.routePlaylist", message: "Make a playlist" }),
   "ui.home.routePlaylistBody": msg({
     id: "ui.home.routePlaylistBody",
     message: "List every disc of a multi-disc game in an .m3u playlist, so an emulator can change discs.",
@@ -1908,22 +1825,34 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.containerCompressNote",
     message: "Compress can write {formats}. The rest are extract-only.",
   }),
-  "ui.home.routeWeave": msg({ id: "ui.home.routeWeave", message: "Weave patches" }),
   "ui.home.routeWeaveBody": msg({
     id: "ui.home.routeWeaveBody",
     message: "Save their order and checksums in one weave file that others can apply.",
   }),
-  "ui.home.routeCheats": msg({ id: "ui.home.routeCheats", message: "Add cheats" }),
   "ui.home.routeCheatsBody": msg({
     id: "ui.home.routeCheatsBody",
     message: "Write supported codes into the ROM so they work in any emulator.",
   }),
-  "ui.home.routeChecksum": msg({ id: "ui.home.routeChecksum", message: "Compare checksums" }),
   "ui.home.routeChecksumBody": msg({
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
-  "ui.home.routeConvert": msg({ id: "ui.home.routeConvert", message: "Convert a file" }),
+  "ui.home.routePpfUndoBody": msg({
+    id: "ui.home.routePpfUndoBody",
+    message: "Use a PPF3 patch's undo data to restore the ROM as it was before the patch.",
+  }),
+  "ui.home.routeCheatPatchBody": msg({
+    id: "ui.home.routeCheatPatchBody",
+    message: "Turn supported cheat codes into a patch you can share without the ROM.",
+  }),
+  "ui.home.routeCompressBody": msg({
+    id: "ui.home.routeCompressBody",
+    message: "Pack files into a ZIP or 7z, or compress a disc image.",
+  }),
+  "ui.home.routeConvertSaveBody": msg({
+    id: "ui.home.routeConvertSaveBody",
+    message: "Change a game save's format or size so it loads in another emulator or flashcart.",
+  }),
   "ui.home.routeConvertBody": msg({
     id: "ui.home.routeConvertBody",
     message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
@@ -1938,40 +1867,27 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
-  "ui.home.routesCompressBefore": msg({
-    id: "ui.home.routesCompressBefore",
-    message: "Packing files into a ZIP or 7z? Open",
-  }),
-  "ui.home.goCompress": msg({ id: "ui.home.goCompress", message: "Compress" }),
-  "ui.home.routesMoreBefore": msg({
-    id: "ui.home.routesMoreBefore",
-    message: "Need to undo a PPF3 patch? Open",
-  }),
-  "ui.home.routeEdited": msg({ id: "ui.home.routeEdited", message: "Create a patch" }),
   "ui.home.routeEditedBody": msg({
     id: "ui.home.routeEditedBody",
     message: "Compare your edited ROM with the original to make a patch you can share.",
   }),
-  "ui.home.routePatch": msg({ id: "ui.home.routePatch", message: "Apply a patch" }),
   "ui.home.routePatchBody": msg({
     id: "ui.home.routePatchBody",
     message: "Translations, fixes, and hacks. Add the game it changes.",
   }),
-  "ui.home.routeTest": msg({ id: "ui.home.routeTest", message: "Emulate a ROM" }),
   "ui.home.routeTestBody": msg({
     id: "ui.home.routeTestBody",
     message: "Play supported games in this tab before you save anything.",
   }),
-  "ui.home.routeUnknown": msg({ id: "ui.home.routeUnknown", message: "Identify a ROM" }),
   "ui.home.routeUnknownBody": msg({
     id: "ui.home.routeUnknownBody",
     message: "Look up its checksum to find the game, region, and revision.",
   }),
   "ui.home.routesDescription": msg({
     id: "ui.home.routesDescription",
-    message: "Pick a tool, or choose files above and rom-weaver opens the right one.",
+    message: "Pick a tool, or choose files above and ROM Weaver opens the right one.",
   }),
-  "ui.home.routesTitle": msg({ id: "ui.home.routesTitle", message: "What rom-weaver can do" }),
+  "ui.home.routesTitle": msg({ id: "ui.home.routesTitle", message: "What ROM Weaver can do" }),
   "ui.home.trustOriginals": msg({ id: "ui.home.trustOriginals", message: "Originals stay as they were" }),
   "ui.home.trustOriginalsBody": msg({ id: "ui.home.trustOriginalsBody", message: "Every result is a new file." }),
   "ui.home.trustTitle": msg({ id: "ui.home.trustTitle", message: "There is no server to send your files to" }),
@@ -2006,6 +1922,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.patch.moveDown": msg({ id: "ui.patch.moveDown", message: "Move down" }),
   "ui.patch.moveUp": msg({ id: "ui.patch.moveUp", message: "Move up" }),
   "ui.patch.name": msg({ id: "ui.patch.name", message: "Name" }),
+  "ui.patch.noChecksum": msg({ id: "ui.patch.noChecksum", message: "Patch has no checksum" }),
   "ui.patch.off": msg({ id: "ui.patch.off", message: "Off" }),
   "ui.patch.on": msg({ id: "ui.patch.on", message: "On" }),
   "ui.patch.preflightApplied": msg({
@@ -2139,6 +2056,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.loadingProgress": msg({ id: "ui.tutorial.loadingProgress", message: "Loading practice files" }),
   "ui.tutorial.loadingTitle": msg({ id: "ui.tutorial.loadingTitle", message: "Loading practice files" }),
   "ui.tutorial.practiceFiles": msg({ id: "ui.tutorial.practiceFiles", message: "Practice files:" }),
+  "ui.tutorial.usePractice": msg({ id: "ui.tutorial.usePractice", message: "Use practice files" }),
   "ui.tutorial.downloadPractice": msg({ id: "ui.tutorial.downloadPractice", message: "Download {file}" }),
   "ui.tutorial.preparing": msg({ id: "ui.tutorial.preparing", message: "Preparing practice files…" }),
   "ui.tutorial.preparingProgress": msg({ id: "ui.tutorial.preparingProgress", message: "Preparing practice files" }),
@@ -2152,7 +2070,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.view.title": msg({ id: "ui.tutorial.view.title", message: "Choose how much to see" }),
   "ui.tutorial.view.simpleBody": msg({
     id: "ui.tutorial.view.simpleBody",
-    message: "You're in Simple view: one Checks drawer per file.",
+    message: "You're in Simple view: one Properties drawer per file.",
   }),
   "ui.tutorial.view.detailedBody": msg({
     id: "ui.tutorial.view.detailedBody",
@@ -2169,7 +2087,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tutorial.view.simple": msg({ id: "ui.tutorial.view.simple", message: "Simple" }),
   "ui.tutorial.view.simpleSummary": msg({
     id: "ui.tutorial.view.simpleSummary",
-    message: "One Checks drawer per file: console, identified or not, checksums.",
+    message: "One Properties drawer per file: console, identified or not, checksums.",
   }),
   "ui.tutorial.view.detailedSummary": msg({
     id: "ui.tutorial.view.detailedSummary",
@@ -2231,10 +2149,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Z3DS only stores Nintendo 3DS files, and the input is not one. Choose another output format.",
   }),
   "error.COMPRESSION_FAILED": msg({ id: "error.COMPRESSION_FAILED", message: "Compression failed." }),
-  "error.INVALID_INPUT": msg({ id: "error.INVALID_INPUT", message: "rom-weaver couldn't use the files you added." }),
+  "error.INVALID_INPUT": msg({ id: "error.INVALID_INPUT", message: "ROM Weaver couldn't use the files you added." }),
   "error.INVALID_SETTINGS": msg({
     id: "error.INVALID_SETTINGS",
-    message: "A setting has a value rom-weaver can't use. Check Settings, or press Reset.",
+    message: "A setting has a value ROM Weaver can't use. Check Settings, or press Reset.",
   }),
   "error.NO_COMPATIBLE_PATCH": msg({
     id: "error.NO_COMPATIBLE_PATCH",
@@ -2259,7 +2177,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "error.PATCH_CREATE_FAILED": msg({ id: "error.PATCH_CREATE_FAILED", message: "Couldn't create the patch." }),
   "error.PATCH_PARSE_FAILED": msg({
     id: "error.PATCH_PARSE_FAILED",
-    message: "This patch file is damaged or in a format rom-weaver doesn't support.",
+    message: "This patch file is damaged or in a format ROM Weaver doesn't support.",
   }),
   "error.PATCH_TARGET_MISMATCH": msg({
     id: "error.PATCH_TARGET_MISMATCH",
@@ -2275,7 +2193,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "error.SOURCE_UNSUPPORTED": msg({
     id: "error.SOURCE_UNSUPPORTED",
-    message: "rom-weaver can't open this kind of file.",
+    message: "ROM Weaver can't open this kind of file.",
   }),
   "error.STORAGE_FULL": msg({
     id: "error.STORAGE_FULL",
@@ -2287,7 +2205,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "error.UNSUPPORTED_FORMAT": msg({
     id: "error.UNSUPPORTED_FORMAT",
-    message: "rom-weaver doesn't support this file format.",
+    message: "ROM Weaver doesn't support this file format.",
   }),
   "error.WORKER_FAILED": msg({
     id: "error.WORKER_FAILED",
@@ -2414,7 +2332,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.localFolder.sync.writeConflict": msg({
     id: "ui.localFolder.sync.writeConflict",
-    message: "Existing disk save {fileName} changed outside rom-weaver; saved your copy as {conflictFileName}.",
+    message: "Existing disk save {fileName} changed outside ROM Weaver; saved your copy as {conflictFileName}.",
   }),
   "ui.localFolder.sync.writeFailed": msg({
     id: "ui.localFolder.sync.writeFailed",
@@ -2494,6 +2412,47 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Your server does not allow writing to this folder.",
   }),
   "ui.remoteSave.error.full": msg({ id: "ui.remoteSave.error.full", message: "Your server is out of space." }),
+  "ui.saveSync.label": msg({ id: "ui.saveSync.label", message: "Sync saves and emulator settings" }),
+  "ui.saveSync.note": msg({
+    id: "ui.saveSync.note",
+    message: "In-game saves, save states, and emulator settings are copied to {folder} on your server.",
+  }),
+  "ui.saveSync.where": msg({
+    id: "ui.saveSync.where",
+    message: "To sync saves and emulator settings with this server, open Saves & storage.",
+  }),
+  "ui.saveSync.now": msg({ id: "ui.saveSync.now", message: "Sync now" }),
+  "ui.saveSync.syncing": msg({ id: "ui.saveSync.syncing", message: "Syncing…" }),
+  "ui.saveSync.synced": msg({ id: "ui.saveSync.synced", message: "Saves and settings are in sync with your server." }),
+  "ui.saveSync.failed": msg({ id: "ui.saveSync.failed", message: "Could not sync with your server." }),
+  "ui.saveSync.denied": msg({
+    id: "ui.saveSync.denied",
+    message: "Your server refused the sign-in. Check the user name and password in Settings.",
+  }),
+  "ui.saveSync.skipped": msg({
+    id: "ui.saveSync.skipped",
+    message: "Not synced, because your server has a different copy. Start the game again or select Sync now to choose.",
+  }),
+  "ui.saveSync.unreadable": msg({
+    id: "ui.saveSync.unreadable",
+    message: "{fileName} on your server is not a file this app can use, so it was left as it is.",
+  }),
+  "ui.saveSync.conflictTitle": msg({ id: "ui.saveSync.conflictTitle", message: "Which copy do you want to keep?" }),
+  "ui.saveSync.conflictNote": msg({
+    id: "ui.saveSync.conflictNote",
+    message:
+      "This device and your server have different copies. The one you do not keep stays on your server as a conflict file.",
+  }),
+  "ui.saveSync.conflictSram": msg({ id: "ui.saveSync.conflictSram", message: "In-game save: {game}" }),
+  "ui.saveSync.conflictState": msg({ id: "ui.saveSync.conflictState", message: "Save state {slot}: {game}" }),
+  "ui.saveSync.conflictSettings": msg({ id: "ui.saveSync.conflictSettings", message: "Emulator settings" }),
+  "ui.saveSync.conflictServerTime": msg({
+    id: "ui.saveSync.conflictServerTime",
+    message: "Changed on your server {date}",
+  }),
+  "ui.saveSync.keepDevice": msg({ id: "ui.saveSync.keepDevice", message: "Keep this device's" }),
+  "ui.saveSync.keepServer": msg({ id: "ui.saveSync.keepServer", message: "Use the server's" }),
+  "ui.saveSync.later": msg({ id: "ui.saveSync.later", message: "Not now" }),
   "ui.remoteLibrary.title": msg({ id: "ui.remoteLibrary.title", message: "Your server" }),
   "ui.remoteLibrary.edit": msg({ id: "ui.remoteLibrary.edit", message: "Change server" }),
   "ui.remoteLibrary.forget": msg({ id: "ui.remoteLibrary.forget", message: "Forget server" }),
@@ -2521,7 +2480,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.columnModified": msg({ id: "ui.remoteLibrary.columnModified", message: "Modified" }),
   "ui.remoteLibrary.columnSize": msg({ id: "ui.remoteLibrary.columnSize", message: "Size" }),
   "ui.remoteLibrary.selectedCount": msg({ id: "ui.remoteLibrary.selectedCount", message: "{count} selected" }),
-  "ui.remoteLibrary.pick": msg({ id: "ui.remoteLibrary.pick", message: "Add" }),
   "ui.remoteLibrary.pickNamed": msg({ id: "ui.remoteLibrary.pickNamed", message: "Add {fileName}" }),
   "ui.remoteLibrary.selectNamed": msg({ id: "ui.remoteLibrary.selectNamed", message: "Select {fileName}" }),
   "ui.remoteLibrary.fromDevice": msg({ id: "ui.remoteLibrary.fromDevice", message: "Choose from this device" }),
@@ -2532,7 +2490,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.remoteLibrary.browse": msg({ id: "ui.remoteLibrary.browse", message: "Browse" }),
   "ui.remoteLibrary.up": msg({ id: "ui.remoteLibrary.up", message: "Up one folder" }),
   "ui.remoteLibrary.refresh": msg({ id: "ui.remoteLibrary.refresh", message: "Refresh" }),
-  "ui.remoteLibrary.open": msg({ id: "ui.remoteLibrary.open", message: "Open" }),
   "ui.remoteLibrary.openNamed": msg({ id: "ui.remoteLibrary.openNamed", message: "Open {fileName}" }),
   "ui.remoteLibrary.search": msg({ id: "ui.remoteLibrary.search", message: "Search all folders" }),
   "ui.remoteLibrary.searchClear": msg({ id: "ui.remoteLibrary.searchClear", message: "Clear search" }),
@@ -2629,8 +2586,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "settings.identifiedOutputName",
     message: "Name outputs after the identified title",
   }),
+  "settings.keepFileNames": msg({
+    id: "settings.keepFileNames",
+    message: "Keep original file names",
+  }),
+  "settings.fileNameReplaceChar": msg({
+    id: "settings.fileNameReplaceChar",
+    message: "Replacement character",
+  }),
   "settings.language": msg({ id: "settings.language", message: "Language" }),
-  "settings.levelOverride": msg({ id: "settings.levelOverride", message: "Custom compression level" }),
   "settings.logLevel": msg({ id: "settings.logLevel", message: "Log level" }),
   "settings.onboardingEnabled": msg({
     id: "settings.onboardingEnabled",
@@ -2658,7 +2622,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "settings.onboardingHelp": msg({
     id: "settings.onboardingHelp",
     message:
-      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that rom-weaver supplies.",
+      "Adds a link such as “Patch a practice ROM” below empty drop zones. It starts a guided run with files that ROM Weaver supplies.",
   }),
   "settings.supportPromptHelp": msg({
     id: "settings.supportPromptHelp",
@@ -2721,11 +2685,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "settings.theme": msg({ id: "settings.theme", message: "Theme" }),
   "settings.threads": msg({ id: "settings.threads", message: "Threads" }),
   "settings.zipCodec": msg({ id: "settings.zipCodec", message: "ZIP codec" }),
-  "ui.basis.auto": msg({ id: "ui.basis.auto", message: "auto" }),
   "ui.basis.autoBase": msg({ id: "ui.basis.autoBase", message: "Original ROM (detected)" }),
   "ui.basis.autoPrevious": msg({ id: "ui.basis.autoPrevious", message: "Previous patch's result (detected)" }),
-  "ui.basis.base": msg({ id: "ui.basis.base", message: "original ROM" }),
-  "ui.basis.previous": msg({ id: "ui.basis.previous", message: "previous patch's result" }),
   "ui.patchInputs.auto": msg({ id: "ui.patchInputs.auto", message: "Automatic" }),
   "ui.patchInputs.original": msg({ id: "ui.patchInputs.original", message: "Original ROM" }),
   "ui.patchInputs.previous": msg({ id: "ui.patchInputs.previous", message: "Previous patch's result" }),
@@ -2761,37 +2722,21 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.patchChecks.autoPrevious",
     message: "Previous patch's result (detected)",
   }),
-  "ui.weaveExport.create": msg({ id: "ui.weaveExport.create", message: "Create {format} weave" }),
-  "ui.weaveExport.createRom": msg({ id: "ui.weaveExport.createRom", message: "Create {format} ROM weave" }),
   "ui.weaveExport.download": msg({ id: "ui.weaveExport.download", message: "Download {format} weave" }),
   "ui.weaveExport.downloadRom": msg({ id: "ui.weaveExport.downloadRom", message: "Download {format} ROM weave" }),
   "ui.weaveExport.includeRom": msg({ id: "ui.weaveExport.includeRom", message: "Include ROM in weave" }),
-  "ui.weaveExport.headerNotSaved": msg({
-    id: "ui.weaveExport.headerNotSaved",
-    message: "Output header changes apply only to this session.",
-  }),
   "ui.weaveExport.romDistributionWarning": msg({
     id: "ui.weaveExport.romDistributionWarning",
     message: "Only include a ROM if you have the right to distribute it. Sharing copyrighted ROMs may be illegal.",
   }),
-  "ui.weaveExport.optional": msg({ id: "ui.weaveExport.optional", message: "optional" }),
   "ui.weaveExport.outputFilename": msg({
     id: "ui.weaveExport.outputFilename",
     message: "Weave output name (without extension)",
   }),
   "ui.weaveExport.share": msg({ id: "ui.weaveExport.share", message: "Share weave" }),
-  "ui.weaveExport.shareTitle": msg({
-    id: "ui.weaveExport.shareTitle",
-    message: "Share this patch recipe (for patch creators)",
-  }),
-  "ui.chain.appliesAfter": msg({ id: "ui.chain.appliesAfter", message: "applies after patch {n}" }),
   "ui.chain.differentRom": msg({ id: "ui.chain.differentRom", message: "expected a different ROM" }),
-  "ui.chain.expectsFirst": msg({ id: "ui.chain.expectsFirst", message: "expects patch {n} first" }),
   "ui.chain.fixOrder": msg({ id: "ui.chain.fixOrder", message: "Fix order" }),
-  "ui.chain.matchesRom": msg({ id: "ui.chain.matchesRom", message: "matches your ROM" }),
-  "ui.chain.matchesRomVariant": msg({ id: "ui.chain.matchesRomVariant", message: "matches your ROM ({variant})" }),
   "ui.chain.orderNote": msg({ id: "ui.chain.orderNote", message: "“{patch}” expects “{predecessor}” applied first." }),
-  "ui.chain.verifiedDuringWeave": msg({ id: "ui.chain.verifiedDuringWeave", message: "verified during apply" }),
   "ui.channel.beta": msg({ id: "ui.channel.beta", message: "Beta build" }),
   "ui.channel.dev": msg({ id: "ui.channel.dev", message: "Dev build" }),
   "ui.channel.nightly": msg({ id: "ui.channel.nightly", message: "Nightly build" }),
@@ -2799,6 +2744,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.channel.prPreview": msg({ id: "ui.channel.prPreview", message: "Pull request preview" }),
   "ui.common.close": msg({ id: "ui.common.close", message: "Close" }),
   "ui.common.copy": msg({ id: "ui.common.copy", message: "Copy" }),
+  "ui.common.copyDetails": msg({ id: "ui.common.copyDetails", message: "Copy details" }),
   "ui.common.cancel": msg({ id: "ui.common.cancel", message: "Cancel" }),
   "ui.common.dismiss": msg({ id: "ui.common.dismiss", message: "Dismiss" }),
   "ui.common.retry": msg({ id: "ui.common.retry", message: "Retry" }),
@@ -2819,6 +2765,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.applyBeforeTestTitle": msg({ id: "ui.drop.applyBeforeTestTitle", message: "Apply the patch first?" }),
   "ui.drop.homeChoose": msg({ id: "ui.drop.homeChoose", message: "Choose files" }),
+  "ui.drop.pickSingle": msg({ id: "ui.drop.pickSingle", message: "Pick just one file" }),
+  "ui.drop.pickSingleWhy": msg({ id: "ui.drop.pickSingleWhy", message: "Files reopens in the same folder" }),
   "ui.drop.homeDrop": msg({ id: "ui.drop.homeDrop", message: "or drop files here" }),
   "ui.drop.noteApplyFiles": msg({ id: "ui.drop.noteApplyFiles", message: "Open these files in Apply." }),
   "ui.drop.noteApplyFirst": msg({
@@ -2891,7 +2839,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.routeSaveTitle": msg({ id: "ui.drop.routeSaveTitle", message: "What do you want to do with this save?" }),
   "ui.drop.routeConvert": msg({ id: "ui.drop.routeConvert", message: "Convert" }),
-  "ui.drop.routeCreate": msg({ id: "ui.drop.routeCreate", message: "Create Patch" }),
   "ui.drop.routeDiscTitle": msg({ id: "ui.drop.routeDiscTitle", message: "What do you want to do with this disc?" }),
   "ui.drop.routeMixedBody": msg({
     id: "ui.drop.routeMixedBody",
@@ -2974,8 +2921,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.footer.donate": msg({ id: "ui.footer.donate", message: "Support the project" }),
   "ui.footer.donateShort": msg({ id: "ui.footer.donateShort", message: "Support" }),
-  "ui.support.promptLabel": msg({ id: "ui.support.promptLabel", message: "Support rom-weaver" }),
-  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Did rom-weaver save you time?" }),
+  "ui.support.promptLabel": msg({ id: "ui.support.promptLabel", message: "Support ROM Weaver" }),
+  "ui.support.promptTitle": msg({ id: "ui.support.promptTitle", message: "Did ROM Weaver save you time?" }),
   "ui.support.promptDetail": msg({
     id: "ui.support.promptDetail",
     message: "I build it in my spare time.",
@@ -2986,9 +2933,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.support.star": msg({ id: "ui.support.star", message: "Star on GitHub" }),
   "ui.support.coffee": msg({ id: "ui.support.coffee", message: "Buy me a coffee" }),
+  "ui.support.coffeeShort": msg({ id: "ui.support.coffeeShort", message: "Coffee" }),
   "ui.support.dialogSubtitle": msg({
     id: "ui.support.dialogSubtitle",
-    message: "rom-weaver is free and maintained by one person. Each of these opens in a new tab.",
+    message: "ROM Weaver is free and maintained by one person. Each of these opens in a new tab.",
   }),
   "ui.support.kofiNote": msg({ id: "ui.support.kofiNote", message: "A one-time tip on Ko-fi. No account needed." }),
   "ui.support.sponsor": msg({ id: "ui.support.sponsor", message: "Sponsor monthly" }),
@@ -2998,7 +2946,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.support.starNote": msg({
     id: "ui.support.starNote",
-    message: "Free, and it helps other people find rom-weaver.",
+    message: "Free, and it helps other people find ROM Weaver.",
   }),
   "ui.support.never": msg({ id: "ui.support.never", message: "Don’t ask" }),
   "ui.footer.about": msg({ id: "ui.footer.about", message: "About" }),
@@ -3119,10 +3067,29 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Open archives and containers before calculating checksums. Turn off to checksum the original file.",
   }),
   "ui.checksum.algorithms": msg({ id: "ui.checksum.algorithms", message: "Checksums to calculate" }),
+  "ui.checksum.chdCheck": msg({ id: "ui.checksum.chdCheck", message: "Check CHD" }),
+  "ui.checksum.chdCheckCancel": msg({ id: "ui.checksum.chdCheckCancel", message: "Cancel CHD check" }),
+  "ui.checksum.chdCheckRunning": msg({ id: "ui.checksum.chdCheckRunning", message: "Checking {name}" }),
+  "ui.checksum.chdCheckPassed": msg({
+    id: "ui.checksum.chdCheckPassed",
+    message: "{name} is intact. Its data matches the SHA-1 in its header.",
+  }),
+  "ui.checksum.chdCheckNotRun": msg({
+    id: "ui.checksum.chdCheckNotRun",
+    message: "{name} could not be checked. {reason}",
+  }),
+  "ui.checksum.chdCheckNoSha": msg({
+    id: "ui.checksum.chdCheckNoSha",
+    message: "{name} can be read, but it stores no SHA-1 to compare its data with.",
+  }),
+  "ui.checksum.chdCheckFailed": msg({
+    id: "ui.checksum.chdCheckFailed",
+    message: "{name} failed the check. {reason}",
+  }),
   "ui.nav.groupPatches": msg({ id: "ui.nav.groupPatches", message: "Patches" }),
   "ui.nav.groupFiles": msg({ id: "ui.nav.groupFiles", message: "Files" }),
   "ui.nav.groupRoms": msg({ id: "ui.nav.groupRoms", message: "ROMs" }),
-  "ui.nav.home": msg({ id: "ui.nav.home", message: "rom-weaver home" }),
+  "ui.nav.home": msg({ id: "ui.nav.home", message: "ROM Weaver home" }),
   "ui.nav.homeShort": msg({ id: "ui.nav.homeShort", message: "Home" }),
   "ui.nav.primary": msg({ id: "ui.nav.primary", message: "Workflow" }),
   "ui.console.about": msg({ id: "ui.console.about", message: "About" }),
@@ -3137,32 +3104,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.console.advanced": msg({ id: "ui.console.advanced", message: "Advanced" }),
   "ui.console.advancedHint": msg({ id: "ui.console.advancedHint", message: "Codecs, threads, raw file lists" }),
   "ui.console.licenses": msg({ id: "ui.console.licenses", message: "Licenses" }),
-  "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What rom-weaver did in this tab." }),
+  "ui.console.logsDescription": msg({ id: "ui.console.logsDescription", message: "What ROM Weaver did in this tab." }),
   "ui.console.offline": msg({ id: "ui.console.offline", message: "Offline app" }),
   "ui.console.offlineDescription": msg({
     id: "ui.console.offlineDescription",
-    message: "Keep rom-weaver working without a network.",
+    message: "Keep ROM Weaver working without a network.",
   }),
   "ui.console.reportIssue": msg({ id: "ui.console.reportIssue", message: "Report an issue" }),
   "ui.console.settingsDescription": msg({
     id: "ui.console.settingsDescription",
-    message: "Theme and accent apply immediately. Other settings apply when you save.",
+    message: "Changes save as you make them.",
   }),
   "ui.console.storage": msg({ id: "ui.console.storage", message: "Saves & storage" }),
   "ui.console.storageDescription": msg({
     id: "ui.console.storageDescription",
     message: "Emulator saves and the files this browser keeps.",
   }),
-  "ui.log.dialogLabel": msg({ id: "ui.log.dialogLabel", message: "Diagnostics" }),
   "ui.log.tabLogs": msg({ id: "ui.log.tabLogs", message: "Logs" }),
-  "ui.log.tabStatus": msg({ id: "ui.log.tabStatus", message: "Status" }),
   "ui.log.tabStorage": msg({ id: "ui.log.tabStorage", message: "Storage" }),
-  "ui.log.tabTest": msg({ id: "ui.log.tabTest", message: "Test" }),
   "ui.log.tabsLabel": msg({ id: "ui.log.tabsLabel", message: "Sections" }),
-  "ui.masthead.slogan": msg({
-    id: "ui.masthead.slogan",
-    message: "A ROM & Patch toolkit",
-  }),
   "ui.hero.applyDescription": msg({
     id: "ui.hero.applyDescription",
     message:
@@ -3252,6 +3212,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.testDescription",
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
+  "ui.hero.helpHeading": msg({ id: "ui.hero.helpHeading", message: "New here?" }),
+  "ui.hero.practiceHint": msg({ id: "ui.hero.practiceHint", message: "No ROM needed. Practice files are included." }),
+  "ui.hero.practiceStart": msg({ id: "ui.hero.practiceStart", message: "Start" }),
+  "ui.hero.guideHint": msg({ id: "ui.hero.guideHint", message: "Step-by-step instructions" }),
+  "ui.hero.guideOpen": msg({ id: "ui.hero.guideOpen", message: "Open" }),
+  "ui.hero.formatsHint": msg({ id: "ui.hero.formatsHint", message: "File types you can add" }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",
@@ -3271,7 +3237,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.applyBody2": msg({
     id: "ui.about.applyBody2",
     message:
-      "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Checks shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched.",
+      "A patch only works on the exact ROM its author used. BPS patches record that ROM's checksum, so Properties shows a match or a mismatch before you apply. A mismatch usually means the wrong region or revision, a header, or a copy that is already patched.",
   }),
   "ui.about.applyBody3": msg({
     id: "ui.about.applyBody3",
@@ -3287,7 +3253,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.applyCheatsBody2": msg({
     id: "ui.about.applyCheatsBody2",
     message:
-      "Pick codes from the built-in list or enter your own. rom-weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code.",
+      "Pick codes from the built-in list or enter your own. ROM Weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code.",
   }),
   "ui.about.applyCheatsBody3": msg({
     id: "ui.about.applyCheatsBody3",
@@ -3372,7 +3338,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.convertBody3": msg({
     id: "ui.about.convertBody3",
     message:
-      "Everything runs locally in your browser with no uploads. For multi-file archiving or archive entry filtering, use Compress or Extract. To convert game saves, choose Saves above the drop area.",
+      "Everything runs locally in your browser with no uploads. To convert game saves, choose Saves above the drop area.",
   }),
   "ui.about.convertSaveTitle": msg({ id: "ui.about.convertSaveTitle", message: "About converting game saves" }),
   "ui.about.convertSaveBody1": msg({
@@ -3424,7 +3390,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.identifyBody1": msg({
     id: "ui.about.identifyBody1",
     message:
-      "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and rom-weaver searches its local ROM database.",
+      "Identify a ROM by its checksum. Add a file, or paste a CRC32, MD5, or SHA-1 value, and ROM Weaver searches its local ROM database.",
   }),
   "ui.about.identifyBody2": msg({
     id: "ui.about.identifyBody2",
@@ -3594,6 +3560,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.playlist.nameCharacters",
     message: 'A game name cannot contain < > : " / \\ | ? or *.',
   }),
+  "ui.playlist.nameSeparators": msg({
+    id: "ui.playlist.nameSeparators",
+    message: "A game name cannot contain / or \\.",
+  }),
   "ui.playlist.nameWindows": msg({ id: "ui.playlist.nameWindows", message: 'Windows reserves the name "{name}".' }),
   "ui.playlist.nameDot": msg({ id: "ui.playlist.nameDot", message: "A game name cannot end with a dot." }),
   "ui.playlist.nameLength": msg({
@@ -3638,7 +3608,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.testBody1": msg({
     id: "ui.about.testBody1",
     message:
-      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, Game Boy Advance, Nintendo 64, Nintendo DS, PlayStation, and other supported games.",
+      "Play a ROM in your browser with EmulatorJS to check that a game or a fresh patch works. The Emulator runs NES, SNES, Game Boy, GBA, N64, Nintendo DS, Nintendo 3DS, GameCube, Wii, PlayStation, PlayStation 2, PSP, Sega Saturn, and other supported systems.",
   }),
   "ui.about.testBody2": msg({
     id: "ui.about.testBody2",
@@ -3696,13 +3666,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.identify.searchPlaceholder",
     message: "Game, ID, system, or checksum",
   }),
-  "ui.identify.search": msg({ id: "ui.identify.search", message: "Search" }),
-  "ui.identify.searchAgain": msg({ id: "ui.identify.searchAgain", message: "Search again" }),
   "ui.identify.searching": msg({ id: "ui.identify.searching", message: "Searching…" }),
-  "ui.identify.searchAsYouType": msg({
-    id: "ui.identify.searchAsYouType",
-    message: "Results appear as you type - no need to press Search.",
-  }),
   "ui.identify.searchFailed": msg({ id: "ui.identify.searchFailed", message: "The search didn't finish. Try again." }),
   "ui.identify.hashInvalid": msg({
     id: "ui.identify.hashInvalid",
@@ -3735,7 +3699,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.identify.versionResultsList": msg({ id: "ui.identify.versionResultsList", message: "Versions" }),
   "ui.identify.headeredRom": msg({ id: "ui.identify.headeredRom", message: "Headered ROM" }),
-  "ui.identify.hideChecksums": msg({ id: "ui.identify.hideChecksums", message: "Hide checksums" }),
   "ui.identify.showChecksums": msg({ id: "ui.identify.showChecksums", message: "Show checksums" }),
   "ui.identify.unheaderedRom": msg({ id: "ui.identify.unheaderedRom", message: "Unheadered ROM" }),
   "ui.identify.versionsBack": msg({ id: "ui.identify.versionsBack", message: "Other games" }),
@@ -3781,7 +3744,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message:
       "{count, plural, one {# patch is off - turn it on to include it} other {# patches are off - turn them on to include them}}",
   }),
-  "ui.related.applyTool": msg({ id: "ui.related.applyTool", message: "Apply tool" }),
   "ui.docs.tools": msg({ id: "ui.docs.tools", message: "Tools for this guide" }),
   "ui.docs.chooseCompressedDisc": msg({ id: "ui.docs.chooseCompressedDisc", message: "Choose a CHD or RVZ file" }),
   "ui.docs.chooseDiscImage": msg({ id: "ui.docs.chooseDiscImage", message: "Choose an ISO or CUE/BIN disc" }),
@@ -3843,10 +3805,41 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Keeps this selection",
   }),
   "ui.related.hintTool": msg({ id: "ui.related.hintTool", message: "Switches tab" }),
-  "ui.related.kindGuide": msg({ id: "ui.related.kindGuide", message: "Guide" }),
-  "ui.related.kindTool": msg({ id: "ui.related.kindTool", message: "Tool" }),
   "ui.related.testTool": msg({ id: "ui.related.testTool", message: "Emulator" }),
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
+  "ui.result.clear": msg({ id: "ui.result.clear", message: "Clear" }),
+  "ui.result.clearNote": msg({ id: "ui.result.clearNote", message: "Starts over" }),
+  "ui.result.share": msg({ id: "ui.result.share", message: "Share these patches" }),
+  "ui.result.singlePatch": msg({ id: "ui.result.singlePatch", message: "Single patch" }),
+  "ui.result.singlePatchDescription": msg({
+    id: "ui.result.singlePatchDescription",
+    message: "Everything merged into one file that other patchers can apply.",
+  }),
+  "ui.result.editSave": msg({ id: "ui.result.editSave", message: "Edit this save" }),
+  "ui.result.editSaveShort": msg({ id: "ui.result.editSaveShort", message: "Edit save" }),
+  "ui.result.inApply": msg({ id: "ui.result.inApply", message: "In Apply" }),
+  "ui.result.inEmulator": msg({ id: "ui.result.inEmulator", message: "In Emulator" }),
+  "ui.result.inSaveEditor": msg({ id: "ui.result.inSaveEditor", message: "In Save Editor" }),
+  "ui.result.keepsFile": msg({ id: "ui.result.keepsFile", message: "Keeps this file" }),
+  "ui.result.keepsFiles": msg({ id: "ui.result.keepsFiles", message: "Keeps the files" }),
+  "ui.result.more": msg({ id: "ui.result.more", message: "More with this file" }),
+  "ui.result.msu1": msg({ id: "ui.result.msu1", message: "MSU-1 audio pack" }),
+  "ui.result.opensApply": msg({ id: "ui.result.opensApply", message: "Opens in Apply" }),
+  "ui.result.opensEmulator": msg({ id: "ui.result.opensEmulator", message: "Opens in Emulator" }),
+  "ui.result.opensSaveEditor": msg({ id: "ui.result.opensSaveEditor", message: "Opens in Save Editor" }),
+  "ui.result.patchedRom": msg({ id: "ui.result.patchedRom", message: "Patched ROM" }),
+  "ui.result.playSave": msg({ id: "ui.result.playSave", message: "Play save" }),
+  "ui.result.playlist": msg({ id: "ui.result.playlist", message: "RetroArch playlist" }),
+  "ui.result.tryWeave": msg({ id: "ui.result.tryWeave", message: "Try the weave" }),
+  "ui.result.useFilesInApply": msg({ id: "ui.result.useFilesInApply", message: "Use these in Apply" }),
+  "ui.result.useInApply": msg({ id: "ui.result.useInApply", message: "Use in Apply" }),
+  "ui.result.viewCheats": msg({ id: "ui.result.viewCheats", message: "View cheats" }),
+  "ui.result.viewCheatsNote": msg({ id: "ui.result.viewCheatsNote", message: "Read only" }),
+  "ui.result.weaveFile": msg({ id: "ui.result.weaveFile", message: "Weave file" }),
+  "ui.result.weaveFileDescription": msg({
+    id: "ui.result.weaveFileDescription",
+    message: "Patches and settings. The recipient opens it in ROM Weaver and can toggle each one.",
+  }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({
     id: "ui.rom.baseConflict",
@@ -3856,20 +3849,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.chdDvd": msg({ id: "ui.settings.chdDvd", message: "DVD" }),
   "ui.settings.codec": msg({ id: "ui.settings.codec", message: "Codec" }),
   "ui.settings.defaults": msg({ id: "ui.settings.defaults", message: "Defaults" }),
+  "ui.settings.resetTitle": msg({ id: "ui.settings.resetTitle", message: "Reset settings?" }),
+  "ui.settings.resetConfirm": msg({ id: "ui.settings.resetConfirm", message: "Reset settings" }),
+  "ui.settings.resetBody": msg({
+    id: "ui.settings.resetBody",
+    message:
+      "Theme, accent, and the settings here return to their defaults. Emulator and server settings stay as they are.",
+  }),
   "ui.settings.reset": msg({ id: "ui.settings.reset", message: "Reset" }),
   "ui.settings.rvzBlockSize": msg({ id: "ui.settings.rvzBlockSize", message: "Block size" }),
   "ui.settings.rvzCodec": msg({ id: "ui.settings.rvzCodec", message: "RVZ" }),
-  "ui.settings.save": msg({ id: "ui.settings.save", message: "Save" }),
   "ui.settings.sevenZipCodec": msg({ id: "ui.settings.sevenZipCodec", message: "7z" }),
   "ui.settings.title": msg({ id: "ui.settings.title", message: "Settings" }),
+  "ui.settings.sections": msg({ id: "ui.settings.sections", message: "Settings sections" }),
   "ui.view.simple": msg({ id: "ui.view.simple", message: "Simple" }),
   "ui.view.detailed": msg({ id: "ui.view.detailed", message: "Detailed" }),
   "ui.settings.zipCodec": msg({ id: "ui.settings.zipCodec", message: "ZIP" }),
-  "ui.status.doneMsg": msg({ id: "ui.status.doneMsg", message: "rom-weaver finished in {t}" }),
+  "ui.status.doneMsg": msg({ id: "ui.status.doneMsg", message: "ROM Weaver finished in {t}" }),
   "ui.step.apply": msg({ id: "ui.step.apply", message: "Apply" }),
   "ui.step.weave": msg({ id: "ui.step.weave", message: "Weave" }),
-  "ui.step.cheats": msg({ id: "ui.step.cheats", message: "Cheats as a Patch" }),
-  "ui.step.identify": msg({ id: "ui.step.identify", message: "Identify" }),
   "ui.step.next": msg({ id: "ui.step.next", message: "Next:" }),
   "ui.step.modified": msg({ id: "ui.step.modified", message: "Modified" }),
   "ui.step.original": msg({ id: "ui.step.original", message: "Original" }),
@@ -3886,22 +3884,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.runtime.headerUnsupported": msg({ id: "ui.runtime.headerUnsupported", message: "Unsupported" }),
   "ui.runtime.activeDesc": msg({
     id: "ui.runtime.activeDesc",
-    message: "The offline copy is ready. While you're online, rom-weaver may still use the network.",
+    message: "The offline copy is ready. While you're online, ROM Weaver may still use the network.",
   }),
   "ui.runtime.disabled": msg({ id: "ui.runtime.disabled", message: "Offline support off" }),
   "ui.runtime.disabledDesc": msg({
     id: "ui.runtime.disabledDesc",
     message:
-      "The offline copy is off, so rom-weaver needs the network on each visit. Patching still runs on this device.",
+      "The offline copy is off, so ROM Weaver needs the network on each visit. Patching still runs on this device.",
   }),
   "ui.runtime.installing": msg({ id: "ui.runtime.installing", message: "Saving an offline copy" }),
   "ui.runtime.installingDesc": msg({
     id: "ui.runtime.installingDesc",
-    message: "rom-weaver is being saved in this browser. You can keep using it.",
+    message: "ROM Weaver is being saved in this browser. You can keep using it.",
   }),
   "ui.runtime.installingPercentDesc": msg({
     id: "ui.runtime.installingPercentDesc",
-    message: "{percent}% done. You can keep using rom-weaver.",
+    message: "{percent}% done. You can keep using ROM Weaver.",
   }),
   "ui.runtime.legend": msg({ id: "ui.runtime.legend", message: "What the offline icon can show" }),
   "ui.runtime.downloadDetails": msg({ id: "ui.runtime.downloadDetails", message: "Download details" }),
@@ -3923,10 +3921,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "{compressed} transferred, {uncompressed} stored",
   }),
   "ui.runtime.downloadOffline": msg({ id: "ui.runtime.downloadOffline", message: "Download offline copy" }),
-  "ui.runtime.downloadOfflineHint": msg({
-    id: "ui.runtime.downloadOfflineHint",
-    message: "Downloads remaining files, even with data saver on.",
-  }),
   "ui.runtime.downloadRequested": msg({ id: "ui.runtime.downloadRequested", message: "Download requested" }),
   "ui.runtime.downloadUnavailable": msg({
     id: "ui.runtime.downloadUnavailable",
@@ -3938,10 +3932,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.runtime.offlineDisabledDetail": msg({
     id: "ui.runtime.offlineDisabledDetail",
     message: "Automatic offline downloads are off.",
-  }),
-  "ui.runtime.removeOfflineHint": msg({
-    id: "ui.runtime.removeOfflineHint",
-    message: "Removes downloaded app files. Your files, saves, and settings stay on this device.",
   }),
   "ui.runtime.removeUnavailable": msg({
     id: "ui.runtime.removeUnavailable",
@@ -3960,7 +3950,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.runtime.ready": msg({ id: "ui.runtime.ready", message: "Offline ready" }),
   "ui.runtime.readyDesc": msg({
     id: "ui.runtime.readyDesc",
-    message: "rom-weaver is cached in this browser for offline use. When you are online, it can fetch newer content.",
+    message: "ROM Weaver is cached in this browser for offline use. When you are online, it can fetch newer content.",
   }),
   "ui.runtime.update": msg({ id: "ui.runtime.update", message: "Update available" }),
   "ui.runtime.updateDesc": msg({
@@ -3973,7 +3963,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.status.environment": msg({ id: "ui.status.environment", message: "Environment" }),
   "ui.status.envPwa": msg({ id: "ui.status.envPwa", message: "Installed app (PWA)" }),
   "ui.status.envWeb": msg({ id: "ui.status.envWeb", message: "Browser tab" }),
-  "ui.status.about": msg({ id: "ui.status.about", message: "About rom-weaver, its license, and privacy" }),
   "ui.status.build": msg({ id: "ui.status.build", message: "This build" }),
   "ui.settings.identifyPacks": msg({ id: "ui.settings.identifyPacks", message: "Optional ROM databases" }),
   "ui.settings.identifyPacksNote": msg({
@@ -3993,11 +3982,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.status.cachedFilesTransferred": msg({ id: "ui.status.cachedFilesTransferred", message: "Transferred" }),
   "ui.status.cachedFilesSortBy": msg({ id: "ui.status.cachedFilesSortBy", message: "Sort by {column}" }),
   "ui.status.offline": msg({ id: "ui.status.offline", message: "Offline" }),
-  "ui.status.offlineLegend": msg({ id: "ui.status.offlineLegend", message: "What the offline states mean" }),
   "ui.status.pullRequest": msg({ id: "ui.status.pullRequest", message: "Pull request" }),
   "ui.status.version": msg({ id: "ui.status.version", message: "Version" }),
   "ui.theme.toLight": msg({ id: "ui.theme.toLight", message: "Switch to light theme" }),
-  "ui.theme.auto": msg({ id: "ui.theme.auto", message: "Auto" }),
   "ui.theme.autoBadge": msg({ id: "ui.theme.autoBadge", message: "A" }),
   "ui.theme.dark": msg({ id: "ui.theme.dark", message: "Dark" }),
   "ui.theme.light": msg({ id: "ui.theme.light", message: "Light" }),
@@ -4006,16 +3993,13 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tools.alpha": msg({ id: "ui.tools.alpha", message: "Alpha" }),
   "ui.tools.beta": msg({ id: "ui.tools.beta", message: "Beta" }),
   "ui.tools.app": msg({ id: "ui.tools.app", message: "App" }),
-  "ui.tools.appearance": msg({ id: "ui.tools.appearance", message: "Appearance" }),
   "ui.tools.github": msg({ id: "ui.tools.github", message: "View source on GitHub" }),
   "ui.tools.githubShort": msg({ id: "ui.tools.githubShort", message: "GitHub" }),
-  "ui.tools.language": msg({ id: "ui.tools.language", message: "Language" }),
   "ui.tools.log": msg({ id: "ui.tools.log", message: "Log" }),
   "ui.tools.menu": msg({ id: "ui.tools.menu", message: "Menu" }),
   "ui.tools.more": msg({ id: "ui.tools.more", message: "More" }),
   "ui.tools.project": msg({ id: "ui.tools.project", message: "Project" }),
   "ui.tools.theme": msg({ id: "ui.tools.theme", message: "Theme" }),
-  "ui.tools.tools": msg({ id: "ui.tools.tools", message: "Menu" }),
   "ui.update.newSinceLastVisit": msg({
     id: "ui.update.newSinceLastVisit",
     message: "{name}, updated since your last visit",
@@ -4111,7 +4095,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.suggestion.emulatorSaveStorage": msg({
     id: "ui.settings.suggestion.emulatorSaveStorage",
     message:
-      "Warning: If you turn this off, new save states and in-game saves are not stored. Existing saves remain until you delete them in Storage.",
+      "Warning: If you turn this off, new save states and in-game saves are not stored. Existing saves remain until you delete them in Saves & storage.",
   }),
   "ui.settings.suggestion.postApplyDownload": msg({
     id: "ui.settings.suggestion.postApplyDownload",
@@ -4142,6 +4126,17 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.settings.suggestion.identifiedOutputName": msg({
     id: "ui.settings.suggestion.identifiedOutputName",
     message: "When off, output names derive from the input file name instead.",
+  }),
+  "ui.settings.section.fileNames": msg({ id: "ui.settings.section.fileNames", message: "File names" }),
+  "ui.settings.suggestion.keepFileNames": msg({
+    id: "ui.settings.suggestion.keepFileNames",
+    message:
+      "When on, names keep characters such as : and ?. Windows and SD cards can refuse those files, and your browser may still change a name when it saves a download.",
+  }),
+  "ui.settings.suggestion.fileNameReplaceChar": msg({
+    id: "ui.settings.suggestion.fileNameReplaceChar",
+    message:
+      "One character to write for each one that Windows or SD cards refuse, such as _ for : or ?. Leave it empty to write a dash for : and a space for the others.",
   }),
   "ui.settings.suggestion.logLevel": msg({
     id: "ui.settings.suggestion.logLevel",
@@ -4177,7 +4172,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.loadFailed.title": msg({ id: "ui.loadFailed.title", message: "This page didn’t load" }),
   "ui.loadFailed.copy": msg({
     id: "ui.loadFailed.copy",
-    message: "rom-weaver may have been updated since you opened this tab. Reload to get the latest version.",
+    message: "ROM Weaver may have been updated since you opened this tab. Reload to get the latest version.",
   }),
   "ui.loadFailed.dialogTitle": msg({ id: "ui.loadFailed.dialogTitle", message: "This didn’t open" }),
   "ui.loadFailed.guide": msg({ id: "ui.loadFailed.guide", message: "This guide didn’t load." }),
@@ -4266,7 +4261,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.cheats.choose.system": msg({ id: "ui.cheats.choose.system", message: "Choose a system above." }),
   "ui.cheats.choose.game": msg({ id: "ui.cheats.choose.game", message: "Choose a game above." }),
-  "ui.cheats.addTitleGame": msg({ id: "ui.cheats.addTitleGame", message: "Add cheats for {title}" }),
   "ui.cheats.patchCreated": msg({
     id: "ui.cheats.patchCreated",
     message: "Created {fileName} from {count, plural, one {# ROM cheat} other {# ROM cheats}}.",
@@ -4329,28 +4323,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.cheats.changeGameConfirm": msg({ id: "ui.cheats.changeGameConfirm", message: "Change game" }),
   "ui.cheats.changeSystem": msg({ id: "ui.cheats.changeSystem", message: "Change system" }),
-  "ui.cheats.needRom": msg({
-    id: "ui.cheats.needRom",
-    message: "Select an original ROM whose system supports cheat codes.",
-  }),
-  "ui.cheats.kindConflict": msg({
-    id: "ui.cheats.kindConflict",
-    message: "Create a separate patch for codes with a different code type.",
-  }),
-  "ui.cheats.checking": msg({ id: "ui.cheats.checking", message: "Checking…" }),
-  "ui.cheats.removeCode": msg({ id: "ui.cheats.removeCode", message: "Remove code {code}" }),
-  "ui.cheats.pickHint": msg({
-    id: "ui.cheats.pickHint",
-    message: "Choose codes for this game, or type your own below.",
-  }),
-  "ui.cheats.typeCodes": msg({ id: "ui.cheats.typeCodes", message: "Type codes" }),
-  "ui.cheats.codesPlaceholder": msg({ id: "ui.cheats.codesPlaceholder", message: "One per line or joined with +" }),
-  "ui.cheats.mixedSystems": msg({ id: "ui.cheats.mixedSystems", message: "Mixed systems" }),
-  "ui.cheats.mixedKinds": msg({ id: "ui.cheats.mixedKinds", message: "Mixed code types" }),
-  "ui.cheats.writeCount": msg({
-    id: "ui.cheats.writeCount",
-    message: "{count, plural, one {# write} other {# writes}}",
-  }),
   "ui.cheats.validation.empty": msg({
     id: "ui.cheats.validation.empty",
     message: "Add at least one cheat code to create a patch.",
@@ -4395,7 +4367,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
       "Importing adds this save to {label}, last changed {date}, and replaces the same game's save there. Export the card first to keep it.",
   }),
   "ui.saves.emulator.fileType": msg({ id: "ui.saves.emulator.fileType", message: "File type" }),
-  "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "rom-weaver exported save" }),
+  "ui.saves.emulator.kindCombined": msg({ id: "ui.saves.emulator.kindCombined", message: "ROM Weaver exported save" }),
   "ui.saves.emulator.kindState": msg({ id: "ui.saves.emulator.kindState", message: "Save state" }),
   "ui.saves.emulator.kindPs2Card": msg({ id: "ui.saves.emulator.kindPs2Card", message: "PS2 memory card" }),
   "ui.saves.emulator.romSha1": msg({ id: "ui.saves.emulator.romSha1", message: "ROM SHA-1" }),
@@ -4403,7 +4375,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.emulator.emptyTitle": msg({ id: "ui.saves.emulator.emptyTitle", message: "No emulator saves yet" }),
   "ui.saves.emulator.emptyBody": msg({
     id: "ui.saves.emulator.emptyBody",
-    message: "Play a ROM in the Emulator, or import a rom-weaver save.",
+    message: "Play a ROM in the Emulator, or import a ROM Weaver save.",
   }),
   "ui.saves.emulator.fingerprint": msg({
     id: "ui.saves.emulator.fingerprint",
@@ -4424,7 +4396,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.emulator.deleteStopBody": msg({
     id: "ui.saves.emulator.deleteStopBody",
-    message: "The place where you stopped {label} is deleted from this device. This cannot be undone.",
+    message: "The auto save of {label} is deleted from this device. This cannot be undone.",
   }),
   "ui.saves.emulator.deleteSlotConfirm": msg({
     id: "ui.saves.emulator.deleteSlotConfirm",
@@ -4592,7 +4564,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.saves.editor.slider": msg({ id: "ui.saves.editor.slider", message: "{label} slider" }),
   "ui.saves.editor.noDocument": msg({
     id: "ui.saves.editor.noDocument",
-    message: "rom-weaver couldn't read this save.",
+    message: "ROM Weaver couldn't read this save.",
   }),
   "ui.saves.editor.invalidInteger": msg({
     id: "ui.saves.editor.invalidInteger",
@@ -4715,7 +4687,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.editor.writeEdited": msg({ id: "ui.saves.editor.writeEdited", message: "Write edited copy" }),
   "ui.saves.editor.downloadEdited": msg({ id: "ui.saves.editor.downloadEdited", message: "Download edited copy" }),
-  "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Test save in ROM" }),
+  "ui.saves.editor.testInRom": msg({ id: "ui.saves.editor.testInRom", message: "Play with this save" }),
   "ui.saves.editor.chooseRomTest": msg({ id: "ui.saves.editor.chooseRomTest", message: "Choose ROM and test" }),
   "ui.saves.editor.resetAll": msg({ id: "ui.saves.editor.resetAll", message: "Reset all" }),
   "ui.saves.editor.discardTitle": msg({ id: "ui.saves.editor.discardTitle", message: "Discard your edits?" }),
@@ -4742,6 +4714,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.patchGbaGuide": msg({ id: "ui.hero.patchGbaGuide", message: "Patch Game Boy Advance ROMs" }),
   "ui.hero.patchSnesGuide": msg({ id: "ui.hero.patchSnesGuide", message: "Patch SNES ROMs" }),
+  "ui.hero.patchNesGuide": msg({ id: "ui.hero.patchNesGuide", message: "Patch NES ROMs" }),
   "ui.hero.patchDsGuide": msg({ id: "ui.hero.patchDsGuide", message: "Patch Nintendo DS ROMs" }),
   "ui.hero.patchPs1Guide": msg({ id: "ui.hero.patchPs1Guide", message: "Patch PlayStation 1 games" }),
   "ui.hero.savePokemonGuide": msg({ id: "ui.hero.savePokemonGuide", message: "Edit Pokémon saves" }),
@@ -4766,7 +4739,25 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.hero.patchFormatsGuide": msg({ id: "ui.hero.patchFormatsGuide", message: "Patch formats" }),
   "ui.hero.raHashGuide": msg({ id: "ui.hero.raHashGuide", message: "Calculate a RetroAchievements hash" }),
   "ui.hero.compressionFormatsGuide": msg({ id: "ui.hero.compressionFormatsGuide", message: "Compression formats" }),
+  "ui.hero.emulatorSupportGuide": msg({
+    id: "ui.hero.emulatorSupportGuide",
+    message: "Supported emulated systems",
+  }),
+  "ui.hero.playPs2Guide": msg({ id: "ui.hero.playPs2Guide", message: "Play PS2 games" }),
+  "ui.hero.playGcWiiGuide": msg({ id: "ui.hero.playGcWiiGuide", message: "Play GameCube and Wii games" }),
+  "ui.hero.play3dsGuide": msg({ id: "ui.hero.play3dsGuide", message: "Play Nintendo 3DS ROMs" }),
+  "ui.hero.emulatorSavesGuide": msg({
+    id: "ui.hero.emulatorSavesGuide",
+    message: "Save and back up emulator progress",
+  }),
+  "ui.hero.playFolderServerGuide": msg({
+    id: "ui.hero.playFolderServerGuide",
+    message: "Play from a folder or server",
+  }),
+  "ui.hero.testPatchedGuide": msg({ id: "ui.hero.testPatchedGuide", message: "Test a patched ROM" }),
   "ui.home.guideComparisons": msg({ id: "ui.home.guideComparisons", message: "Compare with other tools" }),
+  "ui.home.guidePlayRoms": msg({ id: "ui.home.guidePlayRoms", message: "Play and test ROMs" }),
+  "ui.home.guidesEmulating": msg({ id: "ui.home.guidesEmulating", message: "Emulator guides" }),
   "ui.home.guidesSaves": msg({ id: "ui.home.guidesSaves", message: "Save editing guides" }),
   "ui.about.convertChainQuestion": msg({
     id: "ui.about.convertChainQuestion",
@@ -4791,7 +4782,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.about.compressFormatsAnswer": msg({
     id: "ui.about.compressFormatsAnswer",
     message:
-      "Compress writes ZIP, 7z, CHD, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
+      "Compress writes ZIP, 7z, CHD, CSO, ZSO, PBP, RVZ, and Z3DS, depending on the added files. A supported input is not necessarily a supported output.",
   }),
   "ui.about.compressUnpackQuestion": msg({
     id: "ui.about.compressUnpackQuestion",

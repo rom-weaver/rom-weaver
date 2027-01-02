@@ -40,17 +40,15 @@ rom-weaver patch apply \
   --output patched.zip
 ```
 
-`patch apply` is the canonical spelling; `weave` remains accepted for compatibility.
+An output extension matching the ROM file inside your input or archive writes a plain ROM, so `translated.sfc` needs no `--no-compress`. Ambiguous disc-image extensions such as `.bin` still require `--no-compress` or `--compress-format`. A registered container extension such as `.zip` still compresses the result. Use `--no-compress` to force raw bytes. The [output reference](../reference/cli.md#output-and-compression) lists compression overrides and aliases.
 
-An output extension matching the selected ROM leaf writes a plain ROM, so `translated.sfc` needs no `--no-compress`. Ambiguous disc-image extensions such as `.bin` still require `--no-compress` or `--compress-format`. A registered container extension such as `.zip` still compresses the result. Use `--no-compress` to force raw bytes. The [output reference](../reference/cli.md#output-and-compression) lists compression overrides and aliases.
-
-For an ordinary file apply, omit `--output` to write a sibling such as `original-patched.sfc`. Existing names are preserved by adding a numeric suffix. Weave applies keep their weave-provided output name; a weave without one still requires `--output`.
+For an ordinary file apply, omit `--output` to write a new file in the same folder, such as `original-patched.sfc`. Existing names are preserved by adding a numeric suffix. Applying a weave (a saved recipe file, `rom-weaver-weave.json`) uses the output file name stored in the weave; a weave without one still requires `--output`.
 
 Formats that carry their own checksums are verified strictly, so a wrong original ROM stops the run - see [Fix a checksum error](fix-checksum-errors.md) when that happens.
 
 ## Patch one track of a disc
 
-Pass the `.cue` or `.gdi` sheet as the input. Keep every track it names beside it. With several tracks, the patch may not pick one by checksum. Then name the track with `--target`:
+Pass the `.cue` or `.gdi` sheet (small index file listing the disc's `.bin` track files) as the input. Keep every track it names beside it. With several tracks, the patch may not pick one by checksum. Then name the track with `--target`:
 
 ```sh
 rom-weaver patch apply --input game.cue --patch translation.ppf \
@@ -61,8 +59,8 @@ The pattern matches track file names and must hit exactly one. The other tracks 
 
 ## Apply a Dreamcast DCP patch
 
-1. Keep the Dreamcast `.gdi` or `.cue` sheet with every referenced track at its recorded path.
-2. Check that the disc matches the DCP author's required release before applying, for example with `rom-weaver checksum`. DCP apply cannot verify it for you.
+1. Keep the Dreamcast `.gdi` or `.cue` sheet (index file listing the disc's `.bin` track files) in the same folder as every track file it lists.
+2. Check that your disc matches the DCP author's required release before applying, for example with `rom-weaver checksum --input track03.bin` (check the track files listed in your sheet). DCP apply cannot verify it for you.
 3. Apply the `.dcp` alone, using the sheet as the input:
 
 ```sh
@@ -71,9 +69,9 @@ rom-weaver patch apply --input game.gdi --patch hack.dcp --output patched.chd
 
 For a CUE-based disc, replace `game.gdi` with the `.cue` path. DCP rebuilds the high-density data track's filesystem and selects that track automatically.
 
-DCP cannot run in a patch chain or with cheats, an explicit target, or byte-level header, checksum-repair, and N64 byte-order transforms. It also rejects the checksum guards `--expect-in`, `--expect-out`, `--patch-input-check`, and `--patch-output-check`, and fails before writing output. It also rejects a `.gdi` that gives the data track a non-zero file offset. Remove any prefix from the track file and set the offset to 0.
+DCP cannot run in a patch chain or with cheats, an explicit `--target`, header changes, internal checksum repair, or N64 byte-order flags. It also rejects checksum guards (`--expect-in`, `--expect-out`, `--patch-input-check`, `--patch-output-check`) and stops before writing output. It rejects a `.gdi` sheet whose data track has a non-zero start offset; remove any extra bytes from the start of that track file and set its offset to `0` in the `.gdi` file.
 
-The rebuilt track uses raw MODE1/2352 sectors, and the output sheet declares that for cooked GDI and non-raw CUE sources.
+The rebuilt track uses standard raw 2352-byte disc sectors (`MODE1/2352`), and the output sheet updates its track format entry automatically when needed.
 
 A weave's optional cheats are skipped with a warning; its required cheats fail the apply unless you pass `--without-cheats`.
 
@@ -90,7 +88,7 @@ rom-weaver patch apply \
   --no-compress --output - | gzip > translated.sfc.gz
 ```
 
-To have rom-weaver produce the archive itself, replace `--no-compress` with `--compress-format zip` and redirect stdout to a ZIP file. The operation finishes in temporary storage before it writes stdout. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for storage requirements and restrictions.
+To have ROM Weaver produce the archive itself, replace `--no-compress` with `--compress-format zip` and redirect stdout to a ZIP file. The operation finishes in temporary storage before it writes stdout. See the [binary pipeline reference](../reference/cli.md#binary-pipelines) for storage requirements and restrictions.
 
 ## Pick one patch out of an archive
 
@@ -137,7 +135,7 @@ rom-weaver patch apply \
 
 ## Apply a patch made for a headerless ROM
 
-`--patch-header auto` uses available checksums and first-patch inference to choose between headered and headerless input. When the evidence is inconclusive, it keeps the existing form. `--output-header auto` keeps required format headers and recognized NSRT dump metadata. Override the defaults when the patch author specifies a layout. Add `--repair-checksum` only when the output needs internal checksum repair:
+Some old cartridge dumps include a small 512-byte copier header added by backup hardware, and patches often expect it either kept or removed. By default (`--patch-header auto`), `rom-weaver` uses available checksums and the first patch to pick headered or headerless input, keeping your input's layout if unsure. `--output-header auto` keeps any required format headers and recognized SNES dump metadata. Override these defaults when the patch author specifies a layout, and add `--repair-checksum` only when the output needs its internal cartridge checksum updated:
 
 ```bash
 rom-weaver patch apply \
@@ -163,7 +161,7 @@ rom-weaver header repair -i game.sfc -o game-repaired.sfc
 
 ## Apply an N64 patch regardless of byte order
 
-N64 ROMs circulate in three interleavings, and a patch only applies to the one it was made against. The default `--n64-byte-order auto` matches your ROM to the patch's source CRC32 and writes the output back in the order the input arrived in, so usually there is nothing to do. An IPS patch carries no checksum; auto then reads the shape of its changes, and says so in the report when that settles it. Set a specific patch-input order only when the author documents it:
+N64 ROMs come in three byte orders (`.z64` big-endian, `.v64` byte-swapped, and `.n64` little-endian), which differ in how N64 files store their bytes. A patch only applies to the byte order it was made for. The default `--n64-byte-order auto` matches your ROM to the patch's expected CRC32 checksum and converts the result back to your input's byte order, so usually there is nothing to do. Since an IPS patch carries no checksum, `auto` checks where the patch writes bytes and reports when that settles the order. Set a specific patch-input order only when the author documents it:
 
 ```bash
 rom-weaver patch apply \
@@ -175,7 +173,7 @@ rom-weaver patch apply \
 
 The output keeps the input's byte order. The `.n64` extension above reflects that; `--n64-byte-order big-endian` selects the patch input, not the output format.
 
-An APS (N64) patch refuses a source whose v64 byte-swapping differs from the ROM it was made from; see [Checksum flags](../reference/cli.md#checksum-flags).
+An APS (N64) patch rejects an input whose `.v64` byte-swapping differs from the ROM it was made from; see [Checksum flags](../reference/cli.md#checksum-flags).
 
 <a id="check-patches-without-writing-anything"></a>
 
@@ -190,13 +188,21 @@ rom-weaver patch validate \
   --patch fixes.ups
 ```
 
-Patches default to automatic checksum inference. Pass `--default-patch-basis base` for patches made from the original ROM, or `previous` for a dependent chain. To treat one patch differently, add `--patch-basis` after its `--patch`. The others keep the shared rule.
+By default, `rom-weaver` checks checksums automatically to decide which ROM each patch expects. Pass `--default-patch-basis base` if all patches were made for the unmodified game, or `previous` if each patch builds on the last one. To treat one patch differently, add `--patch-basis` after its `--patch`. The others keep the shared rule.
 
 Pass `--independent` to check each patch separately and report every verdict. The command exits `1` if any patch fails. Use `--expect-in ALGO=HEX` to check the ROM itself.
 
+Check a weave before you share or apply it. Pass the weave in place of the patches:
+
+```bash
+rom-weaver patch validate --input original.sfc --weave rom-weaver-weave.json
+```
+
+A weave that holds its own ROM needs only `--input release.zip`. Add `--with "Name"` to include an optional patch.
+
 ## Bring an MSU-1 audio pack along
 
-An MSU-1 pack plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`. The copies go beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
+An MSU-1 audio pack (CD-quality replacement soundtrack files for Super Nintendo games) plays only when its files follow the ROM's name. Pass the pack folder with `--msu1`. The copies go beside the patched ROM as `Game (Hack).msu`, `Game (Hack)-1.pcm`, and so on:
 
 ```sh
 rom-weaver patch apply -i "Game.sfc" --patch hack.bps -o "Game (Hack).sfc" --msu1 "Game MSU-1 pack/"
@@ -208,7 +214,7 @@ To rename a pack for a ROM you already have:
 rom-weaver rename -i "Game MSU-1 pack/" --rom "Game (Hack).sfc" -o .
 ```
 
-Both warn on missing tracks and bad tracks. `rename` moves the pack files; add `--mode copy` to keep them. [`rename`](../reference/cli.md#rename) lists the flags and checks.
+Both warn on missing tracks and bad tracks. `rename` copies the pack into the `-o` folder and keeps the original. Add `--mode move` to move it instead. Without `-o`, it renames the pack where it is. [`rename`](../reference/cli.md#rename) lists the flags and checks.
 
 ## Undo a PPF patch
 
@@ -238,7 +244,8 @@ The [`patch undo` reference](../reference/cli.md#undo-a-ppf3-patch) lists the in
 - A checksum mismatch is almost always a wrong starting file; see [Fix a checksum error](fix-checksum-errors.md).
 - Record a finished run as a shareable recipe with [Weaves from the CLI](cli-bundles.md).
 - Bake cheat codes into a ROM with `--code`.
-- Write a weave alongside the patched ROM with `--emit-weave` or `--tui`. The command warns when the run used an option a weave cannot record.
+- Write a weave alongside the patched ROM with `--emit-weave rom-weaver-weave.json` (warns and omits any options a weave cannot record).
+- Create `rom-weaver-weave.json` with an interactive terminal wizard using `--tui` (requires an interactive terminal and rejects `--code`, `--cheat`, `--repair-checksum`, non-auto `--n64-byte-order`, `--emit-weave`, and weave inputs).
 - Patch straight from a `rom-weaver-weave.json`.
 
 The [patching flags](../reference/cli.md#patching) cover every option. `rom-weaver patch apply --help` is authoritative.

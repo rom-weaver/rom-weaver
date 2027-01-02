@@ -49,6 +49,8 @@ const startControls = ({
     toggleSlowMotion: vi.fn(),
   };
   const changeSettingOption = vi.fn();
+  const dropTitle = { remove: vi.fn() };
+  const showNativeMessage = vi.fn();
   const emulator = {
     Module: undefined as
       | { AL?: { currentCtx?: { sources?: Record<string, { gain?: { gain?: { value: number } } }> } } }
@@ -71,9 +73,11 @@ const startControls = ({
       changeSettingOption,
       checkGamepadInputs: vi.fn(),
       clearRemapTarget: vi.fn(),
+      displayMessage: showNativeMessage as (text: string, time?: number, suffix?: string, type?: string) => void,
       elements: {
         menu: { classList: { add: vi.fn(), contains: () => false, remove: vi.fn() } },
         parent: { focus: vi.fn() },
+        statePopupPanel: { parentElement: { querySelector: (tag: string) => (tag === "h4" ? dropTitle : null) } },
       },
       gamepadLabels: [] as unknown[],
       gamepadSelection: ["", "", "", ""],
@@ -142,6 +146,7 @@ const startControls = ({
     },
   );
   const originalQuickLoad = gameManager.quickLoad;
+  const originalQuickSave = gameManager.quickSave;
   const originalSimulateInput = gameManager.simulateInput;
   (window.__romWeaverStartControls as (player: unknown) => void)(emulator);
   const send = async (data: Message, source: unknown = parent) => {
@@ -158,21 +163,25 @@ const startControls = ({
     (
       window.__romWeaverTakeStopState as () => { data: Uint8Array; thumbnail: Promise<Uint8Array | undefined> } | null
     )();
-  const packStopState = () => (window.__romWeaverPackStopState as () => { data: Promise<Uint8Array> } | null)();
+  const packStopState = (isWanted?: () => boolean) =>
+    (window.__romWeaverPackStopState as (isWanted?: () => boolean) => { data: Promise<Uint8Array> } | null)(isWanted);
   const holdFrames = () => {
     drawsFrames = false;
   };
   const player = {
     command,
     drawImage,
+    dropTitle,
     emulator,
     gameManager,
     holdFrames,
     move,
     originalQuickLoad,
+    originalQuickSave,
     originalSimulateInput,
     posted,
     send,
+    showNativeMessage,
   };
   const settingsChanges = () =>
     posted
@@ -199,6 +208,25 @@ describe("player controls frame script", () => {
     Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
     await player.command("menu-data");
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: true } });
+    Object.assign(player.emulator, { config: { hideSettings: ["rewindEnabled"] } });
+    await player.command("menu-data");
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: false } });
+  });
+
+  it.each([
+    { api: "the MediaRecorder stand-in", value: { isTypeSupported: () => false }, calls: 0 },
+    { api: "MediaRecorder", value: vi.fn(), calls: 1 },
+  ])("records only where the browser can, with $api", async ({ value, calls }) => {
+    const player = startControls();
+    const screenRecord = vi.fn();
+    Object.assign(player.emulator, { screenRecord });
+    player.window.MediaRecorder = value;
+    await player.command("record", true);
+    expect(screenRecord).toHaveBeenCalledTimes(calls);
+    await player.command("menu-data");
+    const states = player.posted.filter((message) => message.kind === "player-state");
+    expect(states.at(-1)).toMatchObject({ state: { canRecord: calls === 1 } });
   });
 
   it("ignores commands that do not come from the app page", async () => {
@@ -226,6 +254,58 @@ describe("player controls frame script", () => {
     await player.send({ data: null, kind: "load-state", slot: 4 });
     expect(player.originalQuickLoad).toHaveBeenCalledTimes(1);
     expect(player.originalQuickLoad).toHaveBeenCalledWith(2);
+  });
+
+  it.each([
+    ["a stored state", { data: new Uint8Array([1]), held: false }, "slot-loaded"],
+    ["a state that only the game holds", { data: null, held: true }, "slot-loaded"],
+    ["an empty slot", { data: null, held: false }, "slot-empty"],
+  ])("tells the page what the load hotkey found: %s", async (_name, { data, held }, kind) => {
+    const player = startControls();
+    if (held) (player.gameManager.quickSave as (slot: string) => boolean)("2");
+    (player.gameManager.quickLoad as (slot: string) => void)("2");
+    await player.send({ data, kind: "load-state", slot: 2 });
+    const answers = () => player.posted.filter((message) => String(message.kind).startsWith("slot-"));
+    expect(answers()).toEqual([expect.objectContaining({ kind, slot: 2 })]);
+    // The app's own Load button sends no slot message.
+    await player.send({ data, kind: "load-state", slot: 2 });
+    expect(answers()).toHaveLength(1);
+  });
+
+  it("reports a hotkey save that failed", () => {
+    const player = startControls();
+    player.originalQuickSave.mockReturnValue(false);
+    (player.gameManager.quickSave as (slot: string) => boolean)("2");
+    expect(player.posted.at(-1)).toMatchObject({ kind: "state-failed", slot: 2 });
+  });
+
+  it("tells the page that the load hotkey could not read its slot, and only once", async () => {
+    const player = startControls();
+    (player.gameManager.quickLoad as (slot: string) => void)("2");
+    await player.send({ kind: "load-failed", slot: 2 });
+    await player.send({ data: null, kind: "load-state", slot: 2 });
+    const answers = player.posted.filter((message) => String(message.kind).startsWith("slot-"));
+    expect(answers).toEqual([expect.objectContaining({ kind: "slot-load-failed", slot: 2 })]);
+  });
+
+  it("tells the page that the Load button could not read its slot", async () => {
+    const player = startControls();
+    await player.send({ kind: "load-failed", slot: 3 });
+    expect(player.posted.at(-1)).toMatchObject({ kind: "slot-load-failed", slot: 3 });
+  });
+
+  it("shows none of EmulatorJS's own messages, and passes on the slot that its hotkey chose", () => {
+    const player = startControls();
+    const before = player.posted.length;
+    player.emulator.frontend.displayMessage("LOADED STATE FROM SLOT", undefined, " 1", "success");
+    expect(player.posted).toHaveLength(before);
+    player.emulator.frontend.displayMessage("SET SAVE STATE SLOT TO", undefined, " 3");
+    expect(player.posted.at(-1)).toMatchObject({ kind: "slot-chosen", slot: 3 });
+    expect(player.showNativeMessage).not.toHaveBeenCalled();
+  });
+
+  it("removes the title that EmulatorJS writes as undefined on its drop panel", () => {
+    expect(startControls().dropTitle.remove).toHaveBeenCalledTimes(1);
   });
 
   it("answers Stop with the state at once, and with its picture when that arrives", async () => {
@@ -330,8 +410,80 @@ describe("player controls frame script", () => {
     const packed = await player.packStopState()?.data;
     const state = new Blob([packed as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream("gzip"));
     expect(new Uint8Array(await new Response(state).arrayBuffer())).toEqual(memory.slice(8, 8 + size));
-    expect(_free).toHaveBeenCalledWith(8);
+    // The core frees its state buffer itself.
+    expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
+  });
+
+  describe("a compressed state that the page takes by itself", () => {
+    const start = () => {
+      const player = startControls({ packsStopState: true });
+      // Nine megabytes, so it is read in several parts.
+      const size = 9 * 1024 * 1024;
+      const slice = vi.fn((from: number, to: number) => new Uint8Array(to - from));
+      Object.assign(player.gameManager, {
+        Module: { HEAPU8: { slice }, UTF8ToString: () => `${size}|8|1`, _save_state_info: () => 1 },
+      });
+      return { ...player, slice };
+    };
+
+    it("ends once it is no longer wanted, before it reads on", async () => {
+      const player = start();
+      let isWanted = true;
+      const data = player.packStopState(() => isWanted)?.data;
+      isWanted = false;
+      await expect(data).rejects.toThrow("no longer wanted");
+      expect(player.slice).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives way to Stop, whose state takes the place of the one it reads", async () => {
+      const player = start();
+      const own = player.packStopState(() => true)?.data;
+      const stop = player.packStopState()?.data;
+      // One more of its own would take the memory from Stop.
+      expect(player.packStopState(() => true)).toBeNull();
+      await expect(own).rejects.toThrow("no longer wanted");
+      expect((await stop)?.byteLength).toBeGreaterThan(0);
+      expect(player.packStopState(() => true)).not.toBeNull();
+    });
+  });
+
+  it("takes the place from a core that saves states in its own way, once that core runs", async () => {
+    const player = startControls();
+    let isRunning = false;
+    const take = vi.fn(() => Promise.resolve(new Uint8Array([7])));
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => isRunning, take };
+    expect(player.stopState()).toBeNull();
+    expect(player.packStopState()).toBeNull();
+    isRunning = true;
+    expect(await player.packStopState()?.data).toEqual(new Uint8Array([7]));
+    expect(take).toHaveBeenCalledOnce();
+  });
+
+  it("asks such a core for one state at a time, and lets Stop wait for its own", async () => {
+    const player = startControls();
+    const answers: ((state: Uint8Array) => void)[] = [];
+    const take = vi.fn(() => new Promise<Uint8Array>((resolve) => answers.push(resolve)));
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    const own = player.packStopState(() => true)?.data;
+    const stop = player.packStopState()?.data;
+    expect(player.packStopState(() => true)).toBeNull();
+    await Promise.resolve();
+    expect(take).toHaveBeenCalledOnce();
+    answers[0]?.(new Uint8Array([1]));
+    expect(await own).toEqual(new Uint8Array([1]));
+    await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
+    answers[1]?.(new Uint8Array([2]));
+    expect(await stop).toEqual(new Uint8Array([2]));
+  });
+
+  it("takes no place from such a core before the game is at its own", () => {
+    const player = startControls({ canStop: false });
+    const take = vi.fn();
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState()).toBeNull();
+    expect(take).not.toHaveBeenCalled();
   });
 
   it("turns slow motion on and off, and reports it", async () => {

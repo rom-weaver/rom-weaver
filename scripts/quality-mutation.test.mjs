@@ -95,7 +95,9 @@ test("diff runs retain config and baseline and broad runs omit diff filter", () 
 });
 
 test("broad mutation sharding is explicit and invalid shards fail", () => {
-  assert.ok(mutationArgs({ output: "out", shard: "1/16" }).includes("1/16"));
+  const sharded = mutationArgs({ output: "out", shard: "1/16" });
+  assert.ok(sharded.includes("1/16"));
+  assert.equal(sharded[sharded.indexOf("--sharding") + 1], "round-robin");
   assert.throws(() => mutationArgs({ output: "out", shard: "16/16" }), /shard/);
   assert.throws(() => mutationArgs({ output: "out", shard: "17/16" }), /exceeds/);
 });
@@ -303,4 +305,39 @@ test("diff runs pin a/ b/ prefixes regardless of user diff config", (context) =>
   const diffArgs = gitCalls.find((args) => args[0] === "diff");
   assert.ok(diffArgs.includes("--src-prefix=a/"));
   assert.ok(diffArgs.includes("--dst-prefix=b/"));
+});
+
+test("a sweep that reports gaps lists them, and still fails on anything else", (context) => {
+  const scratch = path.resolve(".agent/quality-mutation-tests");
+  fs.mkdirSync(scratch, { recursive: true });
+  const output = fs.mkdtempSync(path.join(scratch, "run-"));
+  context.after(() => fs.rmSync(output, { recursive: true, force: true }));
+  const env = { QUALITY_MUTATION_GAPS: "report" };
+  const runner = (status, summaries, baseline = "Success") => (command) => {
+    if (command === "git") return { status: 0, stdout: "" };
+    fs.mkdirSync(path.join(output, "mutants.out"), { recursive: true });
+    fs.writeFileSync(
+      path.join(output, "mutants.out/outcomes.json"),
+      JSON.stringify({ outcomes: [{ scenario: "Baseline", summary: baseline }, ...summaries.map(outcome)] }),
+    );
+    return { status };
+  };
+  const sweep = (status, summaries, baseline) =>
+    runMutation(["broad"], { run: runner(status, summaries, baseline), output, env });
+  assert.equal(sweep(2, ["CaughtMutant", "MissedMutant"]), 0);
+  assert.equal(sweep(3, ["CaughtMutant", "MissedMutant", "Timeout"]), 0);
+  const summary = JSON.parse(fs.readFileSync(path.join(output, "summary.json"), "utf8"));
+  assert.deepEqual([summary.surviving, summary.timeouts], [1, 1]);
+  assert.equal(sweep(4, ["CaughtMutant", "MissedMutant"], "Failure"), 1);
+  assert.equal(sweep(70, ["CaughtMutant", "MissedMutant"]), 70);
+  assert.equal(sweep(3, ["CaughtMutant", "MissedMutant"]), 3);
+  assert.equal(sweep(2, ["MissedMutant"]), 1);
+  assert.equal(
+    runMutation(["diff", "main"], { run: runner(2, ["CaughtMutant", "MissedMutant"]), output, env }),
+    1,
+  );
+  assert.throws(
+    () => runMutation(["broad"], { run: runner(0, []), output, env: { QUALITY_MUTATION_GAPS: "yes" } }),
+    /must be "report"/,
+  );
 });

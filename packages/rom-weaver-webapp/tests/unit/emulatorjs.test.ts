@@ -269,11 +269,11 @@ const vendoredEmulatorFiles = Object.keys(
 
 const readEmulatorConfig = (system: string) => {
   const document = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", system);
-  const script = document.slice(document.indexOf("<script>") + "<script>".length, document.indexOf("</script>"));
+  const script = document.split("<script>").find((part) => part.includes("EJS_gameID"));
   const window: Record<string, unknown> = {};
   window.parent = window;
   const context: Record<string, unknown> = { navigator: { maxTouchPoints: 0 }, window };
-  runInNewContext(script, context);
+  runInNewContext(script?.split("</script>")[0] ?? "", context);
   return context as { EJS_threads: boolean; EJS_defaultOptions: Record<string, string> };
 };
 
@@ -530,6 +530,12 @@ describe("createEmulatorDocument", () => {
     const config = readEmulatorConfig("segaSaturn");
 
     expect(config.EJS_defaultOptions.yabause_addon_cartridge).toBe("4M_ram");
+  });
+
+  it("starts PSP games on the model whose memory the core can hold", () => {
+    expect(readEmulatorConfig("psp").EJS_defaultOptions.ppsspp_psp_model).toBe("psp_1000");
+    const headless = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "psp", { headless: true });
+    expect(headless).toContain('"ppsspp_psp_model":"psp_1000"');
   });
 
   it.each(Object.keys(EMULATORJS_SYSTEM_CORES).filter((system) => system !== "segaSaturn"))(
@@ -1188,11 +1194,14 @@ describe("createEmulatorDocument", () => {
     expect(nativeFetch).toHaveBeenCalledExactlyOnceWith("/emulatorjs/data/version.json");
   });
 
-  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", () => {
+  it("turns on the core log as a 3DS game starts and passes Azahar's load error to the page", async () => {
     const document = createEmulatorDocument("/data/", "blob:game", "abc.zcci", "3ds", { saveId: "abc" });
     // The 3DS controls script also hooks the player. It needs a page to draw on and takes no part in the core log.
     const scripts = pageScripts(document).filter(
-      (body) => body.includes("Object.defineProperty(window, 'EJS_emulator'") && !body.includes("const buttonNames"),
+      (body) =>
+        body.includes("Object.defineProperty(window, 'EJS_emulator'") &&
+        !body.includes("const buttonNames") &&
+        !body.includes("player-running"),
     );
     const posted: unknown[] = [];
     const logged: string[] = [];
@@ -1218,7 +1227,9 @@ describe("createEmulatorDocument", () => {
         return "started";
       }
     }
-    const context = { console: fakeConsole, window };
+    const reportProblems = vi.fn();
+    Object.assign(window, { __romWeaverReportCoreProblems: reportProblems });
+    const context = { console: fakeConsole, setTimeout, window };
     for (const script of scripts) runInNewContext(script, context);
     // The loader keeps the class to itself and exposes only the player.
     const emulator = new FakeEmulatorJS();
@@ -1228,6 +1239,12 @@ describe("createEmulatorDocument", () => {
     expect(emulator.startGame()).toBe("started");
     expect(emulator.debugAtStart).toBe(true);
     fakeConsole.log("[WARN] [GL]: Could not get screen dimensions.");
+    // The core goes on after this one, so it does not end the game.
+    const checkCrash = vi.fn();
+    Object.assign(window, { __romWeaverCheckCrash: checkCrash });
+    fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Azahar was unable to locate a 3DS system archive: Font");
+    expect(posted).toEqual([]);
+    expect(checkCrash).toHaveBeenCalledOnce();
     fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!");
     fakeConsole.log("[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!");
     expect(posted).toEqual([
@@ -1238,7 +1255,11 @@ describe("createEmulatorDocument", () => {
         source: "rom-weaver-emulator",
       },
     ]);
+    // The core's log keeps the line after this hook returns.
+    expect(reportProblems).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(reportProblems).toHaveBeenCalledOnce());
     expect(logged).toEqual([
+      "[INFO] [Environ]: SET_MESSAGE: Azahar was unable to locate a 3DS system archive: Font",
       "[INFO] [Environ]: SET_MESSAGE: Failed to obtain loader for specified ROM!",
       "[INFO] [Environ]: SET_MESSAGE: Failed to load ROM!",
     ]);
@@ -1575,6 +1596,18 @@ describe("emulator game identity", () => {
       expect(identity.gameId).toBe(createEmulatorGameIdentity({ checksum }).gameId);
     },
   );
+
+  it.each([
+    ["Game.gg", ".gg"],
+    ["Game.bin", ".gg"],
+    ["Game", ".gg"],
+    ["Game.zip", ".zip"],
+  ])("names a Game Gear game so the core starts that console (%s)", (fileName, suffix) => {
+    const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    const identity = createEmulatorGameIdentity({ checksum, core: "segaGG", fileName });
+    expect(identity.gameName).toBe(`${checksum}${suffix}`);
+    expect(identity.saveId).toBe(checksum);
+  });
 
   it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";

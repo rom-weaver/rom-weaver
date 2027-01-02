@@ -718,7 +718,7 @@ impl CliApp {
                     created.push(destination.clone());
                 }
             }
-            replacements.into_iter().try_for_each(StagedOutput::commit)
+            StagedOutput::commit_all(replacements)
         })();
         if published.is_err() {
             Self::remove_published_files(&created);

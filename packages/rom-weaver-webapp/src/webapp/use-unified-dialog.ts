@@ -3,12 +3,15 @@ import { createLogger } from "../lib/logging.ts";
 import { OPEN_SETTINGS_EVENT } from "../lib/remote/remote-server.ts";
 import { requestPersistentStorage } from "../storage/browser/persistent-storage.ts";
 import type { LogDialogTab, SettingsFocusHint } from "./components/log-dialog.tsx";
+import { SETTINGS_FIELD_METADATA, SETTINGS_FIELD_TABS, STORAGE_TAB_FIELDS } from "./settings/settings-metadata.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
+import { CONSOLE_HASH_PREFIX } from "./console-route-rebase.ts";
 
 const logger = createLogger("webapp-root");
 
 const loadLogDialog = () => import("./components/log-dialog.tsx").then((module) => ({ default: module.LogDialog }));
 const loadSettingsPanel = () => import("./webapp-settings.tsx").then((module) => ({ default: module.SettingsPanel }));
+const loadSettingsSwitch = () => import("./webapp-settings.tsx").then((module) => ({ default: module.SettingsSwitch }));
 
 /**
  * Each console section the user visits is a history entry, so the browser's
@@ -16,21 +19,9 @@ const loadSettingsPanel = () => import("./webapp-settings.tsx").then((module) =>
  * `history.state`, says which section an entry shows: route changes copy
  * `history.state` onto the next page's entry, but never the hash.
  */
-const CONSOLE_HASH_PREFIX = "#console-";
 const CONSOLE_TABS: readonly LogDialogTab[] = ["settings", "offline", "storage", "logs", "about"];
 /** How many console entries sit on top of the page the console opened over. */
 const CONSOLE_DEPTH_KEY = "romWeaverConsoleDepth";
-/** History state key for the page URL the console opened over. A locale route change rebases that entry from it. */
-const CONSOLE_OPENER_URL_KEY = "romWeaverConsoleOpenerUrl";
-let pendingConsoleRouteRebase: string | null = null;
-
-/** The URL to restore when a console closes after changing the page's localized route. */
-const consumePendingConsoleRouteRebase = () => {
-  const href = pendingConsoleRouteRebase;
-  pendingConsoleRouteRebase = null;
-  return href;
-};
-
 const readConsoleHashTab = (): LogDialogTab | null => {
   if (typeof window === "undefined" || !window.location.hash.startsWith(CONSOLE_HASH_PREFIX)) return null;
   const tab = window.location.hash.slice(CONSOLE_HASH_PREFIX.length) as LogDialogTab;
@@ -40,16 +31,6 @@ const readConsoleHashTab = (): LogDialogTab | null => {
 const readConsoleDepth = () => {
   const depth = (window.history.state as Record<string, unknown> | null)?.[CONSOLE_DEPTH_KEY];
   return typeof depth === "number" && depth > 0 ? depth : 0;
-};
-
-const readConsoleOpenerUrl = (): URL | null => {
-  const opener = (window.history.state as Record<string, unknown> | null)?.[CONSOLE_OPENER_URL_KEY];
-  if (typeof opener !== "string") return null;
-  try {
-    return new URL(opener, window.location.origin);
-  } catch {
-    return null;
-  }
 };
 
 const pushConsoleEntry = (tab: LogDialogTab) => {
@@ -63,9 +44,6 @@ const pushConsoleEntry = (tab: LogDialogTab) => {
     ...(window.history.state as object | null),
     [CONSOLE_DEPTH_KEY]: depth,
   };
-  if (!current) {
-    state[CONSOLE_OPENER_URL_KEY] = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-  }
   window.history.pushState(state, "", url);
   logger.trace("console history entry", { depth, tab });
 };
@@ -75,17 +53,6 @@ const leaveConsoleHistory = () => {
   if (typeof window === "undefined" || !readConsoleHashTab()) return;
   const depth = readConsoleDepth();
   if (depth > 0) {
-    const currentUrl = new URL(window.location.href);
-    const openerUrl = readConsoleOpenerUrl();
-    const routeChanged =
-      openerUrl !== null && (openerUrl.pathname !== currentUrl.pathname || openerUrl.search !== currentUrl.search);
-    if (routeChanged && openerUrl) {
-      // A language change replaced the current entry's URL. Rebase the opener
-      // entry on the next popstate, so it keeps the new locale.
-      const rebasedUrl = new URL(currentUrl.href);
-      rebasedUrl.hash = openerUrl.hash;
-      pendingConsoleRouteRebase = `${rebasedUrl.pathname}${rebasedUrl.search}${rebasedUrl.hash}`;
-    }
     const opener = document.activeElement;
     // History traversal MUST finish fragment focus before the console restores its opener.
     window.addEventListener(
@@ -103,14 +70,17 @@ const leaveConsoleHistory = () => {
   window.history.replaceState(window.history.state, "", url);
 };
 
-/** Open state, active section, and settings-draft close flow of the settings console. */
+/** The section that shows a settings field. */
+const tabForField = (fieldId: string | undefined): LogDialogTab =>
+  STORAGE_TAB_FIELDS.some((key) => SETTINGS_FIELD_METADATA[key].id === fieldId) ? "storage" : "settings";
+
+/** Open state, active section, and close flow of the settings console. */
 const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRootProps["state"]) => {
   const [logOpen, setLogOpen] = useState(false);
   const [logTab, setLogTab] = useState<LogDialogTab>("offline");
   const [settingsFocusHint, setSettingsFocusHint] = useState<SettingsFocusHint | null>(null);
-  // The settings tab owns a draft, so closing it runs the controller's
-  // discard-confirmation flow first; the dialog itself only closes once that
-  // flow actually clears `settingsDialogOpen`.
+  // Closing on the settings tab goes through the controller, which drops text
+  // that was never valid; the dialog closes once `settingsDialogOpen` clears.
   const settingsCloseArmedRef = useRef(false);
   const preloadSettingsPanel = useCallback(() => {
     void loadSettingsPanel().catch(() => undefined);
@@ -122,13 +92,15 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const showTab = useCallback(
     (tab: LogDialogTab, fromHistory = false) => {
       preloadLogDialog();
-      // Reaching Settings MUST stage a draft exactly the way the gear does, or
-      // the panel would edit a stale one.
-      if (tab === "settings") {
+      // Reaching a section with settings MUST refresh its fields exactly as the gear does.
+      // Otherwise it would edit stale ones.
+      if (SETTINGS_FIELD_TABS.has(tab)) {
         preloadSettingsPanel();
         settingsCloseArmedRef.current = false;
         actions.onOpenSettings();
       }
+      // A field that an earlier visit asked for MUST NOT take the focus again.
+      setSettingsFocusHint(null);
       setLogTab(tab);
       setLogOpen(true);
       if (!fromHistory) pushConsoleEntry(tab);
@@ -140,8 +112,9 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   // bare one. Hover/focus/idle preloads mean it is almost always resident.
   const openSettingsTab = useCallback(
     (fieldId?: string) => {
-      setSettingsFocusHint(fieldId ? { fieldId, token: Date.now() } : null);
-      showTab("settings");
+      showTab(tabForField(fieldId));
+      // `showTab` clears the focus hint, so the new one MUST come after it.
+      if (fieldId) setSettingsFocusHint({ fieldId, token: Date.now() });
     },
     [showTab],
   );
@@ -154,19 +127,21 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
     settingsCloseArmedRef.current = true;
     actions.onCloseSettings();
   }, [actions, state.settingsDialogOpen]);
-  const saveSettings = useCallback(() => {
-    if (state.draftSettings.keepTestedRomsEnabled === true && state.settings.keepTestedRomsEnabled !== true) {
-      void requestPersistentStorage().catch((error: unknown) => {
-        logger.debug("Persistent storage request failed", { error: String(error) });
-      });
-    }
-    settingsCloseArmedRef.current = true;
-    actions.onSaveClose();
-  }, [actions, state.draftSettings.keepTestedRomsEnabled, state.settings.keepTestedRomsEnabled]);
+  const changeSetting = useCallback(
+    (field: string, value: string | boolean) => {
+      if (field === "keepTestedRomsEnabled" && value === true) {
+        void requestPersistentStorage().catch((error: unknown) => {
+          logger.debug("Persistent storage request failed", { error: String(error) });
+        });
+      }
+      actions.onDraftChange(field, value);
+    },
+    [actions],
+  );
   useEffect(() => {
     if (state.settingsDialogOpen || !settingsCloseArmedRef.current) return;
     settingsCloseArmedRef.current = false;
-    logger.trace("unified dialog closing after the settings draft settled");
+    logger.trace("unified dialog closing after its settings closed");
     setLogOpen(false);
   }, [state.settingsDialogOpen]);
   // However the console closed, its entries leave the history with it, so Back
@@ -203,8 +178,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
       const tab = readConsoleHashTab();
       if (tab) showTabRef.current(tab, true);
       else if (logOpenRef.current) {
-        // Keep the console's entry while a dirty-draft decision is pending.
-        // Discard closes it and removes this entry; Keep editing leaves Back usable.
+        // Closing removes the console's entries, so put back the one Back just left.
         pushConsoleEntry(logTabRef.current);
         closeDialogRef.current();
       }
@@ -227,6 +201,7 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
   const openLogsTab = useCallback(() => showTab("logs"), [showTab]);
   const openAboutTab = useCallback(() => showTab("about"), [showTab]);
   return {
+    changeSetting,
     closeDialog,
     closeDialogForNavigation,
     handleDialogTabChange,
@@ -239,9 +214,8 @@ const useUnifiedDialog = (actions: WebappRootProps["actions"], state: WebappRoot
     openStorageTab,
     preloadLogDialog,
     preloadSettingsPanel,
-    saveSettings,
     settingsFocusHint,
   };
 };
 
-export { consumePendingConsoleRouteRebase, loadLogDialog, loadSettingsPanel, useUnifiedDialog };
+export { loadLogDialog, loadSettingsPanel, loadSettingsSwitch, useUnifiedDialog };

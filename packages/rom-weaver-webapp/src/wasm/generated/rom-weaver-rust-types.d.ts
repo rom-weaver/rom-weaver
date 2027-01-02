@@ -266,6 +266,16 @@ filename_size?: number | null,
  */
 sidecar_order?: number | null,
 /**
+ * Folders and inner archives (with extensions) between the source archive and this
+ * patch, outermost first. Excludes the source archive and the patch's own name.
+ */
+archive_path?: Array<string>,
+/**
+ * How many leading names, counting the source archive, lead to the archive holding this
+ * patch: 1 is the source archive. Absent for a bare patch.
+ */
+archive_depth?: number | null,
+/**
  * `true` when a registered handler accepted the leaf's metadata, so the host
  * can use it without extracting it again. This is not full action-record validation.
  */
@@ -388,7 +398,11 @@ export type ProbeCommand = { input: string, split_bin?: boolean, trim_members?: 
  */
 rom_info?: boolean, parent?: string, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, };
 
-export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, parent?: string, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
+export type ExtractCommand = { input: string, select?: Array<string>, filter?: Array<FilterKind>, output: string, split_bin?: boolean, parent?: string, no_ignore?: boolean, no_nested_extract?: boolean, force?: boolean, checksum?: Array<string>, checksum_rom?: Array<string>, probe?: boolean,
+/**
+ * Clean output names in the browser too. The command line always does.
+ */
+clean_names?: boolean, replace_char?: string, keep_names?: boolean, threads?: ThreadBudget, };
 
 export type ChecksumCommand = { input: string, algo?: Array<string>, select?: Array<string>, filter?: Array<FilterKind>, no_extract?: boolean, no_ignore?: boolean, no_trim_fix?: boolean, start?: bigint, length?: bigint, expect_in?: Array<string>, probe?: boolean, threads?: ThreadBudget, };
 
@@ -484,15 +498,11 @@ export type SetupCommand = { database_dir?: string, from?: string, force?: boole
 
 export type IdentifyDatabaseSystemCommand = { system: string, database_dir?: string, };
 
-export type IdentifyDatabaseGroupCommand = { group: string, from?: string, database_dir?: string, };
-
-export type IdentifyDatabaseImportCommand = { input: string, database_dir?: string, };
-
 export type IdentifyDatabaseInstallCommand = { system?: string, all?: boolean, from?: string, database_dir?: string, };
 
 export type IdentifyDatabaseUpdateCommand = { system?: string, from?: string, database_dir?: string, };
 
-export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "import-redump", "args": IdentifyDatabaseImportCommand } | { "type": "install-all", "args": SetupCommand } | { "type": "install-group", "args": IdentifyDatabaseGroupCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
+export type IdentifyDatabaseCommands = { "type": "list", "args": IdentifyDatabaseDirCommand } | { "type": "status", "args": IdentifyDatabaseDirCommand } | { "type": "path", "args": IdentifyDatabaseDirCommand } | { "type": "remove", "args": IdentifyDatabaseSystemCommand } | { "type": "install", "args": IdentifyDatabaseInstallCommand } | { "type": "update", "args": IdentifyDatabaseUpdateCommand };
 
 export type IdentifySubcommands = { "type": "database", "args": IdentifyDatabaseCommands };
 
@@ -682,7 +692,7 @@ rename_in_place?: boolean,
 /**
  * `--compress` compresses each disc with this many threads, default `auto`.
  */
-threads?: ThreadBudget, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
+threads?: ThreadBudget, replace_char?: string, keep_names?: boolean, db_name?: string, path_prefix?: string, allow_unidentified?: boolean, database?: Array<string>, system?: string, database_dir?: string, };
 
 export type PlaylistRename = {
 /**

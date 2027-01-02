@@ -397,12 +397,14 @@ impl Block {
         self.ensure_contains(abs_sector)?;
         let block_sector = abs_sector - self.sector;
         let group = (block_sector / 64) as usize;
-        let base_offset = ((block_sector % 64) as usize * HASHES_SIZE) as u16;
+        // The hashes of a 64-sector group fill 64 KiB, so the cast restarts the offset at each group.
+        let base_offset = (block_sector as usize * HASHES_SIZE) as u16;
         let new_base_offset = (group_sector * HASHES_SIZE as u32) as u16;
         out.extend(self.hash_exceptions.get(group).iter().flat_map(|list| {
             list.iter().filter_map(|exception| {
                 let offset = exception.offset.get();
-                if offset >= base_offset && offset < base_offset + HASHES_SIZE as u16 {
+                // The last sector's range ends at 65536, which does not fit in a u16.
+                if offset >= base_offset && offset - base_offset < HASHES_SIZE as u16 {
                     let new_offset = (offset - base_offset) + new_base_offset;
                     Some(WIAException {
                         offset: new_offset.into(),

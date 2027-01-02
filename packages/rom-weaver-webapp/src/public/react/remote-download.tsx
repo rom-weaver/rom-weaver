@@ -128,7 +128,11 @@ const useRemoteRequests = (activityKey: string) => {
   // An app update reloads an idle hidden page, which would end a download.
   const downloading = download !== null;
   useEffect(() => {
-    setWorkbenchActivity(activityKey, { state: downloading ? "staging" : "idle" });
+    setWorkbenchActivity(activityKey, {
+      downloading,
+      state: downloading ? "staging" : "idle",
+      tool: "remote file",
+    });
     return () => setWorkbenchActivity(activityKey, { state: "idle" });
   }, [activityKey, downloading]);
 

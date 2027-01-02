@@ -1,6 +1,6 @@
 # CLI reference
 
-Every rom-weaver command and global flag, the archive-selection options, the patching flags, JSON output, exit codes, file permissions, and man pages.
+Every ROM Weaver command and global flag, the archive-selection options, the patching flags, JSON output, exit codes, file permissions, and man pages.
 
 Installation is covered in [Install the CLI](../how-to/install-cli.md), and the tutorial is [Your first apply in the terminal](../tutorials/cli-first-weave.md).
 
@@ -11,7 +11,10 @@ Installation is covered in [Install the CLI](../how-to/install-cli.md), and the 
   - [Alternate names](#alternate-names)
 - [Binary pipelines](#binary-pipelines)
 - [Reaching inside archives](#reaching-inside-archives)
+- [File names](#file-names)
 - [Convert](#convert)
+- [Trim](#trim)
+  - [Trim a folder](#trim-a-folder)
 - [Native ROM testing](#native-rom-testing)
   - [Runtime cores](#runtime-cores)
 - [Identify](#identify)
@@ -109,29 +112,19 @@ These commands accept one positional `FILE` instead of `-i`/`--input`:
 - `test`
 - `extract`
 - `convert`
-- `ingest`
 - `patch apply`
 - `patch validate`
 - `patch undo`
 - `weave parse`
 - `cheat list`
 - the `header` commands
+- `save identify`, `save inspect`, `save get`, `save set`, and `save export-schema`
 
-`audit` accepts one positional `DIR`. Patches stay on `--patch`. Supplying both forms is an error. `compress`, `trim`, `rename`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. The `save` commands take only a positional `SAVE`.
+`audit` accepts one positional `DIR`. Patches stay on `--patch`. Supplying both forms is an error.
+
+`compress`, `trim`, `rename`, `save convert`, and `playlist` with a `.lpl` output accept multiple positional files and repeated `--input` values; mixed forms retain their command-line order. `checksum` also accepts several of either form, but not a mix of the two. `save get` and `save set` read a positional file before the field. `save get game.sav trainer.money` and `save get -i game.sav trainer.money` are the same.
 
 `--` ends option parsing for filenames that start with `-`. The native aliases do not change the JSON/WASM command schema.
-
-`trim` searches folder inputs recursively; `--no-recursive` limits it to each folder's top level.
-
-A folder run of `trim` can be repeated. A file that is the output another file in the run would write, such as `game.trim.nds` beside `game.nds`, is not used as input. If that output already exists, it is kept without checking its contents, and its source counts as already trimmed. `--force` writes it again.
-
-Both cases print a warning that counts the files and names the first five. The same rules apply to `--revert` and `--extension`.
-
-Files named directly on the command line are always inputs, and their existing outputs are refused as usual. `--force` is also refused under an extension that some files already have. With `--extension xiso` over `game.iso` and `game.xiso`, `game.xiso` could be an original.
-
-`trim --output` reads its extension the way `compress` and `patch apply` do. `.zip` and `.7z` pack the trimmed file inside the archive: it carries the output name without the archive extension, ending in the file's own extension (`game.zip` holds `game.nds`). `.z3ds` (3DS ROMs; `.zcci` is accepted for a cartridge image (NCSD) and `.zcxi` for an NCCH image, while `.zcia`, `.z3dsx`, and a descriptor that does not match the file's payload are rejected), and `.xiso` and `.xiso.iso` (XISO discs, which write the rebuilt XISO itself; an XISO is never written as CHD) are accepted only for the input they suit, and any other container extension is an error. An error writes nothing, and a dry run reports it. A name that matches no container writes the trimmed file itself. GameCube and Wii discs are not trim inputs; `compress` writes them as RVZ. [Trim a ROM from the CLI](../how-to/cli-trim.md#choose-the-output-format) has the table.
-
-`trim -e`/`--extension` saves each copy beside its original, replacing the extension. `{ext}` stands for the original extension, so `--extension trim.{ext}` turns `game.nds` into `game.trim.nds`.
 
 Output flags remain `-o`/`--output` on commands that accept them. `patch create` takes `--original` with `--modified`, `--patch`, `--code`, or `--cheat`.
 
@@ -170,14 +163,10 @@ These alternate names invoke the same command or option:
 | --- | --- |
 | `rom-weaver probe` | `rom-weaver inspect` |
 | `rom-weaver database ...` | `rom-weaver identify database ...` |
-| `rom-weaver weave create/parse/schema` | `rom-weaver bundle create/parse/schema` |
-| `--weave`, `--emit-weave` | `--bundle`, `--emit-bundle` |
-| `--weave-rom`, `--no-weave-rom` | `--bundle-rom`, `--no-bundle-rom` |
-| `rom-weaver patch apply --input ...` | `rom-weaver weave --input ...`, `rom-weaver patch weave --input ...` |
 | `trim --revert` | `trim --untrim`, `trim --restore` |
 | `trim --revert-marker` | `trim --reversible` |
 
-The legacy top-level `weave` apply spelling requires flags, such as `weave --input game.sfc --patch fix.ips`. `weave --help` lists recipe subcommands; `weave create`, `weave parse`, and `weave schema` manage recipes.
+`weave create`, `weave parse`, and `weave schema` manage weave recipes. `patch apply` applies one.
 
 Format names have alternates too, accepted anywhere `--format` is: `7zip` for `7z`, `3ds` for `z3ds` (except on `convert`, where `3ds` is the uncompressed image), `xdelta3` for `xdelta`, `bsdiff` for `bdf`, and more. The [format tables](formats.md) list every one.
 
@@ -188,18 +177,18 @@ Every command accepts these global flags, listed under `Global options` in its h
 - `--json` prints one complete JSON result document to stdout. It contains `schema_version: 1`, `exit_code`, `error`, `warnings`, and the usual report fields and `details`. Asset generators put their result in `details`; `formats --json` keeps its compatible top-level catalog object; `formats --jsonl` emits one succeeded event with the catalog in `details`. `weave schema`, `completions`, and `man` without `--install` use that asset result. `man --install --json` reports the installed page count and output directory.
 - `--jsonl` keeps the JSON event stream: it writes one event per line to stdout and includes progress by default. Use `--no-progress` or `--quiet` to suppress running events.
 - `--progress` writes progress to stderr. Human output enables progress automatically when stderr is a capable terminal; redirected stderr and `--json` output keep it off by default. With `--json`, progress events and diagnostics are JSON lines on stderr. `--no-progress` hides progress.
-- `--log-level off|error|warn|info|debug|trace` sets how much rom-weaver logs to stderr. The default level is `warn`. Logging is separate from the normal output.
+- `--log-level off|error|warn|info|debug|trace` sets how much ROM Weaver logs to stderr. The default level is `warn`. Logging is separate from the normal output.
 - `-v`/`--verbose` writes concise command summaries to stderr. It is independent of `--progress`. Without `--output` or `--in-place`, `trim` prints the names it chose on stdout. `-v` lists each file it wrote. `-vv` enables debug logging, and `-vvv` enables trace logging.
 - `--debug` logs developer diagnostics, including command configuration and internal trace events. It is equivalent to `--log-level trace`. It conflicts with `--verbose`, `--quiet`, and `--log-level`.
 - `-q`/`--quiet` hides optional diagnostics and progress, including forced `--progress`. It overrides `--verbose`. It retains requested results, format candidate plans, dry-run previews, warnings, and errors. In JSONL mode it suppresses running events and retains terminal events.
-- `--dep-trace` enables bundled-library trace logs (`nod=trace`) for bug reports. rom-weaver's own logs stay at `warn` (or the configured level).
+- `--dep-trace` enables bundled-library trace logs (`nod=trace`) for bug reports. ROM Weaver's own logs stay at `warn` (or the configured level).
 - `--color` and `--no-color` override colored output, including help and argument errors. The flag wins over the `NO_COLOR` environment variable and the `TERM=dumb` setting. Otherwise, stdout and stderr each use their own terminal status to select colors. `--color` keeps color even when piped; live progress stays terminal-only.
 
 Native human stdout contains only requested results. An explicit file output is silent on stdout. On an interactive stderr, the command prints `wrote PATH (size[, codec])`. Piped stderr, JSON output, `-q`, and `TERM=dumb` omit that line.
 
-When rom-weaver infers an output name or writes additional files, it prints those names.
+When ROM Weaver infers an output name or writes additional files, it prints those names.
 
-On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `weave create` for `bundle create`.
+On an interactive stderr, a line that already states the result, such as `patch apply: wrote PATH`, replaces the `COMMAND: complete` line. Each of these lines spells a command group and its subcommand with a space, as in `patch apply`. An alias prints its canonical name, such as `probe` for `inspect`.
 
 `--help` wraps to the terminal width, up to 100 columns. When stdout is not a terminal, help keeps its source line breaks.
 
@@ -225,9 +214,11 @@ Other commands report the requested destinations and any unresolved work. Outsid
 
 In human output, a dry run shows the plan and a no-write notice. JSON plans carry `details.dry_run`, `writes`, `downloads`, and `read_only`; `writes` and `downloads` describe planned actions, not completed actions. Existing detailed plan fields remain available.
 
-`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps existing outputs in real and dry runs, and writes the missing ones. Commands that write a file refuse an output path that is a directory, with or without `--force`. The error reads ``output `PATH` is a directory; choose a different --output path``. Those commands are `compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `ingest` stops before unpacking into a directory that already holds files. `--force` overrides this. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
+`--force` overwrites an output that already exists on commands that support it. Without it, a command that would overwrite stops before writing anything, except that `trim` of a folder keeps existing outputs in real and dry runs, and writes the missing ones. Commands that write a file refuse an output path that is a directory, with or without `--force`. The error reads ``output `PATH` is a directory; choose a different --output path``. Those commands are `compress`, `convert`, `trim`, `patch apply`, `patch create`, `weave create`, `save`, `header`, and `patch undo`. `extract`, `weave parse`, `save convert --format n64-files`, and a `playlist` folder layout write into a directory by design. `--force` overrides this. `-y`/`--yes` answers confirmations with yes; it does not choose between candidates.
 
-rom-weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
+`--force` needs room for both files while it writes the replacement beside the existing one. A set of files needs room for every replacement at once. If the volume fills up first, the command fails. It removes the partial replacement and leaves the existing file untouched.
+
+ROM Weaver only asks interactive questions when stdin and stderr are both terminals and neither JSON mode is active. Otherwise, it decides on its own or fails.
 
 When `extract` asks which ROM of an archive to keep, the last choice is `all files`. It extracts what the same command extracts without a prompt. If the list shows ignored files, the choice says it leaves them out.
 
@@ -253,7 +244,7 @@ With `--json`, the catalog object keeps `containers`, `patches`, and `codecs`, n
 Native `extract`, `compress`, and `convert` accept `-` as an input path or as `--output`. These native commands also accept `--output -`:
 
 - `patch create`
-- `patch apply`, including the legacy `weave --input` and `patch weave` spellings
+- `patch apply`
 - `weave create`
 - `trim`
 - `save create`, `save set`, and `save convert`
@@ -285,7 +276,7 @@ This is disk-backed pipeline support, not incremental streaming. Operations fini
 
 Normal completion and errors remove the private staging directory; forced termination can leave it behind. The copy uses bounded memory and checks cancellation between reads.
 
-Operation failures and ambiguous extraction produce no binary stdout. A later stdout write failure can leave a partial stream. A closed pipe exits without a panic and retains the successful operation status; other write errors fail. Shell redirection can create or truncate its destination before rom-weaver runs, independently of `--force`.
+Operation failures and ambiguous extraction produce no binary stdout. A later stdout write failure can leave a partial stream. A closed pipe exits without a panic and retains the successful operation status; other write errors fail. Shell redirection can create or truncate its destination before ROM Weaver runs, independently of `--force`.
 
 Examples are in [Use an archive pipeline](../how-to/work-with-archives.md#use-an-archive-pipeline).
 
@@ -301,15 +292,13 @@ Examples are in [Use an archive pipeline](../how-to/work-with-archives.md#use-an
 
 Extension-less payload names and dotted names without a plausible extension pass both name filters, except the documentation names listed below. A plausible extension is a final dotted token of 1–8 ASCII alphanumeric characters, starting with a letter. Numeric tails (`Hack v1.1`), empty tails (`Game.`), and tails containing whitespace, parentheses, commas, or other characters (`Dr. Mario (Japan, USA)`) qualify for content classification. Known ROM, patch, container, and ignored common-file extensions retain their existing rules.
 
-`ingest` and commands resolving one extracted payload classify eligible names using reliable patch signatures. Other bytes remain ROM candidates; `extract` keeps eligible names under either filter. Stream wrappers apply these rules to the inferred payload name: `rom.gz`, `Hack v1.1.gz`, and `Dr. Mario (Japan, USA).gz` qualify. Real-looking extensions such as `.exe`, `.msu`, `.pcm`, and `.srm` do not become ROM or patch candidates. Directory entries never become payload candidates. Eligible names accompany files that match by extension, but never displace nested containers: when no file matches by extension, containers and stream wrappers carry the descent, and eligible bare names are used only when nothing else matches. `ingest` of an archive that holds other archives asks for containers beside the files it matches instead, so none of them is dropped.
-
-Interactive `ingest` prompts for the ROM before extracting any ROM it offers: it reads a short prefix of each eligible unnamed entry to find signature patches, offers the remaining entries, then extracts only the chosen ROM and the patches. An archive that holds other archives (a stream wrapper such as `game.nes.gz` is not one) never prompts and never drops anything: `ingest` extracts every ROM and every patch at every level, reports all of them, leaves the choice to the host, and fails when no level holds a ROM or patch. Passing `--select` or `--no-nested-extract` skips this: the prompt and the rules below then apply, and nested archives keep selection before extraction. Signature-classified patches stay outside ROM prompts and remain sidecars after selection. When a container cannot read entry prefixes without extracting, `ingest` extracts the candidates to classify them, and after the choice deletes the extracted ROMs that were not chosen (and any directories they leave empty), so only the chosen ROM, its disc siblings, and the patches remain in the output directory. A named patch in the same archive is extracted in a separate pass limited to the named patches, so the unnamed entries wait for the choice. That pass is not limited when the archive holds a nested container (a stream wrapper counts) or a patch name contains `*`, `?`, or `[`; it then also extracts the unnamed entries before the prompt, and they are deleted again once the choice is made (or the prompt is cancelled), unless they are the chosen ROM or a signature patch.
+Commands that unpack or pick one payload from an archive classify eligible names using reliable patch signatures. Other bytes remain ROM candidates; `extract` keeps eligible names under either filter. Stream wrappers apply these rules to the inferred payload name: `rom.gz`, `Hack v1.1.gz`, and `Dr. Mario (Japan, USA).gz` qualify. Real-looking extensions such as `.exe`, `.msu`, `.pcm`, and `.srm` do not become ROM or patch candidates. Directory entries never become payload candidates. Eligible names accompany files that match by extension, but never displace nested containers: when no file matches by extension, containers and stream wrappers carry the descent, and eligible bare names are used only when nothing else matches.
 
 The ignore rules recognize these documentation file names, case-insensitively, in any folder, bare or with a `.md` extension (`README`, `LICENSE.md`): `README`, `LICENSE`, `LICENCE`, `COPYING`, `NOTICE`, `AUTHORS`, `CREDITS`, `CHANGELOG`, `CHANGES`, `TODO`, `INSTALL`, `HISTORY`, `CONTRIBUTORS`, and `CONTRIBUTING`. They are skipped like `.txt` files, so they neither make a patch-only archive a ROM source nor make ROM selection ambiguous, and `--no-ignore` stops skipping them (`--filter rom` and `--filter patch` still reject these names). `.md` is also the Mega Drive ROM extension, so it is ignored only behind these names; `sonic.md` stays a ROM. Other Markdown extensions (`.markdown`) are always ignored. Only the whole file name matches: `README.1ST` and `README Hack v1.1` are not recognized, and neither are unignored extension-less tools such as `xdelta3`. Those remain ROM candidates without a reliable patch signature, so they can cause ROM ambiguity or classify an otherwise patch-only archive as a ROM source.
 
 Not every command takes all five. `extract` has no `--no-extract`, since unpacking is the whole job. `weave parse` takes `--select`, `--filter`, and `--no-extract`, which there reports the weave's contents without unpacking them. `convert` takes only `--select` and `--no-ignore`. `trim` always looks for ROMs, adds `--no-filter` to consider every file in an archive, and omits `--no-ignore`. Its `--select` picks among the ROMs inside the archives it opens. Files named or found outside an archive are trimmed as usual. A pattern that picks no ROM is an error. With `--in-place`, it picks the one ROM to trim and the archive keeps the others. It still accepts `--filter rom` for older scripts, but the flag changes nothing and help does not list it; `--filter patch` alone is an error. `rom-weaver <command> --help` is authoritative.
 
-`extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text rom-weaver writes, not a file taken from the input, so it is never hashed.
+`extract` also unpacks archives found inside the input, up to eight levels deep; `--no-nested-extract` stops after the first layer. If any output file already exists, extraction stops before writing anything, unless `--force` is given. While extracting it can hash what it writes (`--checksum ALGO`, or `--checksum-rom ALGO` for the ROMs only) and report each file's format and platform (`--probe`). Hashing covers the files extracted from the input, including the `.bin` tracks of a CHD or PBP. A `.cue` or `.gdi` sheet that extraction generates for a disc is text ROM Weaver writes, not a file taken from the input, so it is never hashed.
 
 Valid gzip, bzip2, xz, zstd, and LZ4 streams with empty payloads produce empty files. Binary stdout is empty for these payloads. Corrupt or truncated streams cause an error.
 
@@ -329,7 +318,35 @@ Joined archives extract normally, including complete archives with volume-like n
 
 The parent's SHA-1 must match the one the child records. A wrong parent, a parent passed for a CHD that has none, or `--parent` with a non-CHD input is an error. Without `--parent`, `probe` still reports a differential CHD's header and parent SHA-1, but `extract` fails and names the missing parent.
 
-Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
+Differential CHDs written by ROM Weaver are read by `chdman extractraw`/`extractcd -ip`, and the reverse. A parent that is itself a differential CHD is not supported.
+
+## File names
+
+`extract`, `rename`, and `playlist` write names that Windows, macOS, Linux, and FAT or exFAT SD cards accept. A name that is already accepted stays as it is. Paths given with `--output` are used as typed. `playlist` without `--rename` keeps the disc files' names.
+
+| In the name | Written as |
+| --- | --- |
+| `:` | ` - `, so `Zelda: Majora's Mask` becomes `Zelda - Majora's Mask`. A space when a `-` is already beside it. |
+| `<`, `>`, `"`, `/`, `\`, `\|`, `?`, `*` | One space for each run. |
+| Any of these at the start or end, or before the extension | Nothing. |
+| A stem made only of these, as in `?.bin` | `_` as the stem, as in `_.bin`. |
+| Control characters | Nothing. |
+| Dots and spaces at the end | Nothing. |
+| A Windows device name, such as `CON` or `COM1`, with or without an extension | The name with `_`, or the `--replace-char` character, after it, as in `CON_.bin`. |
+| More than 255 bytes of UTF-8 | A shorter name with the same extension. |
+| `:` in a checksum or size token, such as `[crc32:1a2b3c4d]` | `=`, which the patch commands also read. |
+
+`--replace-char CHAR` writes one character in place of each `<`, `>`, `:`, `"`, `/`, `\`, `|`, `?`, or `*` instead. A `:` in a checksum or size token still becomes `=`. `CHAR` cannot be one of those characters or a control character.
+
+`--keep-names` turns these rules off: `extract` writes names as the input spells them, and its sheets are not changed. `rename` and `playlist` still refuse `/` and `\`, drop control characters, and shorten a name over 255 bytes. Windows and SD cards can refuse the files. On Windows, a name with `:` can lose its data in `extract`; `rename` and `playlist` refuse it. `--keep-names` and `--replace-char` cannot be used together.
+
+The webapp has the same choices under **File names** in its Advanced settings.
+
+A change can give two extracted files one name. The later one then gets ` (2)`, ` (3)`, and so on. So does a changed folder name that a file already has. An extracted `.cue`, `.gdi`, or `.m3u` is updated to name the renamed files. Its checksum is of the changed file. `extract` warns with the number of renamed files and the first old and new name.
+
+`probe` lists names as the input spells them. `extract --select` and `checksum --select` take those names.
+
+An MSU-1 (SNES audio add-on) pack named with `--rom` keeps the ROM's exact name, because emulators match the two.
 
 ## Convert
 
@@ -340,8 +357,8 @@ Differential CHDs written by rom-weaver are read by `chdman extractraw`/`extract
 | `.zip`, `.7z` | Any file. An archive keeps every member, including nested archives and the files other commands ignore. A stream wrapper such as `.gz` is unwrapped first. Any other container, such as a CHD, is packed as the ROM or disc inside it. A CUE or GDI is packed with its tracks. |
 | `.chd` | A CUE or GDI sheet, a CD or DVD image, a hard disk image, or a container that holds one. Data that is none of these needs `--format chd-raw`. |
 | `.pbp` | A PlayStation 1 MODE2/2352 CUE or raw `.bin` image, or a container that holds one. Other disc formats fail with `disc.not_ps1`. |
-| `.rvz` | A GameCube or Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats). |
-| `.wbfs` | A Wii disc in any [format rom-weaver reads](formats.md#container-and-compression-formats), or a container holding one. Splits automatically at 4 GiB minus 32 KiB into `.wbfs`, `.wbf1`, ... for FAT32. |
+| `.rvz` | A GameCube or Wii disc in any [format ROM Weaver reads](formats.md#container-and-compression-formats). |
+| `.wbfs` | A Wii disc in any [format ROM Weaver reads](formats.md#container-and-compression-formats), or a container holding one. Splits automatically at 4 GiB minus 32 KiB into `.wbfs`, `.wbf1`, ... for FAT32. |
 | `.cso`, `.zso` | A CD or DVD image that is not a GameCube, Wii, or Xbox disc; a CUE or BIN with one data track; or a container that holds one of these. |
 | `.z3ds`, `.zcci`, `.zcxi`, `.zcia`, `.z3dsx` | A Nintendo 3DS image. Every extension except `.z3ds` accepts only its own kind of image. `.zcci` also accepts a CIA, converted to a CCI first. |
 | `.cue` | A CD-format CHD, a PBP disc, or an ISO that fits a CD. The tracks take the output's name, so an output that a track would overwrite, such as `game.bin`, is refused. `--split-bin` writes one BIN per track of a CHD or PBP. |
@@ -358,11 +375,11 @@ A single-track CUE or BIN converts to `.iso`, `.cso`, or `.zso`. Every sector mu
 These conversions are refused, with the formats the input can become:
 
 - Between unrelated systems or media, such as a cartridge ROM to `.iso`.
-- To a format rom-weaver reads but cannot write, such as GCZ, WIA, RAR, or TAR.
+- To a format ROM Weaver reads but cannot write, such as GCZ, WIA, RAR, or TAR.
 - From one patch format to another without `--original`, because that needs the ROM.
 - To the format the file already has. Containers are the exception: `game.chd` to another `.chd` packs it again, for example with a different `--codec`.
 
-`--original ROM` converts a patch to any patch format that [rom-weaver can create](formats.md#patch-formats). An example is `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`. The new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, `--split-bin`, and `--parent` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
+`--original ROM` converts a patch to any patch format that [ROM Weaver can create](formats.md#patch-formats). An example is `convert hack.ips --original game.sfc --output hack.bps`. It runs the same code as [`patch create --patch`](#patch-creation-metadata) and reports it as `convert`. The new patch fits the `--original` file as supplied, and the same inputs are refused. The patch can be inside an archive, where `--select` picks one; the ROM cannot. `--codec`, `--level`, `--rvz-block-size`, `--split-bin`, and `--parent` are refused with it. Use `patch create` to merge patches or to set options such as `--ignore-checksum-validation`.
 
 A differential CHD input needs `--parent PARENT.chd`, as `extract` does. Any other input refuses it.
 
@@ -374,11 +391,37 @@ A `convert` dry run checks a plain input completely. For a container input it ch
 
 Unpacked files go to a private temporary directory in the working directory. A conversion can need free space for the uncompressed disc as well as the output.
 
+## Trim
+
+`trim` cuts the padding off a ROM, or puts it back with `--revert`. [Trim a ROM from the CLI](../how-to/cli-trim.md) has the steps.
+
+| You pass | You get |
+| --- | --- |
+| `--output game.trim.nds` | The trimmed file. Any name that matches no container works this way. |
+| `--output game.zip` or `game.7z` | An archive with the trimmed file inside, named after the output with the file's own extension: `game.nds`. |
+| `--output game.z3ds` | A compressed 3DS ROM. `.zcci` works for a cartridge image (NCSD) and `.zcxi` for an NCCH image. |
+| `--output game.xiso` or `game.xiso.iso` | A rebuilt Xbox disc, from an XISO only. An XISO is never written as CHD. |
+| `-e`, `--extension trim.{ext}` | A copy beside each original: `game.nds` gives `game.trim.nds`. `{ext}` stands for the original extension. |
+
+Any other container extension is an error. So is one that does not suit the input, such as `.rvz` for a DS ROM, `.zcia`, `.z3dsx`, or a 3DS name that does not match the file's payload. An error writes nothing, and a dry run reports it. GameCube and Wii discs are not trim inputs; `compress` writes them as RVZ.
+
+### Trim a folder
+
+`trim` includes subfolders. `--no-recursive` stays at the folder's top level.
+
+A folder run can be repeated. These rules also apply to `--revert` and `--extension`:
+
+- A file that another file in the run would write, such as `game.trim.nds` beside `game.nds`, is not used as input.
+- An output that already exists is kept without checking its contents, and its source counts as already trimmed. `--force` writes it again.
+- A warning counts the files skipped either way and names the first five.
+
+Files named directly on the command line are always inputs, and their existing outputs are refused as usual. `--force` is refused under an extension that some files already have. With `--extension xiso` over `game.iso` and `game.xiso`, `game.xiso` could be an original.
+
 ## Native ROM testing
 
 `rom-weaver test INPUT` (or `test --input INPUT`) runs a bounded emulator smoke test on Linux x86-64 with GNU libc 2.35 or later, macOS Intel/Apple Silicon, and Windows x64. The installed runtime defines the accepted systems and extensions. FCEUmm `.nes` inputs also receive an iNES or NES 2.0 header check.
 
-The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. rom-weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
+The command uses a matching optional runtime containing headless RetroArch and libretro cores. The RetroArch frontend is built without networking. It isolates configuration, cache, data, saves, states, system files, and input. A custom `--runtime-dir` can contain a different executable. ROM Weaver does not add an operating-system network sandbox. A successful result means that the core started and produced a PNG after the requested frame budget. It does not guarantee controller input, later gameplay, or game completion.
 
 | `test` option | Value |
 | --- | --- |
@@ -404,7 +447,7 @@ The JSON result uses `details.status: "smoke-tested"`. It reports `requested_fra
 
 A runtime that is already installed is reported and kept. `--force` installs it again, which repairs a damaged runtime. `--archive` replaces it without `--force`. The old runtime stays until the new one is verified.
 
-With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
+With or without `--force`, a directory is replaced only if every file in it, at any depth, belongs to its runtime: `manifest.json`, the files the manifest lists, the license files of the pack, and the RetroArch core options files `bin/config/<core>/<core>.opt`. A `.DS_Store` file, which macOS Finder creates, is ignored. Any other file or symbolic link stops the install, and nothing is deleted; move it or choose another `--runtime-dir`. A directory without a readable manifest is replaced only if it holds no files except `.DS_Store`. Installation verifies the archive digest, the strict manifest, and each runtime file before it publishes the directory.
 
 `rom-weaver emulator info` verifies the installed runtime again. It reports the directory, platform, RetroArch revision, and each core's ID, platform, revision, extensions, and firmware paths. It accepts `--runtime-dir DIR`.
 
@@ -447,7 +490,7 @@ PC Engine CD inputs use `syscard3.pce` with the packaged Beetle defaults. The Su
 
 `identify` computes CRC32, MD5, and SHA-1. It searches the raw ROM and common checksum variants.
 
-Release binaries have every pack group built in. These are the Libretro packs and OpenGood legacy fallbacks. They also have Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives. The default `bundled-identify-data` feature enables built-in and packaged lookup.
+Release binaries have every pack group built in and enable packaged data lookup by default. These are the Libretro packs and OpenGood legacy fallbacks. They also have Libretro cheat shards for the platforms in the [cheat database reference](cheat-database.md). Source builds have none until `setup`. Each pack uses Brotli, and optional groups also ship as separate Brotli-compressed tar archives.
 
 Native identify performs no network access.
 
@@ -493,15 +536,19 @@ Native builds only; the browser build reports them as unsupported. Every subcomm
 | `status` | List the installed pack files: slug, format, size, and sha256. |
 | `path` | Print the identify database directory. |
 | `remove <SYSTEM>` | Remove one system's installed packs and cheat shards from the user database directory. |
-| `install-all` | Install the default database for this rom-weaver version. The same as [`setup`](#setup), with the same flags. |
-| `install-group <GROUP> [--from <ARCHIVE>]` | Download or import one optional pack group: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
-| `import-redump <ZIP>` | Build a pack from a local Redump DAT ZIP. |
-| `install <SYSTEM> \| --all [--from <ZIP>]` | Install one Redump system pack, or every platform in the dump with `--all`. Without `--from`, download the DAT from Redump. |
+| `install <SYSTEM> [--from <ZIP>]` | Install one Redump system pack, from a download or a local Redump DAT ZIP. |
+| `install --from <ZIP>` | Install a pack for every system in a local Redump DAT ZIP. |
+| `install --all` | Download and install the pack of every Redump system. With `--from`, the same as `install --from` alone. |
+| `install <GROUP> [--from <ARCHIVE>]` | Install one optional pack group, from a download or a local archive: `optional-arcade`, `optional-computers`, `optional-engines`, `optional-mobile`, or `optional-extended`. |
 | `update [SYSTEM] [--from <ZIP>]` | Update one or all installed Redump packs. Without `--from`, download current DAT files. |
 
 `status` includes raw packs in the database directory and compressed packs under `full-v1/packs/`. Size and SHA-256 describe the stored file bytes, including compression. When both copies exist for one slug, the raw pack takes precedence. `remove` deletes both copies and their cheat shards; it does not delete data packaged beside the executable.
 
-These subcommands change the database: `install-all`, `install-group`, `import-redump`, `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
+Each optional pack records its release and sha256 in `index.json`. The CLI uses its built-in copy when the installed entry is older or unmarked and the pack still matches that sha256. It uses the installed pack for equal or newer releases. A pack you imported over an installed one does not match, so the CLI uses your import. It also uses the installed file when the entry has no sha256 or there is no built-in copy.
+
+Lookup leaves installed files in place.
+
+[`setup`](#setup) installs the default database. These subcommands change it afterwards: `install`, `update`, and `remove`. Each prints one line on stderr that says what it did. `-q` hides it. An import that leaves out games over the size limits of a pack also warns with their count, which JSON reports in `details.skipped_over_caps`.
 
 `<SYSTEM>` is a canonical platform name or alias. Platforms that OpenGood covers stay built in and do not install from Redump.
 
@@ -531,10 +578,6 @@ The terminal report has the `matched`, `ambiguous`, or `unknown` status. JSON re
 CUE/GDI/CHD inputs are identified per selected payload track, not yet as complete track sets. A single matched data track reports `quality: "partial"`, with `evidence` counting the required components that did not match.
 
 A `--hash` run has no input components, so `components` reports the matched record's components instead of the input's.
-
-In streaming output, mixed-archive `ingest` emits one complete `patch-manifest` event before the terminal report. Names requiring content classification or nested extraction defer the event until those patches are discovered. Named patches inside stream wrappers remain sidecars beside ROMs.
-
-The internal `ingest` command also identifies each ROM asset. It identifies a patch's expected source when the patch supplies a source checksum. Its JSON result puts these compact matches in `details.ingest`.
 
 ## Audit
 
@@ -569,7 +612,7 @@ These files are reported together or not at all:
 
 `--rename` keeps each file's extension and changes no file inside an archive. A disc's track files, sheet, and LibCrypt `.sbi` are renamed as [`rename`](#rename) does. A track file with no sheet takes the track's own name, such as `Game (Track 2).bin`. Saves, patches, and playlists that use the old name are not changed.
 
-A `matched` file keeps its name, with a warning, when it is a link or the target of one, when it is one part of a set such as `.wbfs` with `.wbf1`, when another disc sheet names its tracks, or when the dump name cannot be a file name.
+A `matched` file keeps its name, with a warning, when it is a link or the target of one, when it is one part of a set such as `.wbfs` with `.wbf1`, when another disc sheet names its tracks, or when [File names](#file-names) would change the dump name.
 
 There is no `--force`. When a file already has one of the new names, or two files would get the same one, the command renames nothing, lists every such name, and exits with code 1. A failed or cancelled run puts files back under the [`rename`](#rename) rules. `--rename --dry-run` checks the files, lists each old and new name, and reports the same errors. `--dry-run` alone checks only that the folder can be read.
 
@@ -613,7 +656,7 @@ The command fails, with exit code 1, when a hunk cannot be read or decoded; the 
 
 ## Save Editor
 
-`save identify`, `inspect`, `get`, `set`, and `export-schema` take a save path. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
+`save identify`, `inspect`, `get`, `set`, and `export-schema` take one save: a positional path, or `-i` or `--input`. `identify`, `inspect`, `get`, and `export-schema` do not write a file. `get` also takes one field ID.
 
 `save export-schema` requires a save path, including when `--game` selects the handler. A missing path is a usage error with exit code 2.
 
@@ -631,7 +674,7 @@ Without `-o` or `--output`, `save set` writes a free sibling name such as `game-
 
 Text-mode `save set` and `save create` print each save warning as a `warning:` line on stderr. Human dry-run output shows field changes and a no-write notice. [Create saves with the CLI](../how-to/create-game-saves-cli.md) gives the procedures.
 
-`save convert` takes one or more save paths and a required `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
+`save convert` takes one or more saves, as positional paths or repeated `-i` or `--input`. It also requires `-f` or `--format`. Only a Nintendo 64 target takes more than one: `n64-srm`, `n64-files`, or `retroarch` with `--system n64`. The `retroarch` target requires `--system`.
 
 Without `-o` or `--output`, it writes beside the first source, under the same name with the target's extension. It adds `-converted` when that name is the source or already exists. With `n64-files`, or when a memory card holds several saves, `--output` names a folder, and the default is the first source's folder. An explicit output path must not exist unless `--force` is present. It must not name a source, template, or ROM.
 
@@ -648,11 +691,14 @@ The application includes every supported save definition. `save list-games` repo
 Without an override, the first matching system shard wins:
 
 1. `<identify database directory>/cheats` (legacy user shards).
-2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup`).
-3. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
-4. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
+2. `<identify database directory>/full-v1/cheats` (the copy installed by `setup` for this release).
+3. Built-in shards.
+4. `<executable directory>/share/rom-weaver/identify/v1/cheats` (packaged data).
+5. `<executable directory>/../share/rom-weaver/identify/v1/cheats` (prefix-installed data).
 
-Executable-relative lookup requires `bundled-identify-data`, enabled in published packages. Explicit directory and environment overrides win even with a missing shard.
+A `full-v1` copy from another release comes last. An unmarked `full-v1` copy comes last when built-in data exists.
+
+Published release binaries check packaged data beside the executable. Explicit directory and environment overrides win even with a missing shard.
 
 Delivery is `rom` or `unsupported`. Matches are `exact` (checksum), `title` (normalized file name), or `manual` (`--game`). Each run prints CC-BY-SA-4.0 attribution once.
 
@@ -674,17 +720,17 @@ The directory layout is in [Cheat database reference](cheat-database.md). The re
 
 ## Patching
 
-The flags shared by `patch apply` (also spelled `patch weave` or legacy `weave --input`) and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
+The flags shared by `patch apply` and `patch validate`. The task-shaped recipes live in [Apply patches from the CLI](../how-to/cli-apply.md).
 
 Under `Basic`, `patch apply --help` puts the common `--input`, `--patch`, and `--output` task first. The complete list uses the `Basic`, `Archives and weaves`, `Checksums`, `Compatibility`, `Cheats`, and `Performance` headings.
 
 ### Inputs
 
-Repeat `--patch` to run several patches in order on one accumulated result. The shared input basis defaults to `auto`, which infers the authored input from checksums. `--default-patch-basis base` declares original-ROM patches. `previous` declares a dependent chain. `--patch-basis` overrides the shared basis for the `--patch` before it; a patch without its own `--patch-basis` keeps the shared one.
+Repeat `--patch` to run patches in order. By default (`auto`), ROM Weaver checks checksums to tell whether each patch expects the original ROM (`base`) or the output of the previous patch (`previous`). `--default-patch-basis base` marks all patches as targeting the original ROM, while `previous` marks each patch as depending on the patch before it. `--patch-basis` overrides that shared setting for the `--patch` immediately before it.
 
 `--patch-basis auto` means different things on two commands. On `patch apply` and `patch validate`, it ignores the shared basis. It infers that patch's input from checksums. On `weave create`, it keeps the shared `--default-patch-basis`, because a weave cannot record a per-patch `auto`.
 
-Leave `--patch` out entirely and rom-weaver looks for RetroArch-style patches sitting next to the ROM inside the input archive. A `rom-weaver-weave.json` can supply the ROM, patch order, input rule, checks, and output name.
+Leave `--patch` out entirely and ROM Weaver looks for RetroArch-style patches sitting next to the ROM inside the input archive. A `rom-weaver-weave.json` can supply the ROM, patch order, input rule, checks, and output name.
 
 For a `.cue` or `.gdi` input, `--target GLOB` names the track that gets the patches. It must match exactly one track. A disc with one track needs no `--target`.
 
@@ -720,20 +766,20 @@ Weave version 2 requires `patchBasis`. Weave version 1 remains readable and uses
 
 ### Weave execution targets
 
-A version 2 patch entry accepts `target` and `input`. Both use either a ROM reference (`rom: true`) or a generated-output reference (`patch: "producer-id"`), with an optional `member` selector. The selector names an archive member or disc track exactly. When the input is a single bare file (not an archive or disc), that file always stands in for the weave's `rom.member`; any other member is matched only if its file name equals the member's, or the file satisfies the checks declared for that member (a patch's input checks, or the ROM checks when the weave sets no `rom.member`). One bare file never stands in for more than one distinct member. The members counted are `rom.member`, even when no selected patch reads it, and each member a selected patch names. If the file matches more than one, the command fails and asks for the archive or disc instead.
+A version 2 weave patch entry can use `target` and `input` to say which ROM, disc track, or earlier patch output it reads and updates. Both take either a ROM reference (`rom: true`) or the output of an earlier patch (`patch: "producer-id"`), with an optional `member` name for an archive file or disc track. When you pass a single bare file instead of an archive or disc, it always stands in for `rom.member`; any other `member` matches only if its filename or checksums match that single file, and one file cannot stand in for two different members (the command asks for the archive or disc instead).
 
 | Field | Execution behavior |
 | --- | --- |
-| `target` | Continues the selected patch chain for the referenced target. The first selected step starts from that target's source bytes. |
-| `input` | Reads the exact referenced bytes, including a named producer's output. It does not follow optional changes to an accumulated chain. |
-| Both | Reads `input` and records the result in the chain identified by `target`. |
-| Neither | Retains the ordinary accumulated execution order. |
+| `target` | Continues the selected patch chain for that ROM or track. The first selected step starts from that target's original bytes. |
+| `input` | Reads the exact referenced bytes, such as an earlier patch's output, regardless of optional patches skipped later in a chain. |
+| Both | Reads `input` and saves the result onto the `target` chain. |
+| Neither | Runs in normal top-to-bottom order on the main ROM. |
 
-When the identify database is installed, `rom.checks` that match a per-track disc record (only the packs whose catalog profile is per-track are read) supply the first selected step of every ROM-member lane that declares no `input` and no `inputChecks` with that member's checks from the record: `crc32`, `md5`, `sha1`, and `size`. The member matches a record component by file name, then by track number. The first selected step of a ROM-member lane verifies its input checks against the member bytes before it runs, whether the checks were authored or filled; an authored check is skipped when an earlier optional entry of that lane is deselected.
+When the identify database is installed and `rom.checks` matches a multi-track disc record, ROM Weaver automatically fills in expected `crc32`, `md5`, `sha1`, and `size` checks for the first patch on each disc track that does not declare its own `input` or `inputChecks` (matching by file name first, then track number). Those checks run against the track bytes before the patch applies, while authored `inputChecks` are skipped if an earlier optional patch on the same target was turned off.
 
-A chain check failure (`patch.chain.input_mismatch`, `patch.chain.output_mismatch`, `patch.base.input_mismatch`) also carries the database's `expected_title`, `expected_platform`, `expected_region`, and `expected_revision` for the declared state when the database knows it. Both are best effort: a missing database changes nothing.
+A chain check failure (`patch.chain.input_mismatch`, `patch.chain.output_mismatch`, `patch.base.input_mismatch`) also includes the database's `expected_title`, `expected_platform`, `expected_region`, and `expected_revision` when known. Both features are best effort and change nothing if no database is installed.
 
-A named producer must be selected and precede its consumer. Member selection applies to both ROM sources and generated outputs. A producer reference identifies the intermediate bytes after that patch, before final output compression or disc reassembly. `basis` and `patchBasis` describe authored verification requirements; they do not choose execution bytes. `checkStates` and the check-reference fields share authored state values across entries. Output compression remains an apply-time option.
+An earlier patch referenced by `patch: "id"` must be selected and appear before the patch that uses it. Member selection works on both original ROM files and generated outputs, and references read the intermediate patched bytes before final compression or disc rebuilding. `basis` and `patchBasis` control which checksum checks are enforced, not which input bytes are read; `checkStates` and check-reference fields share expected checksum states across patch entries. Output compression remains an apply-time option.
 
 ### Checksum flags
 
@@ -746,10 +792,10 @@ A named producer must be selected and precede its consumer. Member selection app
 
 ### Header and byte-order flags
 
-- `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
+- `--patch-header auto|keep|strip` decides whether each patch applies to the ROM with or without its copier header. Auto compares source checksums per patch. For the first patch only, missing checksum evidence can trigger record, format-validation, and platform-header inference. See [How ROM Weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 - `--output-header auto|keep|strip` decides whether the finished ROM keeps its header. Auto keeps required format headers and recognized NSRT dump metadata, and removes other supported copier headers.
 - `--repair-checksum` repairs supported internal checksums and compatibility header fields after patching. [Header detection and repair](formats.md#header-detection-and-repair) lists the systems and the ROMs it leaves unchanged. With `--output -`, its warnings go to stderr.
-- `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How rom-weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
+- `--n64-byte-order auto|keep|big-endian|little-endian|byte-swapped` puts an N64 ROM in the interleaving a patch expects. Auto matches the patch's source CRC32; for the first patch, a patch that carries no checksum falls back to the shape of its changes, and the report label names an order settled that way. The output is written back in the order the input arrived in. See [How ROM Weaver picks a patch's bytes](../explanation/patch-formats.md#how-rom-weaver-picks-a-patchs-bytes).
 
 ### Extras
 
@@ -781,7 +827,16 @@ The recipe is [Bake cheat codes into a ROM](../how-to/bake-cheat-codes.md).
 
 `patch validate` parses and checks the patch chain without keeping an output ROM. It can write temporary files while applying patches. It verifies the checksums available in each format; formats without result checks cannot establish that the output matches the author's intent. When a chain of more than one patch fails, the error names the failing patch and its position. An example is ``patch 2/2 (`followup.bps`): ...``. `patch apply` uses the same form.
 
-With `--dry-run`, `patch validate` validates no patches. The only checks: the ROM and patches can be read, and an archive can use `--select`. It says that no patches were validated and exits `0`.
+`patch validate` also checks a [weave](#weaves). Pass the weave with `--weave`. A weave that names or holds its own ROM can be the `--input`. The command runs the weave as `patch apply` does, in a temporary folder, and discards the result.
+
+Its verdict matches `patch apply` for the ROM, patches, cheats, and recorded checksums. It does not check the output name or its compression, so a weave needs no output name.
+
+- `--with`, `--without`, and `--without-cheats` choose the parts of the weave to check, as on `patch apply`.
+- `--patch`, `--patch-select`, `--patch-basis`, `--patch-input-check`, `--patch-output-check`, `--independent`, and `--plan` cannot be used with a weave.
+- `--expect-in` accepts only checksums with a weave.
+- `patch validate` has no `--allow-cheat-conflicts`, `--msu1`, `--repair-checksum`, or `--target`. A weave that needs one of them on `patch apply` fails the check.
+
+With `--dry-run`, `patch validate` validates no patches. It checks that the ROM and the patches or weave can be read. It also checks that `--select` has an archive to use. With a weave, `--select` is checked only together with `--no-extract`. It says that no patches were validated and exits `0`.
 
 - `--expect-in` adds a check on the ROM itself, and accepts a checksum (`ALGO=HEX`), an exact size (`size=N`), or a minimum size (`min-size=N`).
 - `--patch-header` and `--n64-byte-order` put the ROM in the form the patches expect before checking; N64 byte order defaults to matching the patch's source CRC32.
@@ -893,7 +948,7 @@ When every recorded cheat is `optional` and none resolves, a weave with no patch
 
 `weave parse` names each cheat and whether it is optional. JSON reports expose both `details.weave` and `details.bundle`; creation reports expose both `details.weave_create` and `details.bundle_create`.
 
-Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy command, flag, Rust, and TypeScript names remain available.
+Recipe and output-path fields retain their bundle aliases. Command identifiers and validation codes retain their published `bundle` spellings. Legacy Rust and TypeScript names remain available. The command line accepts only the `weave` names.
 
 `weave parse` accepts archive selection options for packaged weaves. A plain JSON recipe references paths and has no archive members to unpack.
 
@@ -988,9 +1043,11 @@ To change the byte order of an N64 ROM, use [`convert`](#convert) with a `.z64`,
 | --- | --- |
 | `-i`, `--input PATH` | A disc file, or an MSU-1 folder, ZIP, `.msu1` archive, `.msu` file, or `.pcm` track. Repeat for each. |
 | `--rom ROM` | Name the files after this ROM, without its ROM or disc image extension. Any other dot stays, so `Hack v1.2` keeps its name. For a ROM in a `.zip`, `.zipx`, or `.7z` file, both extensions are dropped, so `Game (Hack).sfc.zip` gives `Game (Hack)`. |
-| `--name NAME` | The new name. Overrides the `--rom` name. On Windows it cannot contain `:`. |
-| `-o`, `--output DIR` | The folder the files go in. Without it, each file stays in its own folder. |
-| `--mode MODE` | `move` (default), `copy`, or `hardlink`. |
+| `--name NAME` | The new name. Overrides the `--rom` name. It cannot contain `/` or `\`. Other characters follow [File names](#file-names). |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces. |
+| `--keep-names` | Write the name without the [File names](#file-names) changes. |
+| `-o`, `--output DIR` | The folder to copy the renamed files into. Without it, each file is renamed in its own folder. |
+| `--mode MODE` | `move`, `copy`, or `hardlink`. The default is `copy` with `--output` and `move` without it, as for [`playlist`](#playlist). |
 | `--playlist` | Also write `<name>.m3u` beside the renamed discs, or in `--output`. Discs only. Discs in different folders need `--output`. |
 | `--force` | Replace files that already have the new names, except an [unlisted track](#unlisted-tracks). |
 | `--dry-run` | List each old and new name without changing them. A ZIP or `.msu1` input is unpacked to a temporary folder. |
@@ -999,7 +1056,7 @@ Discs are numbered and renamed as [`playlist --rename`](#playlist) does: `<name>
 
 All names are checked before any file changes. A failed or cancelled run puts every file back. If a deleted original cannot be restored, its new file stays. A second Ctrl-C before the changes are made stops at once. Originals can then be left beside their old names with `.rw-aside-` in the name. A move that cannot delete an original fails the same way. A file that already has a new name stops the command without `--force`, and a file that takes a new name during the run stops it even with `--force`. Once every change is made, Ctrl-C no longer undoes them: the command lists the files and exits with code 130.
 
-`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
+`copy` and `hardlink` leave the originals, so they never replace one. A rewritten sheet is always a new file, never a link. A ZIP or `.msu1` input can only be copied. Without `--output`, it needs `--mode copy`. `hardlink` fails across filesystems. `move` across filesystems copies each file, compares the copy, and then deletes the original. `move` needs permission to delete each original. It does not take a symlinked `.cue` or `.gdi`, or a relative symlink to another folder, where it would break; use `--mode copy`. `hardlink` of a symlink links the file it points to.
 
 An MSU-1 pack renamed without `--output` stays in its folder. If `--rom` is in another folder, the command warns that emulators will not find the pack.
 
@@ -1024,6 +1081,8 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 | `-i`, `--input DISC` | A disc file (`.cue`, `.gdi`, `.chd`, `.iso`, `.pbp`, and so on). Repeat for each disc. |
 | `-o`, `--output PATH` | The `.m3u`, `.zip`, or folder to write. |
 | `--name GAME` | The game's name. Defaults to the `.zip` name, else the first disc's name without its extension and disc marker. Not valid with an `.m3u` output, which names the playlist itself. |
+| `--replace-char CHAR` | The character to write for each one that [File names](#file-names) replaces in the game's name. |
+| `--keep-names` | Write the name without the [File names](#file-names) changes. |
 | `--layout LAYOUT` | How a ZIP or folder output arranges the files (default `flat`). |
 | `--rename` | Name the discs `<game> (Disc N)`, with their track files, sheets, and LibCrypt `.sbi` to match. Without a ZIP or folder output, renames the discs in place. |
 | `--mode MODE` | `copy`, `move`, or `hardlink`. The default is `copy` for a folder output and `move` when `--rename` renames the discs in place. A ZIP output and `--compress` only copy. Not allowed for a plain `.m3u` output, or no output, without `--rename`. |
@@ -1036,7 +1095,7 @@ A folder output copies the discs into it. `--mode move` moves them and `--mode h
 
 Disc numbers come from `Disc 1`, `(Disc 2)`, `[Disk 3]`, `CD1`, and `.disc02` in the file name, compared as numbers (`Disc 2` before `Disc 10`). Files without a number follow the numbered ones, in name order. Files that a given `.cue` or `.gdi` names are track files, not discs, and are not listed. An `.sbi` input beside a disc input of the same name is that disc's companion and is not listed either. The playlist uses UTF-8, one `/`-separated path per line, LF line endings, and no `#EXTM3U` header.
 
-The game name drops the disc marker with its brackets, a TOSEC count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/`, `\`, or `"` is rejected, and on Windows one with `:`.
+The game name drops the disc marker with its brackets, a count such as ` of 2`, and the separators before it. `Game (USA) (Disc 1).cue` gives `Game (USA)`, and `Game (Disc 1 of 2)[!].gdi` gives `Game[!]`. A name with `/` or `\` is rejected. Other characters follow [File names](#file-names).
 
 A ZIP or folder output holds the playlist as `<game>.m3u`, each disc by its file name, and the files each disc needs: the files its `.cue` or `.gdi` names, at their relative paths, the `.img`, `.sub`, or `.mdf` stored with a `.ccd` or `.mds`, and the LibCrypt `.sbi` that shares the disc's name, such as `Game (Disc 1).sbi` beside `Game (Disc 1).cue`. Two different files that would share a path are rejected, and so is a sheet that names two files whose names differ only in case. Each layout places them like this:
 
@@ -1126,8 +1185,13 @@ rom-weaver --json probe --input game.sfc | jq
 | --- | --- |
 | `0` | The command succeeded. |
 | `1` | The operation failed: a missing or unreadable input, an existing output, a file of the wrong kind, a checksum mismatch, or damaged data. |
-| `2` | The command line is wrong whatever the files hold, or asks for something rom-weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
+| `2` | The command line is wrong whatever the files hold, or asks for something ROM Weaver does not support. The first covers an unknown value, a missing option, and options that exclude each other. The second covers requests such as writing a read-only format. |
 | `130` | The run was cancelled. |
+
+The following `patch apply` combinations return `2`.
+
+- A disc sheet (`.cue` or `.gdi`) with `--patch-header strip`, `--output-header`, `--repair-checksum`, `--expect-out`, or an explicit N64 byte-order conversion.
+- `--code` with `--patch-header strip` or an explicit N64 byte-order conversion (`--n64-byte-order big-endian`, `little-endian`, or `byte-swapped`).
 
 A file nothing recognizes gives a code that depends on the command:
 
@@ -1154,7 +1218,7 @@ These codes mean the same in every command:
 | Code | Exit | Meaning |
 | --- | --- | --- |
 | `cli.invalid_arguments` | `2` | The command line is wrong. |
-| `operation.unsupported` | `2` | rom-weaver does not support what was asked. |
+| `operation.unsupported` | `2` | ROM Weaver does not support what was asked. |
 | `input.not_found` | `1` | An input path does not exist. |
 | `output.exists` | `1` | The output exists and `--force` was not given. |
 | `io.permission_denied` | `1` | The system refused access to a file or directory. |
@@ -1188,6 +1252,6 @@ The pages under `docs/man` come from the same Clap definitions as `--help`. Rele
 
 On Unix, the default install directory is `$XDG_DATA_HOME/man/man1`, with `~/.local/share/man/man1` as the fallback. An empty `ROM_WEAVER_MAN_DIR`, `XDG_DATA_HOME`, or `LOCALAPPDATA` counts as unset, and a relative `XDG_DATA_HOME` is ignored. On Windows, it is `%LOCALAPPDATA%\rom-weaver\docs\man`. When that directory cannot be resolved (no `XDG_DATA_HOME` or `HOME` on Unix, no `LOCALAPPDATA` on Windows), `--install` fails and asks for `--man-dir`.
 
-Homebrew, the macOS/Linux install script, and global npm installs add the pages to a Unix manpath. Windows installers store them under the installed package's `docs/man` directory. Cargo, cargo-binstall, and mise install only the executable. Docker stores the pages under `/usr/local/share/man/man1`, but its distroless image has no `man(1)` program.
+Homebrew, the macOS/Linux install script, and global npm installs add the pages to a Unix manpath. Windows installers store them under the installed package's `docs/man` directory. Cargo, cargo-binstall, and mise install only the executable. Docker stores the pages under `/usr/local/share/man/man1`, though its minimal container image has no `man` viewer.
 
 [Install the CLI](../how-to/install-cli.md) covers man-page installation. [Generate man pages](../development/development.md#generated-files) covers source builds.

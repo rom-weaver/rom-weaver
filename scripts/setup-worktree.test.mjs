@@ -178,8 +178,11 @@ test("setup never labels a copied WASM module with a fingerprint its build did n
   assert.equal(read(fingerprintFile), "own", "nothing to copy leaves the worktree's module and its fingerprint");
 
   writeFileSync(join(mainRoot, wasmDir, "rom-weaver-app.wasm"), "main");
+  writeFileSync(join(mainRoot, wasmDir, "rom-weaver-save.wasm"), "main");
+  writeFileSync(join(mainRoot, wasmDir, "rom-weaver-zstd.wasm"), "main");
   assert.match(setupOutput(), /mise run build-wasm-fast/);
   assert.equal(read("rom-weaver-app.wasm"), "main");
+  assert.equal(read("rom-weaver-save.wasm"), "main");
   for (const file of leftovers) assert.equal(existsSync(join(root, wasmDir, file)), false, `${file} describes the replaced module`);
 
   const current = createWasmSourceFingerprint(root);

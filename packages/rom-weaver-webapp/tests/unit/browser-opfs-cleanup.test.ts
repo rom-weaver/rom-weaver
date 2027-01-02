@@ -249,7 +249,7 @@ describe("browser OPFS cleanup", () => {
       await vi.advanceTimersByTimeAsync(15_000);
       expect(first.state).toBe("waiting");
       await vi.advanceTimersByTimeAsync(10_000);
-      const stalled = "STORAGE_UNAVAILABLE: Another rom-weaver tab has not finished clearing its old files.";
+      const stalled = "STORAGE_UNAVAILABLE: Another ROM Weaver tab has not finished clearing its old files.";
       expect(first.state).toContain(stalled);
       const second = track(tab.waitForBrowserOpfsBootCleanup());
       await vi.advanceTimersByTimeAsync(0);

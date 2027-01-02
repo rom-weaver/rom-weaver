@@ -29,7 +29,7 @@ const getTrimFixLabel = (trim: TrimFixDetails | null | undefined, localizer: Loc
 };
 
 /* Trim padding detail (bytes/mode/cert), shown as a labeled sub-group inside the
-   Checks drawer only when trim padding was actually detected. */
+   Properties drawer only when trim padding was actually detected. */
 const TrimFixGroup = ({ trim }: { trim?: TrimFixDetails | null }) => {
   const localizer = useUiLocalizer();
   if (!trim?.detected) return null;
@@ -45,7 +45,7 @@ const formatExtractTimingMs = (ms?: number): string | undefined =>
   typeof ms === "number" && Number.isFinite(ms) ? `${Math.round(ms)}ms` : undefined;
 
 /* Decode/checksum/overlap split for the extract that produced this file, shown as a
-   labeled sub-group inside the same Checks drawer as the checksums. */
+   labeled sub-group inside the same Properties drawer as the checksums. */
 const ExtractTimingGroup = ({ timing }: { timing?: ExtractTiming }) => {
   const localizer = useUiLocalizer();
   if (!timing) return null;
@@ -90,6 +90,14 @@ type SourceInfoExpectedChecks = {
 };
 
 const EXPECTED_CHECK_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sha1: "SHA-1" };
+
+/** The checksums a drawer holds, by name, such as "CRC32 · MD5 · SHA-1". The closed header shows them, and each dot
+ * stays with the name after it, so a name that wraps out of sight takes its dot along. */
+const checksumNames = (has: (algorithm: string, label: string) => boolean): string | undefined =>
+  Object.entries(EXPECTED_CHECK_LABELS)
+    .filter(([algorithm, label]) => has(algorithm, label))
+    .map(([, label]) => label)
+    .join(" ·\u00a0") || undefined;
 
 const expectedRowMark = (expected: string, computed: string | undefined): "bad" | "ok" | undefined => {
   const actual = (computed || "").trim().toLowerCase();
@@ -264,7 +272,7 @@ const DatabaseCheckRows = ({ checksums }: { checksums?: Record<string, string> }
 const wholeByteValue = (bytes: number | undefined): string =>
   typeof bytes === "number" && Number.isFinite(bytes) ? String(Math.floor(bytes)) : "";
 
-/* The weave's expected-ROM rows inside the same Checks drawer, each carrying a
+/* The weave's expected-ROM rows inside the same Properties drawer, each carrying a
    per-row match/mismatch mark against the computed checksums - so the
    expectation survives the ghost card once the real ROM is staged. */
 const ExpectedChecksGroup = ({
@@ -438,7 +446,7 @@ type ChecksumGroupData = {
 
 /* Every labeled checksum set uses this same group anatomy. Transform variants
    and disc tracks differ in where their values come from, not how they read in
-   the Checks drawer. */
+   the Properties drawer. */
 const ChecksumGroup = ({ group }: { group: ChecksumGroupData }) => {
   const { byteValue = "", checksums, database } = group;
   const bytesRow =
@@ -468,7 +476,7 @@ const ChecksumGroup = ({ group }: { group: ChecksumGroupData }) => {
 };
 
 /* Checksum variants (headerless, auto-trimmed…) render as labeled sub-groups
-   inside the same Checks drawer as the raw checksums. */
+   inside the same Properties drawer as the raw checksums. */
 const VariantGroups = ({
   bytes,
   database,
@@ -527,18 +535,23 @@ const BaseCheckRows = ({
   byteValue,
   checksums,
   database,
+  hideEmptyRows,
 }: {
   byteValue: string;
   checksums?: SourceInfoChecksums | null;
   database?: DatabaseFill;
-}) => (
-  <>
-    <FilledCheckRow computed={checksums?.crc32 || ""} databaseValue={database?.checksums.crc32} label="CRC32" />
-    <FilledCheckRow computed={byteValue} databaseValue={databaseByteValue(database)} label="BYTES" />
-    <FilledCheckRow computed={checksums?.md5 || ""} databaseValue={database?.checksums.md5} label="MD5" />
-    <FilledCheckRow computed={checksums?.sha1 || ""} databaseValue={database?.checksums.sha1} label="SHA-1" />
-  </>
-);
+  hideEmptyRows?: boolean;
+}) => {
+  const rows = [
+    { computed: checksums?.crc32 || "", databaseValue: database?.checksums.crc32, label: "CRC32" },
+    { computed: byteValue, databaseValue: databaseByteValue(database), label: "BYTES" },
+    { computed: checksums?.md5 || "", databaseValue: database?.checksums.md5, label: "MD5" },
+    { computed: checksums?.sha1 || "", databaseValue: database?.checksums.sha1, label: "SHA-1" },
+  ];
+  return rows
+    .filter(({ computed, databaseValue }) => !hideEmptyRows || computed || databaseValue)
+    .map((row) => <FilledCheckRow {...row} key={row.label} />);
+};
 
 /** Every computed group plus the expected one, for a file that fails an expectation. */
 const UnmatchedCheckGroups = ({
@@ -638,6 +651,7 @@ const SourceInfoList = ({
   defaultOpen = false,
   expected,
   extractTiming,
+  hideEmptyRows,
   integrated,
   label,
   lead,
@@ -661,8 +675,10 @@ const SourceInfoList = ({
    * per-row match marks against the computed values. */
   expected?: SourceInfoExpectedChecks;
   extractTiming?: ExtractTiming;
+  /** Leave out the checksums that neither the run nor the database supplies. */
+  hideEmptyRows?: boolean;
   integrated?: boolean;
-  /** Section heading; defaults to "Checks". Disc cards pass the track filename. */
+  /** Section heading; defaults to "Properties". Disc cards pass the track filename. */
   label?: string;
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
@@ -681,6 +697,7 @@ const SourceInfoList = ({
   if (pending?.length) {
     return (
       <PendingChecks
+        contents={checksumNames((_, label) => pending.some((group) => group.rows?.some((row) => row.label === label)))}
         defaultOpen={defaultOpen}
         groups={buildStagingGroups(pending, expected, !!assertedChecks, localizer)}
         integrated={integrated}
@@ -713,10 +730,19 @@ const SourceInfoList = ({
     : undefined;
   const expectedMismatch =
     !!assertedChecks && !expectedMatch && hasExpectedMismatch(assertedChecks, checksums, byteValue);
-  const baseRows = <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} />;
+  const baseRows = (
+    <BaseCheckRows byteValue={byteValue} checksums={checksums} database={baseDatabase} hideEmptyRows={hideEmptyRows} />
+  );
+  const listedChecksums: Array<Record<string, string | undefined> | null | undefined> = [
+    checksums,
+    database?.checksums,
+    assertedChecks?.checksums,
+    ...variantRows.map((variant) => variant.checksums),
+  ];
   return (
     <ChecksumList
       action={expectedMismatch ? <ExpectedMismatchInfo /> : undefined}
+      contents={checksumNames((algorithm) => listedChecksums.some((listed) => listed?.[algorithm]))}
       defaultOpen={defaultOpen}
       integrated={integrated}
       label={label ?? localizer.message("ui.checks.title")}
@@ -757,7 +783,7 @@ const SourceInfoList = ({
   );
 };
 
-/** One track's data inside a disc's unified Checks section. */
+/** One track's data inside a disc's unified Properties section. */
 type DiscTrackPanelInfo = {
   id: string;
   label: string;
@@ -766,7 +792,7 @@ type DiscTrackPanelInfo = {
   progress?: SourceInfoProgress | null;
 };
 
-/** A multi-track disc's per-bin checksums under the same Checks drawer used by
+/** A multi-track disc's per-bin checksums under the same Properties drawer used by
  * single-file checksum variants. Each track is one labeled checksum group. */
 const DiscTracksPanel = ({
   integrated,
@@ -789,6 +815,9 @@ const DiscTracksPanel = ({
   if (!tracks.length) return null;
   return (
     <ChecksumList
+      contents={checksumNames((algorithm) =>
+        tracks.some((track) => track.checksums?.[algorithm as keyof SourceInfoChecksums]),
+      )}
       defaultOpen={false}
       integrated={integrated}
       label={localizer.message("ui.checks.title")}

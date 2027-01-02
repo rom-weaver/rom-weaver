@@ -3,14 +3,15 @@ import { useRef } from "react";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import type { ProgressViewModel } from "../../presentation/workflow-presentation.ts";
 import type { PendingTestSave } from "../../storage/browser/emulator-saves.ts";
-import { ChecksumRow } from "./components/ds/checksum-list.tsx";
 import { join } from "./components/ds/cx.ts";
 import { FileProgress, Notice } from "./components/ds/feedback.tsx";
+import { EmulatorDismissButton } from "./components/emulator-dismiss-button.tsx";
 import { dismissClosedGameNotice, type EmulatorSessionEntry, removeMsu1Pack } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 import { useServerAddFiles } from "./use-server-add-files.tsx";
 import { StorageFullRecovery } from "./storage-full-recovery.tsx";
 import type { SaveLoadStatus } from "./use-emulator-save-report.ts";
+import { useTimedDismiss } from "./use-timed-dismiss.ts";
 
 type EmulatorError = {
   blocksPlayer?: boolean;
@@ -51,7 +52,7 @@ const TestErrorNotice = ({
   onRetry: () => void;
   canRetry: boolean;
 }) => (
-  <Notice id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
+  <Notice copyDetails id="emulator-test-error" level="error" onDismiss={error.blocksPlayer ? undefined : onDismiss}>
     <b>{error.summary}</b> {error.detail}
     <StorageFullRecovery
       code={error.code}
@@ -156,34 +157,6 @@ const TestNotices = ({
         <TestErrorNotice error={error} canRetry={canRetry} onDismiss={onDismissError} onRetry={onRetry} />
       ) : null}
     </>
-  );
-};
-
-/**
- * The player title names the game. This row names it only where the title will not show.
- * The ROM byte check is too short for the name to flash in and out.
- */
-const GameChecksums = ({
-  checking,
-  game,
-  showStage,
-}: {
-  checking: boolean;
-  game: EmulatorSessionEntry;
-  showStage: boolean;
-}) => {
-  const localizer = useUiLocalizer();
-  const showName = !(showStage || checking);
-  if (!(showName || game.checksum)) return null;
-  return (
-    <div className="cks emulator-player-copy">
-      <div className="ckrows">
-        {showName ? <ChecksumRow label="NAME" value={game.fileName} /> : null}
-        {game.checksum ? (
-          <ChecksumRow label={game.saveIds ? localizer.message("ui.test.saveId") : "SHA-1"} value={game.checksum} />
-        ) : null}
-      </div>
-    </div>
   );
 };
 
@@ -310,12 +283,15 @@ const Msu1Controls = ({
 const SaveLoadMessage = ({
   message,
 }: {
-  message: { dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
+  message: { closesItself: boolean; dismiss: () => void; status: SaveLoadStatus; text: string } | undefined;
 }) => {
-  const localizer = useUiLocalizer();
+  const rowRef = useTimedDismiss<HTMLDivElement>(
+    () => message?.dismiss(),
+    message?.closesItself ? message.text : undefined,
+  );
   if (!message) return null;
   return (
-    <div className="emulator-save-status">
+    <div className="emulator-save-status" ref={rowRef}>
       <p
         className={join(
           "save-status",
@@ -326,15 +302,7 @@ const SaveLoadMessage = ({
       >
         {message.text}
       </p>
-      <button
-        aria-label={localizer.message("ui.common.dismiss")}
-        className="emulator-pending-discard"
-        onClick={message.dismiss}
-        title={localizer.message("ui.common.dismiss")}
-        type="button"
-      >
-        <X aria-hidden="true" />
-      </button>
+      <EmulatorDismissButton onDismiss={message.dismiss} />
     </div>
   );
 };
@@ -356,23 +324,14 @@ const SaveStorageOffNotice = ({ storageEnabled }: { storageEnabled: boolean }) =
   );
 };
 
-const PlayerLoadNotice = ({ status }: { status: "failed" | "slow" | undefined }) => {
+const PlayerSlowNotice = ({ slow }: { slow: boolean }) => {
   const localizer = useUiLocalizer();
-  if (status === "failed") {
-    return (
-      <Notice id="emulator-test-player-failed" level="error">
-        <b>{localizer.message("ui.test.playerFailed.summary")}</b> {localizer.message("ui.test.playerFailed.detail")}
-      </Notice>
-    );
-  }
-  if (status === "slow") {
-    return (
-      <Notice id="emulator-test-player-slow" level="warn">
-        <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}
-      </Notice>
-    );
-  }
-  return null;
+  if (!slow) return null;
+  return (
+    <Notice id="emulator-test-player-slow" level="warn">
+      <b>{localizer.message("ui.test.playerSlow.summary")}</b> {localizer.message("ui.test.playerSlow.detail")}
+    </Notice>
+  );
 };
 
 /** Holds the player's place while the game cannot play yet. */
@@ -389,11 +348,10 @@ const PlayerPlaceholder = ({ blocked, preparing }: { blocked: boolean; preparing
 
 export {
   type EmulatorError,
-  GameChecksums,
   KeepNotice,
   Msu1Controls,
   PendingSaveTray,
-  PlayerLoadNotice,
+  PlayerSlowNotice,
   PlayerPlaceholder,
   RomLoadProgress,
   SaveLoadMessage,

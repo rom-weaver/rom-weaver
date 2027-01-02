@@ -18,14 +18,12 @@ autotests = false
 typescript-types = ["dep:ts-rs"]
 
 [dependencies]
-aes.workspace = true
 bzip2.workspace = true
 flate2.workspace = true
 lzma-rust2.workspace = true
 rayon.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha1.workspace = true
 strsim.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -35,6 +33,8 @@ zstd.workspace = true
 # Used only to query physical RAM for memory-bounded parallelism on native hosts.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
 same-file.workspace = true
 
 [dev-dependencies]

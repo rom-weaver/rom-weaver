@@ -1188,28 +1188,29 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
         let mut file = File::open(&request.source)?;
         let header = self.read_header(&request.source, &mut file)?;
-        Ok(vec![self.extract_name_with_underlying_magic(
-            &request.source,
-            Some(header.underlying_magic),
+        Ok(vec![context.output_file_name(
+            self.extract_name_with_underlying_magic(&request.source, Some(header.underlying_magic)),
         )])
     }
 
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
         // Report the decompressed output name and its size straight from the header so input
         // discovery can enumerate the single produced file without performing a full extract.
         let mut file = File::open(&request.source)?;
         let header = self.read_header(&request.source, &mut file)?;
         Ok(vec![ContainerListEntry {
-            path: self
-                .extract_name_with_underlying_magic(&request.source, Some(header.underlying_magic)),
+            path: context.output_file_name(self.extract_name_with_underlying_magic(
+                &request.source,
+                Some(header.underlying_magic),
+            )),
             size: Some(header.uncompressed_size),
         }])
     }
@@ -1221,8 +1222,9 @@ impl ContainerHandlerOperations for Z3dsContainerHandler {
     ) -> Result<OperationReport> {
         let mut file = File::open(&request.source)?;
         let header = self.read_header(&request.source, &mut file)?;
-        let output_name =
-            self.extract_name_with_underlying_magic(&request.source, Some(header.underlying_magic));
+        let output_name = context.output_file_name(
+            self.extract_name_with_underlying_magic(&request.source, Some(header.underlying_magic)),
+        );
         request.ensure_single_output_selected(&output_name)?;
 
         let payload_start = header.payload_offset();

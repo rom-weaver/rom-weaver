@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => {
   const vfs = {
@@ -10,7 +10,7 @@ const state = vi.hoisted(() => {
     truncate: vi.fn(async () => undefined),
     write: vi.fn(async () => 3),
   };
-  return { vfs };
+  return { createOptions: [] as unknown[], vfs };
 });
 
 vi.mock("../../src/lib/path-utils.ts", () => ({
@@ -20,13 +20,13 @@ vi.mock("../../src/lib/path-utils.ts", () => ({
       .pop() || fallback,
 }));
 vi.mock("../../src/storage/browser/browser-large-file-vfs.ts", () => ({
-  createBrowserLargeFileVfs: () => state.vfs,
+  createBrowserLargeFileVfs: (options: unknown) => {
+    state.createOptions.push(options);
+    return state.vfs;
+  },
 }));
 vi.mock("../../src/workers/shared/worker-storage/storage-layout.ts", () => ({ WORKER_OPFS_MOUNTPOINT: "/work" }));
 vi.mock("../../src/platform/browser/workflow-runtime-helpers.ts", () => ({
-  emitBrowserWorkflowTrace: vi.fn(),
-  findExtractedFile: (entries: Array<{ fileName: string; path: string }>, name: string) =>
-    entries.find((entry) => entry.fileName === name || entry.path.endsWith(`/${name}`)) || null,
   joinPath: (...parts: string[]) => parts.join("/").replace(/\/+/gu, "/"),
   normalizeEntryPath: (path: string) => path.replace(/\\/gu, "/"),
 }));
@@ -36,14 +36,11 @@ const {
   filterOutputCandidatesAwayFromSource,
   getBrowserExtractOutputPathCandidates,
   readTextFromBrowserVfs,
-  selectPreferredExtractedFile,
   sumBrowserVfsPathBytes,
-  waitForBrowserVfsPath,
   writeTextToBrowserVfs,
 } = await import("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts");
 
 beforeEach(() => {
-  vi.useFakeTimers();
   vi.clearAllMocks();
   state.vfs.stat.mockResolvedValue({ size: 3 });
   state.vfs.read.mockImplementation(async (_path: string, buffer: Uint8Array) => {
@@ -52,43 +49,8 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
 describe("browser workflow VFS cleanup helpers", () => {
-  it("waits for a staged path and handles blank or missing paths", async () => {
-    await expect(waitForBrowserVfsPath("/work/ready.bin")).resolves.toEqual({ size: 3 });
-    await expect(waitForBrowserVfsPath("  ")).resolves.toBeNull();
-    state.vfs.stat.mockResolvedValue(null);
-    const pending = waitForBrowserVfsPath("/work/missing.bin");
-    await vi.runAllTimersAsync();
-    await expect(pending).resolves.toBeNull();
-  });
-
-  it("selects preferred non-empty files, fills unknown sizes, and deduplicates paths", async () => {
-    state.vfs.stat.mockImplementation(async (path: string) => (path.endsWith("empty.bin") ? { size: 0 } : { size: 8 }));
-    const emitted = [
-      { fileName: "empty.bin", path: "/work/empty.bin" },
-      { fileName: "game.bin", path: "/work/game.bin" },
-      { fileName: "other.bin", path: "/work/other.bin", sizeBytes: 2 },
-    ];
-    const selected = await selectPreferredExtractedFile({
-      emittedFiles: emitted,
-      logLevel: "trace",
-      preferredEntryNames: ["empty.bin", "game.bin", "game.bin", "missing.bin"],
-      traceLabel: "archive",
-    });
-    expect(selected).toMatchObject({ fileName: "game.bin", path: "/work/game.bin", sizeBytes: 8 });
-  });
-
-  it("returns fallbacks and output candidates while excluding the source", async () => {
-    const empty = await selectPreferredExtractedFile({
-      emittedFiles: [{ fileName: "empty.bin", path: "/work/empty.bin", sizeBytes: 0 }],
-      preferredEntryNames: ["missing.bin"],
-      traceLabel: "empty",
-    });
-    expect(empty?.fileName).toBe("empty.bin");
+  it("builds output candidates and excludes the source", () => {
     expect(filterOutputCandidatesAwayFromSource(["/work/a", "/work/source"], "/work/source")).toEqual(["/work/a"]);
     expect(filterOutputCandidatesAwayFromSource(["/work/a"], "")).toEqual(["/work/a"]);
     expect(getBrowserExtractOutputPathCandidates("/work/out", "folder/game.bin")).toEqual([
@@ -96,6 +58,46 @@ describe("browser workflow VFS cleanup helpers", () => {
       "/work/out/game.bin",
     ]);
     expect(getBrowserExtractOutputPathCandidates("/work/out", "")).toEqual([]);
+  });
+
+  it("keeps its files under the worker's storage root", () => {
+    expect(state.createOptions).toEqual([{ rootPath: "/work" }]);
+  });
+
+  it("ignores padding when it compares and builds paths", () => {
+    expect(filterOutputCandidatesAwayFromSource([" /work/source ", "/work/a"], " /work/source ")).toEqual(["/work/a"]);
+    expect(getBrowserExtractOutputPathCandidates("/work/out", "game.bin ")).toEqual(["/work/out/game.bin"]);
+  });
+
+  it("returns the candidates as they are when there is no source", () => {
+    const candidates = ["", "/work/a"];
+    for (const source of ["", " "]) expect(filterOutputCandidatesAwayFromSource(candidates, source)).toBe(candidates);
+  });
+
+  it("reads the whole file, and nothing from a missing or empty one", async () => {
+    await readTextFromBrowserVfs("/work/game.cue");
+    expect(state.vfs.read).toHaveBeenCalledWith("/work/game.cue", expect.any(Uint8Array), {
+      bufferOffset: 0,
+      fileOffset: 0,
+      length: 3,
+    });
+    state.vfs.read.mockClear();
+    for (const stat of [null, { size: 0 }]) {
+      state.vfs.stat.mockResolvedValue(stat as never);
+      await expect(readTextFromBrowserVfs("/work/game.cue")).resolves.toBe("");
+    }
+    expect(state.vfs.read).not.toHaveBeenCalled();
+  });
+
+  it("only empties the file for empty text", async () => {
+    await writeTextToBrowserVfs("/work/out.cue", "");
+    expect(state.vfs.truncate).toHaveBeenCalledWith("/work/out.cue", 0);
+    expect(state.vfs.write).not.toHaveBeenCalled();
+  });
+
+  it("counts a path without a usable size as empty", async () => {
+    state.vfs.stat.mockResolvedValueOnce(null as never).mockResolvedValueOnce({ size: Number.NaN });
+    await expect(sumBrowserVfsPathBytes(["/work/a", "/work/b", "/work/c"])).resolves.toBe(3);
   });
 
   it("reads and writes text through the browser VFS and sums available paths", async () => {

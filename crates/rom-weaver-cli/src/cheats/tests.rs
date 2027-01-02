@@ -412,6 +412,22 @@ fn gameboy_switchable_window_skips_bank0() {
     assert_eq!(err_code(&err), "cheat_no_compare_match");
 }
 
+#[test]
+fn gameboy_switchable_window_keeps_the_offset_in_every_matching_bank() {
+    // The address is 0x40 bytes into the window, and the compare byte is 0xBA.
+    let mut decoded = decode("00000B000", CheatSystem::GameBoy, CheatKind::GameGenie).unwrap();
+    decoded.address = 0x4040;
+
+    let mut rom = vec![0u8; 0x10000]; // four 16 KiB banks
+    for bank in [1, 3] {
+        rom[bank * 0x4000 + 0x40] = 0xBA;
+    }
+    let layout = RomLayout::detect(&rom, CheatSystem::GameBoy);
+    let writes = resolve_writes(&rom, &layout, &decoded).unwrap();
+    let offsets: Vec<usize> = writes.iter().map(|write| write.offset).collect();
+    assert_eq!(offsets, [0x4040, 0xC040]);
+}
+
 // --- apply_writes ----------------------------------------------------------
 
 #[test]
@@ -1280,5 +1296,133 @@ fn snes_addresses_are_classified_by_bank_and_offset() {
     }
     for address in [0x00_2000, 0x40_1000, 0xC0_1000] {
         assert_eq!(target(address), CheatTarget::CartridgeRom, "{address:06X}");
+    }
+}
+
+#[test]
+fn xploder_split_keeps_a_rom_patch_line_that_lacks_its_last_word() {
+    assert_eq!(
+        split_xploder_codes("00000000 18000004 0000ABCD"),
+        vec!["0000000018000004", "0000ABCD"]
+    );
+}
+
+fn target_of(layout: &RomLayout, system: CheatSystem, address: u32) -> CheatTarget {
+    classify_decoded_code(
+        layout,
+        &DecodedCode {
+            system,
+            kind: CheatKind::GameGenie,
+            address,
+            value: 0,
+            compare: None,
+            width: 1,
+        },
+    )
+}
+
+#[test]
+fn low_rom_snes_banks_map_to_the_cartridge_from_8000() {
+    let mut rom = vec![0u8; 0x10000];
+    rom[0x7FDC..0x7FE0].copy_from_slice(&[0x34, 0x12, 0xCB, 0xED]);
+    let layout = RomLayout::detect(&rom, CheatSystem::Snes);
+    assert_eq!(layout.mapping, Mapping::SnesLoRom);
+
+    let target = |address| target_of(&layout, CheatSystem::Snes, address);
+    assert_eq!(target(0x40_7FFF), CheatTarget::RuntimeMemory);
+    assert_eq!(target(0x40_8000), CheatTarget::CartridgeRom);
+}
+
+#[test]
+fn game_boy_addresses_below_8000_are_cartridge_rom() {
+    for system in [CheatSystem::GameBoy, CheatSystem::GameBoyColor] {
+        let layout = RomLayout::detect(&[0u8; 0x8000], system);
+        let target = |address| target_of(&layout, system, address);
+        assert_eq!(target(0x1000), CheatTarget::CartridgeRom, "{system:?}");
+        assert_eq!(target(0x7FFF), CheatTarget::CartridgeRom, "{system:?}");
+        assert_eq!(target(0x8000), CheatTarget::RuntimeMemory, "{system:?}");
+    }
+}
+
+#[test]
+fn sega_8_bit_ram_starts_at_c000() {
+    for system in [
+        CheatSystem::MasterSystem,
+        CheatSystem::GameGear,
+        CheatSystem::Sg1000,
+    ] {
+        let layout = RomLayout::detect(&[0u8; 0x8000], system);
+        let target = |address| target_of(&layout, system, address);
+        assert_eq!(target(0xBFFF), CheatTarget::CartridgeRom, "{system:?}");
+        assert_eq!(target(0xC000), CheatTarget::RuntimeMemory, "{system:?}");
+    }
+}
+
+#[test]
+fn playstation_addresses_are_cartridge_rom_only_inside_the_exe_payload() {
+    let mut rom = vec![0u8; 0x800 + 16];
+    rom[..8].copy_from_slice(b"PS-X EXE");
+    rom[0x18..0x1C].copy_from_slice(&0x8001_0000u32.to_le_bytes());
+    rom[0x1C..0x20].copy_from_slice(&16u32.to_le_bytes());
+    let layout = RomLayout::detect(&rom, CheatSystem::PlayStation);
+
+    let target = |address| target_of(&layout, CheatSystem::PlayStation, address);
+    assert_eq!(target(0x8000_FFFF), CheatTarget::RuntimeMemory);
+    assert_eq!(target(0x8001_0000), CheatTarget::CartridgeRom);
+    assert_eq!(target(0x8001_000F), CheatTarget::CartridgeRom);
+    assert_eq!(target(0x8001_0010), CheatTarget::RuntimeMemory);
+}
+
+#[test]
+fn each_nes_letter_bit_has_its_own_place() {
+    // One letter that sets a single bit: `P` bit 0, `Z` bit 1, `G` bit 2 and `E` bit 3.
+    const ONE_BIT: [char; 4] = ['P', 'Z', 'G', 'E'];
+    // (letter, (address, value, compare) of its low three bits as a shift, and of its high bit)
+    type Part = fn(u32) -> (u32, u32, u8);
+    let places: [(usize, Part, Part); 8] = [
+        (0, |bit| (0, bit, 0), |_| (0, 0x80, 0)),
+        (1, |bit| (0, bit << 4, 0), |_| (0x80, 0, 0)),
+        (2, |bit| (bit << 4, 0, 0), |_| (0, 0, 0)),
+        (3, |bit| (bit << 12, 0, 0), |_| (0x08, 0, 0)),
+        (4, |bit| (bit, 0, 0), |_| (0x800, 0, 0)),
+        (5, |bit| (bit << 8, 0, 0), |_| (0, 0, 0x08)),
+        (6, |bit| (0, 0, bit as u8), |_| (0, 0, 0x80)),
+        (7, |bit| (0, 0, (bit as u8) << 4), |_| (0, 0x08, 0)),
+    ];
+    for (position, low, high) in places {
+        for (shift, letter) in ONE_BIT.into_iter().enumerate() {
+            let mut letters = ['A'; 8];
+            letters[position] = letter;
+            let code: String = letters.into_iter().collect();
+            let (address, value, compare) = if shift < 3 { low(1 << shift) } else { high(8) };
+            let decoded = decode(&code, CheatSystem::Nes, CheatKind::GameGenie).unwrap();
+            assert_eq!(decoded.address, 0x8000 + address, "{code}");
+            assert_eq!(decoded.value, value, "{code}");
+            assert_eq!(decoded.compare, Some(compare), "{code}");
+        }
+    }
+    // Six letters keep bit 3 of the value in the last letter and compare nothing.
+    for (code, value) in [
+        ("PAAAAA", 0x01),
+        ("EAAAAA", 0x80),
+        ("APAAAA", 0x10),
+        ("AAAAAE", 0x08),
+    ] {
+        let decoded = decode(code, CheatSystem::Nes, CheatKind::GameGenie).unwrap();
+        assert_eq!((decoded.value, decoded.compare), (value, None), "{code}");
+    }
+}
+
+#[test]
+fn every_playstation_xploder_write_targets_main_memory() {
+    for (code, width) in [
+        ("30012345 00FF", 1),
+        ("80012345 00FF", 2),
+        ("00012345 00FF", 4),
+    ] {
+        let decoded = decode(code, CheatSystem::PlayStation, CheatKind::Xploder).unwrap();
+        assert_eq!(decoded.address, 0x8001_2345, "{code}");
+        assert_eq!(decoded.value, 0xFF, "{code}");
+        assert_eq!(decoded.width, width, "{code}");
     }
 }

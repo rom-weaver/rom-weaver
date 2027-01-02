@@ -84,16 +84,11 @@ impl ContainerHandlerOperations for ChdContainerHandler {
     fn list_entries(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<String>> {
         let chd = ChdReadSession::open(&request.source, None)?;
         let media_kind = chd.media_kind();
-        let stem = request
-            .source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
+        let stem = &context.output_stem(&request.source);
         if media_kind == ChdMediaKind::CdRom {
             let layout = self.read_disc_tracks(&chd, DiscKind::CdRom)?;
             let single_bin = !request.split_bin;
@@ -115,25 +110,22 @@ impl ContainerHandlerOperations for ChdContainerHandler {
             }
             return Ok(entries);
         }
-        Ok(vec![self.extract_name(&request.source, media_kind)?])
+        Ok(vec![context.output_file_name(
+            self.extract_name(&request.source, media_kind)?,
+        )])
     }
 
     fn list_entry_records(
         &self,
         request: &ContainerProbeRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<Vec<ContainerListEntry>> {
         // Enumerate the produced output files and their sizes from the CHD header/track metadata
         // only (no hunk decode), so input discovery can list a `.cue` + `.bin`(s) - or the single
         // raw image - without performing a full extract.
         let chd = ChdReadSession::open(&request.source, None)?;
         let media_kind = chd.media_kind();
-        let stem = request
-            .source
-            .file_stem()
-            .and_then(|value| value.to_str())
-            .filter(|value| !value.is_empty())
-            .unwrap_or("output");
+        let stem = &context.output_stem(&request.source);
         // Extraction writes only data frames; PAD and 4-frame alignment frames are skipped.
         let track_bin_bytes = |track: &DiscTrack| -> u64 {
             u64::from(track.frames.saturating_sub(track.pad_frames))
@@ -181,7 +173,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
             return Ok(entries);
         }
         Ok(vec![ContainerListEntry {
-            path: self.extract_name(&request.source, media_kind)?,
+            path: context.output_file_name(self.extract_name(&request.source, media_kind)?),
             size: Some(chd.header().logical_bytes),
         }])
     }
@@ -206,7 +198,7 @@ impl ContainerHandlerOperations for ChdContainerHandler {
             return self.extract_gd(chd, request, context, execution);
         }
         fs::create_dir_all(&request.out_dir)?;
-        let output_name = self.extract_name(&request.source, media_kind)?;
+        let output_name = context.output_file_name(self.extract_name(&request.source, media_kind)?);
         request.ensure_single_output_selected(&output_name)?;
         let output_path = request.out_dir.join(&output_name);
         request.ensure_output_is_not_source(&output_path)?;
@@ -281,17 +273,18 @@ impl ContainerHandlerOperations for ChdContainerHandler {
     fn validate_extract(
         &self,
         request: &ContainerExtractRequest,
-        _context: &OperationContext,
+        context: &OperationContext,
     ) -> Result<()> {
         let chd = ChdReadSession::open(&request.source, request.parent.as_deref())?;
         chd.require_parent_for_decode()?;
         let media_kind = chd.media_kind();
         self.ensure_split_bin_supported(request, media_kind)?;
         let outputs = match media_kind {
-            ChdMediaKind::CdRom => self.planned_cd_outputs(&chd, request)?,
-            ChdMediaKind::GdRom => self.planned_gd_outputs(&chd, request)?,
+            ChdMediaKind::CdRom => self.planned_cd_outputs(&chd, request, context)?,
+            ChdMediaKind::GdRom => self.planned_gd_outputs(&chd, request, context)?,
             _ => {
-                let output_name = self.extract_name(&request.source, media_kind)?;
+                let output_name =
+                    context.output_file_name(self.extract_name(&request.source, media_kind)?);
                 request.ensure_single_output_selected(&output_name)?;
                 vec![request.out_dir.join(output_name)]
             }

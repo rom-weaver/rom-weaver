@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLocalizer } from "../../../src/presentation/localization/index.ts";
 import { EmulatorTestView } from "../../../src/public/react/emulator-test-view.tsx";
+import { publishSaveSyncNotice } from "../../../src/lib/remote/save-sync-state.ts";
 import { addEntry, disposeEntry, getEmulatorSessionState } from "../../../src/public/react/emulator-session-store.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import {
   configureEmulatorSaveStorage,
+  PSP_MEMORY_STICK_ID,
   registerEmulatorSaveBridge,
 } from "../../../src/storage/browser/emulator-saves.ts";
 
@@ -147,6 +150,19 @@ describe("EmulatorTestView save previews for the current ROM", () => {
 
     await waitFor(() => expect(getEmulatorSessionState().entries[0]?.savePreviewRevision).toBe(1));
     expect(requestSram()).toEqual(new Uint8Array([7]));
+  });
+
+  it("gives a PSP player the memory stick however its game became current, and reports the stick's sync", async () => {
+    const host = window as Window & { __romWeaverPspMemoryStick?: unknown };
+    delete host.__romWeaverPspMemoryStick;
+    addCurrentGame("psp");
+    render(withStorageOff(<EmulatorTestView />));
+
+    await waitFor(() => expect(host.__romWeaverPspMemoryStick).toBeDefined());
+    act(() =>
+      publishSaveSyncNotice({ kind: "conflict", messageId: "ui.saveSync.skipped", saveId: PSP_MEMORY_STICK_ID }),
+    );
+    expect(await screen.findByText(createLocalizer("en").message("ui.saveSync.skipped"))).toBeTruthy();
   });
 
   const pack = () => [new File(["MSU"], "music.msu"), new File(["PCM"], "music-1.pcm")];

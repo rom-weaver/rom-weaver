@@ -41,31 +41,19 @@ const isArchiveSourceObject = (source: RuntimeValue): source is ArchiveSourceObj
 const isBlobLike = (source: RuntimeValue): source is BlobLike =>
   !!source &&
   typeof source === "object" &&
-  "size" in source &&
-  typeof source.size === "number" &&
-  "arrayBuffer" in source &&
-  typeof source.arrayBuffer === "function";
+  typeof (source as Partial<BlobLike>).size === "number" &&
+  typeof (source as Partial<BlobLike>).arrayBuffer === "function";
 
-const getBlobSource = (source: RuntimeValue) => {
-  if (isBlobLike(source)) return source;
-  if (isArchiveSourceObject(source) && isBlobLike(source._file)) return source._file;
-  return null;
-};
+const hasBlobSource = (source: RuntimeValue) =>
+  isBlobLike(source) || (isArchiveSourceObject(source) && isBlobLike(source._file));
 
 const getFileNameLower = (source: RuntimeValue) => {
-  if (typeof source === "string") return stripFileNameQuery(source.toLowerCase());
-  if (isArchiveSourceObject(source) && typeof source.fileName === "string")
-    return stripFileNameQuery(source.fileName.toLowerCase());
-  if (isArchiveSourceObject(source) && typeof source.name === "string")
-    return stripFileNameQuery(source.name.toLowerCase());
-  if (isArchiveSourceObject(source) && source._file && typeof source._file.name === "string")
-    return stripFileNameQuery(source._file.name.toLowerCase());
-  return "";
+  const names = isArchiveSourceObject(source) ? [source.fileName, source.name, source._file?.name] : [source];
+  return stripFileNameQuery(names.find((name) => typeof name === "string")?.toLowerCase());
 };
 
 const getExtension = (source: RuntimeValue) => {
-  if (isArchiveSourceObject(source) && typeof source.getExtension === "function")
-    return source.getExtension().toLowerCase();
+  if (isArchiveSourceObject(source) && typeof source.getExtension === "function") return source.getExtension();
   return getFileNameExtension(getFileNameLower(source));
 };
 
@@ -83,7 +71,6 @@ const getSupportedArchiveExtension = (fileName: string, extension: string) => {
 
 const matchesMagic = (u8array: Uint8Array, signature: MagicSignature) => {
   const offset = signature.offset || 0;
-  if (u8array.length < offset + signature.bytes.length) return false;
   return signature.bytes.every((byte, index) => u8array[offset + index] === byte);
 };
 
@@ -100,7 +87,7 @@ const getArchiveType = (source: RuntimeValue) => {
   const namedArchiveType = getSupportedArchiveExtension(fileName, extension);
   if (namedArchiveType?.startsWith("tar.")) return namedArchiveType;
 
-  if (!getBlobSource(source) && hasReadableBytes(source)) {
+  if (!hasBlobSource(source) && hasReadableBytes(source)) {
     const u8array = toUint8Array(source);
     return getArchiveMagicType(u8array) || namedArchiveType;
   }

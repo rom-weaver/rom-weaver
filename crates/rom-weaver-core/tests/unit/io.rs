@@ -6,12 +6,13 @@ use std::{
 };
 
 use super::{
-    BlockCacheReader, ChunkPlanner, OrderedChunkWriter, OrderedStreamingMessages,
-    SharedBlockCacheReader, StagedOutput, TempPathAllocator, bounded_items_for_threads,
-    copy_file_retrying_interrupted, copy_file_retrying_with, copy_retrying_interrupted,
-    create_extract_output_file, ensure_output_available, file_starts_with, files_equal,
-    ordered_streaming_compress, paths_refer_to_same_file, read_full, read_up_to, replace_file,
-    retry_interrupted,
+    BlockCacheReader, ChunkPlanner, DEFAULT_BLOCK_CACHE_SIZE_BYTES, DEFAULT_CHUNK_SIZE_BYTES,
+    OrderedChunkWriter, OrderedStreamingMessages, SharedBlockCacheReader, StagedOutput,
+    TempPathAllocator, bounded_items_for_threads, copy_file_retrying_interrupted,
+    copy_file_retrying_with, copy_retrying_interrupted, create_extract_output_file,
+    create_private_dir_all, ensure_output_available, ensure_output_not_dangling, file_starts_with,
+    files_equal, namespace_entropy, native_file_identity_matches, ordered_streaming_compress,
+    paths_refer_to_same_file, read_full, read_up_to, replace_file, retry_interrupted,
 };
 use crate::RomWeaverError;
 
@@ -696,15 +697,24 @@ fn block_cache_readers_reject_reads_past_the_file() {
     );
     assert!(reader.read_exact_at(u64::MAX, &mut output).is_err());
 
-    let shared = SharedBlockCacheReader::open(&temp_file, 16, 2).expect("shared reader");
-    let shared_error = shared
-        .read_exact_at(60, &mut output)
+    let shared = Arc::new(SharedBlockCacheReader::open(&temp_file, 16, 2).expect("shared reader"));
+    // A read that gets past the bounds check would wait for bytes that never come.
+    let (done, finished) = std::sync::mpsc::channel();
+    let past_end = Arc::clone(&shared);
+    std::thread::spawn(move || done.send(past_end.read_exact_at(60, &mut [0u8; 8])));
+    let shared_error = finished
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the read returns")
         .expect_err("a read past the end must fail");
     assert_eq!(
         shared_error.to_string(),
         "validation failed: read range exceeds file bounds (offset=60, len=8)"
     );
     shared.read_exact_at(0, &mut []).expect("empty read");
+    shared
+        .read_exact_at(56, &mut output)
+        .expect("a read up to the end");
+    assert_eq!(output, payload[56..]);
 
     fs::remove_file(&temp_file).expect("cleanup temp file");
 }
@@ -1264,6 +1274,32 @@ fn staged_output_keeps_the_replaced_files_permissions() {
     fs::remove_dir_all(&root).expect("cleanup");
 }
 
+#[test]
+fn staged_output_refuses_a_full_volume_without_touching_the_original() {
+    let root = io_temp_path("staged-space");
+    fs::create_dir_all(&root).expect("create root");
+    let output = root.join("plain.zip");
+    fs::write(&output, b"old").expect("seed output");
+    let error =
+        StagedOutput::with_sibling(&output, |_| Err(std::io::ErrorKind::StorageFull.into()))
+            .expect_err("refuse");
+    assert_eq!(error.code(), Some("io.storage_full"));
+    assert!(error.to_string().contains(&output.display().to_string()));
+    StagedOutput::with_sibling(&output, |_| Err(std::io::ErrorKind::QuotaExceeded.into()))
+        .expect_err("refuse a full quota");
+
+    let staged = StagedOutput::new(&output).expect("stage");
+    fs::write(staged.path(), b"new").expect("write sibling");
+    staged.sync().expect("sync");
+    let error = staged
+        .commit_with(|_| Err(std::io::ErrorKind::StorageFull.into()))
+        .expect_err("refuse a late full disk");
+    assert_eq!(error.code(), Some("io.storage_full"));
+    assert_eq!(fs::read(&output).expect("original"), b"old");
+    assert_eq!(fs::read_dir(&root).expect("directory").count(), 1);
+    fs::remove_dir_all(&root).expect("cleanup");
+}
+
 #[cfg(unix)]
 #[test]
 fn staged_output_writes_in_place_when_a_rename_would_lose_something() {
@@ -1501,4 +1537,208 @@ fn hard_linked_paths_refer_to_the_same_file() {
 
     assert!(paths_refer_to_same_file(&original, &linked));
     assert!(!paths_refer_to_same_file(&original, &other));
+}
+
+#[test]
+fn a_path_refers_to_itself_even_before_it_exists() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let missing = temp.path().join("missing.sav");
+    assert!(paths_refer_to_same_file(&missing, &missing));
+    assert!(!paths_refer_to_same_file(
+        &missing,
+        &temp.path().join("other.sav")
+    ));
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[test]
+fn native_file_identity_follows_hard_links() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let original = temp.path().join("save.sav");
+    let linked = temp.path().join("linked.sav");
+    let other = temp.path().join("other.sav");
+    fs::write(&original, b"data").expect("write save");
+    fs::hard_link(&original, &linked).expect("hard link");
+    fs::write(&other, b"data").expect("write other");
+
+    assert!(native_file_identity_matches(&original, &linked));
+    assert!(!native_file_identity_matches(&original, &other));
+    assert!(!native_file_identity_matches(
+        &original,
+        &temp.path().join("missing.sav")
+    ));
+}
+
+#[test]
+fn default_chunks_and_cache_blocks_are_one_mebibyte() {
+    assert_eq!(DEFAULT_CHUNK_SIZE_BYTES, 1_048_576);
+    assert_eq!(DEFAULT_BLOCK_CACHE_SIZE_BYTES, 1_048_576);
+}
+
+#[test]
+fn namespace_entropy_is_random_and_fixed_for_the_process() {
+    let entropy = namespace_entropy();
+    // A random value is this small once in 2^56 processes.
+    assert!(entropy > 0xff, "{entropy} is no random value");
+    assert_eq!(namespace_entropy(), entropy);
+}
+
+#[test]
+fn private_directories_are_created_with_their_parents() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let parent = temp.path().join("parent");
+    let nested = parent.join("nested");
+    create_private_dir_all(&nested).expect("create");
+    assert!(nested.is_dir());
+    #[cfg(unix)]
+    for dir in [&parent, &nested] {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(dir).expect("metadata").permissions().mode();
+        assert_eq!(mode & 0o077, 0, "{} is not private", dir.display());
+    }
+    create_private_dir_all(&nested).expect("an existing directory is fine");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_dangling_link_is_refused_as_an_output() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let missing = temp.path().join("missing.bin");
+    let existing = temp.path().join("existing.bin");
+    fs::write(&existing, b"data").expect("write existing");
+    for path in [&missing, &existing] {
+        for overwrite in [false, true] {
+            ensure_output_not_dangling(path, overwrite).expect("no dangling link");
+        }
+    }
+
+    let link = temp.path().join("link.bin");
+    std::os::unix::fs::symlink(&missing, &link).expect("symlink");
+    let error = ensure_output_not_dangling(&link, false).expect_err("occupied name");
+    assert_eq!(error.code(), Some(crate::ERROR_CODE_OUTPUT_EXISTS));
+    let error = ensure_output_not_dangling(&link, true).expect_err("dangling link");
+    assert!(
+        error
+            .to_string()
+            .contains("cannot overwrite dangling symlink"),
+        "{error}"
+    );
+}
+
+#[cfg(unix)]
+fn make_named_pipe(pipe: &std::path::Path) {
+    use std::os::unix::ffi::OsStrExt;
+
+    let c_path = std::ffi::CString::new(pipe.as_os_str().as_bytes()).expect("c path");
+    // SAFETY: `c_path` is a valid C string.
+    let made = unsafe { libc::mkfifo(c_path.as_ptr(), 0o600) };
+    assert_eq!(made, 0, "{}", io::Error::last_os_error());
+}
+
+/// Opening a pipe to compare it waits for its other end, which may never come.
+#[cfg(unix)]
+#[test]
+fn a_named_pipe_is_compared_without_opening_it() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let pipe = temp.path().join("out.bin");
+    make_named_pipe(&pipe);
+    let file = temp.path().join("game.sav");
+    fs::write(&file, b"save").expect("seed file");
+
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(paths_refer_to_same_file(&file, &pipe)));
+    assert_eq!(
+        finished.recv_timeout(std::time::Duration::from_secs(10)),
+        Ok(false)
+    );
+}
+
+/// A rename over a pipe would replace it with a file, and its reader would get nothing.
+#[cfg(unix)]
+#[test]
+fn staged_output_writes_a_named_pipe_in_place() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let pipe = temp.path().join("out.bin");
+    make_named_pipe(&pipe);
+    // An open reader keeps every open for writing from blocking.
+    let reader = fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&pipe)
+        .expect("open pipe");
+
+    let staged = StagedOutput::new(&pipe).expect("stage");
+    assert!(!staged.is_staged());
+    assert_eq!(staged.path(), pipe);
+    drop(reader);
+
+    // With no writer left, opening the pipe to flush it would wait forever.
+    let (done, finished) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(StagedOutput::commit_all(vec![staged]).is_ok()));
+    assert_eq!(
+        finished.recv_timeout(std::time::Duration::from_secs(10)),
+        Ok(true)
+    );
+}
+
+#[test]
+fn syncing_or_committing_a_set_reports_an_output_that_was_never_written() {
+    let temp = assert_fs::TempDir::new().expect("temp dir");
+    let written = temp.path().join("written.bin");
+    let unwritten = temp.path().join("unwritten.bin");
+    for path in [&written, &unwritten] {
+        fs::write(path, b"old").expect("seed output");
+    }
+    let stage = |path: &std::path::Path| {
+        let staged = StagedOutput::new(path).expect("stage");
+        assert!(staged.is_staged());
+        staged
+    };
+
+    let first = stage(&written);
+    fs::write(first.path(), b"new").expect("write staged output");
+    let second = stage(&unwritten);
+    second.sync().expect_err("nothing to flush");
+    StagedOutput::commit_all(vec![first, second]).expect_err("an incomplete set");
+    // The whole set is flushed before the first rename.
+    assert_eq!(fs::read(&written).expect("read"), b"old");
+    assert_eq!(fs::read(&unwritten).expect("read"), b"old");
+
+    let set: Vec<_> = [&written, &unwritten]
+        .into_iter()
+        .map(|path| {
+            let staged = stage(path);
+            fs::write(staged.path(), b"new").expect("write staged output");
+            staged
+        })
+        .collect();
+    StagedOutput::commit_all(set).expect("commit the set");
+    assert_eq!(fs::read(&written).expect("read"), b"new");
+    assert_eq!(fs::read(&unwritten).expect("read"), b"new");
+    assert!(staged_siblings(temp.path()).is_empty());
+}
+
+#[test]
+fn block_cache_reader_keeps_exactly_max_blocks() {
+    let temp_file = io_temp_path("exact-capacity.bin");
+    let payload = (0..128u8).collect::<Vec<_>>();
+    fs::write(&temp_file, &payload).expect("write payload");
+
+    for max_blocks in [1usize, 2, 3] {
+        let mut reader = BlockCacheReader::open(&temp_file, 32, max_blocks).expect("reader");
+        for block in 0..4usize {
+            let start = block * 32;
+            assert_eq!(
+                reader.read_vec_at(start as u64, 32).expect("read block"),
+                payload[start..start + 32]
+            );
+            assert_eq!(
+                reader.watermark().current_bytes,
+                32 * (block + 1).min(max_blocks),
+                "after block {block} of a {max_blocks}-block cache"
+            );
+        }
+    }
+
+    fs::remove_file(&temp_file).expect("cleanup temp file");
 }

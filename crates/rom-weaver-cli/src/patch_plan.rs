@@ -1795,4 +1795,33 @@ mod tests {
 
         assert_eq!(plan.per_patch[0].input_verdict, PatchInputVerdict::Passed);
     }
+
+    #[test]
+    fn an_unproven_chain_is_not_blamed_on_a_base_patch() {
+        let end = || {
+            let mut last = patch("c.bps");
+            last.embedded = embedded(PlanState::default(), state(&[("crc32", OUT_CRC)], None));
+            last
+        };
+        let reason = |middle: PlanPatchInput| {
+            resolve_verification_plan(&raw_base(), &[patch("a.ips"), middle, end()])
+                .output_verification
+                .into_iter()
+                .find(|entry| entry.source == "embedded target checks")
+                .and_then(|entry| entry.standdown_reason)
+        };
+        assert_eq!(
+            reason(patch("b.ips")).as_deref(),
+            Some("the chain is not statically proven link by link")
+        );
+        let mut on_base = patch("b.bps");
+        on_base.declared_basis = Some(PatchInputBasis::Base);
+        on_base.embedded = embedded(
+            state(&[("crc32", BASE_CRC)], None),
+            state(&[("crc32", MID_CRC)], None),
+        );
+        assert!(
+            reason(on_base).is_some_and(|reason| reason.contains("authored against the base ROM"))
+        );
+    }
 }

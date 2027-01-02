@@ -1,8 +1,8 @@
 diff --git a/libarchive/archive.h b/libarchive/archive.h
-index 41a5440cac..2d503a03c0 100644
+index 71651827..896e1b2a 100644
 --- a/libarchive/archive.h
 +++ b/libarchive/archive.h
-@@ -843,6 +843,8 @@ __LA_DECL int archive_write_set_format_by_name(struct archive *,
+@@ -848,6 +848,8 @@ __LA_DECL int archive_write_set_format_by_name(struct archive *,
  		     const char *name);
  /* To minimize link pollution, use one or more of the following. */
  __LA_DECL int archive_write_set_format_7zip(struct archive *);
@@ -12,7 +12,7 @@ index 41a5440cac..2d503a03c0 100644
  __LA_DECL int archive_write_set_format_ar_svr4(struct archive *);
  __LA_DECL int archive_write_set_format_cpio(struct archive *);
 diff --git a/libarchive/archive_write_set_format_7zip.c b/libarchive/archive_write_set_format_7zip.c
-index 3d682ff2b5..7704e8be2b 100644
+index 733db41c..b9fe42fb 100644
 --- a/libarchive/archive_write_set_format_7zip.c
 +++ b/libarchive/archive_write_set_format_7zip.c
 @@ -31,6 +31,9 @@
@@ -25,7 +25,7 @@ index 3d682ff2b5..7704e8be2b 100644
  #ifdef HAVE_STDLIB_H
  #include <stdlib.h>
  #endif
-@@ -171,6 +174,45 @@ struct ppmd_stream {
+@@ -169,6 +172,45 @@ struct ppmd_stream {
  	size_t			 buff_bytes;
  };
  
@@ -71,7 +71,7 @@ index 3d682ff2b5..7704e8be2b 100644
  struct coder {
  	unsigned		 codec;
  	size_t			 prop_size;
-@@ -233,6 +275,15 @@ struct _7zip {
+@@ -229,6 +271,15 @@ struct _7zip {
  
  	int			 opt_threads;
  
@@ -87,7 +87,7 @@ index 3d682ff2b5..7704e8be2b 100644
  	struct la_zstream	 stream;
  	struct coder		 coder;
  
-@@ -298,13 +349,19 @@ static int	compression_code_bzip2(struct archive *,
+@@ -294,13 +345,19 @@ static int	compression_code_bzip2(struct archive *,
  static int	compression_end_bzip2(struct archive *, struct la_zstream *);
  #endif
  static int	compression_init_encoder_lzma1(struct archive *,
@@ -110,7 +110,7 @@ index 3d682ff2b5..7704e8be2b 100644
  #endif
  static int	compression_init_encoder_ppmd(struct archive *,
  		    struct la_zstream *, uint8_t, uint32_t);
-@@ -413,6 +470,29 @@ archive_write_set_format_7zip(struct archive *_a)
+@@ -408,6 +465,29 @@ archive_write_set_format_7zip(struct archive *_a)
  	return (ARCHIVE_OK);
  }
  
@@ -140,7 +140,7 @@ index 3d682ff2b5..7704e8be2b 100644
  static int
  _7z_options(struct archive_write *a, const char *key, const char *value)
  {
-@@ -2068,41 +2148,524 @@ compression_init_encoder_bzip2(struct archive *a,
+@@ -2048,41 +2128,524 @@ compression_init_encoder_bzip2(struct archive *a,
   * _7_LZMA1, _7_LZMA2 compressor.
   */
  #if defined(HAVE_LZMA_H)
@@ -677,7 +677,7 @@ index 3d682ff2b5..7704e8be2b 100644
  		lastrm->real_stream = NULL;
  		archive_set_error(a, ARCHIVE_ERRNO_MISC,
  		    "lzma_properties_size failed");
-@@ -2111,22 +2674,40 @@ compression_init_encoder_lzma(struct archive *a,
+@@ -2091,22 +2654,40 @@ compression_init_encoder_lzma(struct archive *a,
  	if (lastrm->prop_size) {
  		lastrm->props = malloc(lastrm->prop_size);
  		if (lastrm->props == NULL) {
@@ -721,7 +721,7 @@ index 3d682ff2b5..7704e8be2b 100644
  	*strm = lzma_init_data;
  	r = lzma_raw_encoder(strm, lzmafilters);
  	switch (r) {
-@@ -2139,14 +2720,20 @@ compression_init_encoder_lzma(struct archive *a,
+@@ -2119,14 +2700,20 @@ compression_init_encoder_lzma(struct archive *a,
  		break;
  	case LZMA_MEM_ERROR:
  		free(strm);
@@ -743,7 +743,7 @@ index 3d682ff2b5..7704e8be2b 100644
  		lastrm->real_stream = NULL;
  		archive_set_error(a, ARCHIVE_ERRNO_MISC,
  		    "Internal error initializing compression library: "
-@@ -2162,15 +2749,15 @@ compression_init_encoder_lzma1(struct archive *a,
+@@ -2142,15 +2729,15 @@ compression_init_encoder_lzma1(struct archive *a,
      struct la_zstream *lastrm, int level)
  {
  	return compression_init_encoder_lzma(a, lastrm, level,
@@ -762,7 +762,7 @@ index 3d682ff2b5..7704e8be2b 100644
  }
  
  static int
-@@ -2244,10 +2831,12 @@ compression_init_encoder_lzma1(struct archive *a,
+@@ -2224,10 +2811,12 @@ compression_init_encoder_lzma1(struct archive *a,
  }
  static int
  compression_init_encoder_lzma2(struct archive *a,
@@ -776,7 +776,7 @@ index 3d682ff2b5..7704e8be2b 100644
  	if (lastrm->valid)
  		compression_end(a, lastrm);
  	return (compression_unsupported_encoder(a, lastrm, "lzma"));
-@@ -2538,11 +3127,11 @@ _7z_compression_init_encoder(struct archive_write *a, unsigned compression,
+@@ -2517,11 +3106,11 @@ _7z_compression_init_encoder(struct archive_write *a, unsigned compression,
  		    &(a->archive), &(zip->stream),
  		    compression_level);
  		break;

@@ -6,12 +6,10 @@ const mocks = vi.hoisted(() => ({
   removeManagedOpfsPath: vi.fn(),
   runJson: vi.fn(),
 }));
-vi.mock("../../src/lib/runtime/wasm-command-shared.ts", () => ({
+vi.mock("../../src/lib/runtime/wasm-command-shared.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/lib/runtime/wasm-command-shared.ts")>()),
   relaySimpleProgress: () => undefined,
   runRomWeaverJson: mocks.runJson,
-  throwRomWeaverFailureWithBrowserOutputContext: async (result: { events: Array<{ label: string }> }) => {
-    throw new Error(result.events[0]?.label);
-  },
 }));
 vi.mock("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts", () => ({
   readTextFromBrowserVfs: async (path: string) => mocks.files.get(path),
@@ -136,6 +134,80 @@ describe("applying a DCP patch in the browser", () => {
     await expect(apply()).rejects.toThrow("the patch is for another disc");
     expect(mocks.removeManagedOpfsPath).toHaveBeenCalledOnce();
     for (const cleanup of cleanups) expect(cleanup).toHaveBeenCalledOnce();
+  });
+
+  it("says that the DCP apply failed when the engine gives no reason", async () => {
+    mocks.runJson.mockResolvedValue({ events: [], exitCode: 1, ok: false, stderr: "" });
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await expect(apply()).rejects.toThrow("DCP patch apply failed");
+  });
+
+  it("names the output it could not store when browser storage is full", async () => {
+    mocks.runJson.mockResolvedValue({
+      events: [{ error_code: "io.storage_full", label: "no space left", status: "failed" }],
+      exitCode: 1,
+      ok: false,
+      stderr: "",
+    });
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    await expect(apply()).rejects.toMatchObject({
+      details: { engineCode: "io.storage_full", operationLabel: "apply DCP patch output" },
+      message: "no space left",
+    });
+  });
+
+  it("says that no output came back when the worker has none to publish", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/a.bin"));
+    const { apply, workerIo } = setUp("game.gdi", GDI, ["track01.bin"], ["/staged/a.bin"]);
+    workerIo.createWorkerOutput.mockImplementation((async (_output: unknown, _name: string, failureMessage: string) => {
+      throw new Error(failureMessage);
+    }) as never);
+    await expect(apply()).rejects.toThrow("DCP patch worker did not return browser output");
+    expect(mocks.removeManagedOpfsPath).toHaveBeenCalledOnce();
+  });
+
+  it("leaves a track that was not staged under its own name in the sheet", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/a.bin"));
+    // Two tracks on the disc, but only one staged.
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin", "track 03.bin"], ["/staged/a.bin"]);
+    await apply();
+    expect(mocks.files.get(mocks.runJson.mock.calls[0]?.[0].args.args.input)).toBe(
+      '2\n1 0 4 2352 "/staged/a.bin" 0\n2 45000 4 2352 "track 03.bin" 0\n',
+    );
+  });
+
+  it("numbers the staged tracks from 1", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/b.bin"));
+    const { apply, workerIo } = setUp(
+      "game.gdi",
+      GDI,
+      ["track01.bin", "track 03.bin"],
+      ["/staged/a.bin", "/staged/b.bin"],
+    );
+    await apply();
+    const requests = (workerIo.stageSources.mock.calls as unknown as Array<[Array<Record<string, unknown>>]>)[0]?.[0];
+    expect(requests?.slice(1, 3).map(({ pathPrefix }) => pathPrefix)).toEqual([
+      "apply-dcp-track-1",
+      "apply-dcp-track-2",
+    ]);
+  });
+
+  it("logs the command, the sheet, and the staged tracks at trace level", async () => {
+    mocks.runJson.mockResolvedValue(rebuilt("/staged/b.bin"));
+    const { apply } = setUp("game.gdi", GDI, ["track01.bin", "track 03.bin"], ["/staged/a.bin", "/staged/b.bin"]);
+    const onLog = vi.fn();
+    await apply({ logLevel: "trace", onLog });
+    expect(onLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({
+          command: expect.objectContaining({ type: "patch" }),
+          sheetPath: expect.stringMatching(/game\.gdi$/),
+          tracks: ["/staged/a.bin", "/staged/b.bin"],
+        }),
+        level: "trace",
+        message: "runJson patch-apply (dcp) dispatch",
+      }),
+    );
   });
 
   it("stages the sheet, every track, and the patch for the apply run", async () => {

@@ -121,8 +121,8 @@ fn stream_notes_extend_the_input_and_output_help() {
 }
 
 #[test]
-fn install_group_help_lists_the_groups() {
-    let help = help(&["database", "install-group"]);
+fn database_install_help_lists_the_groups() {
+    let help = help(&["database", "install"]);
     for group in [
         "optional-arcade",
         "optional-computers",

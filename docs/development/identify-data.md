@@ -100,9 +100,9 @@ The index is browser data only. `scripts/build-identify-release-data.mjs` remove
 
 ## Browser installation
 
-The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached. The background warm-up downloads the default group, which includes the router and both indexes. It also downloads the optional groups the user ticked in Settings.
+The web build emits each pack as a Brotli static asset. The service worker precaches `index.json` and `catalog.json` with the app under one service-worker revision. Packs, the checksum router, the title index, and the game ID index are not precached. The background warm-up downloads the default group, which includes the router and both indexes. It also downloads the optional groups the user ticked in **Offline app**.
 
-The Settings page can install a complete optional group. The service worker checks every pack before it marks the group as installed.
+The **Offline app** screen can install a complete optional group. The service worker checks every pack before it marks the group as installed.
 
 Computer systems use the `optional-computers` group.
 
@@ -120,7 +120,7 @@ The CLI reads a per-user `full-v1/` install first. Next come the built-in tree, 
 
 The default `bundled-identify-data` feature enables the built-in and packaged data. Builds without it ignore both.
 
-`database install-group` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
+`database install GROUP` downloads or imports one optional group. It merges the group into the local database. It does not remove other installed groups.
 
 ## Cheat shards
 
@@ -134,7 +134,7 @@ The file stores each record once, without the values a reader derives (`id`, `sy
 
 The webapp stages `assets/identify-cheats-<slug>.json` and its `.br` sidecar. Each shard belongs to its platform's identify pack group.
 
-The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install-group` command installs them beside the packs. The `database remove` command deletes them with the packs.
+The CLI release tree stores shards under `cheats/<slug>.json.br`. The `database install GROUP` command installs them beside the packs. The `database remove` command deletes them with the packs.
 
 To add a platform, add a `CHEAT_PLATFORMS` entry whose key is an identify platform name and whose `cheatSystem` is a Rust `CheatSystem` identifier. Every cheat platform needs a Rust `CheatSystem` decoder.
 

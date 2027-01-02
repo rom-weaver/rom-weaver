@@ -1,12 +1,13 @@
 //! `save convert`: writes a save in another emulator or flashcart layout.
 
-use std::collections::HashSet;
-
-use super::save_command::{free_marked_path, save_error_report, save_report, write_save_output};
+use super::save_command::{
+    free_marked_path, is_name_free, save_error_report, save_report, write_save_output,
+};
 use super::*;
-use rom_weaver_core::{
+use rom_weaver_core::paths_refer_to_same_file;
+use rom_weaver_save::{
     DEFAULT_SAVE_FILL, SAVE_ROM_HEADER_SIZE, SaveConversion, SaveConvertInput, SaveConvertOptions,
-    SaveLayout, convert_save, paths_refer_to_same_file,
+    SaveLayout, convert_save,
 };
 
 const SAVE_CONVERT_COMMAND: &str = "save-convert";
@@ -141,7 +142,8 @@ impl CliApp {
     }
 }
 
-/// One path per output. Every path is free, or `--force` is set, and none is a file being read.
+/// One path per output. Every path is free, or `--force` is set. None is a file being read, and
+/// no two are the same file.
 fn convert_output_paths(
     args: &SaveConvertCommand,
     conversion: &SaveConversion,
@@ -177,10 +179,19 @@ fn convert_output_paths(
             .map(|file| free_sibling(parent, stem, &file.suffix))
             .collect(),
     };
-    let mut seen = HashSet::new();
     let reads = || args.input.iter().chain(&args.template).chain(&args.rom);
-    for path in &paths {
-        if reads().any(|read| paths_refer_to_same_file(read, path)) || !seen.insert(path) {
+    for (index, path) in paths.iter().enumerate() {
+        if paths[..index]
+            .iter()
+            .any(|earlier| paths_refer_to_same_file(earlier, path))
+        {
+            return Err(RomWeaverError::ValidationCode(
+                ValidationCodeError::new("save_outputs_share_a_file")
+                    .with_message("two converted saves would be written to the same file")
+                    .with_field("path", path.display().to_string()),
+            ));
+        }
+        if reads().any(|read| paths_refer_to_same_file(read, path)) {
             return Err(RomWeaverError::ValidationCode(
                 ValidationCodeError::new("save_output_is_source")
                     .with_message("the converted save must not replace a file it is read from")
@@ -195,7 +206,7 @@ fn convert_output_paths(
 /// `game.dsv`, or `game-converted.dsv` and so on when that name is taken.
 fn free_sibling(parent: &Path, stem: &str, suffix: &str) -> PathBuf {
     let plain = parent.join(format!("{stem}{suffix}"));
-    if !plain.exists() {
+    if is_name_free(&plain) {
         return plain;
     }
     free_marked_path(parent, stem, "converted", suffix).unwrap_or(plain)

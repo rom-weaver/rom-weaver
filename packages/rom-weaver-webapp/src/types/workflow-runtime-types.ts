@@ -201,7 +201,6 @@ type TrimResult = {
 type PublicOutput = VfsOutputRef & {
   checksums?: Record<string, string>;
   checksumVariants?: ChecksumVariant[];
-  chdCuePath?: string;
   cleanup?: () => Promise<void> | void;
   romType?: RomTypeTag;
   timing?: RuntimeTiming | null;
@@ -232,6 +231,8 @@ type CompressionEntryInput = RuntimeCompressionEntryInput;
 type CompressionWorkflowOptions = {
   threads?: number | string;
   chdSplitBin?: boolean;
+  /** Clean extracted file names, and the references to them in cue, gdi and m3u files. */
+  cleanNames?: boolean;
   /** Probe only: also report which members a trim would extract (`probe --trim-members`). */
   trimMembers?: boolean;
   /** Probe only. Also read the disc ID that all containers of a disc share (`probe --disc-id`). */
@@ -262,13 +263,24 @@ type CompressionProbeInput = {
   options?: CompressionWorkflowOptions;
 };
 
+/** `verify` checks a CHD in place and writes nothing. A damaged CHD rejects. */
+type CompressionVerifyInput = {
+  source: SourceRef;
+  options?: CompressionWorkflowOptions;
+};
+
+type CompressionVerifyResult = {
+  /** True only when the header's SHA-1 was compared. A CHD without one is only decoded. */
+  sha1Verified: boolean;
+  warnings: string[];
+};
+
 type CompressionExtractInput = {
   source: SourceRef;
   /** Browser companion uploads MUST share a directory with the primary File input. */
   companionFiles?: File[];
   entries: string[];
   format?: string;
-  outputName?: string;
   options?: CompressionWorkflowOptions;
   /** Extract the whole container as a single recursive descent (the Rust core resolves one payload
    * per nested level via the interactive selection callback), ignoring `entries`. Returns the bottom
@@ -332,11 +344,17 @@ type CompressionCreatePbpOptions = {
   sourceFileName?: string | null;
 };
 
+type CompressionCreateBlockImageOptions = {
+  compressionProfile?: CompressionProfile;
+};
+
 type CompressionCreateRomSpecificOptions = {
   chd?: CompressionCreateChdOptions;
+  cso?: CompressionCreateBlockImageOptions;
   pbp?: CompressionCreatePbpOptions;
   rvz?: CompressionCreateRvzOptions;
   z3ds?: CompressionCreateZ3dsOptions;
+  zso?: CompressionCreateBlockImageOptions;
 };
 
 type CompressionCreateInput =
@@ -449,6 +467,8 @@ export type {
   CompressionExtractResult,
   CompressionProbeInput,
   CompressionProbeResult,
+  CompressionVerifyInput,
+  CompressionVerifyResult,
   CompressionWorkflowOptions,
   CreatePatchInput,
   CreatePatchResult,

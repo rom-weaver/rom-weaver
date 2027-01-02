@@ -61,7 +61,7 @@ test("export weave weaves the session from main-page options with a checks-only 
   await waitForState(() => document.getElementById("rom-weaver-weave-job"));
   expect(document.querySelector(".outopts #rom-weaver-weave-export-format")).toBeNull();
   const weaveDrawer = document.querySelector("#rom-weaver-weave-job .cks-head");
-  expect(weaveDrawer?.textContent).toContain("Download the weave");
+  expect(weaveDrawer?.textContent).toContain("Weave file");
   expect(weaveDrawer?.getAttribute("aria-expanded")).toBe("false");
   weaveDrawer?.click();
   await expect.poll(() => weaveDrawer?.getAttribute("aria-expanded")).toBe("true");
@@ -124,7 +124,7 @@ test("export weave weaves the session from main-page options with a checks-only 
     )
     .toBe("replacement.ips");
   await waitForApplyButtonEnabled();
-  // Expected input checks live in the Checks drawer: open it and add a CRC32.
+  // Expected input checks live in the Properties drawer: open it and add a CRC32.
   document.querySelector("#rom-weaver-list-patch-stack .cks-head")?.click();
   const addCheck = await waitForState(() => document.getElementById("rom-weaver-patch-input-add-check-0"));
   addCheck.value = "crc32";
@@ -244,7 +244,7 @@ test("the weave drawer is addressable by a single selector inside the output row
   // The selector the capture actually uses MUST resolve to exactly one head.
   const anchored = outputRow.querySelectorAll("#rom-weaver-weave-job > .cks > .cks-head");
   expect(anchored.length).toBe(1);
-  expect(anchored[0].textContent).toContain("Download the weave");
+  expect(anchored[0].textContent).toContain("Weave file");
 
   // It stays correct only because it is anchored: the row carries more than one
   // drawer, so the unanchored selector this replaced is ambiguous by design.
@@ -265,7 +265,7 @@ test("keeps the sharing job after an ordinary Apply completes", async () => {
 
   const applyButton = document.getElementById("rom-weaver-button-apply");
   const job = document.getElementById("rom-weaver-weave-job");
-  expect(job?.textContent).toContain("Download the weave");
+  expect(job?.textContent).toContain("Weave file");
   expect(applyButton?.compareDocumentPosition(job || document.body)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(document.querySelector(".outopts #rom-weaver-weave-export-format")).toBeNull();
   expect(document.getElementById("rom-weaver-weave-export-format")).toBeNull();

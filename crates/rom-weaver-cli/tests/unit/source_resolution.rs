@@ -638,6 +638,23 @@ fn resolving_a_candidate_applies_the_ignore_then_kind_filters() {
 }
 
 #[test]
+fn named_candidates_win_and_unmatched_names_keep_them_all() {
+    let keep = |select: &[&str]| {
+        let select = select.iter().map(ToString::to_string).collect::<Vec<_>>();
+        let candidates = vec![candidate("disc.bin", false), candidate("disc.cue", false)];
+        CliApp::prefer_named_candidates(Path::new("disc.chd"), candidates, &select)
+            .into_iter()
+            .map(|candidate| candidate.display_name)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(keep(&["disc.cue"]), ["disc.cue"]);
+    assert_eq!(keep(&["disc.*"]), ["disc.bin", "disc.cue"]);
+    assert_eq!(keep(&[]), ["disc.bin", "disc.cue"]);
+    // The archive spells this name `di:sc.bin`, but the extracted file does not.
+    assert_eq!(keep(&["di:sc.bin"]), ["disc.bin", "disc.cue"]);
+}
+
+#[test]
 fn cleanup_removes_directories_and_files_and_ignores_what_is_gone() {
     let dir = scratch_dir("cleanup");
     let nested = dir.join("staged/deeper");
@@ -794,4 +811,50 @@ fn ppf_disc_grouping_normalizes_sheet_track_paths() {
         .collect::<Vec<_>>();
     assert_eq!(paths, ["disc.cue"]);
     fs::remove_dir_all(root).expect("cleanup fixture");
+}
+
+#[test]
+fn a_split_7z_volume_is_a_7z_stem_with_a_numbered_extension() {
+    assert!(is_split_7z_volume(Path::new("game.7z.001")));
+    assert!(is_split_7z_volume(Path::new("GAME.7Z.0001")));
+    for other in [
+        "game.7z.zip",
+        "game.zip.001",
+        "game.7z.01",
+        "game.7z.abc",
+        "game.7z",
+    ] {
+        assert!(!is_split_7z_volume(Path::new(other)), "{other}");
+    }
+}
+
+#[test]
+fn only_a_split_7z_volume_is_reported_as_an_unsupported_split_set() {
+    let dir = scratch_dir("split-7z");
+    let app = noninteractive_app();
+    let context = app.context(ThreadBudget::Fixed(1));
+    let probe_error = |name: &str, format: &str| {
+        let source = dir.join(name);
+        fs::write(&source, b"not an archive").expect("broken archive");
+        let handler = app.containers.find_by_name(format).expect("handler");
+        probe_auto_extract_source(handler.as_ref(), &source, &context, labels())
+            .expect_err("probe failure")
+            .to_string()
+    };
+
+    let split = "split 7z volume sets are unsupported";
+    assert!(probe_error("game.7z.001", "7z").contains(split));
+    assert!(!probe_error("game.7z", "7z").contains(split));
+    assert!(!probe_error("game.7z.001", "zip").contains(split));
+    fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn auto_extract_allows_exactly_the_depth_limit() {
+    let source = Path::new("layer.zip");
+    assert_eq!(
+        auto_extract_next_depth(source, MAX_NESTED_EXTRACT_DEPTH - 1, "input").expect("last layer"),
+        MAX_NESTED_EXTRACT_DEPTH
+    );
+    assert!(auto_extract_next_depth(source, MAX_NESTED_EXTRACT_DEPTH, "input").is_err());
 }

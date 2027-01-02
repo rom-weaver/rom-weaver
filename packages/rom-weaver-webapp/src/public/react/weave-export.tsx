@@ -1,12 +1,13 @@
 import { getWeaveRuntime } from "../../lib/runtime/bundle-runtime.ts";
 import { withAbortSignal } from "../../lib/errors.ts";
 import { validatePatchDependencies } from "../../lib/weave/weave-targets.ts";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   getCompressionOutputExtension,
   getRomSpecificCompressionFormatRegistration,
 } from "../../lib/compression/container-format-registry.ts";
 import { getFileNameExtension } from "../../lib/path-utils.ts";
+import { cleanFileName } from "../../lib/file-name-rule.ts";
 import {
   createProgressViewModel,
   createProgressViewModelFromEvent,
@@ -23,6 +24,7 @@ import type { WeavePatchMeta } from "./use-weave-apply-session.ts";
 import { resolvePatchInputBases, type PatchInputBasis } from "./patch-input-basis.ts";
 import { getReactBinarySourceFileName } from "./workflow-adapters.ts";
 import { prepareWeaveCheatPatches, type WeaveCheatSelection } from "./weave-cheat-export.ts";
+import { useWorkbenchActivity } from "./workflow-form-effects.ts";
 
 type WeaveExportRow = {
   input?: ParsedWeavePatchInput;
@@ -174,15 +176,10 @@ const weaveMetadataSignature = (metadata: ReadonlyMap<string, WeavePatchMeta>): 
   JSON.stringify([...metadata.entries()]);
 
 /** Turn a weave name into a safe weave file base name. */
-const slugFileName = (value: string): string =>
-  value
-    .trim()
-    .replace(/[\\/:*?"<>|]+/g, " ")
-    .trim()
-    .replace(/\s+/g, "-");
+const slugFileName = (value: string): string => cleanFileName(value.trim()).replace(/\s+(?:-\s+)?/g, "-");
 
 const getWeaveFileName = (exportName: string | undefined, format: string) =>
-  `${slugFileName(exportName || "") || "rw-weave"}.${format}`;
+  cleanFileName(`${slugFileName(exportName || "") || "rw-weave"}.${format}`);
 
 const formatMetaChecks = (checks: WeavePatchMeta["inputChecks"]): string =>
   Object.entries({
@@ -492,6 +489,7 @@ const useWeaveExport = ({
 }: UseWeaveExportOptions) => {
   const resolvedInitialFormat = initialFormat === "7z" ? "7z" : "zip";
   const [busy, setBusy] = useState(false);
+  const [isSavingAgain, setIsSavingAgain] = useState(false);
   const [error, setError] = useState("");
   const [format, setFormat] = useState(resolvedInitialFormat);
   const [weaveRom, setWeaveRom] = useState(initialWeaveRom);
@@ -533,6 +531,7 @@ const useWeaveExport = ({
     if (!output || runningRef.current) return;
     runningRef.current = true;
     setBusy(true);
+    setIsSavingAgain(true);
     setError("");
     setProgress(createDownloadProgress(output));
     try {
@@ -544,6 +543,7 @@ const useWeaveExport = ({
       runningRef.current = false;
       setProgress(null);
       setBusy(false);
+      setIsSavingAgain(false);
     }
   }, []);
 
@@ -761,6 +761,14 @@ const useWeaveExport = ({
     [],
   );
 
+  useWorkbenchActivity(useId(), {
+    busy,
+    completed: downloadableOutput !== null,
+    failed: !!error,
+    queued: false,
+    saving: isSavingAgain,
+    tool: "weave",
+  });
   return {
     msu1: msu1Files?.length
       ? {
@@ -776,6 +784,7 @@ const useWeaveExport = ({
     busy,
     cancelExport,
     downloadable: downloadableOutput !== null,
+    output: downloadableOutput,
     error,
     format,
     progress,

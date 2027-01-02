@@ -1,24 +1,20 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { server } from "vitest/browser";
-import { addEntry, disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 import { showPlayer } from "./emulator-core-controls.js";
+import { closeGame, indexOfBytes } from "./emulator-stop-place.js";
 
 beforeEach(showPlayer);
 
 const saveIds = [];
 
-const unmount = () => {
-  cleanup();
-  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
-};
-
 afterEach(async () => {
-  unmount();
+  closeGame();
   for (const id of saveIds.splice(0)) await deleteEmulatorSave(id);
 });
 
@@ -29,13 +25,6 @@ const stoppedView = () => document.querySelector(".emulator-stopped");
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 const unpack = (bytes) => pipe(bytes, new DecompressionStream("gzip"));
-
-const indexOfBytes = (bytes, part) => {
-  for (let at = bytes.indexOf(part[0]); at >= 0; at = bytes.indexOf(part[0], at + 1)) {
-    if (part.every((byte, index) => bytes[at + index] === byte)) return at;
-  }
-  return -1;
-};
 
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
 
@@ -54,6 +43,26 @@ const unusedMemory = (state) => {
   }
   expect(longest.length).toBeGreaterThan(1024 * 1024);
   return longest.at + Math.floor(longest.length / 2);
+};
+
+/**
+ * Lists each state buffer the app frees. The core frees its own at the next state.
+ * A second free corrupts its memory, which crashes the game or browser now and then.
+ */
+const watchStateFrees = (core) => {
+  const { _free, _save_state_info } = core;
+  const states = new Set();
+  const freed = [];
+  core._save_state_info = () => {
+    const info = _save_state_info();
+    states.add(Number(core.UTF8ToString(info).split("|")[1]));
+    return info;
+  };
+  core._free = (address) => {
+    if (states.has(address)) freed.push(address);
+    _free(address);
+  };
+  return freed;
 };
 
 const mountPlayer = (rom) => {
@@ -86,6 +95,7 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   await pause(5000);
   // Restart and Load take no state from this core: it takes too long to compress for their Undo.
   expect(currentPlayer().__romWeaverTakeStopState()).toBeNull();
+  const freedStates = watchStateFrees(currentPlayer().EJS_emulator.gameManager.Module);
 
   const { data, gameName, gameLabel } = currentPlayer().__romWeaverPackStopState();
   saveIds.push(gameName);
@@ -107,6 +117,8 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   player.postMessage({ data: packed, gameId: gameName, kind: "load-state", source: "rom-weaver-emulator" }, "*");
   expect(await canStopDuringLoad).toBe(false);
   await expect.poll(() => player.__romWeaverCanStop(), { timeout: 60_000 }).toBe(true);
+  // Both the Stop state and the load have taken a state by now.
+  expect(freedStates).toEqual([]);
 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await resume();
@@ -117,7 +129,7 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
   fireEvent.click(screen.getByRole("button", { hidden: true, name: "Stop" }));
   await expect.poll(stoppedView, { timeout: 60_000 }).not.toBeNull();
   state.set(MARK, unusedMemory(state));
-  unmount();
+  closeGame();
   const marked = await pipe(state, new CompressionStream("gzip"));
   // Three times, because a load that comes before the core has started is lost.
   for (let round = 0; round < 3; round++) {
@@ -131,6 +143,6 @@ test("Stop on a GameCube game keeps its place, and Resume returns to it", async 
         timeout: 30_000,
       })
       .toBeGreaterThan(0);
-    unmount();
+    closeGame();
   }
 }, 420_000);

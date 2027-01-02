@@ -1,4 +1,4 @@
-import { sha256Hex } from "../../lib/identify/sha256-hex.ts";
+import { hashBytes } from "../../lib/identify/sha256-hex.ts";
 import { createLogger } from "../../lib/logging.ts";
 import type { MessageId } from "../../presentation/localization/catalog.ts";
 import { PS2_CORE } from "../../public/react/components/emulatorjs.ts";
@@ -6,20 +6,23 @@ import { getFileStem } from "../../public/react/emulator-download.ts";
 import { hasSaveFile } from "../../public/react/emulator-player-save.ts";
 import {
   importPs2MemoryCard,
+  isEmulatorSaveInPlayer,
   isEmulatorSaveStorageEnabled,
   isEmptySram,
-  isErasedPsxCard,
+  isErasedSaveCard,
+  isGameCubeCard,
   isPs2MemoryCard,
   PS2_MEMORY_CARD_ID,
+  PSP_MEMORY_STICK_ID,
   readEmulatorSave,
   readEmulatorStateSlot,
   registerEmulatorSaveSyncObserver,
-  saveEmulatorSram,
   saveEmulatorStateSlot,
+  saveSyncedEmulatorSram,
   waitForPendingEmulatorSave,
   type EmulatorSaveSyncEvent,
 } from "./emulator-saves.ts";
-import { EMULATOR_STATE_SLOTS } from "./emulator-state-slots.ts";
+import { EMULATOR_STATE_SLOTS, MAX_STATE_FILE_BYTES } from "./emulator-state-slots.ts";
 import {
   listLocalFolderSyncMeta,
   migrateLocalFolderSyncMeta,
@@ -30,6 +33,13 @@ import {
   type LocalFolderFileCursor,
   type LocalFolderSyncMeta,
 } from "./local-folder-store.ts";
+import { captureGameCubeCards } from "./player-fs.ts";
+import {
+  capturePspMemoryStick,
+  isPspStickInPlayer,
+  isPspStickZip,
+  PSP_MEMORY_STICK_LABEL,
+} from "./psp-memory-stick.ts";
 import { truncateToUtf8Bytes } from "../shared/file-name-normalization.ts";
 import { isLocalFolderSupported } from "./local-folder-support.ts";
 import { foldName, isNotFound } from "./playlist-folder-write.ts";
@@ -101,10 +111,14 @@ const isPermissionFailure = (error: unknown): boolean =>
   error instanceof DOMException &&
   (error.name === "NotAllowedError" || error.name === "SecurityError" || error.name === "NoModificationAllowedError");
 
-/** Whether `core` stores a single-file SRAM or shared memory card that `emulator-saves.ts` manages. */
-const coreSyncsSram = (core: string): boolean => core === PS2_CORE || (hasSaveFile(core) && core !== "dolphin");
+/** One save that every game of a system shares, stored under its own ID and without save states. */
+const isSharedSaveId = (saveId: string): boolean => saveId === PS2_MEMORY_CARD_ID || saveId === PSP_MEMORY_STICK_ID;
 
-const hashBytes = (bytes: Uint8Array): Promise<string> => sha256Hex(new Uint8Array(bytes));
+/**
+ * Whether a game of `core` stores a single-file SRAM or shared memory card under its save ID. The PSP memory stick has
+ * its own ID. A Wii game runs on `dolphin` too, so callers MUST pass its save core, `wii`.
+ */
+const coreSyncsSram = (core: string): boolean => core === PS2_CORE || hasSaveFile(core);
 
 const formatConflictStamp = (date = new Date()): string => {
   const pad = (value: number) => String(value).padStart(2, "0");
@@ -137,6 +151,7 @@ const splitSaveBasePath = (saveBasePath: string): { folders: string[]; baseName:
 
 const formatSaveFileName = (baseName: string, target: SavePartTarget): string => {
   if (target.part === "sram" && baseName === PS2_MEMORY_CARD_ID) return `${PS2_MEMORY_CARD_ID}.ps2`;
+  if (target.part === "sram" && baseName === PSP_MEMORY_STICK_ID) return `${PSP_MEMORY_STICK_ID}.zip`;
   const suffix = target.part === "sram" ? ".srm" : `.slot${target.slot}.state`;
   return `${truncateStemForSuffix(baseName, suffix)}${suffix}`;
 };
@@ -145,6 +160,9 @@ const formatConflictFileName = (baseName: string, target: SavePartTarget, stamp:
   const copySuffix = copy > 1 ? `-${copy}` : "";
   if (target.part === "sram" && baseName === PS2_MEMORY_CARD_ID) {
     return `${PS2_MEMORY_CARD_ID}.conflict-${stamp}${copySuffix}.ps2`;
+  }
+  if (target.part === "sram" && baseName === PSP_MEMORY_STICK_ID) {
+    return `${PSP_MEMORY_STICK_ID}.conflict-${stamp}${copySuffix}.zip`;
   }
   const suffix =
     target.part === "sram"
@@ -164,7 +182,7 @@ const resolveSaveBasePath = ({
   saveId: string;
   stemCollision: boolean;
 }): string => {
-  if (saveId === PS2_MEMORY_CARD_ID) return PS2_MEMORY_CARD_ID;
+  if (isSharedSaveId(saveId)) return saveId;
   const rawParts = romRelativePath.split("/").filter(Boolean);
   const rawName = rawParts.pop() || saveId;
   const safeFolders = rawParts.map(sanitizeSegment).filter((part): part is string => part !== null);
@@ -212,7 +230,8 @@ const readDiskFile = async (directory: FileSystemDirectoryHandle, fileName: stri
     throw error;
   }
   const file = await handle.getFile();
-  if (file.size > MAX_DISK_SAVE_BYTES) return { kind: "too-large", size: file.size };
+  const maxBytes = fileName.endsWith(".state") ? MAX_STATE_FILE_BYTES : MAX_DISK_SAVE_BYTES;
+  if (file.size > maxBytes) return { kind: "too-large", size: file.size };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sha256 = await hashBytes(bytes);
   return { bytes, kind: "present", lastModified: file.lastModified, sha256, size: file.size };
@@ -390,6 +409,7 @@ const withPullSuppression = async <T>(saveId: string, action: () => Promise<T>):
 
 const isValidDiskSram = (saveId: string, bytes: Uint8Array): boolean => {
   if (bytes.byteLength === 0 || isEmptySram(bytes)) return false;
+  if (saveId === PSP_MEMORY_STICK_ID) return isPspStickZip(bytes);
   if (saveId === PS2_MEMORY_CARD_ID) {
     return bytes.byteLength === PS2_MEMORY_CARD_BYTES && isPs2MemoryCard(bytes);
   }
@@ -404,7 +424,7 @@ const isValidPartBytes = (
 ): bytes is Uint8Array => {
   if (!bytes || bytes.byteLength === 0) return false;
   if (target.part === "state" || isValidDiskSram(meta.saveId, bytes)) return true;
-  return Boolean(getCursor(meta, target)?.sha256) && isErasedPsxCard(bytes);
+  return Boolean(getCursor(meta, target)?.sha256) && isErasedSaveCard(bytes);
 };
 
 const pullDiskPartIntoIdb = async ({
@@ -421,7 +441,7 @@ const pullDiskPartIntoIdb = async ({
   withPullSuppression(saveId, async () => {
     if (target.part === "sram") {
       if (saveId === PS2_MEMORY_CARD_ID) await importPs2MemoryCard(bytes);
-      else await saveEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
+      else await saveSyncedEmulatorSram({ data: bytes, gameId: saveId, gameName: saveId, label });
       return;
     }
     await saveEmulatorStateSlot({ data: bytes, gameId: saveId, gameName: saveId, label, slot: target.slot });
@@ -434,6 +454,9 @@ const makeCursor = (fileName: string, sha256: string, size: number, lastModified
   size,
   syncedAt: Date.now(),
 });
+
+/** `waits` marks a changed disk save the running game keeps from replacing the browser's. */
+type PartOutcome = { conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean; waits?: boolean };
 
 const pushPartToDisk = async ({
   bytes,
@@ -469,14 +492,21 @@ const pullPartFromDisk = async ({
   fileName,
   label,
   meta,
+  replacesPlayer,
   target,
 }: {
   disk: Extract<DiskReadResult, { kind: "present" }>;
   fileName: string;
   label: string;
   meta: LocalFolderSyncMeta;
+  replacesPlayer: boolean;
   target: SavePartTarget;
-}): Promise<{ meta: LocalFolderSyncMeta; pulled: boolean }> => {
+}): Promise<PartOutcome> => {
+  // A running player holds its save in memory; the file waits for the next launch. Check here, not before the
+  // file is read: a player can start or save meanwhile.
+  if (target.part === "sram" && !replacesPlayer && isEmulatorSaveInPlayer(meta.saveId)) {
+    return { meta, pulled: false, waits: true };
+  }
   await pullDiskPartIntoIdb({ bytes: disk.bytes, label, saveId: meta.saveId, target });
   return {
     meta: withCursor(meta, target, makeCursor(fileName, disk.sha256, disk.size, disk.lastModified)),
@@ -494,6 +524,7 @@ const reconcilePresentPair = async ({
   fullRelativePath,
   label,
   meta,
+  replacesPlayer,
   savesHandle,
   target,
 }: {
@@ -506,9 +537,10 @@ const reconcilePresentPair = async ({
   fullRelativePath: string;
   label: string;
   meta: LocalFolderSyncMeta;
+  replacesPlayer: boolean;
   savesHandle: FileSystemDirectoryHandle;
   target: SavePartTarget;
-}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+}): Promise<PartOutcome> => {
   const browserSha256 = await hashBytes(browserBytes);
   if (browserSha256 === disk.sha256) {
     return {
@@ -529,7 +561,7 @@ const reconcilePresentPair = async ({
     });
   }
   if (cursor && browserSha256 === cursor.sha256) {
-    return pullPartFromDisk({ disk, fileName, label, meta, target });
+    return pullPartFromDisk({ disk, fileName, label, meta, replacesPlayer, target });
   }
   return { conflictFile: fullRelativePath, meta, pulled: false };
 };
@@ -573,6 +605,7 @@ const reconcileLockedPart = async ({
   fullRelativePath,
   label,
   meta,
+  replacesPlayer,
   savesHandle,
   target,
 }: {
@@ -582,9 +615,10 @@ const reconcileLockedPart = async ({
   fullRelativePath: string;
   label: string;
   meta: LocalFolderSyncMeta;
+  replacesPlayer: boolean;
   savesHandle: FileSystemDirectoryHandle;
   target: SavePartTarget;
-}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+}): Promise<PartOutcome> => {
   const existingDir = await resolveSubdirectory(savesHandle, folders, false);
   const disk = existingDir ? await readDiskFile(existingDir, fileName) : ({ kind: "missing" } as const);
   const cursor = getCursor(meta, target);
@@ -593,7 +627,7 @@ const reconcileLockedPart = async ({
   if (!validBrowser) {
     if (isDeleteDue(disk, cursor)) return finishPendingDelete({ disk, existingDir, fileName, meta, target });
     if (!validDisk) return { meta, pulled: false };
-    return pullPartFromDisk({ disk: validDisk, fileName, label, meta, target });
+    return pullPartFromDisk({ disk: validDisk, fileName, label, meta, replacesPlayer, target });
   }
   if (!validDisk) {
     if (hasNonBlankDiskData(disk, target)) return { conflictFile: fullRelativePath, meta, pulled: false };
@@ -609,6 +643,7 @@ const reconcileLockedPart = async ({
     fullRelativePath,
     label,
     meta,
+    replacesPlayer,
     savesHandle,
     target,
   });
@@ -622,14 +657,16 @@ const readBrowserSavePart = async (saveId: string, target: SavePartTarget): Prom
 const reconcileOnePart = async ({
   label,
   meta,
+  replacesPlayer = false,
   savesHandle,
   target,
 }: {
   label: string;
   meta: LocalFolderSyncMeta;
+  replacesPlayer?: boolean;
   savesHandle: FileSystemDirectoryHandle;
   target: SavePartTarget;
-}): Promise<{ conflictFile?: string; meta: LocalFolderSyncMeta; pulled: boolean }> => {
+}): Promise<PartOutcome> => {
   const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
   const fileName = formatSaveFileName(baseName, target);
   const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
@@ -644,6 +681,7 @@ const reconcileOnePart = async ({
       fullRelativePath,
       label,
       meta: freshMeta,
+      replacesPlayer,
       savesHandle,
       target,
     });
@@ -725,10 +763,10 @@ const buildSyncMeta = (
     });
   return {
     ...(previous ?? { version: 1 as const }),
-    romRelativePath: input.saveId === PS2_MEMORY_CARD_ID ? "" : input.relativePath,
+    romRelativePath: isSharedSaveId(input.saveId) ? "" : input.relativePath,
     saveBasePath,
     saveId: input.saveId,
-    syncSram: coreSyncsSram(input.core),
+    syncSram: input.saveId === PSP_MEMORY_STICK_ID || coreSyncsSram(input.core),
     updatedAt: Date.now(),
   };
 };
@@ -755,7 +793,12 @@ const setSlotDeletePending = async (saveId: string, slot: number, isPending: boo
   });
 };
 
-const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: Uint8Array): Promise<void> => {
+/** `readBytes` runs only when a folder takes the save. Unpacking a state takes time and memory. */
+const performDiskWrite = async (
+  saveId: string,
+  target: SavePartTarget,
+  readBytes: () => Promise<Uint8Array | undefined>,
+): Promise<void> => {
   if (target.part === "state") await setSlotDeletePending(saveId, target.slot, false);
   const saves = await readWritableSavesHandle();
   if (saves.status === "skipped") return;
@@ -770,13 +813,16 @@ const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: U
   }
   const meta = await ensureSyncMeta(saveId);
   if (!meta) return;
-  if (target.part === "sram" && !(meta.syncSram && isValidPartBytes(meta, bytes, target))) return;
-  // Only the shared PS2 memory card syncs; PS2 save states stay in browser storage.
-  if (target.part === "state" && saveId === PS2_MEMORY_CARD_ID) return;
+  if (target.part === "sram" && !meta.syncSram) return;
+  // Shared saves have no save states here; PS2 save states stay in browser storage.
+  if (target.part === "state" && isSharedSaveId(saveId)) return;
   const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
   const fileName = formatSaveFileName(baseName, target);
   const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
   try {
+    const bytes = await readBytes();
+    // No bytes means that the slot was deleted since.
+    if (!bytes || (target.part === "sram" && !isValidPartBytes(meta, bytes, target))) return;
     await withSavePathLock(foldName(fullRelativePath), async () => {
       const freshMeta = (await readLocalFolderSyncMeta(saveId)) ?? meta;
       const directory = await resolveSubdirectory(saves.handle, folders, true);
@@ -831,7 +877,7 @@ const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: U
 };
 
 const performDiskSlotDelete = async (saveId: string, slot: number): Promise<void> => {
-  if (saveId === PS2_MEMORY_CARD_ID) return;
+  if (isSharedSaveId(saveId)) return;
   await setSlotDeletePending(saveId, slot, true);
   const saves = await readWritableSavesHandle();
   if (saves.status !== "ok") return;
@@ -876,7 +922,7 @@ const scheduleSramSync = (saveId: string, bytes: Uint8Array) => {
     const snapshot = current?.pendingSram;
     if (!(snapshot && current)) return;
     current.pendingSram = undefined;
-    await performDiskWrite(saveId, { part: "sram" }, snapshot);
+    await performDiskWrite(saveId, { part: "sram" }, async () => snapshot);
   });
 };
 
@@ -913,7 +959,9 @@ const handleSaveSyncEvent = (event: EmulatorSaveSyncEvent) => {
   }
   if (event.kind === "state") {
     void enqueueForSaveId(event.gameId, () =>
-      performDiskWrite(event.gameId, { part: "state", slot: event.slot }, event.data),
+      performDiskWrite(event.gameId, { part: "state", slot: event.slot }, () =>
+        readEmulatorStateSlot(event.gameId, event.slot),
+      ),
     );
     return;
   }
@@ -946,8 +994,8 @@ const reconcileAllSlots = async ({
 }): Promise<{ conflictFiles: string[]; pulledSlots: number[] }> => {
   const pulledSlots: number[] = [];
   const conflictFiles: string[] = [];
-  // Only the shared PS2 memory card syncs, so there are no save-state slots to reconcile.
-  if (initialMeta.saveId === PS2_MEMORY_CARD_ID) return { conflictFiles, pulledSlots };
+  // A shared save has no save-state slots to reconcile.
+  if (isSharedSaveId(initialMeta.saveId)) return { conflictFiles, pulledSlots };
   let meta = initialMeta;
   for (let slot = 1; slot <= EMULATOR_STATE_SLOTS; slot += 1) {
     const slotOutcome = await reconcileOnePart({
@@ -963,11 +1011,14 @@ const reconcileAllSlots = async ({
   return { conflictFiles, pulledSlots };
 };
 
+type ReconcileOutcome = { conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean; waits: boolean };
+
 const runReconcileMetaWithDisk = async (
   initialMeta: LocalFolderSyncMeta,
   savesHandle: FileSystemDirectoryHandle,
   label: string,
-): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> => {
+  replacesPlayer: boolean,
+): Promise<ReconcileOutcome> => {
   const baseMeta =
     (await updateLocalFolderSyncMeta(initialMeta.saveId, (latest) => ({
       ...(latest ?? initialMeta),
@@ -978,17 +1029,21 @@ const runReconcileMetaWithDisk = async (
     }))) ?? initialMeta;
   let meta = baseMeta;
   let pulledSram = false;
+  let waits = false;
   const conflictFiles: string[] = [];
 
-  if (meta.syncSram) {
+  const isHeld = meta.saveId === PSP_MEMORY_STICK_ID && !replacesPlayer && (await isPspStickInPlayer());
+  if (meta.syncSram && !isHeld) {
     const sramOutcome = await reconcileOnePart({
       label,
       meta,
+      replacesPlayer,
       savesHandle,
       target: { part: "sram" },
     });
     meta = sramOutcome.meta;
     pulledSram = sramOutcome.pulled;
+    waits = sramOutcome.waits ?? false;
     if (sramOutcome.conflictFile) conflictFiles.push(sramOutcome.conflictFile);
   }
 
@@ -998,23 +1053,24 @@ const runReconcileMetaWithDisk = async (
     savesHandle,
   });
   conflictFiles.push(...slotResult.conflictFiles);
-  return { conflictFiles, pulledSlots: slotResult.pulledSlots, pulledSram };
+  return { conflictFiles, pulledSlots: slotResult.pulledSlots, pulledSram, waits };
 };
 
 const reconcileMetaWithDisk = async (
   initialMeta: LocalFolderSyncMeta,
   savesHandle: FileSystemDirectoryHandle,
   label: string,
-): Promise<{ conflictFiles: string[]; pulledSlots: number[]; pulledSram: boolean }> =>
-  enqueueReturnForSaveId(initialMeta.saveId, () => runReconcileMetaWithDisk(initialMeta, savesHandle, label));
+  { replacesPlayer = false } = {},
+): Promise<ReconcileOutcome> =>
+  enqueueReturnForSaveId(initialMeta.saveId, () =>
+    runReconcileMetaWithDisk(initialMeta, savesHandle, label, replacesPlayer),
+  );
 
 /**
  * Reconciles IndexedDB and disk saves before mounting the emulator iframe for a local-folder ROM, never prompting for
  * permission or overwriting an untracked or diverged disk file that holds save data.
  */
-const reconcileLocalFolderSavesOnLaunch = async (
-  input: LocalFolderLaunchSyncInput,
-): Promise<LocalFolderLaunchSyncResult> => {
+const reconcileLaunchedGame = async (input: LocalFolderLaunchSyncInput): Promise<LocalFolderLaunchSyncResult> => {
   launchedGames.set(input.saveId, input);
   await waitForPendingEmulatorSave();
   await flushLocalFolderSyncQueue(input.saveId);
@@ -1031,7 +1087,10 @@ const reconcileLocalFolderSavesOnLaunch = async (
   }
   try {
     const meta = buildSyncMeta(input, await listLocalFolderSyncMeta());
-    const { conflictFiles, pulledSlots, pulledSram } = await reconcileMetaWithDisk(meta, saves.handle, input.fileName);
+    // The launched game replaces the one that runs here, so that one MUST NOT hold back the pull.
+    const { conflictFiles, pulledSlots, pulledSram } = await reconcileMetaWithDisk(meta, saves.handle, input.fileName, {
+      replacesPlayer: true,
+    });
     if (conflictFiles.length) {
       publishNotice({
         at: Date.now(),
@@ -1066,6 +1125,34 @@ const reconcileLocalFolderSavesOnLaunch = async (
   }
 };
 
+const PSP_STICK_SYNC_INPUT: LocalFolderLaunchSyncInput = {
+  core: "psp",
+  fileName: PSP_MEMORY_STICK_LABEL,
+  relativePath: "",
+  saveId: PSP_MEMORY_STICK_ID,
+  stemCollision: false,
+};
+
+/** Like [reconcileLaunchedGame], and a PSP game's memory stick, which has a record of its own. */
+const reconcileLocalFolderSavesOnLaunch = async (
+  input: LocalFolderLaunchSyncInput,
+): Promise<LocalFolderLaunchSyncResult> => {
+  if (input.core === "dolphin") await captureGameCubeCards();
+  if (input.core !== "psp") return reconcileLaunchedGame(input);
+  await capturePspMemoryStick();
+  const stick = await reconcileLaunchedGame(PSP_STICK_SYNC_INPUT);
+  const game = await reconcileLaunchedGame(input);
+  // The game's clean result MUST NOT hide what went wrong with the stick.
+  return stick.status === "synced" ? game : stick;
+};
+
+/** A stored GameCube card syncs even when its record, made before this game's last launch, leaves SRAM out. */
+const includeGameCubeCard = async (meta: LocalFolderSyncMeta): Promise<LocalFolderSyncMeta> => {
+  if (meta.syncSram) return meta;
+  const sram = (await readEmulatorSave(meta.saveId))?.sram;
+  return sram && isGameCubeCard(sram) ? { ...meta, syncSram: true } : meta;
+};
+
 /** Reconciles every mapped game in `sync-meta` against the connected saves folder. */
 const syncAllMappedLocalFolderSaves = async (): Promise<{
   status: "conflict" | "error" | "permission-needed" | "skipped" | "synced";
@@ -1080,13 +1167,18 @@ const syncAllMappedLocalFolderSaves = async (): Promise<{
   const conflictFiles: string[] = [];
   let syncedCount = 0;
   try {
+    await capturePspMemoryStick();
+    await captureGameCubeCards();
+    // A stored memory stick syncs even when no PSP game has launched in this page.
+    if (await readEmulatorSave(PSP_MEMORY_STICK_ID)) launchedGames.set(PSP_MEMORY_STICK_ID, PSP_STICK_SYNC_INPUT);
     for (const saveId of launchedGames.keys()) await ensureSyncMeta(saveId);
     const metas = await listLocalFolderSyncMeta();
     for (const meta of metas) {
-      const label = meta.romRelativePath.split("/").pop() || meta.saveBasePath;
-      const result = await reconcileMetaWithDisk(meta, saves.handle, label);
+      const fileLabel = meta.romRelativePath.split("/").pop() || meta.saveBasePath;
+      const label = meta.saveId === PSP_MEMORY_STICK_ID ? PSP_MEMORY_STICK_LABEL : fileLabel;
+      const result = await reconcileMetaWithDisk(await includeGameCubeCard(meta), saves.handle, label);
       conflictFiles.push(...result.conflictFiles);
-      syncedCount += 1;
+      if (!result.waits) syncedCount += 1;
     }
   } catch (error) {
     logger.warn("manual local folder sync failed", { error: String(error) });
@@ -1122,7 +1214,11 @@ export {
   ensureLocalFolderSaveSyncStarted,
   flushLocalFolderSyncQueue,
   formatConflictFileName,
+  formatConflictStamp,
   formatSaveFileName,
+  hashBytes,
+  isSharedSaveId,
+  isValidDiskSram,
   readLocalFolderSyncNotice,
   reconcileLocalFolderSavesOnLaunch,
   resolveSaveBasePath,

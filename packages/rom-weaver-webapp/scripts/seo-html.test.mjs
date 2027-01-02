@@ -53,9 +53,26 @@ const routeShell = `<!doctype html><html><head>
 <link rel="canonical" href="old">
 </head><body></body></html>`;
 
+test("index.html fallback descriptions stay in sync with the home workflow route", () => {
+  const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
+  const expected = WORKFLOW_SEO_ROUTES.home.description;
+  const nodes = [...documentNodes(parseDocument(indexHtml))];
+  const contentOf = (attrName, attrValue) =>
+    nodes
+      .find(
+        (node) =>
+          node.nodeName === "meta" &&
+          node.attrs?.some((attribute) => attribute.name === attrName && attribute.value === attrValue),
+      )
+      ?.attrs?.find((attribute) => attribute.name === "content")?.value;
+  assert.equal(contentOf("name", "description"), expected);
+  assert.equal(contentOf("property", "og:description"), expected);
+  assert.equal(contentOf("name", "twitter:description"), expected);
+});
+
 test("workflow descriptions propagate to metadata and structured data", () => {
   const expectedNames = {
-    home: "rom-weaver",
+    home: "ROM Weaver",
     identify: "ROM identifier & checksum checker online",
     patcher: "ROM Patcher Online: BPS, IPS, UPS, xdelta & PPF",
     creator: "Create ROM patches online",
@@ -134,7 +151,7 @@ test("shared Organization node links site, app, and documentation structured dat
     "@id": ORGANIZATION_ID,
     "@type": "Organization",
     logo: "https://rom-weaver.com/icon-512.png",
-    name: "rom-weaver",
+    name: "ROM Weaver",
     sameAs: ["https://github.com/rom-weaver/rom-weaver", "https://www.npmjs.com/package/rom-weaver"],
     url: "https://rom-weaver.com/",
   };
@@ -172,11 +189,11 @@ test("shared Organization node links site, app, and documentation structured dat
     assert.equal(app.image, `https://rom-weaver.com/social/${route.slug.replaceAll("/", "-")}.png`, route.slug);
     const breadcrumb = graph.find((entry) => entry["@type"] === "BreadcrumbList");
     assert.deepEqual(breadcrumb.itemListElement, [
-      { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+      { "@type": "ListItem", item: "https://rom-weaver.com/", name: "ROM Weaver", position: 1 },
       {
         "@type": "ListItem",
         item: `https://rom-weaver.com/${route.slug}`,
-        name: route.title.replace(" | rom-weaver", ""),
+        name: route.title.replace(" | ROM Weaver", ""),
         position: 2,
       },
     ]);
@@ -228,7 +245,7 @@ test("What's new embeds its data and structured data in the page", () => {
   assert.ok(graph.some((entry) => entry["@type"] === "Organization" && entry["@id"] === ORGANIZATION_ID));
   assert.equal(graph.find((entry) => entry["@type"] === "CollectionPage").publisher["@id"], ORGANIZATION_ID);
   assert.deepEqual(graph.find((entry) => entry["@type"] === "BreadcrumbList").itemListElement, [
-    { "@type": "ListItem", item: "https://rom-weaver.com/", name: "rom-weaver", position: 1 },
+    { "@type": "ListItem", item: "https://rom-weaver.com/", name: "ROM Weaver", position: 1 },
     { "@type": "ListItem", item: "https://rom-weaver.com/whats-new", name: "What's new", position: 2 },
   ]);
 });
@@ -557,22 +574,22 @@ test("workflow Markdown includes task instructions and limits from the published
 
 test("noindex pages get their own title, social titles, and channel badge", () => {
   const shell = `${routeShell.replace("</head>", '<meta name="robots" content="index, follow" />\n</head>')}`;
-  const route = { slug: "alpha-tool", title: "Alpha tool | rom-weaver" };
+  const route = { slug: "alpha-tool", title: "Alpha tool | ROM Weaver" };
   const prod = makeNoindexRoute(shell, route, "prod", "Production");
-  assert.ok(prod.includes("<title>Alpha tool | rom-weaver</title>"), "title");
-  assert.ok(prod.includes('<meta property="og:title" content="Alpha tool | rom-weaver">'), "og:title");
-  assert.ok(prod.includes('<meta name="twitter:title" content="Alpha tool | rom-weaver">'), "twitter:title");
+  assert.ok(prod.includes("<title>Alpha tool | ROM Weaver</title>"), "title");
+  assert.ok(prod.includes('<meta property="og:title" content="Alpha tool | ROM Weaver">'), "og:title");
+  assert.ok(prod.includes('<meta name="twitter:title" content="Alpha tool | ROM Weaver">'), "twitter:title");
   assert.ok(prod.includes('content="noindex, nofollow"'), "noindex");
   assert.ok(prod.includes('href="https://rom-weaver.com/alpha-tool"'), "self canonical");
   const beta = makeNoindexRoute(shell, route, "beta", "Beta");
-  assert.ok(beta.includes("<title>Alpha tool | rom-weaver Beta</title>"), "beta title");
+  assert.ok(beta.includes("<title>Alpha tool | ROM Weaver Beta</title>"), "beta title");
 });
 
 test("What's new is indexable", () => {
   const shell = routeShell.replace("</head>", '<meta name="robots" content="index, follow" />\n</head>');
   const html = createPageRouteHtml(shell, WHATS_NEW_ROUTE, "prod", "");
   assert.ok(html.includes('<meta name="robots" content="index, follow" />'));
-  assert.ok(html.includes("<title>What's new | rom-weaver</title>"));
+  assert.ok(html.includes("<title>What's new | ROM Weaver</title>"));
 });
 
 test("channel labels with HTML and replacement characters reach titles literally", () => {
@@ -588,14 +605,14 @@ test("channel labels with HTML and replacement characters reach titles literally
     [
       "workflow",
       createWorkflowRouteHtml(shell, WORKFLOW_SEO_ROUTES.home, "beta", label),
-      `rom-weaver ${label}: Online ROM Patcher & ROM Toolkit`,
+      `ROM Weaver ${label}: Online ROM Patcher & ROM Toolkit`,
     ],
     [
       "noindex",
-      makeNoindexRoute(shell, { slug: "alpha-tool", title: "Alpha tool | rom-weaver" }, "beta", label),
-      `Alpha tool | rom-weaver ${label}`,
+      makeNoindexRoute(shell, { slug: "alpha-tool", title: "Alpha tool | ROM Weaver" }, "beta", label),
+      `Alpha tool | ROM Weaver ${label}`,
     ],
-    ["404", createNotFoundHtml(shell, "beta", label), `Page not found | rom-weaver ${label}`],
+    ["404", createNotFoundHtml(shell, "beta", label), `Page not found | ROM Weaver ${label}`],
   ]) {
     const nodes = [...documentNodes(parseDocument(html))];
     const titleText = nodes.find((node) => node.nodeName === "title")?.childNodes[0]?.value;
@@ -606,7 +623,7 @@ test("channel labels with HTML and replacement characters reach titles literally
     assert.equal(titleText, expectedTitle, `${page} title`);
     assert.equal(metaContent("og:title"), expectedTitle, `${page} og:title`);
     assert.equal(metaContent("twitter:title"), expectedTitle, `${page} twitter:title`);
-    assert.equal(metaContent("apple-mobile-web-app-title"), `rom-weaver ${label}`, `${page} home-screen title`);
+    assert.equal(metaContent("apple-mobile-web-app-title"), `ROM Weaver ${label}`, `${page} home-screen title`);
     const channelLabelAttribute = nodes
       .find((node) => node.nodeName === "html")
       ?.attrs.find((attribute) => attribute.name === "data-channel-label")?.value;
@@ -665,12 +682,25 @@ test("localized workflow metadata stays within SEO title and description limits"
         localized.description.length >= 100 && localized.description.length <= 155,
         `${name} description is ${localized.description.length} characters`,
       );
-      assert.ok(localized.title.includes("rom-weaver"), `${name} title names the brand`);
+      assert.ok(localized.title.includes("ROM Weaver"), `${name} title names the brand`);
       titles.add(localized.title);
       descriptions.add(localized.description);
     }
     assert.equal(titles.size, routes.length, `${locale.code} titles are unique`);
     assert.equal(descriptions.size, routes.length, `${locale.code} descriptions are unique`);
+  }
+});
+
+test("extract and patcher descriptions preserve core conversion and format keywords in every locale", () => {
+  for (const localeCode of ["en", ...WORKFLOW_LOCALES.map((locale) => locale.code)]) {
+    const extract = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.extract, localeCode);
+    for (const token of ["RVZ", "CHD", "ISO"]) {
+      assert.ok(extract.description.includes(token), `${localeCode}/extract-files misses ${token}`);
+    }
+    const patcher = createLocalizedWorkflowRoute(WORKFLOW_SEO_ROUTES.patcher, localeCode);
+    for (const token of ["BPS", "IPS", "UPS", "xdelta", "PPF"]) {
+      assert.ok(patcher.description.includes(token), `${localeCode}/apply-rom-patches misses ${token}`);
+    }
   }
 });
 
@@ -713,7 +743,7 @@ test("localized workflow pages carry hreflang, localized Open Graph, structured 
       assert.equal(application.url, canonical, `${name} JSON-LD URL`);
       assert.equal(
         application.name,
-        baseRoute.slug === "" ? "rom-weaver" : route.title.replace(" | rom-weaver", ""),
+        baseRoute.slug === "" ? "ROM Weaver" : route.title.replace(" | ROM Weaver", ""),
         `${name} JSON-LD name`,
       );
       assert.equal(
@@ -732,7 +762,7 @@ test("localized workflow pages carry hreflang, localized Open Graph, structured 
         assert.deepEqual(breadcrumb.itemListElement[1], {
           "@type": "ListItem",
           item: canonical,
-          name: route.title.replace(" | rom-weaver", ""),
+          name: route.title.replace(" | ROM Weaver", ""),
           position: 2,
         });
       }

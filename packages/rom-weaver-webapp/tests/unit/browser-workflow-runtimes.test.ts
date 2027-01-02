@@ -67,8 +67,6 @@ vi.mock("../../src/lib/runtime/wasm-command-runtime.ts", () => ({
   normalizeCodecEntries: (value: unknown) => (Array.isArray(value) ? value : value ? [value] : []),
 }));
 vi.mock("../../src/lib/runtime/workflow-runtime-worker-helpers.ts", () => ({
-  attachRomSpecificOutputMetadata: (output: Record<string, unknown>, metadata: Record<string, unknown>) =>
-    Object.assign(output, metadata),
   createCompressionExtractResult: (outputs: unknown[]) => ({ outputs }),
   normalizeCompressionWorkerEntries: (entries: unknown[]) => entries,
 }));
@@ -102,7 +100,6 @@ vi.mock("../../src/platform/browser/workflow-runtime-helpers.ts", () => ({
   normalizeEntryPath: (path: string) => path.replace(/\\/gu, "/"),
   normalizeRomSpecificEntryNameForSource: (entry: string, _staged: string, source: string) =>
     entry.replace(/^staged-/u, "").replace(/^[^.]+/u, source.replace(/\.[^.]+$/u, "")),
-  replaceProgressSourceLabel: (progress: unknown) => progress,
   toLevelProfile: (level: unknown) => level,
   uniqueNonEmptyStrings: (values: string[]) => [...new Set(values.filter(Boolean))],
   withCodecLevel: (codec: unknown, level: unknown) =>
@@ -121,9 +118,7 @@ vi.mock("../../src/platform/browser/workflow-runtime-vfs-cleanup.ts", () => ({
     `/work/fallback/${name}`,
   ],
   readTextFromBrowserVfs: vi.fn(async () => 'FILE "track.bin" BINARY'),
-  selectPreferredExtractedFile: vi.fn(async ({ emittedFiles }: { emittedFiles: unknown[] }) => emittedFiles[0]),
   sumBrowserVfsPathBytes: vi.fn(async (paths: string[]) => paths.length * 10),
-  waitForBrowserVfsPath: vi.fn(async () => true),
   writeTextToBrowserVfs: vi.fn(async () => undefined),
 }));
 
@@ -221,6 +216,15 @@ describe("browser archive runtime", () => {
     expect(files.map((file) => file.name)).toEqual([`Disc_.${extension}`, "Track_.bin"]);
     expect(await files[0]?.text()).toContain('"Track_.bin"');
     expect(await files[0]?.text()).not.toContain("folder/");
+  });
+
+  it("cleans the extracted names only when asked", async () => {
+    const runtime = createBrowserArchiveRuntime(io as never);
+    const source = new File(["archive"], "game.zip");
+    state.extractAll.mockResolvedValue([]);
+    await runtime.extract?.({ source, entries: [], extractAll: true });
+    await runtime.extract?.({ source, entries: [], extractAll: true, options: { cleanNames: true } });
+    expect(state.extractAll.mock.calls.map(([request]) => request.cleanNames)).toEqual([undefined, true]);
   });
 
   it("rejects companion filenames that collide after disc staging normalization", async () => {
@@ -993,92 +997,8 @@ describe("browser CHD runtime", () => {
     ).resolves.toMatchObject({ path: "/work/output.bin" });
   });
 
-  it("extracts cue and split data outputs, and strips the primary track suffix", async () => {
-    const runtime = createBrowserChdRuntime(io as never);
+  it("strips the primary track suffix", () => {
     expect(stripPrimaryChdTrackSuffix("game (Track 01).bin")).toBe("game.bin");
-    state.staged.push({
-      cleanup: vi.fn(async () => undefined),
-      fileName: "game.chd",
-      filePath: "/work/game.chd",
-      virtual: true,
-    });
-    state.ingest.mockResolvedValueOnce({
-      assets: [
-        { fileName: "game.cue", kind: "cue", path: "/work/game.cue", sizeBytes: 3 },
-        { checksums: { CRC32: "aa" }, fileName: "game (Track 01).bin", path: "/work/game1.bin", sizeBytes: 10 },
-        { checksums: { CRC32: "bb" }, fileName: "game (Track 02).bin", path: "/work/game2.bin", sizeBytes: 11 },
-      ],
-    });
-    const result = await runtime.extractChd({
-      source: "game.chd",
-      fileName: "game.chd",
-      mode: "cd",
-      splitBin: true,
-      outputName: "selected.bin",
-    } as never);
-    expect(result.outputs).toHaveLength(3);
-    expect(result.outputs.map((output: { fileName: string }) => output.fileName)).toContain("selected.bin");
-    expect(result.outputs[1]).toMatchObject({ chdCuePath: "/work/game.cue" });
-
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "disc.chd", filePath: "/work/disc.chd" });
-    state.ingest.mockResolvedValueOnce({
-      assets: [{ fileName: "disc (Track 01).bin", path: "/work/track1.bin", sizeBytes: 10 }],
-    });
-    await expect(
-      runtime.extractChd({ source: "disc.chd", fileName: "disc.chd", mode: "cd", splitBin: true } as never),
-    ).resolves.toMatchObject({ outputs: [expect.objectContaining({ fileName: "disc.bin" })] });
-
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "disc.chd", filePath: "/work/disc.chd" });
-    state.ingest.mockResolvedValueOnce({
-      assets: [{ fileName: "disc.bin", path: "/work/disc.bin", sizeBytes: 10 }],
-    });
-    await expect(
-      runtime.extractChd({
-        source: "disc.chd",
-        fileName: "disc.chd",
-        mode: "dvd",
-        outputName: "single.bin",
-        splitBin: false,
-      } as never),
-    ).resolves.toMatchObject({ outputs: [expect.objectContaining({ fileName: "single.bin" })] });
-  });
-
-  it("cleans up and reports a CHD extraction with no output files", async () => {
-    const runtime = createBrowserChdRuntime(io as never);
-    const cleanup = vi.fn(async () => undefined);
-    state.staged.push({ cleanup, fileName: "bad.chd", filePath: "/work/bad.chd" });
-    state.ingest.mockResolvedValueOnce({ assets: [] });
-    await expect(
-      runtime.extractChd({ source: "bad.chd", fileName: "bad.chd", mode: "cd", splitBin: false } as never),
-    ).rejects.toThrow("did not emit any output files");
-    expect(cleanup).toHaveBeenCalled();
-  });
-
-  it("rejects pathless CHD outputs and disposes earlier outputs on failure", async () => {
-    const runtime = createBrowserChdRuntime(io as never);
-    state.staged.push({
-      cleanup: vi.fn(async () => undefined),
-      fileName: "pathless.chd",
-      filePath: "/work/pathless.chd",
-    });
-    state.ingest.mockResolvedValueOnce({ assets: [{ fileName: "pathless.bin", path: "", sizeBytes: 4 }] });
-    await expect(
-      runtime.extractChd({ source: "pathless.chd", fileName: "pathless.chd", mode: "cd", splitBin: false } as never),
-    ).rejects.toThrow("without a browser VFS path");
-
-    const firstOutput = { dispose: vi.fn(async () => undefined) };
-    io.createWorkerOutput.mockResolvedValueOnce(firstOutput).mockRejectedValueOnce(new Error("output closed"));
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "broken.chd", filePath: "/work/broken.chd" });
-    state.ingest.mockResolvedValueOnce({
-      assets: [
-        { checksums: {}, fileName: "one.bin", path: "/work/one.bin", sizeBytes: 4 },
-        { checksums: {}, fileName: "two.bin", path: "/work/two.bin", sizeBytes: 5 },
-      ],
-    });
-    await expect(
-      runtime.extractChd({ source: "broken.chd", fileName: "broken.chd", mode: "cd", splitBin: false } as never),
-    ).rejects.toThrow("output closed");
-    expect(firstOutput.dispose).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -1102,36 +1022,5 @@ describe("browser disc format runtimes", () => {
     ).resolves.toMatchObject({ path: "/work/output.bin" });
     expect(state.compressionCreate.mock.calls[0]?.[0]).toMatchObject({ format: "rvz" });
     expect(state.compressionCreate.mock.calls[1]?.[0]).toMatchObject({ format: "z3ds" });
-  });
-
-  it("extracts RVZ and Z3DS entries and fails fast on an unwritable RVZ path", async () => {
-    const runtime = createBrowserDiscFormatsRuntime(io as never);
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "game.rvz", filePath: "/work/game.rvz" });
-    state.ingest.mockResolvedValueOnce({
-      assets: [
-        {
-          checksums: { CRC32: "aa" },
-          fileName: "game.iso",
-          path: "/work/game.iso",
-          sizeBytes: 20,
-          platform: "GameCube",
-        },
-      ],
-    });
-    await expect(runtime.extractRvz({ source: "game.rvz", fileName: "game.rvz" } as never)).resolves.toMatchObject({
-      fileName: "game.iso",
-    });
-
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "game.z3ds", filePath: "/work/game.z3ds" });
-    state.ingest.mockResolvedValueOnce({ assets: [{ fileName: "game.cci", path: "/work/game.cci", sizeBytes: 4 }] });
-    await expect(runtime.extractZ3ds({ source: "game.z3ds", fileName: "game.z3ds" } as never)).resolves.toMatchObject({
-      fileName: "game.cci",
-    });
-
-    state.staged.push({ cleanup: vi.fn(async () => undefined), fileName: "gone.rvz", filePath: "/work/gone.rvz" });
-    state.ingest.mockRejectedValueOnce(new Error("createWritable failed"));
-    await expect(runtime.extractRvz({ source: "gone.rvz", fileName: "gone.rvz" } as never)).rejects.toThrow(
-      "RVZ OPFS extraction is not writable",
-    );
   });
 });

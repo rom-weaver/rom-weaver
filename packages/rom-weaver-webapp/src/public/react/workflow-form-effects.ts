@@ -128,6 +128,12 @@ type WorkbenchActivityOptions = {
   busy: boolean;
   queued: boolean;
   completed: boolean;
+  /** Whether the form shows an error. */
+  failed: boolean;
+  /** The readable name the log records for this form's runs. */
+  tool: string;
+  /** The run only saves its finished output again, so it is not reported as a new run. */
+  saving?: boolean;
 };
 
 /**
@@ -137,12 +143,14 @@ type WorkbenchActivityOptions = {
  * the caller's stable workflow id so each mounted form owns its own activity slot
  * - a sibling form mounting/settling can no longer clobber a live run.
  */
-const useWorkbenchActivity = (workflowId: string, { busy, queued, completed }: WorkbenchActivityOptions) => {
+const useWorkbenchActivity = (
+  workflowId: string,
+  { busy, queued, completed, failed, saving = false, tool }: WorkbenchActivityOptions,
+) => {
   useEffect(() => {
-    if (busy || queued) setWorkbenchActivity(workflowId, { state: "running" });
-    else if (completed) setWorkbenchActivity(workflowId, { state: "done" });
-    else setWorkbenchActivity(workflowId, { state: "idle" });
-  }, [workflowId, busy, queued, completed]);
+    if (busy || queued) setWorkbenchActivity(workflowId, { saving, state: "running", tool });
+    else setWorkbenchActivity(workflowId, { failed, state: completed ? "done" : "idle", tool });
+  }, [workflowId, busy, queued, completed, failed, saving, tool]);
   useEffect(
     () => () => {
       setWorkbenchActivity(workflowId, { state: "idle" });

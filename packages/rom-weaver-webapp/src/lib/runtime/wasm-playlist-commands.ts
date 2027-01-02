@@ -1,3 +1,4 @@
+import { fileNameArguments } from "../file-name-rule.ts";
 import type { LogLevel } from "../../types/logging.ts";
 import type { RuntimeThreadBudgetInput } from "../../types/workflow-runtime-adapter.ts";
 import { createRomWeaverCommand } from "../../wasm/index.ts";
@@ -78,6 +79,7 @@ const parsePlaylistPlan = (value: unknown): PlaylistDryRunPlan => {
 const runRomWeaverPlaylist = async (input: RuntimePlaylistInput, dryRun: boolean) => {
   const threadArg = toThreadBudget(input.threads);
   const command = createRomWeaverCommand("playlist", {
+    ...fileNameArguments(),
     input: input.inputs,
     staged_paths: { ...Object.fromEntries(input.knownPaths.map((path) => [path, path])), ...input.stagedPaths },
     ...(input.output ? { output: input.output } : {}),

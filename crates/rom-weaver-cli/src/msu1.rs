@@ -1,4 +1,4 @@
-//! `tools msu1`: rename an MSU-1 audio pack to follow a ROM.
+//! The `tools msu1` wire tag: rename an MSU-1 audio pack to follow a ROM.
 //!
 //! An MSU-1 pack is a data file `<game>.msu` and numbered audio tracks `<game>-<n>.pcm`.
 //! Emulators and flash carts load the pack only when `<game>` is the ROM's file name without its
@@ -9,6 +9,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use super::extract_command::{register_missing_dirs, remove_created_empty_dirs};
 use super::*;
 use rom_weaver_core::{IoOp, IoResultExt, TempPathAllocator, read_up_to};
 
@@ -386,6 +387,14 @@ impl Msu1Pack {
         self.data_file.iter().chain(self.tracks.values())
     }
 
+    /// Bytes of the longest text after the pack name in a file of this pack.
+    pub(super) fn longest_suffix_bytes(&self) -> usize {
+        self.tracks
+            .keys()
+            .map(|number| format!("-{number}.{TRACK_EXTENSION}").len())
+            .fold(".".len() + DATA_EXTENSION.len(), usize::max)
+    }
+
     /// Yields `(path, original_name)` for each pack file; staged paths exist until `self` drops.
     pub(super) fn materialized_files(&self) -> impl Iterator<Item = (&Path, &str)> {
         self.pack_files()
@@ -585,9 +594,16 @@ pub(super) fn plan_apply_msu1_copy(
     rom: Option<&Path>,
     force: bool,
 ) -> std::result::Result<Msu1PackPlan, String> {
-    apply_output_target(rom)
-        .and_then(|target| plan_checked_pack(pack, &target, force))
-        .map_err(|error| apply_msu1_warning(&error))
+    plan_msu1_copy(pack, rom, force).map_err(|error| apply_msu1_warning(&error))
+}
+
+/// Like [`plan_apply_msu1_copy`], but returns the error itself.
+pub(super) fn plan_msu1_copy(
+    pack: &Msu1Pack,
+    rom: Option<&Path>,
+    force: bool,
+) -> Result<Msu1PackPlan> {
+    apply_output_target(rom).and_then(|target| plan_checked_pack(pack, &target, force))
 }
 
 /// Add `plan` and its warnings to an apply's report details.
@@ -641,8 +657,14 @@ impl CliApp {
             None,
         );
         let output = Path::new(&plan.output);
-        fs::create_dir_all(output).io_op(IoOp::CreateDir, output)?;
-        let written = copy_pack_files(pack, plan, force)?;
+        let created_dirs = register_missing_dirs(output);
+        let written = fs::create_dir_all(output)
+            .io_op(IoOp::CreateDir, output)
+            .and_then(|()| copy_pack_files(pack, plan, force))
+            .inspect_err(|_| remove_created_empty_dirs(&created_dirs))?;
+        for dir in &created_dirs {
+            rom_weaver_core::complete_in_progress_output(dir);
+        }
         let track_count = plan
             .files
             .iter()
@@ -756,6 +778,7 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
     let mut written = Vec::new();
     let mut made: Vec<PathBuf> = Vec::new();
     let result = (|| -> Result<()> {
+        let mut replacements = Vec::new();
         for ((source, _), target) in pack.materialized_files().zip(plan.target_paths()) {
             token.check()?;
             if rom_weaver_core::paths_refer_to_same_file(source, &target) {
@@ -765,14 +788,15 @@ fn copy_pack_files(pack: &Msu1Pack, plan: &Msu1PackPlan, force: bool) -> Result<
             if force && fs::symlink_metadata(&target).is_ok() {
                 let staged = rom_weaver_core::StagedOutput::new(&target)?;
                 rom_weaver_core::copy_file_naming_paths(source, staged.path())?;
-                staged.commit()?;
+                replacements.push(staged);
             } else {
                 copy_to_new_file(source, &target, &token, &mut made)?;
             }
             trace!(from = %source.display(), to = %target.display(), "copied MSU-1 pack file");
             written.push(target);
         }
-        token.check()
+        token.check()?;
+        rom_weaver_core::StagedOutput::commit_all(replacements)
     })();
     if let Err(error) = result {
         for path in &made {

@@ -23,8 +23,8 @@ const INTEGRITY_STATE: Record<string, { state: "ok" | "warn" | "bad"; labelId: M
 // A directory-selected save is named "<game id>@<directory>"; the profile list uses the bare game id.
 const gameIdOf = (identityId?: string): string | undefined => identityId?.split("@", 1)[0];
 
-// A PS2 card lists one candidate per save file on it, so several candidates are saves on one card.
-const MEMORY_CARD_CONTAINERS = new Set(["ps2_memory_card"]);
+// These cards list one candidate per save on them, so several candidates are saves on one card.
+const MEMORY_CARD_CONTAINERS = new Set(["dreamcast_vmu", "ps2_memory_card"]);
 
 // A directory-selected save is "<game id>@<directory>", which only a memory card produces.
 const isMemoryCardChoice = (candidates: SaveCandidate[], containerKind?: string): boolean =>
@@ -329,6 +329,7 @@ const EmulatorSaveList = ({
 const SaveSourcePicker = ({
   busy,
   error,
+  errorIsFailure,
   onChooseSave,
   onDismissProfile,
   requestedName,
@@ -336,6 +337,7 @@ const SaveSourcePicker = ({
 }: {
   busy: boolean;
   error: string;
+  errorIsFailure: boolean;
   onChooseSave: (record: EmulatorSaveRecord) => void;
   onDismissProfile: () => void;
   /** The game that Find & browse asked the next dropped save to open with. */
@@ -347,7 +349,11 @@ const SaveSourcePicker = ({
     <div className="drop-tray save-editor-sources">
       <EmulatorSaveList busy={busy} onChoose={onChooseSave} saves={saves} />
     </div>
-    {error ? <Notice level="error">{error}</Notice> : null}
+    {error ? (
+      <Notice copyDetails={errorIsFailure} level="error">
+        {error}
+      </Notice>
+    ) : null}
   </>
 );
 

@@ -135,7 +135,7 @@ describe("EmulatorSavesPanel listing", () => {
     const { container } = render(<EmulatorSavesPanel />);
 
     await screen.findByText("Sample Game");
-    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Auto save");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export all saves" }).disabled).toBe(true);
     expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
@@ -296,7 +296,7 @@ describe("EmulatorSavesPanel delete", () => {
     await screen.findByText("Sample Game");
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    expect(confirmDialog().getByText(/^The place where you stopped Sample Game is deleted/)).toBeTruthy();
+    expect(confirmDialog().getByText(/^The auto save of Sample Game is deleted/)).toBeTruthy();
     expect(confirmDialog().queryByRole("button", { name: /Export/ })).toBeNull();
   });
 
@@ -439,6 +439,24 @@ describe("EmulatorSavesPanel dropped backups", () => {
 
     expect(await screen.findByText(/replaces the stored save for Stored Game/)).toBeTruthy();
     expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId);
+  });
+
+  it.each([
+    { stored: "only an in-game save", state: undefined, warns: false },
+    { stored: "a state in the same slot", state: SAVE.state, warns: true },
+  ])("warns about a state-only backup only when it replaces a state ($stored)", async ({ state, warns }) => {
+    mocks.readEmulatorSave.mockResolvedValue({ ...SAVE, state });
+    const backup = { ...JSON.parse(saveJson(SAVE.gameId)), sram: undefined, state: "AQI=" };
+    const json = new File([JSON.stringify(backup)], "b.rw-emulator-save.json");
+    render(<EmulatorSavesPanel importRequest={{ files: [json], id: 1 }} />);
+
+    await screen.findByText("Import b.rw-emulator-save.json");
+    await waitFor(() => expect(mocks.readEmulatorSave).toHaveBeenCalledWith(SAVE.gameId));
+    if (warns) expect(await screen.findByText(/replaces the stored save/)).toBeTruthy();
+    else {
+      await act(async () => undefined);
+      expect(screen.queryByText(/replaces the stored save/)).toBeNull();
+    }
   });
 
   it("shows no replace warning for a new game or an unreadable backup", async () => {

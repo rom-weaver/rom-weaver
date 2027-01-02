@@ -27,15 +27,17 @@ type RomInputInfoPanelProps = {
   /** Weave-expected ROM checks, rendered as an "Expected" group with match marks. */
   expected?: SourceInfoExpectedChecks;
   extractTiming?: ExtractTiming;
+  /** Leave out the checksums that neither the run nor the database supplies. */
+  hideEmptyRows?: boolean;
   lead?: ReactNode;
   onToggle?: (open: boolean) => void;
   open?: boolean;
-  /** With `open` unset, open the Checks drawer only in the Detailed view. */
+  /** With `open` unset, open the Properties drawer only in the Detailed view. */
   openFollowsView?: boolean;
   pending?: ChecksumPendingGroup[];
   progress?: SourceInfoProgress | null;
   timing?: ReactNode;
-  /** Trim-padding probe; surfaces a "Trim" group in Checks only when detected. */
+  /** Trim-padding probe; surfaces a "Trim" group in Properties only when detected. */
   trim?: TrimFixDetails | null;
 };
 
@@ -135,7 +137,7 @@ const RomInputPanels = ({
     }
     return null;
   };
-  // Shared card drawer order: the disc index sheets, then the single Checks
+  // Shared card drawer order: the disc index sheets, then the single Properties
   // panel. The Files drawer leads above these, rendered by the card row.
   return (
     <>

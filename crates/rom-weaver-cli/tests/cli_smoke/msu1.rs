@@ -1,5 +1,6 @@
 use super::shared::*;
 use assert_cmd::cargo::cargo_bin_cmd;
+use rom_weaver_core::OperationStatus;
 
 /// An MSU-1 header with a zero loop point followed by `samples`.
 fn track(samples: &[u8]) -> Vec<u8> {
@@ -68,7 +69,7 @@ pub(super) fn write_zip(path: &Path, entries: &[(&str, &[u8])]) {
 }
 
 #[test]
-fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
+fn rename_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("Old Pack");
     write_files(
@@ -95,12 +96,15 @@ fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "-i",
             path_str(&pack),
             "--rom",
             path_str(&rom),
+            "-o",
+            path_str(&out),
             "--json",
         ],
         0,
@@ -152,7 +156,7 @@ fn tools_msu1_copies_the_pack_under_the_rom_name_and_reports_problems() {
 }
 
 #[test]
-fn tools_msu1_reports_invalid_pcm_samples_and_loop_points() {
+fn rename_msu1_reports_invalid_pcm_samples_and_loop_points() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("pack");
     write_files(
@@ -168,8 +172,9 @@ fn tools_msu1_reports_invalid_pcm_samples_and_loop_points() {
     let out = temp.path().join("out");
     let json = run_single_json_event(
         &[
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "-i",
             path_str(&pack),
             "--name",
@@ -193,7 +198,7 @@ fn tools_msu1_reports_invalid_pcm_samples_and_loop_points() {
 }
 
 #[test]
-fn tools_msu1_names_a_pack_without_a_data_file_from_its_tracks() {
+fn rename_msu1_names_a_pack_without_a_data_file_from_its_tracks() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("pack");
     write_files(
@@ -204,8 +209,9 @@ fn tools_msu1_names_a_pack_without_a_data_file_from_its_tracks() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "-i",
             path_str(&pack.join("Old-1.pcm")),
             "-i",
@@ -228,7 +234,7 @@ fn tools_msu1_names_a_pack_without_a_data_file_from_its_tracks() {
 }
 
 #[test]
-fn tools_msu1_refuses_packs_it_cannot_name() {
+fn rename_msu1_refuses_packs_it_cannot_name() {
     let cases = [
         (
             "no pack",
@@ -262,8 +268,9 @@ fn tools_msu1_refuses_packs_it_cannot_name() {
         let out = temp.path().join("out");
         let json = run_single_json_event(
             &[
-                "tools",
-                "msu1",
+                "rename",
+                "--mode",
+                "copy",
                 "-i",
                 path_str(&pack),
                 "--name",
@@ -284,7 +291,7 @@ fn tools_msu1_refuses_packs_it_cannot_name() {
 }
 
 #[test]
-fn tools_msu1_refuses_to_replace_a_file_unless_forced() {
+fn rename_msu1_refuses_to_replace_a_file_unless_forced() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("pack");
     write_files(
@@ -298,8 +305,9 @@ fn tools_msu1_refuses_to_replace_a_file_unless_forced() {
     let out = temp.path().join("out");
     write_files(&out, &[("Hack-2.pcm", b"keep".to_vec())]);
     let mut args = vec![
-        "tools",
-        "msu1",
+        "rename",
+        "--mode",
+        "copy",
         "-i",
         path_str(&pack),
         "--name",
@@ -330,7 +338,7 @@ fn tools_msu1_refuses_to_replace_a_file_unless_forced() {
 }
 
 #[test]
-fn tools_msu1_leaves_a_pack_that_already_follows_the_rom() {
+fn rename_msu1_leaves_a_pack_that_already_follows_the_rom() {
     let temp = setup_temp_dir();
     let folder = temp.path().join("roms");
     write_files(
@@ -344,8 +352,9 @@ fn tools_msu1_leaves_a_pack_that_already_follows_the_rom() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "-i",
             path_str(&folder),
             "--rom",
@@ -367,7 +376,7 @@ fn tools_msu1_leaves_a_pack_that_already_follows_the_rom() {
 }
 
 #[test]
-fn tools_msu1_dry_run_plans_the_copy_and_writes_nothing() {
+fn rename_msu1_dry_run_plans_the_copy_and_writes_nothing() {
     let temp = setup_temp_dir();
     let pack = temp.path().join("pack");
     write_files(
@@ -382,8 +391,9 @@ fn tools_msu1_dry_run_plans_the_copy_and_writes_nothing() {
 
     let json = run_single_json_event(
         &[
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "-i",
             path_str(&pack),
             "--name",
@@ -415,7 +425,7 @@ fn tools_msu1_dry_run_plans_the_copy_and_writes_nothing() {
 }
 
 #[test]
-fn tools_msu1_reads_zip_and_msu1_packs_and_cleans_staging() {
+fn rename_msu1_reads_zip_and_msu1_packs_and_cleans_staging() {
     let temp = setup_temp_dir();
     let scratch = temp.path().join("scratch");
     fs::create_dir(&scratch).expect("scratch");
@@ -444,8 +454,9 @@ fn tools_msu1_reads_zip_and_msu1_packs_and_cleans_staging() {
         let out = temp.path().join(format!("Output {extension}"));
         let run = |extra: &[&str]| {
             let mut args = vec![
-                "tools",
-                "msu1",
+                "rename",
+                "--mode",
+                "copy",
                 "-i",
                 path_str(&archive),
                 "--name",
@@ -495,7 +506,7 @@ fn tools_msu1_reads_zip_and_msu1_packs_and_cleans_staging() {
 }
 
 #[test]
-fn tools_msu1_refuses_unsafe_or_ambiguous_archive_entries() {
+fn rename_msu1_refuses_unsafe_or_ambiguous_archive_entries() {
     let temp = setup_temp_dir();
     let scratch = temp.path().join("scratch");
     fs::create_dir(&scratch).expect("scratch");
@@ -524,8 +535,9 @@ fn tools_msu1_refuses_unsafe_or_ambiguous_archive_entries() {
         let out = temp.path().join("out");
         let json = run_json_events_with_env(
             &[
-                "tools",
-                "msu1",
+                "rename",
+                "--mode",
+                "copy",
                 "-i",
                 path_str(&archive),
                 "--name",
@@ -725,7 +737,15 @@ fn rom_names_keep_the_dots_that_are_not_an_extension() {
     ] {
         let out = temp.path().join(name).join(rom);
         cargo_bin_cmd!("rom-weaver")
-            .args(["tools", "msu1", "--input", path_str(&pack), "--rom", rom])
+            .args([
+                "rename",
+                "--mode",
+                "copy",
+                "--input",
+                path_str(&pack),
+                "--rom",
+                rom,
+            ])
             .args(["--output", path_str(&out)])
             .assert()
             .success();
@@ -753,8 +773,9 @@ fn macos_junk_files_are_not_part_of_the_pack() {
     let out = temp.path().join("out");
     let output = cargo_bin_cmd!("rom-weaver")
         .args([
-            "tools",
-            "msu1",
+            "rename",
+            "--mode",
+            "copy",
             "--input",
             path_str(&pack),
             "--name",
@@ -834,4 +855,157 @@ fn ctrl_c_during_the_pack_copy_keeps_the_patched_rom() {
         b"Zbcdefgh"
     );
     assert!(!copy.exists(), "{stderr}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_msu1_copy_removes_only_the_folders_it_made() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"one")),
+            ("g-2.pcm", track(b"two")),
+        ],
+    );
+    let kept = temp.path().join("kept");
+    fs::create_dir(&kept).expect("existing folder");
+    for out in [kept.join("new/deep"), kept.clone()] {
+        // The limit lets the empty data file through and fails the first track's write.
+        let args = [
+            "rename",
+            "--mode",
+            "copy",
+            "-i",
+            path_str(&pack),
+            "--name",
+            "Hack",
+            "-o",
+        ];
+        let output = output_with_file_size_limit(&[&args[..], &[path_str(&out)]].concat(), 0);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(1), "{stderr}");
+        assert!(stderr.contains("Hack-1.pcm"), "{stderr}");
+        assert_eq!(sorted_names(&kept), Vec::<String>::new(), "{stderr}");
+    }
+}
+
+// macOS clones the pack files, so the file size limit cannot fail the copy there.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_failed_forced_msu1_copy_replaces_no_file() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    let long = track(&[b'x'; 4096]);
+    write_files(
+        &pack,
+        &[
+            ("g.msu", Vec::new()),
+            ("g-1.pcm", track(b"one")),
+            ("g-2.pcm", long),
+        ],
+    );
+    let out = temp.path().join("out");
+    let names = ["Hack-1.pcm", "Hack-2.pcm", "Hack.msu"];
+    write_files(&out, &names.map(|name| (name, b"old".to_vec())));
+    let args = [
+        "rename",
+        "--mode",
+        "copy",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "--force",
+        "-o",
+        path_str(&out),
+    ];
+    let output = output_with_file_size_limit(&args, 1024);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    assert_eq!(sorted_names(&out), names, "{stderr}");
+    for name in names {
+        assert_eq!(
+            fs::read(out.join(name)).expect("old file"),
+            b"old",
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_forced_msu1_copy_replaces_files_from_a_read_only_pack() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(&pack, &[("g.msu", Vec::new()), ("g-1.pcm", track(b"one"))]);
+    for name in ["g.msu", "g-1.pcm"] {
+        let mut permissions = fs::metadata(pack.join(name))
+            .expect("pack file")
+            .permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(pack.join(name), permissions).expect("read-only pack");
+    }
+    let out = temp.path().join("out");
+    write_files(
+        &out,
+        &[
+            ("Hack.msu", b"old".to_vec()),
+            ("Hack-1.pcm", b"old".to_vec()),
+        ],
+    );
+    // Another hard link makes the replacement write in place.
+    fs::hard_link(out.join("Hack-1.pcm"), temp.path().join("link.pcm")).expect("hard link");
+    let args = [
+        "rename",
+        "--mode",
+        "copy",
+        "-i",
+        path_str(&pack),
+        "--name",
+        "Hack",
+        "--force",
+        "-o",
+        path_str(&out),
+    ];
+    command_stdout(&args, 0);
+    assert_eq!(fs::read(out.join("Hack.msu")).expect("data file"), b"");
+    assert_eq!(
+        fs::read(out.join("Hack-1.pcm")).expect("track"),
+        track(b"one")
+    );
+    let replaced = fs::metadata(out.join("Hack.msu")).expect("data file");
+    assert!(!replaced.permissions().readonly());
+}
+
+#[test]
+fn the_msu1_wire_tag_plans_and_then_copies_a_pack_beside_its_rom() {
+    let temp = setup_temp_dir();
+    let pack = temp.path().join("pack");
+    write_files(&pack, &[("Old.msu", b"data".to_vec())]);
+    let rom = temp.path().join("New.sfc");
+    fs::write(&rom, b"rom").expect("rom");
+    let copy = temp.path().join("New.msu");
+    let request = serde_json::json!({ "input": [&pack], "rom": &rom });
+
+    let plan = run_tools_wire("msu1", request.clone(), true);
+    assert_eq!(plan.status, OperationStatus::Succeeded, "{}", plan.label);
+    assert!(
+        plan.label.starts_with("dry run: would copy"),
+        "{}",
+        plan.label
+    );
+    assert!(!copy.exists());
+
+    let report = run_tools_wire("msu1", request, false);
+    assert_eq!(
+        report.status,
+        OperationStatus::Succeeded,
+        "{}",
+        report.label
+    );
+    assert_eq!(report.command, "rename");
+    assert_eq!(fs::read(copy).expect("copy"), b"data");
+    assert!(pack.join("Old.msu").exists());
 }

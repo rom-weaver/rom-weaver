@@ -18,7 +18,9 @@ The browser runtime runs `rom-weaver` in dedicated workers. The webapp imports i
 ## What you get
 
 - Browser OPFS runner (`createRomWeaverBrowserOpfs`) for Dedicated Workers
-- Browser WASI thread support for `rom-weaver-app.wasm` when cross-origin isolation enables `SharedArrayBuffer`
+- Two parts of one program: `rom-weaver-save.wasm` holds the save-only code, and `rom-weaver-app.wasm` holds the rest
+- A Zstandard codec for save states (`zstd-codec.ts`, `rom-weaver-zstd.wasm`)
+- Browser WASI thread support when cross-origin isolation enables `SharedArrayBuffer`
 - Dedicated browser worker client (`createBrowserWorkerClient`)
 - First-party TypeScript declarations
 
@@ -79,6 +81,7 @@ Runtime behavior:
 
 - This example mounts the OPFS root at `/work`. `runtimeMounts` and `mountHandles` can configure additional mounts.
 - The browser worker runtime requires `SharedArrayBuffer` plus `crossOriginIsolated` and loads `rom-weaver-app.wasm`.
+- The first save command loads `rom-weaver-save.wasm`. A caller can pass a compiled copy as the run option `saveModule`, or a URL as `saveWasmUrl`. Both files MUST come from the same build.
 - `runner.threaded` and `runner.wasmUrl` report the loaded runtime.
 - Pass browser picker `File` or `Blob` inputs through `virtualFiles`; paths already produced in OPFS can be reused without copying.
 - Guest file creation and writes go through the dedicated OPFS proxy during the run. The runner waits for spawned threads and flushes pending write buffers before it returns.

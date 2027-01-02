@@ -61,12 +61,7 @@ pub(super) fn check_readable(path: &Path) -> Result<(), PathAccessError> {
 /// registered for removal if the run is cancelled.
 pub(super) fn check_writable_dir(directory: &Path) -> Result<(), RomWeaverError> {
     if !directory.exists() {
-        // Registered before they exist, outermost first, so a cancelled run removes them (when
-        // still empty) after the outputs they hold.
-        let created_dirs = crate::extract_command::missing_dirs_to_create(directory);
-        for dir in created_dirs.iter().rev() {
-            rom_weaver_core::register_in_progress_output(dir);
-        }
+        let created_dirs = crate::extract_command::register_missing_dirs(directory);
         if let Err(error) = fs::create_dir_all(directory) {
             return Err(denied_error(IoOp::CreateDir, directory, error));
         }
@@ -263,6 +258,60 @@ pub(super) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), RomWeaverErr
     fs::rename(&part, path).map_err(|error| {
         RomWeaverError::Validation(format!("failed to finalize `{}`: {error}", path.display()))
     })
+}
+
+/// Moves the finished directory `staged` to `target`. An old `target` goes to `backup` first.
+/// It comes back if the move fails, and is removed if the move succeeds.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn replace_directory(
+    staged: &Path,
+    target: &Path,
+    backup: &Path,
+) -> Result<(), RomWeaverError> {
+    if backup.exists() {
+        fs::remove_dir_all(backup)?;
+    }
+    if target.exists() {
+        fs::rename(target, backup)
+            .map_err(|error| RomWeaverError::io_path(IoOp::Write, target, error))?;
+    }
+    if let Err(error) = fs::rename(staged, target) {
+        if backup.exists() {
+            return Err(restore_backup(backup, target, error));
+        }
+        return Err(RomWeaverError::io_path(IoOp::Write, target, error));
+    }
+    if backup.exists()
+        && let Err(error) = fs::remove_dir_all(backup)
+    {
+        tracing::warn!(path = %backup.display(), %error, "failed to remove the replaced directory");
+    }
+    Ok(())
+}
+
+/// The error for a replacement that could not reach `target`, after moving `backup` back.
+/// When the move back fails too, the message says where the old file is.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn restore_backup(
+    backup: &Path,
+    target: &Path,
+    replace_error: std::io::Error,
+) -> RomWeaverError {
+    let error = match fs::rename(backup, target) {
+        Ok(()) => replace_error,
+        Err(restore_error) => {
+            tracing::warn!(backup = %backup.display(), target = %target.display(), %restore_error, "could not put the old file back");
+            // The kind stays, because it sets the error code and the exit code.
+            std::io::Error::new(
+                replace_error.kind(),
+                format!(
+                    "{replace_error}; the old version could not be put back ({restore_error}) and is now at `{}`",
+                    backup.display()
+                ),
+            )
+        }
+    };
+    RomWeaverError::io_path(rom_weaver_core::IoOp::Write, target, error)
 }
 
 #[cfg(test)]

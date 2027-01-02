@@ -223,6 +223,7 @@ const NAME_PROBLEM_MESSAGES: Record<GameNameProblem, MessageId> = {
   characters: "ui.playlist.nameCharacters",
   dot: "ui.playlist.nameDot",
   length: "ui.playlist.nameLength",
+  separators: "ui.playlist.nameSeparators",
   windows: "ui.playlist.nameWindows",
 };
 
@@ -424,7 +425,7 @@ const PlaylistOutputStep = ({
       num="2"
       onFileNameChange={onName}
       onFormatChange={(value) => onFormat(value as PlaylistFormat)}
-      secondary={<StartOverButton disabled={locked} show={woven} />}
+      startOver={<StartOverButton disabled={locked} show={woven} />}
       title={localizer.message("ui.apply.outputOptions.output")}
       woven={woven}
     />

@@ -21,6 +21,9 @@ pub const NO_IGNORE_HELP: &str = "Also consider files normally skipped inside ar
 pub const THREADS_HELP: &str =
     "How many threads to use at most. auto uses every core; a format may still use fewer";
 
+pub const REPLACE_CHAR_HELP: &str = "Write this character for each one that Windows or an SD card refuses in a file name, such as `:` or `?` [default: ` - ` for `:`, a space for the others]";
+pub const KEEP_NAMES_HELP: &str = "Keep characters that Windows or an SD card refuses in file names. Such a file can fail to copy there, and on Windows a name with `:` can lose its data";
+
 /// `compress` and `patch apply` both choose an output container, so the format
 /// and codec flags say the same thing in both places.
 pub const FORMAT_HELP: &str = "Output format, such as zip, 7z, chd, pbp, rvz, wbfs, z3ds, cso, or zso [default: from the --output extension]";

@@ -121,6 +121,48 @@ pub fn probe_regular_archive_format(
     ))
 }
 
+/// Probe confidence for a libarchive format: `Signature` for a match or a damaged archive of that
+/// format, else `Extension`.
+pub fn probe_regular_archive_confidence(
+    source: &Path,
+    descriptor: &rom_weaver_core::FormatDescriptor,
+    expected: RegularArchiveProbeFormat,
+) -> rom_weaver_core::ProbeConfidence {
+    let mut reader = match open_regular_archive_reader(source, descriptor.name) {
+        Ok(reader) => reader,
+        Err(error) => {
+            // Filters also engage on raw files that resemble a compressed stream, so an open failure
+            // counts as a damaged archive only when the file name matches this format. Ceding that
+            // archive to a single-codec handler would write out undecoded bytes.
+            return if open_error_is_format_miss(&error) || !descriptor.matches_path(source) {
+                rom_weaver_core::ProbeConfidence::Extension
+            } else {
+                rom_weaver_core::ProbeConfidence::Signature
+            };
+        }
+    };
+    // Read the first header so libarchive commits to a format; the entry data
+    // itself is not needed. A clean match and a damaged archive of this format
+    // both report Signature; a different format (or none) is left to its own
+    // handler.
+    let _ = reader.next_entry();
+    if regular_archive_format_matches(reader.format(), expected) {
+        rom_weaver_core::ProbeConfidence::Signature
+    } else {
+        rom_weaver_core::ProbeConfidence::Extension
+    }
+}
+
+/// True for a format miss, or for a storage or memory failure that any handler would hit. Other
+/// read failures mean that a filter could not decode the data.
+fn open_error_is_format_miss(error: &RomWeaverError) -> bool {
+    if error.code() != Some(rom_weaver_core::ERROR_CODE_ARCHIVE_READ_FAILED) {
+        return true;
+    }
+    let message = error.to_string();
+    message.contains("Unrecognized archive format") || message.contains("No formats registered")
+}
+
 pub fn probe_regular_archive(
     source: &Path,
     format_name: &str,

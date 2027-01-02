@@ -36,12 +36,12 @@ const renderPanels = (detailedViewEnabled: boolean) =>
   );
 
 describe("RomInputPanels view detail", () => {
-  it("defaults to one Checks drawer with identification in its heading", () => {
+  it("defaults to one Properties drawer with identification in its heading", () => {
     const { container } = renderPanels(false);
     expect(container.querySelectorAll(".cks")).toHaveLength(1);
     expect(container.querySelector(".identify-drawer")).toBeNull();
     expect(container.querySelector(".rw-cue-section")).toBeNull();
-    expect(container.querySelector(".cks-head")?.textContent).toContain("Checks");
+    expect(container.querySelector(".cks-head")?.textContent).toContain("Properties");
     expect(container.querySelector(".cks-head")?.textContent).toContain("GBA");
     expect(container.querySelector(".cks-head")?.textContent).toContain("Identified");
     expect(container.querySelector(".cks")?.classList.contains("is-integrated")).toBe(true);
@@ -88,7 +88,7 @@ describe("RomInputPanels view detail", () => {
     expect(container.querySelector(".identify-drawer")).toBeNull();
   });
 
-  it("keeps the Checks drawer open in simple view while it carries an identification hint", () => {
+  it("keeps the Properties drawer open in simple view while it carries an identification hint", () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
         <RomInputPanels
@@ -118,7 +118,7 @@ describe("RomInputPanels view detail", () => {
     expect(container.querySelector(".identify-drawer-condition")).toBeNull();
   });
 
-  it("opens the Checks drawer in detailed view only, unless the reader chose", () => {
+  it("opens the Properties drawer in detailed view only, unless the reader chose", () => {
     const open = (detailedViewEnabled: boolean, expanded?: boolean) => {
       const { container } = render(
         <RomWeaverSettingsProvider settings={{ detailedViewEnabled }}>
@@ -138,5 +138,32 @@ describe("RomInputPanels view detail", () => {
     expect(open(true)).toBe(true);
     expect(open(false, true)).toBe(true);
     expect(open(true, false)).toBe(false);
+  });
+
+  it("names the checksums inside the closed heading, without their values", () => {
+    const crc32 = "1234abcd";
+    const md5 = "0123456789abcdef0123456789abcdef";
+    const sha1 = "0123456789abcdef0123456789abcdef01234567";
+    const heading = (props: Parameters<typeof RomInputPanels>[0]) =>
+      render(
+        <RomWeaverSettingsProvider settings={{ detailedViewEnabled: false }}>
+          <RomInputPanels {...props} />
+        </RomWeaverSettingsProvider>,
+      ).container.querySelector(".cks-head");
+    const contents = (props: Parameters<typeof RomInputPanels>[0]) =>
+      heading(props)?.querySelector(".cks-contents")?.textContent?.replaceAll("\u00a0", " ").trim();
+
+    const closed = { info: { bytes: 4, checksums: { crc32, md5, sha1 }, open: false } };
+    expect(contents(closed)).toBe("CRC32 · MD5 · SHA-1");
+    expect(heading(closed)?.textContent).not.toContain(crc32);
+    // Only what the drawer holds: a large file may have a SHA-1 alone.
+    expect(contents({ info: { checksums: { sha1 }, open: false } })).toBe("SHA-1");
+    expect(contents({ info: { bytes: 4, open: false } })).toBeUndefined();
+    // A file still staging names the planned rows, so the heading keeps its height.
+    const pending = [{ id: "raw", rows: [{ label: "CRC32", length: 8 }] }];
+    expect(contents({ info: { open: false, pending } })).toBe("CRC32");
+    expect(contents({ tracks: [{ checksums: { crc32, sha1 }, id: "1", label: "Track 1" }] })).toBe("CRC32 · SHA-1");
+    // The open drawer's rows name them.
+    expect(contents({ info: { bytes: 4, checksums: { crc32 }, open: true } })).toBeUndefined();
   });
 });

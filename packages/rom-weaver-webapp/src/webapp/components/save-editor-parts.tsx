@@ -7,6 +7,8 @@ import {
   type SaveValue,
 } from "../../lib/runtime/save-editor-result.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
+import { FitLabel } from "../../public/react/components/ds/fit-label.tsx";
+import { ResultButton } from "../../public/react/components/ds/result-actions.tsx";
 import { join } from "../../public/react/components/ds/cx.ts";
 import { Notice, RunButton } from "../../public/react/components/ds/feedback.tsx";
 import { ConfirmDialog } from "../../public/react/components/ds/modal.tsx";
@@ -83,6 +85,7 @@ export const SaveSourceTabs = ({
 export const SaveBrowsePanel = ({
   busy,
   error,
+  errorIsFailure,
   filter,
   hidden,
   onError,
@@ -92,6 +95,7 @@ export const SaveBrowsePanel = ({
 }: {
   busy: boolean;
   error: string;
+  errorIsFailure: boolean;
   filter: BrowseFilter;
   hidden: boolean;
   onError: (message: string) => void;
@@ -108,7 +112,11 @@ export const SaveBrowsePanel = ({
       onGenerate={onGenerate}
       onOpenProfile={onOpenProfile}
     />
-    {error ? <Notice level="error">{error}</Notice> : null}
+    {error ? (
+      <Notice copyDetails={errorIsFailure} level="error">
+        {error}
+      </Notice>
+    ) : null}
   </div>
 );
 
@@ -269,13 +277,26 @@ export const SaveRunRow = ({
         icon={<Download aria-hidden="true" />}
         onClick={downloadReady ? onDownload : onWrite}
       >
-        {localizer.message(downloadReady ? "ui.saves.editor.downloadEdited" : "ui.saves.editor.writeEdited")}
+        <FitLabel
+          full={localizer.message(downloadReady ? "ui.saves.editor.downloadEdited" : "ui.saves.editor.writeEdited")}
+          short={downloadReady ? localizer.message("ui.common.download") : undefined}
+        />
       </RunButton>
       {hasTestTab ? (
-        <button className="btn save-editor-test" disabled={testDisabled} onClick={onTest} type="button">
-          <Gamepad aria-hidden="true" />{" "}
-          {localizer.message(canTest ? "ui.saves.editor.testInRom" : "ui.saves.editor.chooseRomTest")}
-        </button>
+        <ResultButton
+          className="go save-editor-test"
+          disabled={testDisabled}
+          icon={<Gamepad aria-hidden="true" />}
+          label={{
+            full: localizer.message(canTest ? "ui.saves.editor.testInRom" : "ui.saves.editor.chooseRomTest"),
+            short: localizer.message("ui.result.playSave"),
+          }}
+          note={{
+            full: localizer.message("ui.result.opensEmulator"),
+            short: localizer.message("ui.result.inEmulator"),
+          }}
+          onClick={onTest}
+        />
       ) : null}
     </div>
   );

@@ -125,7 +125,8 @@ const RemoteLibrary = ({
     void open(server, path);
   };
   const searching = query.trim().length > 0;
-  const ticked = [...selected.values()];
+  // Name order, as the folder list has it, so the search text never changes the load order.
+  const ticked = [...selected.values()].sort((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path));
   const bar = { busy, onOpen: openPath, path: listing?.path ?? null };
   const rescan = () => void scanRemoteIndex();
   const status = <RemoteStatus download={download} error={error} onCancel={cancel} />;
@@ -200,10 +201,13 @@ const RemoteLibrary = ({
   );
 };
 
+/** The revision while the page hydrates. The prerendered shell knows no server, so the first render shows none. */
+const readShellRevision = () => -1;
+
 /** Shows nothing until a server is set up. */
 const RemoteLibraryPanel = (props: RemoteLibraryProps) => {
-  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readRemoteServerRevision);
-  const server = readRemoteServer();
+  const revision = useSyncExternalStore(subscribeRemoteServer, readRemoteServerRevision, readShellRevision);
+  const server = revision < 0 ? null : readRemoteServer();
   return server ? <RemoteLibrary key={revision} {...props} server={server} /> : null;
 };
 

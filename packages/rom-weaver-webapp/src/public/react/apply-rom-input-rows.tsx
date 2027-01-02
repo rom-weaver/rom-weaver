@@ -11,17 +11,17 @@ import type { WorkflowRomInputStepItem } from "./components/ds/workflow-rom-inpu
 import type { PatcherUiController } from "./patcher-form.ts";
 import type { RomInputRowState } from "./patcher-ui-state.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
+import { checksumTimingLabel } from "./apply-patch-list-helpers.tsx";
 import { toWorkflowChecksumProgressProps, toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
 import {
   type RomIdentificationState,
+  resolveRomCardState,
   resolveRomIdentification,
   buildPatchIdentificationLookup,
 } from "./apply-rom-expectations.ts";
 
 const TIMING_LABEL = (ms?: number) =>
   typeof ms === "number" && Number.isFinite(ms) ? formatTiming(createTiming(ms)) : "";
-const checksumTimingLabel = (timing: string | undefined, localizer: ReturnType<typeof useUiLocalizer>) =>
-  timing ? localizer.message("ui.apply.checksumTiming", { timing }) : undefined;
 
 /** Render a backend ROM type tag as "PLATFORM · DISC" (e.g. "PSX · CD"); empty when unknown. */
 const formatRomTypeTag = (romType: { platform?: string; discFormat?: string } | undefined): string => {
@@ -49,7 +49,7 @@ export type RomRowDeps = {
   verificationStates: Map<string, "bad" | "ok">;
   ui: PatcherUiController;
   /** The weave's expected base-ROM checks - an "Expected" group with match
-   * marks inside the staged ROM's Checks drawer (single-ROM sessions only). */
+   * marks inside the staged ROM's Properties drawer (single-ROM sessions only). */
   expectedChecks?: ParsedWeaveChecks;
   /** Advisory expected logical ROM basename from weave `rom.name`. */
   expectedName?: string;
@@ -191,16 +191,6 @@ const renderRomCardMeta = (input: {
   if (input.identificationStatus === "ambiguous") {
     return <span className="rb mono muted">{IDENTIFY_STATUS_LABEL.ambiguous}</span>;
   }
-  return undefined;
-};
-
-const resolveRomCardState = (
-  verificationState: "bad" | "ok" | undefined,
-  identificationStatus: RomInputRowState["info"]["identificationStatus"],
-): "bad" | "ok" | "warn" | undefined => {
-  if (verificationState === "bad") return "bad";
-  if (identificationStatus === "ambiguous") return "warn";
-  if (verificationState === "ok" || identificationStatus === "matched") return "ok";
   return undefined;
 };
 

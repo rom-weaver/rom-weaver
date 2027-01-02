@@ -19,6 +19,10 @@ struct PatchApplyRun {
     original_input: PathBuf,
     local_weave: Option<PathBuf>,
     msu1_sources: Vec<PathBuf>,
+    /// From [`RunPatchApplyResolvedInputs::check_dir`].
+    check_dir: Option<PathBuf>,
+    /// The format of each applied patch, in order.
+    applied_formats: Vec<&'static str>,
     patch_step_metadata: Vec<PatchApplyStepMetadata>,
     weave_step_metadata_selected: bool,
     direct_has_step_selectors: bool,
@@ -217,6 +221,7 @@ impl CliApp {
             emit_checks,
             emit_steps,
             applied_cheats,
+            check_dir,
         } = inputs;
         let mut run = match self.settle_patch_apply_run(
             args,
@@ -228,6 +233,7 @@ impl CliApp {
             Err(report) => return *report,
         };
         run.msu1_sources = msu1_sources;
+        run.check_dir = check_dir;
         run.hash_for_emit = emit_checks.is_some();
         if let Err(report) = self
             .resolve_patch_apply_route(&mut run)
@@ -245,6 +251,7 @@ impl CliApp {
         {
             *target = checks;
         }
+        products.formats = std::mem::take(&mut run.applied_formats);
         Self::finish_patch_apply_run(report, run, products)
     }
 
@@ -345,10 +352,7 @@ impl CliApp {
         // an empty list means all-auto. N64 byte-order rewrites and cheat codes
         // pin offsets to the original bytes, so those runs degrade auto to keep.
         // Ignoring checksum enforcement does not discard representation evidence.
-        let any_explicit_n64_transform = args
-            .n64_byte_order
-            .iter()
-            .any(|mode| mode.target().is_some());
+        let any_explicit_n64_transform = converts_n64_byte_order(&args);
         let auto_evidence_available = !any_explicit_n64_transform && !has_manual_cheats;
         let any_explicit_strip = args.patch_header.contains(&PatchApplyHeaderMode::Strip);
         let output_header_mode = args.output_header.unwrap_or_default();
@@ -361,14 +365,11 @@ impl CliApp {
                 probe_threads.clone(),
             ))
         };
-        if has_manual_cheats && (any_explicit_strip || any_explicit_n64_transform) {
-            return Err(Box::new(OperationReport::failed(
-                    OperationFamily::Patch,
-                    None,
-                    "validate",
-                    "--code cannot be combined with --patch-header strip or --n64-byte-order; cheat offsets are computed against the original ROM bytes".to_string(),
-                    probe_threads.clone(),
-                )));
+        if let Some(message) = code_flag_conflict(&args) {
+            return Err(Box::new(flag_conflict_report(
+                message,
+                probe_threads.clone(),
+            )));
         }
         let ParsedPatchApplyInputs {
             compression_options,
@@ -391,6 +392,8 @@ impl CliApp {
             original_input,
             local_weave,
             msu1_sources: Vec::new(),
+            check_dir: None,
+            applied_formats: Vec::new(),
             patch_step_metadata,
             weave_step_metadata_selected,
             direct_has_step_selectors,
@@ -471,6 +474,16 @@ impl CliApp {
             return Err(Box::new(report));
         }
         if run.args.dry_run {
+            let flags = DiscFlags::new(&run.args, !run.expected_output_checksums.is_empty());
+            if let Some(message) = flags
+                .conflict()
+                .filter(|_| detect_disc_sheet(&run.args.input).is_some())
+            {
+                return Err(Box::new(flag_conflict_report(
+                    message,
+                    run.probe_threads.clone(),
+                )));
+            }
             let mut report = self.run_patch_apply_dry_run(
                 &run.args,
                 &run.compression_options,
@@ -773,6 +786,15 @@ impl CliApp {
                 .and_then(|resolution| resolution.expected_rom_name.as_deref()),
             &run.resolved_input,
         );
+        if let Some(dir) = &run.check_dir {
+            // A plain disc is written by its sheet, not by the patched track.
+            let source = run
+                .disc_context
+                .as_ref()
+                .map_or(run.resolved_input.as_path(), DiscContext::sheet_path);
+            let extension = source.extension().unwrap_or("bin".as_ref());
+            run.args.output = Some(dir.join("checked").with_extension(extension));
+        }
         let (output, output_was_inferred) = self
             .resolve_patch_apply_output_path(
                 run.args.output.take(),
@@ -1658,6 +1680,7 @@ impl CliApp {
             mut terminal_output_source,
             disc_track_overrides,
         } = paths;
+        run.applied_formats.clone_from(&chain.applied_formats);
         if let Err(error_report) = self.decorate_patch_apply_report(
             &mut report,
             &mut chain.checksum_verification_labels,

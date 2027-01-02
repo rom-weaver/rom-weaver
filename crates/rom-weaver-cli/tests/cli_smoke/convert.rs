@@ -1495,3 +1495,110 @@ fn an_ambiguous_inner_archive_does_not_suggest_select() {
     let top = label(pack.path());
     assert!(top.contains("Pass --select"), "{top}");
 }
+
+#[test]
+fn converting_an_archived_gd_cue_adds_the_opening_marker_once() {
+    let temp = setup_temp_dir();
+    let sheet = "FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n\
+                 REM HIGH-DENSITY AREA\n  TRACK 02 MODE1/2352\n    INDEX 01 00:00:08\n";
+    let header = "REM SINGLE-DENSITY AREA\n";
+    let marked = format!("{header}{sheet}");
+    let offset = format!("REM note\n{marked}");
+    let spaced = format!("REM \t single-density area 1\n{sheet}");
+    for (name, input, start) in [
+        ("legacy", sheet.to_owned(), header),
+        ("marked", marked.clone(), header),
+        ("offset", offset, "REM note\nREM SINGLE-DENSITY AREA\n"),
+        ("bom", format!("\u{feff}{sheet}"), header),
+        ("spaced", spaced, "REM SINGLE-DENSITY AREA\nFILE"),
+        ("bom-marked", format!("\u{feff}{marked}"), header),
+        (
+            "lower-high",
+            sheet.replace("REM HIGH-DENSITY AREA", "rem high-density area"),
+            header,
+        ),
+        (
+            "spaced-high",
+            sheet.replace("REM HIGH", "REM \t HIGH"),
+            header,
+        ),
+    ] {
+        let zip = temp.child(format!("{name}.zip"));
+        write_zip(
+            zip.path(),
+            &[
+                ("disc.cue", input.as_bytes()),
+                ("disc.bin", &[0; 16 * 2352]),
+            ],
+        );
+        let output = temp.child(format!("{name}/disc.cue"));
+        convert(zip.path(), output.path(), &["--select", "disc.cue"], 0);
+        let cue = fs::read_to_string(output.path()).expect("cue");
+        assert!(cue.starts_with(start), "{name}: {cue}");
+        let markers = cue.to_ascii_uppercase().matches("SINGLE-DENSITY").count();
+        assert_eq!(markers, 1, "{name}: {cue}");
+        assert!(cue.contains("HIGH-DENSITY AREA"), "{name}: {cue}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_forced_disc_conversion_replaces_no_file() {
+    let temp = setup_temp_dir();
+    for (name, sectors) in [("track01.bin", 4), ("track02.bin", 4), ("track03.bin", 40)] {
+        fs::write(temp.child(name).path(), vec![0; sectors * 2352]).expect("track");
+    }
+    temp.child("disc.gdi")
+        .write_str(
+            "3\n1 0 4 2352 track01.bin 0\n2 4 0 2352 track02.bin 0\n3 45000 4 2352 track03.bin 0\n",
+        )
+        .expect("gdi");
+    // A GDI converts to the CUE beside it.
+    let track = |number: u32, name: &str| {
+        format!("FILE \"{name}\" BINARY\n  TRACK {number:02} MODE1/2352\n    INDEX 01 00:00:00\n")
+    };
+    let cue = track(1, "track01.bin") + &track(2, "track02.bin") + &track(3, "track03.bin");
+    temp.child("disc.cue").write_str(&cue).expect("cue");
+    let out = temp.child("out");
+    fs::create_dir(out.path()).expect("output folder");
+    let input = temp.child("disc.gdi").path().to_str().unwrap().to_string();
+    let output = out.child("new.cue").path().to_str().unwrap().to_string();
+    let args = ["convert", "-i", &input, "-o", &output, "--force"];
+    command_stdout(&args, 0);
+    let files: Vec<_> = fs::read_dir(out.path())
+        .expect("converted set")
+        .map(|entry| entry.expect("entry").path())
+        .collect();
+    assert_eq!(files.len(), 4, "{files:?}");
+    for file in &files {
+        fs::write(file, b"old").expect("old file");
+    }
+
+    let failed = output_with_file_size_limit(&args, 20_000);
+    let stderr = String::from_utf8_lossy(&failed.stderr);
+    assert_eq!(failed.status.code(), Some(1), "{stderr}");
+    for file in &files {
+        assert_eq!(
+            fs::read(file).expect("old file"),
+            b"old",
+            "{}",
+            file.display()
+        );
+    }
+    assert_eq!(fs::read_dir(out.path()).expect("output folder").count(), 4);
+}
+
+#[test]
+fn a_gamecube_container_is_refused_as_wbfs_before_the_run() {
+    let temp = setup_temp_dir();
+    let plain = temp.child("disc.iso");
+    fs::write(plain.path(), build_test_gamecube_iso(0x20_0000)).expect("iso");
+    let wia = temp.child("disc.wia");
+    write_wia_fixture_from_iso(plain.path(), wia.path());
+    refused(
+        wia.path(),
+        temp.child("disc.wbfs").path(),
+        &[],
+        (1, "wbfs create only supports Wii disc images"),
+    );
+}

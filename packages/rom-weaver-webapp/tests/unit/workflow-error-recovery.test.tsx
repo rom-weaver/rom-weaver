@@ -35,7 +35,8 @@ describe("workflow error recovery", () => {
       expect(link.getAttribute("target")).toBe("_blank");
       expect(link.getAttribute("rel")).toBe("noreferrer");
       expect(dismiss).not.toHaveBeenCalled();
-      expect(within(alert).getAllByRole("button")).toHaveLength(1);
+      const buttons = within(alert).getAllByRole("button");
+      expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(["Copy details", "Dismiss"]);
       fireEvent.click(within(alert).getByRole("button", { name: "Dismiss" }));
       expect(dismiss).toHaveBeenCalledOnce();
     },

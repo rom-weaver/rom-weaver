@@ -192,15 +192,18 @@ pub(super) const PARALLEL_SINGLE_ALGORITHM_TABLE: &[ParallelSingleAlgorithm] = &
 
 // A range at or above `threshold` always yields two or more worker threads, so the planner
 // never selects a parallel mode for a single thread.
-const _: () = {
+pub(super) const fn parallel_table_is_sound(table: &[ParallelSingleAlgorithm]) -> bool {
     let mut index = 0;
-    while index < PARALLEL_SINGLE_ALGORITHM_TABLE.len() {
-        let entry = &PARALLEL_SINGLE_ALGORITHM_TABLE[index];
-        assert!(entry.threshold >= 2 * entry.min_bytes_per_thread);
-        assert!(entry.max_threads >= 2);
+    while index < table.len() {
+        let entry = &table[index];
+        if entry.threshold < 2 * entry.min_bytes_per_thread || entry.max_threads < 2 {
+            return false;
+        }
         index += 1;
     }
-};
+    true
+}
+const _: () = assert!(parallel_table_is_sound(PARALLEL_SINGLE_ALGORITHM_TABLE));
 pub(super) const ADLER32_MODULO: u64 = 65_521;
 pub(super) const CRC16_GF2_DIM: usize = 16;
 pub(super) const CRC16_ARC_REFLECTED_POLY: u16 = 0xA001;

@@ -46,6 +46,7 @@ import { type DiscBundleSheet, prepareDiscEmulatorBundle } from "./emulator-disc
 import { preparePbpEmulatorBundle } from "./emulator-pbp-bundle.ts";
 import { scheduleBrowserRuntimeWarmupExtraction } from "./browser-runtime-warmup.ts";
 import { createRuntimeOutputFromVfs, readRuntimeOutputRange } from "../../storage/vfs/runtime-output.ts";
+import { preloadRomWeaverSavePart } from "../../workers/rom-weaver/runner-control.ts";
 // The public browser API is itself lazy-loaded by workflow routes. Keep the
 // heavy workflow runtime behind that boundary so importing the API types and
 // route shell does not make the runner part of the shared initial graph.
@@ -55,6 +56,8 @@ const assertPublicSources = createPublicSourcesValidator<BrowserSourceRef>(
   createPublicSourceValidator({ environmentLabel: "browser" }),
 );
 type BrowserRuntimePreloadOptions = {
+  /** The page runs save commands, so download their part of the engine too. */
+  saves?: boolean;
   threads?: WorkerSettings["threads"] | null;
 };
 type BrowserCreatePatchFormatCandidatesInput = {
@@ -249,7 +252,7 @@ const identifyRom = async (
   try {
     // Disc sheets are metadata sidecars. They do not contain ROM bytes and the
     // ingest result cannot calculate checksums for them, so showing one as a
-    // candidate creates an empty Checks drawer before the real track rows.
+    // candidate creates an empty Properties drawer before the real track rows.
     const romAssets = result.assets.filter((asset) => asset.kind !== "cue" && asset.kind !== "gdi");
     const candidates = romAssets.map((asset) => toIdentifyCandidate(asset, fileName, identifyUnavailable));
     // An archive that yielded extracted leaves names itself so the UI can show
@@ -612,6 +615,8 @@ const resolveRuntimePreloadThreads = (threads: BrowserRuntimePreloadOptions["thr
 };
 
 const preloadBrowserRuntime = (options: BrowserRuntimePreloadOptions = {}) => {
+  // A failed preload leaves the download to the first save.
+  if (options.saves) void preloadRomWeaverSavePart().catch(() => undefined);
   const threads = resolveRuntimePreloadThreads(options.threads);
   const preloadKey = String(threads);
   if (runtimePreloadKey === preloadKey) return runtimePreloadPromise;

@@ -131,19 +131,19 @@ fn decode_playstation(code: &str, raw: &str) -> Result<DecodedCode> {
             ));
         }
         (
-            0x8000_0000 | parse_hex(&code[2..8], raw)?,
+            0x8000_0000 + parse_hex(&code[2..8], raw)?,
             parse_hex(&code[10..12], raw)?,
             1,
         )
     } else if &code[..1] == "8" {
         (
-            0x8000_0000 | parse_hex(&code[2..8], raw)?,
+            0x8000_0000 + parse_hex(&code[2..8], raw)?,
             parse_hex(&code[8..12], raw)?,
             2,
         )
     } else if &code[..2] == "00" {
         (
-            0x8000_0000 | parse_hex(&code[2..8], raw)?,
+            0x8000_0000 + parse_hex(&code[2..8], raw)?,
             parse_hex(&code[8..12], raw)?,
             4,
         )

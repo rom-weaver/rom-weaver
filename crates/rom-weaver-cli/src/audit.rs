@@ -10,12 +10,9 @@ use super::identify_command::{
 use super::playlist::file_name_of;
 use super::relocate::{self, FileOp, OpContent};
 use super::*;
-use rom_weaver_core::{natural_cmp_ignore_case, should_ignore_common_container_file};
+use rom_weaver_core::{FileNameRule, natural_cmp_ignore_case, should_ignore_common_container_file};
 
 const AUDIT_COMMAND: &str = "audit";
-
-/// Characters Windows does not allow in a file name, besides those no name here may hold.
-const WINDOWS_ONLY_INVALID: [char; 6] = [':', '*', '?', '<', '>', '|'];
 
 /// What the identify data says about one file.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -343,9 +340,8 @@ fn kept_extension(file_name: &str) -> &str {
 /// that name already.
 fn rename_ops(file: &AuditFile, stem: &str) -> std::result::Result<Vec<FileOp>, String> {
     let source = &file.source.path;
-    let is_valid = playlist::checked_game_name(stem).as_deref() == Some(stem)
-        && !(cfg!(windows) && stem.contains(WINDOWS_ONLY_INVALID));
-    if !is_valid {
+    let kept = playlist::checked_game_name(stem, FileNameRule::default());
+    if kept.as_deref() != Some(stem) {
         return Err(format!("`{stem}` cannot name a file here"));
     }
     if file

@@ -327,12 +327,16 @@ mod schema_tests {
         for (name, embedded) in [
             ("rom-weaver-weave-v1.schema.json", WEAVE_JSON_SCHEMA_V1),
             ("rom-weaver-weave-v2.schema.json", WEAVE_JSON_SCHEMA),
+            (
+                "rom-weaver-bundle-v2.schema.json",
+                crate::BUNDLE_JSON_SCHEMA,
+            ),
         ] {
             let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
             // The packaged crate has no docs folder; in the repository a missing copy fails.
             if docs.is_dir() {
-                let canonical = std::fs::read_to_string(docs.join(name))
-                    .expect("read canonical docs weave schema");
+                let canonical =
+                    std::fs::read_to_string(docs.join(name)).expect("read canonical docs schema");
                 assert_eq!(canonical, embedded);
             }
         }

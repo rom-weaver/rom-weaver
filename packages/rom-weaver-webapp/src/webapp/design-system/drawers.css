@@ -339,6 +339,29 @@
 .rw-app .cks.is-open > .cks-head .lab {
   color: var(--ink);
 }
+/* What the closed drawer lists, named beside its label. The names keep to one
+   line: they give up their space before the chips do, and a name without room
+   wraps out of sight whole. */
+.rw-app .cks .lab:has(+ .cks-contents) {
+  flex: none;
+  margin-inline-end: 0;
+}
+.rw-app .cks .cks-contents {
+  flex: 0 999 auto;
+  min-width: min-content;
+  height: 1.3em;
+  margin-inline: var(--sp-xs) auto;
+  overflow: hidden;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  color: var(--ink-3);
+}
+@media (max-width: 449px) {
+  .rw-app .cks .cks-contents {
+    margin-inline-start: 0;
+    font-size: 0.66rem;
+  }
+}
 /* Keep each header value in a separate readout chip. */
 .rw-app .cks > .cks-head .readouts {
   display: inline-flex;
@@ -503,10 +526,14 @@
   }
 }
 
-/* A patch Checks header carries a long validation summary plus timing. Let the
-   summary shrink while the timing stays readable. */
-.rw-app .patch-checks > .cks-head .readouts > .rb.muted {
+/* A patch Properties header carries a long validation summary plus timing. Both
+   shrink on a narrow screen so neither leaves the card. */
+.rw-app .patch-checks > .cks-head .readouts > .rb:is(.muted, .time) {
   flex: 0 1 auto;
+}
+/* The summary gives up its space before the timing does. */
+.rw-app .patch-checks > .cks-head .readouts > .rb.muted {
+  flex-shrink: 999;
 }
 /* The extract header chips may use the space beside the label. On a narrow
    screen the size chip shrinks so the extract time stays whole. */
@@ -516,7 +543,7 @@
 .rw-app .extract-d > .cks-head .readouts > .rb:first-child {
   flex: 0 1 auto;
 }
-.rw-app :is(.patch-checks, .extract-d) > .cks-head .readouts > .rb.time {
+.rw-app .extract-d > .cks-head .readouts > .rb.time {
   flex: none;
 }
 /* Secondary chips (a format-implied note, a hidden weave) recede beside the
