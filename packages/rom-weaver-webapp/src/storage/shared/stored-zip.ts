@@ -28,7 +28,7 @@ const crc32 = (bytes: Uint8Array): number => {
   return (crc ^ 0xffffffff) >>> 0;
 };
 
-const concat = (parts: readonly Uint8Array[]): Uint8Array => {
+const concat = (parts: readonly Uint8Array[]): Uint8Array<ArrayBuffer> => {
   const bytes = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
   let offset = 0;
   for (const part of parts) {
@@ -106,4 +106,4 @@ const readStoredZip = (zip: Uint8Array): StoredZipEntry[] | null => {
 };
 
 export type { StoredZipEntry };
-export { createStoredZip, readStoredZip };
+export { concat, createStoredZip, readStoredZip };

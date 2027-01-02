@@ -1106,8 +1106,8 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         // The dolphin core refuses a load while it is still starting, and says nothing the page can hear. It gives a
         // state from the moment it takes one, so ask until it does.
-        const loadUnpacked = async (bytes) => {
-          const data = await unpack(bytes);
+        const loadDolphinState = async (bytes) => {
+          const data = isPacked(bytes) ? await unpack(bytes) : bytes;
           const manager = window.EJS_emulator.gameManager;
           if (!(await waitForCore(() => takeCoreState(manager.Module), ${CORE_START_WAIT_MS}))) {
             throw new Error("The core did not start");
@@ -1138,7 +1138,7 @@ ${TAKE_CORE_STATE_SCRIPT}
         };
         const loadState = (bytes) => {
           if (window.__romWeaverOwnStates) return loadLater(loadOwnState, bytes);
-          if (isPacked(bytes)) return loadLater(loadUnpacked, bytes);
+          if (${core === "dolphin"}) return loadLater(loadDolphinState, bytes);
           const manager = window.EJS_emulator.gameManager;${beforeStateLoad(core)}
           manager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
@@ -1188,6 +1188,10 @@ ${TAKE_CORE_STATE_SCRIPT}
             resuming = false;
             request("resume-failed");
           };
+          if (!bytes) {
+            failed("The stored place could not be read");
+            return;
+          }
           if (!saveLoaded) {
             failed("The save did not load");
             return;
@@ -1316,9 +1320,11 @@ ${TAKE_CORE_STATE_SCRIPT}
             isPreview = !!event.data.preview;
             if (!bytes && saveCheck && emulator.gameManager) saveCheck.loaded(null);
           }
-          if (!bytes || !emulator.gameManager) return;
+          // A resume without bytes is one whose stored place could not be read. It still has to end.
+          const isResume = event.data.kind === "load-state" && event.data.resume;
+          if (!(bytes || isResume) || !emulator.gameManager) return;
           if (event.data.kind === "load-state") {
-            if (event.data.resume) resume(bytes);
+            if (isResume) resume(bytes);
             else loadState(bytes)?.catch((error) => console.error("Could not load the state", error));
           } else if (event.data.kind === "load-sram") {
             try {

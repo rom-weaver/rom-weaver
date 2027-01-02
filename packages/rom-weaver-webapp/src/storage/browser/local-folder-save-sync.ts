@@ -22,7 +22,7 @@ import {
   waitForPendingEmulatorSave,
   type EmulatorSaveSyncEvent,
 } from "./emulator-saves.ts";
-import { EMULATOR_STATE_SLOTS } from "./emulator-state-slots.ts";
+import { EMULATOR_STATE_SLOTS, MAX_STATE_FILE_BYTES } from "./emulator-state-slots.ts";
 import {
   listLocalFolderSyncMeta,
   migrateLocalFolderSyncMeta,
@@ -230,7 +230,8 @@ const readDiskFile = async (directory: FileSystemDirectoryHandle, fileName: stri
     throw error;
   }
   const file = await handle.getFile();
-  if (file.size > MAX_DISK_SAVE_BYTES) return { kind: "too-large", size: file.size };
+  const maxBytes = fileName.endsWith(".state") ? MAX_STATE_FILE_BYTES : MAX_DISK_SAVE_BYTES;
+  if (file.size > maxBytes) return { kind: "too-large", size: file.size };
   const bytes = new Uint8Array(await file.arrayBuffer());
   const sha256 = await hashBytes(bytes);
   return { bytes, kind: "present", lastModified: file.lastModified, sha256, size: file.size };
@@ -792,7 +793,12 @@ const setSlotDeletePending = async (saveId: string, slot: number, isPending: boo
   });
 };
 
-const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: Uint8Array): Promise<void> => {
+/** `readBytes` runs only when a folder takes the save. Unpacking a state takes time and memory. */
+const performDiskWrite = async (
+  saveId: string,
+  target: SavePartTarget,
+  readBytes: () => Promise<Uint8Array | undefined>,
+): Promise<void> => {
   if (target.part === "state") await setSlotDeletePending(saveId, target.slot, false);
   const saves = await readWritableSavesHandle();
   if (saves.status === "skipped") return;
@@ -807,13 +813,16 @@ const performDiskWrite = async (saveId: string, target: SavePartTarget, bytes: U
   }
   const meta = await ensureSyncMeta(saveId);
   if (!meta) return;
-  if (target.part === "sram" && !(meta.syncSram && isValidPartBytes(meta, bytes, target))) return;
+  if (target.part === "sram" && !meta.syncSram) return;
   // Shared saves have no save states here; PS2 save states stay in browser storage.
   if (target.part === "state" && isSharedSaveId(saveId)) return;
   const { baseName, folders } = splitSaveBasePath(meta.saveBasePath);
   const fileName = formatSaveFileName(baseName, target);
   const fullRelativePath = folders.length ? `${folders.join("/")}/${fileName}` : fileName;
   try {
+    const bytes = await readBytes();
+    // No bytes means that the slot was deleted since.
+    if (!bytes || (target.part === "sram" && !isValidPartBytes(meta, bytes, target))) return;
     await withSavePathLock(foldName(fullRelativePath), async () => {
       const freshMeta = (await readLocalFolderSyncMeta(saveId)) ?? meta;
       const directory = await resolveSubdirectory(saves.handle, folders, true);
@@ -913,7 +922,7 @@ const scheduleSramSync = (saveId: string, bytes: Uint8Array) => {
     const snapshot = current?.pendingSram;
     if (!(snapshot && current)) return;
     current.pendingSram = undefined;
-    await performDiskWrite(saveId, { part: "sram" }, snapshot);
+    await performDiskWrite(saveId, { part: "sram" }, async () => snapshot);
   });
 };
 
@@ -950,7 +959,9 @@ const handleSaveSyncEvent = (event: EmulatorSaveSyncEvent) => {
   }
   if (event.kind === "state") {
     void enqueueForSaveId(event.gameId, () =>
-      performDiskWrite(event.gameId, { part: "state", slot: event.slot }, event.data),
+      performDiskWrite(event.gameId, { part: "state", slot: event.slot }, () =>
+        readEmulatorStateSlot(event.gameId, event.slot),
+      ),
     );
     return;
   }

@@ -516,7 +516,12 @@ storage_location() {
   fi
   shift 2
   if [ "$#" -gt 0 ]; then printf '  %s\n' "$@"; fi
-  echo '}'
+  # Save states are larger than other files, so `.state` gets its own limit.
+  printf '%s\n' \
+    '  location ~ \.state$ {' \
+    '    client_max_body_size 256m;' \
+    '  }' \
+    '}'
 }
 
 {

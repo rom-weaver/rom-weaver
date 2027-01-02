@@ -49,7 +49,7 @@ import {
   subscribeEmulatorSettings,
 } from "./emulator-settings.ts";
 import { createDefaultEmulatorSettingsStore, parseEmulatorSettingsExport } from "./emulator-settings-schema.ts";
-import { EMULATOR_STATE_SLOTS } from "./emulator-state-slots.ts";
+import { EMULATOR_STATE_SLOTS, MAX_STATE_FILE_BYTES } from "./emulator-state-slots.ts";
 import {
   coreSyncsSram,
   formatConflictFileName,
@@ -299,9 +299,10 @@ type ItemTask = {
 /** The server's copy of one file. `bytes` is unset when its stamp shows it has not changed since the last sync. */
 type ServerCopy = { sha: string | null; bytes?: Uint8Array; foreign?: true };
 
-const download = async ({ connection }: ItemTask, url: string) =>
-  (await readRemoteFile(connection.source, url, { maxBytes: MAX_SERVER_FILE_BYTES, signal: connection.signal })) ??
-  undefined;
+const download = async ({ connection, item }: ItemTask, url: string) => {
+  const maxBytes = item.part === "state" ? MAX_STATE_FILE_BYTES : MAX_SERVER_FILE_BYTES;
+  return (await readRemoteFile(connection.source, url, { maxBytes, signal: connection.signal })) ?? undefined;
+};
 
 const readServerCopy = async (task: ItemTask): Promise<ServerCopy> => {
   const { cursor, entry, item } = task;
