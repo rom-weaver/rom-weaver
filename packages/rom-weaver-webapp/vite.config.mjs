@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import react from "@vitejs/plugin-react";
@@ -105,6 +106,10 @@ export default defineConfig(({ command, mode }) => {
       transformer: "lightningcss",
     },
     define: {
+      // Changes with every core, because a save state fits only the cores that made it.
+      __EMULATORJS_BUILD__: JSON.stringify(
+        createHash("sha256").update(JSON.stringify(emulatorJsLock.files)).digest("hex").slice(0, 12),
+      ),
       __EMULATORJS_FILES__: JSON.stringify(emulatorJsLock.files),
       __EMULATORJS_VERSION__: JSON.stringify(emulatorJsLock.version),
       __IDENTIFY_MANIFEST_FILES__: JSON.stringify(identifyManifestFiles),

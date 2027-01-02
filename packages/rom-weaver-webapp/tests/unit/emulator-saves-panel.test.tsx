@@ -135,7 +135,7 @@ describe("EmulatorSavesPanel listing", () => {
     const { container } = render(<EmulatorSavesPanel />);
 
     await screen.findByText("Sample Game");
-    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Auto save");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export all saves" }).disabled).toBe(true);
     expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
@@ -296,7 +296,7 @@ describe("EmulatorSavesPanel delete", () => {
     await screen.findByText("Sample Game");
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    expect(confirmDialog().getByText(/^The place where you stopped Sample Game is deleted/)).toBeTruthy();
+    expect(confirmDialog().getByText(/^The auto save of Sample Game is deleted/)).toBeTruthy();
     expect(confirmDialog().queryByRole("button", { name: /Export/ })).toBeNull();
   });
 

@@ -779,7 +779,7 @@ const EmulatorSavesPanel = ({
                 ) : null}
                 <span className="emulator-save-sizes">
                   {save.stop && !hasExportableSave(save)
-                    ? localizer.message("ui.player.whereStopped")
+                    ? localizer.message("ui.player.autoSave")
                     : localizer.message("ui.saves.emulator.sizes", {
                         sram: formatSaveSize(save.sram, localizer),
                         state: formatSaveSize(save.state, localizer),
