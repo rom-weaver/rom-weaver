@@ -390,6 +390,18 @@
       "tests": [
         "cargo test -p rom-weaver-containers --lib nod::disc::writer::tests::check_block_keeps_zeroed_sector_overlapping_used_fst_file -- --exact"
       ]
+    },
+    {
+      "file": "0032-wii-last-sector-hash-exceptions.patch",
+      "stage": "source",
+      "reason": "Keep the hash exceptions of the last sector in a 64-sector group: adding the hash block size to its 16-bit offset overflowed.",
+      "upstream": {
+        "status": "no-submission-found",
+        "url": "https://github.com/wiidev/nod"
+      },
+      "tests": [
+        "cargo test -p rom-weaver-containers --lib append_hash_exceptions_keeps_the_last_sector_of_a_group"
+      ]
     }
   ],
   "materialized": true,
