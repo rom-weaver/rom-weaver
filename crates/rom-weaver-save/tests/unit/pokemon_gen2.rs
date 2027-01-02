@@ -563,6 +563,7 @@ fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) 
     let end = capacity * size + 1;
     set(0, capacity as u8);
     set(end, 0xff);
+    // Neighbors differ, so a position that is off by one byte finds a wrong value.
     for distance in 1..end {
         set(distance, (distance % 97) as u8 + 1);
     }

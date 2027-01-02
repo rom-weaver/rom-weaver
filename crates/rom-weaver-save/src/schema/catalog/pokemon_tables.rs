@@ -1,7 +1,7 @@
 //! Building blocks that the tables of the main Pokémon games share.
 use super::*;
 
-/// Builds fields that also report their section of the save. `section` finds it from a field offset.
+/// Builds fields that also report their save section, which `section` finds from a field offset.
 pub(super) struct FieldTable<'a> {
     pub section: &'a dyn Fn(usize) -> u8,
 }
