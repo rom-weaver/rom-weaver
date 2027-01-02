@@ -551,10 +551,10 @@ describe("player controls frame script", () => {
     player.emulator.frontend.changeSettingOption("fps", "show", true);
     player.emulator.frontend.changeSettingOption("fps", "hide");
     player.emulator.frontend.changeSettingOption("fps", "hide");
-    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    player.emulator.frontend.changeSettingOption("shader", "crt-geom.glslp");
     expect(player.settingsChanges()).toEqual([
       { kind: "option", name: "fps", value: "hide" },
-      { kind: "option", name: "shader", value: "crt-beam" },
+      { kind: "option", name: "shader", value: "crt-geom.glslp" },
     ]);
   });
 
@@ -608,11 +608,11 @@ describe("player controls frame script", () => {
     await player.command("sync-settings", {
       controls: { 0: { 8: { gamepad: "BUTTON_1", keyCode: 66 } } },
       muted: false,
-      options: { fps: "hide", shader: "crt-beam" },
+      options: { fps: "hide", shader: "crt-geom.glslp" },
       volume: 0.2,
     });
     expect(player.changeSettingOption).toHaveBeenCalledWith("fps", "hide", true);
-    expect(player.changeSettingOption).toHaveBeenCalledWith("shader", "crt-beam", true);
+    expect(player.changeSettingOption).toHaveBeenCalledWith("shader", "crt-geom.glslp", true);
     expect(player.emulator.volume).toBe(0.2);
     expect(player.emulator.muted).toBe(false);
     expect(player.emulator.controls[0]?.[8]).toEqual({ value: 66, value2: "BUTTON_1" });
@@ -672,12 +672,12 @@ describe("player controls frame script", () => {
 
   it("re-posts options changed back after they were synced", async () => {
     const player = startControls();
-    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    player.emulator.frontend.changeSettingOption("shader", "crt-geom.glslp");
     await player.command("sync-settings", { options: { shader: "sabr" } });
-    player.emulator.frontend.changeSettingOption("shader", "crt-beam");
+    player.emulator.frontend.changeSettingOption("shader", "crt-geom.glslp");
     expect(player.settingsChanges()).toEqual([
-      { kind: "option", name: "shader", value: "crt-beam" },
-      { kind: "option", name: "shader", value: "crt-beam" },
+      { kind: "option", name: "shader", value: "crt-geom.glslp" },
+      { kind: "option", name: "shader", value: "crt-geom.glslp" },
     ]);
   });
 

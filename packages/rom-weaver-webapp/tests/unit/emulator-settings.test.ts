@@ -70,12 +70,9 @@ describe("emulator settings schema", () => {
       "crt-aperture.glslp",
       "crt-easymode.glslp",
       "crt-geom.glslp",
-      "crt-mattias.glslp",
-      "crt-beam",
       "crt-caligari",
       "crt-lottes",
       "crt-zfast",
-      "crt-yeetron",
       "bicubic",
       "mix-frames",
     ]);
@@ -123,11 +120,22 @@ describe("emulator settings schema", () => {
     expect(isEmulatorUiOptionKey("yabause_addon_cartridge")).toBe(false);
   });
 
+  it("turns a saved shader that no longer ships off in every scope", () => {
+    const normalized = normalizeEmulatorSettingsStore({
+      games: { [SHA_A]: { options: { shader: "crt-beam" }, system: "nes", updatedAt: 1 } },
+      global: { options: { shader: "crt-yeetron" } },
+      systems: { nes: { options: { shader: "crt-mattias.glslp" } } },
+    });
+    expect(normalized.global.options).toEqual({ shader: "disabled" });
+    expect(normalized.systems.nes?.options).toEqual({ shader: "disabled" });
+    expect(normalized.games[SHA_A]?.options).toEqual({ shader: "disabled" });
+  });
+
   it("normalizes valid fields and drops invalid or hidden option entries", () => {
     const normalized = normalizeEmulatorSettingsStore({
       games: {
         [SHA_A.toUpperCase()]: {
-          options: { retroarch_core: "pcsx_rearmed", shader: "crt-beam", ejs_threads: "enabled" },
+          options: { retroarch_core: "pcsx_rearmed", shader: "crt-geom.glslp", ejs_threads: "enabled" },
           system: "psx",
           updatedAt: 5,
         },
@@ -135,7 +143,7 @@ describe("emulator settings schema", () => {
       global: {
         aspectRatio: "16:9",
         muted: "yes",
-        options: { ejs_threads: "enabled", retroarch_core: "nestopia", shader: "crt-beam" },
+        options: { ejs_threads: "enabled", retroarch_core: "nestopia", shader: "crt-geom.glslp" },
         volume: 4,
       },
       migratedLegacyKeys: { "ejs-settings": "12:abc", bad: 3 },
@@ -146,8 +154,8 @@ describe("emulator settings schema", () => {
       },
     });
     expect(normalized.global).toMatchObject({ aspectRatio: "16:9", muted: false, volume: 1 });
-    expect(normalized.global.options).toEqual({ shader: "crt-beam" });
-    expect(normalized.games[SHA_A]?.options).toEqual({ retroarch_core: "pcsx_rearmed", shader: "crt-beam" });
+    expect(normalized.global.options).toEqual({ shader: "crt-geom.glslp" });
+    expect(normalized.games[SHA_A]?.options).toEqual({ retroarch_core: "pcsx_rearmed", shader: "crt-geom.glslp" });
     expect(normalized.systems.nes?.options).toEqual({ fps: "show" });
     expect(normalized.systems.ps2?.options).toEqual({ "save-save-interval": "300" });
     expect(normalized.systems).not.toHaveProperty("unknown");
@@ -156,7 +164,7 @@ describe("emulator settings schema", () => {
 
   it("resolves global, per-system and per-game inheritance while filtering options", () => {
     const store = createDefaultEmulatorSettingsStore();
-    store.global.options = { shader: "crt-beam" };
+    store.global.options = { shader: "crt-geom.glslp" };
     store.global.aspectRatio = "4:3";
     store.global.controls = { 0: { 0: { keyCode: 65 } } };
     store.systems.snes = {
@@ -174,7 +182,7 @@ describe("emulator settings schema", () => {
       updatedAt: 10,
     };
     const resolved = resolveEmulatorSettings(store, { sha1: SHA_A });
-    expect(resolved.options).toEqual({ fps: "show", "save-state-location": "browser", shader: "crt-beam" });
+    expect(resolved.options).toEqual({ fps: "show", "save-state-location": "browser", shader: "crt-geom.glslp" });
     expect(resolved.aspectRatio).toBe("1:1");
     expect(resolved.controls[0]?.[0]?.keyCode).toBe(67);
     expect(resolved.controls[0]?.[1]?.keyCode).toBe(66);
@@ -214,7 +222,7 @@ describe("emulator settings schema", () => {
 
   it("exports without migration metadata and parses merges and validation errors", () => {
     const store = createDefaultEmulatorSettingsStore();
-    store.global.options = { shader: "crt-beam" };
+    store.global.options = { shader: "crt-geom.glslp" };
     store.games[SHA_A] = { options: { fps: "show" }, updatedAt: 7 };
     store.migratedLegacyKeys = { "ejs-settings": "1:a" };
     const serialized = serializeEmulatorSettingsExport(store);
@@ -229,7 +237,7 @@ describe("emulator settings schema", () => {
     expect(document.exportedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(document.settings.migratedLegacyKeys).toBeUndefined();
     const parsed = parseEmulatorSettingsExport(serialized);
-    expect(parsed.global.options).toEqual({ shader: "crt-beam" });
+    expect(parsed.global.options).toEqual({ shader: "crt-geom.glslp" });
     expect(parsed.games[SHA_A]?.options).toEqual({ fps: "show" });
     expect(parsed.migratedLegacyKeys).toEqual({});
 
@@ -258,7 +266,7 @@ describe("emulator settings schema", () => {
     current.global.volume = 0.2;
     current.systems.snes = { options: { fps: "show" } };
     current.systems.gb = { aspectRatio: "4:3" };
-    current.games[SHA_A] = { options: { shader: "crt-beam" }, updatedAt: 1 };
+    current.games[SHA_A] = { options: { shader: "crt-geom.glslp" }, updatedAt: 1 };
     current.games[SHA_B] = { cheats: [{ checked: true, code: "B", desc: "Keep" }], updatedAt: 2 };
     current.migratedLegacyKeys = { "ejs-settings": "keep" };
     const incoming = createDefaultEmulatorSettingsStore();
@@ -336,7 +344,7 @@ describe("emulator settings storage", () => {
           fps: "hide",
           pcsx_rearmed_cd_turbo: "enabled",
           retroarch_core: "mednafen_psx_hw",
-          shader: "crt-beam",
+          shader: "crt-geom.glslp",
           webgl2Enabled: "disabled",
         },
       }),
@@ -438,13 +446,13 @@ describe("emulator settings storage", () => {
   it("writes options, aspect ratio, controls, cheats, pad and player deltas per scope", () => {
     const notifications = vi.fn();
     const unsubscribe = subscribeEmulatorSettings(notifications);
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     setEmulatorOption({ kind: "global" }, { name: "ejs_threads", value: "enabled" });
     setEmulatorOption({ kind: "system", system: "nes" }, { name: "fps", value: "show" });
     setEmulatorOption({ kind: "system", system: "nes" }, { name: "save-save-interval", value: "300" });
     setEmulatorOption({ kind: "game", sha1: SHA_A }, { name: "shader", value: "bicubic" });
     expect(notifications).toHaveBeenCalledTimes(3);
-    expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-beam" });
+    expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-geom.glslp" });
     expect(readEmulatorSettings().systems.nes?.options).toEqual({ fps: "show" });
     expect(readEmulatorSettings().games[SHA_A]?.options).toEqual({ shader: "bicubic" });
 
@@ -572,23 +580,23 @@ describe("emulator settings storage", () => {
       },
     };
     vi.stubGlobal("localStorage", failing);
-    expect(() => setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" })).not.toThrow();
-    expect(readEmulatorSettings().global.options.shader).toBe("crt-beam");
+    expect(() => setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" })).not.toThrow();
+    expect(readEmulatorSettings().global.options.shader).toBe("crt-geom.glslp");
     expect(() => setEmulatorAudio({ volume: 0.2 })).not.toThrow();
     expect(readEmulatorSettings().global.volume).toBe(0.2);
     vi.unstubAllGlobals();
   });
 
   it("exports, parses and imports settings blobs with a 1 MiB size cap", async () => {
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     setEmulatorGameCheats(SHA_A, [{ checked: true, code: "C", desc: "D" }], { label: "Game", system: "nes" });
     const serialized = createEmulatorSettingsExport();
     const parsed = await parseEmulatorSettingsBlob(new Blob([serialized], { type: "application/json" }));
-    expect(parsed.global.options).toEqual({ shader: "crt-beam" });
+    expect(parsed.global.options).toEqual({ shader: "crt-geom.glslp" });
     expect(parsed.games[SHA_A]?.cheats).toHaveLength(1);
     localStorage.clear();
     importEmulatorSettings(parsed);
-    expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-beam" });
+    expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-geom.glslp" });
     expect(readEmulatorSettings().games[SHA_A]?.label).toBe("Game");
     const huge = new Blob([new Uint8Array(MAX_EMULATOR_SETTINGS_IMPORT_BYTES + 1)]);
     await expect(parseEmulatorSettingsBlob(huge)).rejects.toThrow(/too large/);

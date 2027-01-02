@@ -760,7 +760,7 @@ describe("EmulatorSavesPanel import", () => {
   it("reports a standalone settings write failure without changing the current settings", async () => {
     setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     const file = new File([createEmulatorSettingsExport()], "custom.rw-emulator-settings.json");
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     render(<EmulatorSavesPanel />);
     selectFile(file);
     await screen.findByText(/Includes emulator settings/);
@@ -776,7 +776,7 @@ describe("EmulatorSavesPanel import", () => {
       submitImportForm();
       expect((await screen.findByRole("alert")).textContent).toBe("Storage quota exceeded");
       expect(screen.queryByText("Emulator settings imported.")).toBeNull();
-      expect(readEmulatorSettings().global.options.shader).toBe("crt-geom");
+      expect(readEmulatorSettings().global.options.shader).toBe("crt-geom.glslp");
     } finally {
       vi.unstubAllGlobals();
     }

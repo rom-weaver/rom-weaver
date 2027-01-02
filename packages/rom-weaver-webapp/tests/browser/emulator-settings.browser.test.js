@@ -23,7 +23,7 @@ const USER_SETTINGS = {
     "ff-ratio": "2.0",
     fceumm_ramstate: "fill $00",
     fps: "show",
-    shader: "crt-beam",
+    shader: "crt-geom.glslp",
     vsync: "enabled",
   },
   language: "de",

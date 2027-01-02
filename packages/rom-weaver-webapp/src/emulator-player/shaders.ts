@@ -22,15 +22,9 @@ const SHADERS: Readonly<Record<string, ShaderPreset>> = {
   "crt-aperture.glslp": { file: "crt-aperture.glsl", preset: onePass("crt-aperture.glsl") },
   "crt-easymode.glslp": { file: "crt-easymode.glsl", preset: onePass("crt-easymode.glsl") },
   "crt-geom.glslp": { file: "crt-geom.glsl", preset: onePass("crt-geom.glsl") },
-  "crt-mattias.glslp": { file: "crt-mattias.glsl", preset: onePass("crt-mattias.glsl") },
-  "crt-beam": {
-    file: "CRT-Beam.glsl",
-    preset: `${onePass("CRT-Beam.glsl", true)}wrap_mode0 = "clamp_to_border"\n`,
-  },
   "crt-caligari": { file: "crt-caligari.glsl", preset: onePass("crt-caligari.glsl") },
   "crt-lottes": { file: "crt-lottes.glsl", preset: onePass("crt-lottes.glsl") },
   "crt-zfast": { file: "zfast_crt.glsl", preset: onePass("zfast_crt.glsl", true) },
-  "crt-yeetron": { file: "yeetron.glsl", preset: onePass("yeetron.glsl") },
   bicubic: { file: "bicubic.glsl", preset: onePass("bicubic.glsl") },
   "mix-frames": { file: "mix_frames.glsl", preset: onePass("mix_frames.glsl") },
 } satisfies Record<ShaderName, ShaderPreset>;
