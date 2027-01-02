@@ -172,7 +172,7 @@ Mount a folder at `/data` and the container serves it to the app over WebDAV, at
 | `/data/roms` | Read. Put your ROMs here. |
 | `/data/saves` | Read, add, and replace files. |
 
-The app cannot delete, rename, or make folders there. Make any folders you want inside `saves` yourself. An upload is limited to 128 MB.
+The app cannot delete, rename, or make folders there. Make any folders you want inside `saves` yourself. An upload is limited to 128 MiB, or 256 MiB for a `*.state` file.
 
 The Compose template mounts `./rom-weaver-data`; set `DATA_DIR` to use another folder. With `docker run`, mount one folder or each part:
 

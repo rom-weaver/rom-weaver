@@ -1174,10 +1174,12 @@ const notifyCommittedPart = ({
   written: boolean;
 }) => {
   if (!written || suppressSync) return;
+  if (kind !== "sram") {
+    notifySaveSync({ gameId: update.gameId, kind: "state", slot: 1 });
+    return;
+  }
   const data = copyBytes(update.data);
-  if (!data) return;
-  if (kind === "sram") notifySaveSync({ data, gameId: update.gameId, kind: "sram" });
-  else notifySaveSync({ gameId: update.gameId, kind: "state", slot: 1 });
+  if (data) notifySaveSync({ data, gameId: update.gameId, kind: "sram" });
 };
 
 /** Whether a stored part wins over dropped data. A new memory card holds no save, so data with one replaces it. */
