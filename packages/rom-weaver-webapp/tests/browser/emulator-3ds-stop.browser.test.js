@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
@@ -16,6 +16,7 @@ beforeEach(showPlayer);
 const CHECKSUM = "c".repeat(40);
 const BOOT_TIMEOUT_MS = 90_000;
 afterEach(async () => {
+  vi.restoreAllMocks();
   closeGame();
   localStorage.clear();
   await deleteEmulatorSave(CHECKSUM);
@@ -95,4 +96,19 @@ test(
     expect(gameManager.getState().byteLength).toBeGreaterThan(emptySize + NOISE_BYTES / 2);
   },
   BOOT_TIMEOUT_MS * 3,
+);
+
+test(
+  "a 3DS game whose page was hidden keeps its place",
+  async () => {
+    testGame().openGame();
+    const { gameManager } = (await reachPlace(BOOT_TIMEOUT_MS)).EJS_emulator;
+    // A game that only just started has no place worth keeping.
+    await expect.poll(() => gameManager.getFrameNum(), { timeout: BOOT_TIMEOUT_MS }).toBeGreaterThan(600);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => readEmulatorStopState(CHECKSUM), { timeout: 30_000 }).toMatchObject({ isAuto: true });
+    expect((await readEmulatorStopState(CHECKSUM)).data.length).toBeGreaterThan(0);
+  },
+  BOOT_TIMEOUT_MS * 2,
 );

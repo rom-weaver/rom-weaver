@@ -6,7 +6,7 @@ import {
   prepareEmulatorPlaces,
 } from "../../storage/browser/emulator-saves.ts";
 import { EMULATOR_SAVES_CHANGED_EVENT } from "../../storage/browser/emulator-state-slots.ts";
-import { coreHasLargeState, N3DS_CORE } from "./components/emulatorjs.ts";
+import { coreHasLargeState } from "./components/emulatorjs.ts";
 import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { getEmulatorSessionState } from "./emulator-session-store.ts";
 import { hasStartedGame, playerWindow, type PlayerWindow } from "./emulator-stopped-game.ts";
@@ -135,8 +135,8 @@ const useKeptPlace = ({
   const places = useRef(new WeakMap<Window, PlayerPlaces>());
   const activeRef = useLatestRef(active);
   const isLarge = core !== undefined && coreHasLargeState(core);
-  // A crashed game could give a broken state. The 3DS core gives states, but loads none.
-  const canSave = playerStatus?.phase !== "crashed" && core !== N3DS_CORE && !(isLarge && touch);
+  // A crashed game could give a broken state.
+  const canSave = playerStatus?.phase !== "crashed" && !(isLarge && touch);
   const isAllowed = storageEnabled && canSave;
   const { autoSave, autoSaveMinutes } = autoSaveChoices(preferences);
   const isOn = isAllowed && autoSave;
