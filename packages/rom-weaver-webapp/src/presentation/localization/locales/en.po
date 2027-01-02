@@ -780,6 +780,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr "Identify by checksum or game name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -5750,11 +5755,6 @@ msgstr "Identify also lists known cheat codes for a matched game, and can pass t
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr "Identify by checksum or game name"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr "Identify could not name {count, plural, one {this file} other {these files}}:"
 
@@ -9737,6 +9737,11 @@ msgstr "Search by checksum"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.searchChecksumGuide"
 msgstr "Search by checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Search by checksum or game name"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

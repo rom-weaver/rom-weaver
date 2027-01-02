@@ -14,7 +14,7 @@ import { InfoPopover, NeedsInput } from "./components/ds/layout.tsx";
 import {
   discSetProps,
   RomExpectationCard,
-  RomSearchField,
+  RomSearchButton,
   type RomExpectation,
 } from "./components/ds/rom-expectation-card.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
@@ -70,7 +70,7 @@ const ApplyAfterDropZone = ({
       {/* Apply keeps the search available without competing with the
           primary file-drop action. The form moves to step 2 after a match. */}
       {romLookup ? (
-        <RomSearchField
+        <RomSearchButton
           localizer={localizer}
           lookup={romLookup}
           sampleChecksum={SAMPLE_CHECKSUM}
@@ -223,7 +223,7 @@ const ExpectedRom = ({
           concrete. A weave's or patch's check is not up for
           revision, so those get no refine row. */}
       {manualRomLookup ? (
-        <RomSearchField localizer={localizer} lookup={romLookup} scope={searchScope(cheatsPage)} variant="compact" />
+        <RomSearchButton localizer={localizer} lookup={romLookup} scope={searchScope(cheatsPage)} variant="compact" />
       ) : null}
     </>
   );
@@ -271,7 +271,7 @@ export const ApplyRomStep = ({
               the hero carried follows the gap here as an island: the ROM can still be
               named before it exists. It leaves once a match or a derived check answers. */}
           {searchable && !expected.manualRomLookup ? (
-            <RomSearchField
+            <RomSearchButton
               localizer={localizer}
               lookup={expected.romLookup}
               scope={searchScope(expected.cheatsPage)}

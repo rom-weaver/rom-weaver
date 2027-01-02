@@ -125,6 +125,17 @@
   font-size: 1.125rem;
   font-weight: 750;
 }
+/* Opens Find from a page. The accent icon ties it to Find, and a long translation wraps. */
+.rw-app .btn.identify-search-open {
+  height: auto;
+  min-height: 44px;
+  padding-block: var(--sp-xs);
+  font-size: 0.9rem;
+}
+.rw-app .btn.identify-search-open svg {
+  flex: none;
+  color: var(--thread-text);
+}
 /* The second add-files button. Only iPhone and iPad support -webkit-touch-callout, so only they show it,
    from the first paint of the prerendered page. */
 .rw-app .btn.single-file {

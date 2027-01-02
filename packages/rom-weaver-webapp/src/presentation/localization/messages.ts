@@ -3594,9 +3594,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.trimThesis",
     message: "Trim unused space from ROMs.",
   }),
-  "ui.identify.searchDisclosure": msg({
-    id: "ui.identify.searchDisclosure",
-    message: "Identify by checksum or game name",
+  "ui.identify.searchOpen": msg({
+    id: "ui.identify.searchOpen",
+    message: "Search by checksum or game name",
   }),
   "ui.identify.noMatchBody": msg({
     id: "ui.identify.noMatchBody",

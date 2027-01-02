@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { Fragment, type ReactNode, useLayoutEffect, useRef } from "react";
+import { Fragment, type ReactNode, useRef } from "react";
 import { identifyMatchCountLabel } from "../../../../presentation/identify-status.ts";
 import { uniqueIdentifyDisplayNames } from "../../../../presentation/identify-title.ts";
 import type { ParsedWeaveChecks } from "../../../../types/weave.ts";
@@ -424,11 +424,11 @@ const RomExpectationCard = ({
 };
 
 /**
- * A search-box lookalike that opens Find for this run's ROM, with this page's chip, and feeds
- * `lookup`. Variants: `hero` for empty input steps, `section` beside the empty ROM prompt, and
- * `compact` to refine an expectation.
+ * The button that opens Find for this run's ROM, with this page's chip, and feeds `lookup`.
+ * Variants: `hero` for empty input steps, `section` beside the empty ROM prompt, and `compact` to
+ * refine an expectation.
  */
-const RomSearchField = ({
+const RomSearchButton = ({
   idPrefix = "rom-weaver-rom",
   lookup,
   localizer,
@@ -444,72 +444,44 @@ const RomSearchField = ({
   scope: FindScope;
   variant?: "compact" | "hero" | "section";
 }) => {
-  const inputId = `${idPrefix}-search`;
+  const buttonId = `${idPrefix}-search`;
+  const questionId = `${buttonId}-question`;
   const openRef = useRef<HTMLButtonElement>(null);
-  const sampleRef = useRef<HTMLButtonElement>(null);
-  const sampleLabel = sampleChecksum ? localizer.message("ui.identify.trySample") : "";
-  // The sample button sits inside the box; reserve its measured width so
-  // the placeholder ellipsizes before it instead of running underneath.
-  useLayoutEffect(() => {
-    const box = openRef.current;
-    const sample = sampleRef.current;
-    if (!box) return;
-    if (!(sampleLabel && sample)) {
-      box.style.paddingInlineEnd = "";
-      return;
-    }
-    // Measured from the box's end edge, so the CSS inset is included and the
-    // placeholder keeps a 6px gap before the button.
-    const reserve = () => {
-      const bounds = box.getBoundingClientRect();
-      const button = sample.getBoundingClientRect();
-      const span = getComputedStyle(box).direction === "rtl" ? button.right - bounds.left : bounds.right - button.left;
-      // On a phone the button wraps under the box, so there is nothing to clear.
-      const sitsBelowBox = button.top >= bounds.bottom;
-      box.style.paddingInlineEnd = sitsBelowBox ? "" : `${Math.ceil(span) + 6}px`;
-    };
-    reserve();
-    // A late web font or a locale change resizes the label after first paint;
-    // a viewport change moves the button under or over the box.
-    const observer = new ResizeObserver(reserve);
-    observer.observe(sample);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, [sampleLabel]);
   const openFind = (query?: string) => {
     const trigger = openRef.current;
     if (!trigger) return;
     requestFind({ deliver: lookup.selectResult, scope, trigger, ...(query ? { query } : {}) });
   };
+  const compact = variant === "compact";
   return (
-    <div className={`identify-search identify-search--${variant}`} id={`${inputId}-form`}>
-      <label className="identify-search-label" htmlFor={inputId}>
-        {localizer.message(variant === "compact" ? "ui.identify.searchRefine" : "ui.identify.searchDisclosure")}
-      </label>
-      <div className="identify-search-row">
+    <div className={`identify-search identify-search--${variant}`} id={`${buttonId}-form`}>
+      {compact ? (
+        <span className="identify-search-question" id={questionId}>
+          {localizer.message("ui.identify.searchRefine")}
+        </span>
+      ) : null}
+      <button
+        aria-describedby={compact ? questionId : undefined}
+        aria-haspopup="dialog"
+        className="btn identify-search-open"
+        id={buttonId}
+        onClick={() => openFind()}
+        ref={openRef}
+        type="button"
+      >
+        <Search aria-hidden="true" />
+        {localizer.message("ui.identify.searchOpen")}
+      </button>
+      {sampleChecksum ? (
         <button
-          aria-haspopup="dialog"
-          className="input identify-search-input identify-search-open"
-          id={inputId}
-          onClick={() => openFind()}
-          ref={openRef}
+          className="sample-tutorial-start-chip identify-search-sample"
+          onClick={() => openFind(sampleChecksum)}
           type="button"
         >
-          <Search aria-hidden="true" />
-          <span>{localizer.message("ui.identify.searchPlaceholder")}</span>
+          <span aria-hidden="true" className="sample-tutorial-start-knot" />
+          {localizer.message("ui.identify.trySample")}
         </button>
-        {sampleChecksum ? (
-          <button
-            className="sample-tutorial-start-chip identify-search-sample"
-            onClick={() => openFind(sampleChecksum)}
-            ref={sampleRef}
-            type="button"
-          >
-            <span aria-hidden="true" className="sample-tutorial-start-knot" />
-            {sampleLabel}
-          </button>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 };
@@ -521,6 +493,6 @@ export {
   databaseOnlyChecks,
   RomExpectationCard,
   romLookupSource,
-  RomSearchField,
+  RomSearchButton,
   type RomExpectation,
 };

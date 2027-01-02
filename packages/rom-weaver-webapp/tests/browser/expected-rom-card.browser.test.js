@@ -68,9 +68,9 @@ test("the empty apply page shows the ROM search that validates before looking up
   mount(createElement(ApplyPatchForm, {}));
 
   await expect.poll(() => !!getHashForm(), { timeout: 30000 }).toBe(true);
-  expect(getHashForm().querySelector("label")?.textContent).toBe("Identify by checksum or game name");
   expect(getHashField().getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(getHashField().textContent).toBe("Game, ID, system, or checksum");
+  expect(getHashField().tagName).toBe("BUTTON");
+  expect(getHashField().textContent).toBe("Search by checksum or game name");
   expect(document.querySelector(".ghost-steps")).not.toBeNull();
 
   // Hex of no checksum length is a mistyped checksum; one letter is too short

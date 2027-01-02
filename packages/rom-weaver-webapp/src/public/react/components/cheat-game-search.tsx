@@ -4,7 +4,7 @@ import { isSelectableCheat, type CheatRomIdentity, type CheatSystemShard } from 
 import { useRomLookup, ROM_LOOKUP_MESSAGES } from "../use-rom-lookup.ts";
 import type { Localizer } from "../../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../settings-context.tsx";
-import { RomSearchField } from "./ds/rom-expectation-card.tsx";
+import { RomSearchButton } from "./ds/rom-expectation-card.tsx";
 import type { CheatDatabaseRecordsState } from "./use-cheat-database-records.ts";
 import { DropdownSelect } from "./ds/dropdown-select.tsx";
 import { Notice } from "./ds/feedback.tsx";
@@ -212,7 +212,7 @@ const IdentifyCheatGame = ({
           </button>
         </p>
       ) : null}
-      <RomSearchField
+      <RomSearchButton
         idPrefix={`rom-weaver-cheat-identify-${id}`}
         localizer={localizer}
         lookup={lookup}

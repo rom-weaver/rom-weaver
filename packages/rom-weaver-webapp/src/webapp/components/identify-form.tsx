@@ -21,7 +21,7 @@ import {
   expectedChecksFor,
   romLookupSource,
   RomExpectationCard,
-  RomSearchField,
+  RomSearchButton,
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import { IdentifyHackLinks } from "./identify-hack-links.tsx";
@@ -487,7 +487,7 @@ const ExpectedRomStep = ({
             <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
           </RomExpectationCard>
           {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
-          <RomSearchField
+          <RomSearchButton
             idPrefix={containerId}
             localizer={localizer}
             lookup={lookup}
@@ -808,7 +808,7 @@ const IdentifyForm = ({
         supported={IDENTIFY_SUPPORTED_FILES}
         afterDropZone={
           heroShown ? (
-            <RomSearchField
+            <RomSearchButton
               idPrefix={containerId}
               localizer={localizer}
               lookup={romLookup}

@@ -780,6 +780,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr "Identificar por suma de verificación o nombre del juego"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", una extensión de salida. El selector de formato añade la extensión; elimínala para evitar un nombre duplicado."
 
@@ -5750,11 +5755,6 @@ msgstr "Identificar también muestra los trucos conocidos de un juego encontrado
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr "Identificar por suma de verificación o nombre del juego"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr "Identificar no pudo nombrar {count, plural, one {este archivo} other {estos archivos}}:"
 
@@ -9737,6 +9737,11 @@ msgstr "Buscar por suma de verificación"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.searchChecksumGuide"
 msgstr "Buscar por suma de verificación"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Buscar por suma de verificación o nombre del juego"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

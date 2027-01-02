@@ -331,7 +331,7 @@ const Masthead = ({
     [showMenu],
   );
   const closeMenu = useCallback(() => setMenuOpen(false), []);
-  /* A page's search field opens the Find box this width has; a field inside a
+  /* A page's search button opens the Find box this width has; one inside a
      dialog gets its own Find over that dialog. */
   const scopedFind = useScopedFind({
     isShellFindOpen: menuOpen || findOpen,

@@ -23,7 +23,7 @@ vi.mock("../../src/lib/apply/expected-rom-lookup.ts", () => ({
   searchExpectedRomTitles,
 }));
 
-const { RomExpectationCard, RomSearchField } =
+const { RomExpectationCard, RomSearchButton } =
   await import("../../src/public/react/components/ds/rom-expectation-card.tsx");
 const { ROM_LOOKUP_MESSAGES, useRomLookup } = await import("../../src/public/react/use-rom-lookup.ts");
 const { useUiLocalizer } = await import("../../src/public/react/settings-context.tsx");
@@ -71,7 +71,7 @@ const SearchHarness = () => {
           identification: lookup.result.identification,
         })
       : null,
-    createElement(RomSearchField, { localizer, lookup, scope: "apply" }),
+    createElement(RomSearchButton, { localizer, lookup, scope: "apply" }),
   );
 };
 
@@ -124,13 +124,13 @@ afterEach(() => {
   unmountFind();
 });
 
-test("the field is a button that opens Find with the page's chip and the box focused", async () => {
+test("the page's search is a button that opens Find with the page's chip and the box focused", async () => {
   expect(getField().tagName).toBe("BUTTON");
-  expect(getField().textContent).toBe("Game, ID, system, or checksum");
+  expect(getField().textContent).toBe("Search by checksum or game name");
   expect(document.querySelector("#rom-weaver-rom-search-form input")).toBeNull();
-  // Quiet: it wears the plain field look of the app, not the accent.
-  const plain = document.createElement("input");
-  plain.className = "input";
+  // It wears the app's plain button look: not a text field's, and not the hero's accent.
+  const plain = document.createElement("button");
+  plain.className = "btn";
   getField().parentElement.append(plain);
   expect(getComputedStyle(getField()).backgroundColor).toBe(getComputedStyle(plain).backgroundColor);
   expect(getComputedStyle(getField()).borderTopColor).toBe(getComputedStyle(plain).borderTopColor);

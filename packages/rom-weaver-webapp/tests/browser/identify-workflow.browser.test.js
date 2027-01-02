@@ -438,8 +438,9 @@ const searchInFind = async (value) => {
 test("an empty form shows the ghost steps next to the ROM search", async () => {
   await mountIdentifyForm();
   expect(host.querySelector(".ghost-steps")).not.toBeNull();
-  expect(host.querySelector(".identify-search-input")).not.toBeNull();
-  expect(host.querySelector(".identify-search-label")?.textContent).toBe("Identify by checksum or game name");
+  const open = host.querySelector(".identify-search-open");
+  expect(open?.tagName).toBe("BUTTON");
+  expect(open.textContent).toBe("Search by checksum or game name");
 });
 
 test("the sample checksum searches and opens a match without a ROM", async () => {
@@ -542,7 +543,7 @@ test("staging a file keeps the expectation and verifies the ROM against it", asy
   await openDrawers();
   // A staged ROM answers step 1, so the search steps aside the way it does on
   // apply; the expectation it found survives as Expected rows on the card.
-  expect(host.querySelector(".identify-search-input")).toBeNull();
+  expect(host.querySelector(".identify-search-open")).toBeNull();
   await waitFor(() => host.querySelector("#rom-weaver-rom-expected-checks"));
   expect(host.querySelector(".card.ok")).not.toBeNull();
 });

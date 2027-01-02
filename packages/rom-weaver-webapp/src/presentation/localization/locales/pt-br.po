@@ -684,6 +684,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr "Identificar por checksum ou nome do jogo"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -5654,11 +5659,6 @@ msgstr "O Identificar também lista os códigos de trapaça conhecidos de um jog
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr "Identificar por checksum ou nome do jogo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr "O Identificar não conseguiu nomear {count, plural, one {este arquivo} other {estes arquivos}}:"
 
@@ -9641,6 +9641,11 @@ msgstr "Pesquisar por checksum"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.searchChecksumGuide"
 msgstr "Pesquisar por checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Pesquisar por checksum ou nome do jogo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

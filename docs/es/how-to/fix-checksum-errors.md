@@ -35,7 +35,7 @@ Un parche BPS o UPS registra la CRC32 de la ROM con la que se creó. Busca ese v
 1. Abre [Aplicar](https://rom-weaver.com/apply-rom-patches) y añade tu ROM y el parche.
 2. Abre **Propiedades** en la tarjeta de la ROM, o **Entrada** bajo **Propiedades** en la tarjeta del parche. Compara la CRC32 **Esperado** con la CRC32 **Calculado** de tu ROM.
 3. Abre una página nueva de [Identificar](https://rom-weaver.com/identify-rom).
-4. Pega la CRC32 esperada en **Identificar por suma de verificación o nombre del juego** y selecciona la versión.
+4. Selecciona **Buscar por suma de verificación o nombre del juego**, pega la CRC32 esperada y selecciona la versión.
 5. Vuelve a [Aplicar](https://rom-weaver.com/apply-rom-patches), toca **Elegir otra ROM** en la tarjeta del parche y elige tu propia copia de esa versión. Sustituye a la ROM equivocada.
 
 Por ejemplo, Identificar nombra la CRC32 `DD88761C` como `Pokemon - Fire Red Version (U) (V1.0) [!]` y `84EE4776` como `Pokemon - Fire Red Version (U) (V1.1) [!]`. Un parche hecho desde una versión falla en la otra.

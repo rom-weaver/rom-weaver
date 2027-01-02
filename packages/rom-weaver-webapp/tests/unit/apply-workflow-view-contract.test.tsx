@@ -448,7 +448,7 @@ describe("apply workflow view - empty bench", () => {
     expect(search.compareDocumentPosition(drop) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
     expect(container.querySelector(".drop.hero")).toBeTruthy();
     expect(search.closest(".cks-body")).toBeNull();
-    expect(search.querySelector("label")?.textContent).toBe("Identify by checksum or game name");
+    expect(search.querySelector("button")?.textContent).toBe("Search by checksum or game name");
 
     pickReleaseInFind();
     await vi.waitFor(() => expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());
@@ -549,7 +549,7 @@ describe("apply workflow view - empty bench", () => {
     // The search stands open, as in the hero: no drawer to click first.
     expect(search.closest(".cks-body")).toBeNull();
     expect(romStep.querySelector(".identify-search-disclosure")).toBeNull();
-    expect(search.querySelector(".identify-search-label")?.textContent).toBeTruthy();
+    expect(search.querySelector(".identify-search-open")?.textContent).toBe("Search by checksum or game name");
 
     pickReleaseInFind();
     await vi.waitFor(() => expect(container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());

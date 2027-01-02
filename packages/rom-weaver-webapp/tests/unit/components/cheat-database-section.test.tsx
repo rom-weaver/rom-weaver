@@ -765,7 +765,7 @@ describe("CheatDatabaseSection", () => {
     pickInFind(release);
     await view.findByText(/Selected game: Other game/u);
     expect(view.queryByText("Infinite lives")).toBeNull();
-    expect(view.getByLabelText("Identify by checksum or game name")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
     expect(view.getByText(/The cheat database has no game record for Other game/u)).toBeTruthy();
   });
 
@@ -796,7 +796,7 @@ describe("CheatDatabaseSection", () => {
     await waitFor(() => expect(view.queryAllByText("Loading this system's cheat database…")).toHaveLength(0));
     finish?.(shard);
     await waitFor(() => expect(view.queryByText("Infinite lives")).toBeNull());
-    expect(view.getByLabelText("Identify by checksum or game name")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
   });
 
   it("clears a previous shard error when Identify selects an unsupported platform", async () => {
@@ -930,7 +930,7 @@ describe("CheatDatabaseSection platform resolution", () => {
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
     fireEvent.click(view.getByRole("button", { name: /Nintendo - Super Nintendo Entertainment System/u }));
     await view.findAllByText(/The cheat database is unavailable/u);
-    expect(view.getByLabelText("Identify by checksum or game name")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Change system" }));
     expect(await view.findByPlaceholderText("Search cheat databases by system…")).toBeTruthy();
   });

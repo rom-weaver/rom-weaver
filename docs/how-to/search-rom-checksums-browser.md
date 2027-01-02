@@ -21,7 +21,7 @@ To identify a file you already have, use [Identify a ROM by checksum](identify-r
 ## Look up an existing hash
 
 1. Open a fresh [Identify page](https://rom-weaver.com/identify-rom).
-2. Select the **Identify by checksum or game name** field. Search opens with an **Identify** label in its box.
+2. Select **Search by checksum or game name**. Search opens with an **Identify** label in its box.
 3. Paste your hash and wait for the lookup to finish. Only an exact match counts.
 4. Select a release, even if only one result appears. Each result shows the checksum you searched. Some NES releases list both a headered and an unheadered ROM. Those also say which one your hash matched.
 5. Read the expected ROM's **Properties**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
@@ -46,7 +46,7 @@ Apply and Cheats take a picked game directly only without a ROM. They also need 
 
 ## Search by game name
 
-1. Select the **Identify by checksum or game name** field and enter a game name.
+1. Select **Search by checksum or game name** and enter a game name.
 2. Select the game, then choose its release. **Other games** returns to the list. **Show more** adds more games to a long list.
 3. Read the expected checksums. Switch to **Detailed** view at the top of the panel (or in **Settings**) and open **Identify** for region and revision details.
 
@@ -58,11 +58,11 @@ With [your own server](play-roms-from-folder-or-server.md#play-roms-from-your-ow
 
 Select **×** once to clear your text, and again to close search. **Escape** closes it at once.
 
-No hash handy? Select **Try a checksum lookup** beside the field. Then choose the matching Tetris release.
+No hash handy? Select **Try a checksum lookup** beside it. Then choose the matching Tetris release.
 
 ### Find the ROM a patch needs
 
-Apply has the same search. Select **Identify by checksum or game name** below the empty file box or inside **ROM**. It looks up the checksums and size of the release a patch needs. The search is hidden when a patch or [weave](../explanation/bundles.md) (patch bundle) already names its ROM.
+Apply has the same search. Select **Search by checksum or game name** below the empty file box or inside **ROM**. It looks up the checksums and size of the release a patch needs. The search is hidden when a patch or [weave](../explanation/bundles.md) (patch bundle) already names its ROM.
 
 ## Check your file against a result
 

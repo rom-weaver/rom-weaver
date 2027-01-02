@@ -5,7 +5,7 @@ import type { FindAction, FindEntry, FindSources } from "../find-index.ts";
 import { FindPalette } from "./find-palette.tsx";
 import type { useScopedFind } from "./use-find-request.ts";
 
-/** Find over another dialog, for a search field inside one. */
+/** Find over another dialog, for a search button inside one. */
 const FindDialog = ({
   find,
   localizer,

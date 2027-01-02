@@ -339,7 +339,7 @@
   color: var(--ink-2);
   opacity: 1;
 }
-/* Find over a dialog, for a search field inside one. The field sits above the keyboard at the
+/* Find over a dialog, for a search button inside one. The box sits above the keyboard at the
    foot on a phone, and at the top of the panel on desktop. */
 .rw-app .find-modal .find-palette.is-embedded {
   flex-shrink: 1;

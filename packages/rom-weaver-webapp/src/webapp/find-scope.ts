@@ -12,7 +12,7 @@ const FIND_SCOPE_LABELS = {
 
 const FIND_SCOPES = Object.keys(FIND_SCOPE_LABELS) as FindScope[];
 
-/** A page's search field asking Find to open with its chip. */
+/** A page's search button asking Find to open with its chip. */
 type ScopedFindRequest = {
   scope: FindScope;
   /** Text the search opens filled with, such as the sample checksum. */

@@ -563,7 +563,7 @@ const FindPalette = ({
   /** Takes a chosen game; `scope` is the chip it was chosen under. */
   onPick: (scope: FindScope | null, result: RomLookupResult) => void;
   open: boolean;
-  /** A page's search field asking for its chip, and maybe a filled box. */
+  /** A page's search button asking for its chip, and maybe a filled box. */
   request?: FindSearchRequest | undefined;
   /** A container with no close control of its own MUST set this. */
   showClose?: boolean;

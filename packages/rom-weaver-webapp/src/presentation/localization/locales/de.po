@@ -780,6 +780,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr "Per Prüfsumme oder Spielnamen identifizieren"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -5750,11 +5755,6 @@ msgstr "Identifizieren listet außerdem bekannte Cheats für ein gefundenes Spie
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr "Per Prüfsumme oder Spielnamen identifizieren"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr "Identifizieren konnte {count, plural, one {diese Datei} other {diese Dateien}} nicht benennen:"
 
@@ -9737,6 +9737,11 @@ msgstr "Nach Prüfsumme suchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.searchChecksumGuide"
 msgstr "Nach Prüfsumme suchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Nach Prüfsumme oder Spielname suchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

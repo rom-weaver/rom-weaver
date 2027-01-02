@@ -510,6 +510,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -5480,11 +5485,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr ""
 
@@ -9467,6 +9467,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.hero.searchChecksumGuide"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Cari dengan checksum atau nama game"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
