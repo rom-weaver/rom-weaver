@@ -1,5 +1,5 @@
-// Keep upstream nod's current control-flow style while the surrounding crate
-// enforces its stricter workspace lint policy.
+// This module keeps the control-flow style it came with. The rest of the crate
+// follows the stricter workspace lint policy.
 #![allow(
     clippy::collapsible_if,
     clippy::manual_is_multiple_of,

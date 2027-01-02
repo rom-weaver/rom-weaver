@@ -1,14 +1,6 @@
 source: https://github.com/encounter/nod
-upstream-commit: ebd80cac99b48a323200d84365e07a58cc27412d
-manifest: crates/rom-weaver-containers/vendor-patches/nod/manifest.json
-refresh: node scripts/vendor-dependencies.mjs refresh nod
-check: node scripts/vendor-dependencies.mjs check nod
+commit: ebd80cac99b48a323200d84365e07a58cc27412d
 
-The manifest pins the immutable upstream archive checksum and the complete ordered
-patch queue. Source patches record portable fixes and their public upstream status;
-integration patches record Rust codec/WASI adapters and module inlining, pinned
-features, dead-code removal, existing test hooks, and workspace formatting.
-
-Both licenses come from the pinned archive through source.extraFiles. This marker
-is preserved during refresh. The queue reproduces the committed source exactly;
-it does not upgrade to the former fork marker a3d9f7118b9f23157fdd0bb1b2d72b6f4cd3c0e5.
+rom-weaver owns this copy and has changed it since that commit. Edit it like any
+other module. docs/development/vendor-code.md lists what differs from upstream.
+LICENSE-APACHE and LICENSE-MIT are upstream's, and MUST stay beside the source.
