@@ -31,7 +31,7 @@ const DRAW_TOP_SCREEN = [
 const HEADER_3DSX = 0x2c;
 const RELOC_HEADER_3DSX = 8;
 const SEGMENT_BYTES = 4;
-/** The rodata and data that end that file. */
+/** Bytes in the rodata and data segments at the end of the file. */
 export const N3DSX_DATA_BYTES = SEGMENT_BYTES * 2;
 /** Where the code starts in the file that `build3dsxTestProgram` returns. */
 export const N3DSX_PROGRAM_START = HEADER_3DSX + RELOC_HEADER_3DSX * 3;
@@ -46,7 +46,7 @@ export const build3dsxTestProgram = () => {
   view.setUint16(6, RELOC_HEADER_3DSX, true);
   view.setUint32(16, codeSize, true); // code
   view.setUint32(20, SEGMENT_BYTES, true); // rodata
-  view.setUint32(24, SEGMENT_BYTES, true); // data, no bss
+  view.setUint32(24, SEGMENT_BYTES, true); // data, with no zero-filled section
   for (const [index, instruction] of DRAW_TOP_SCREEN.entries())
     view.setUint32(N3DSX_PROGRAM_START + index * 4, instruction, true);
   return bytes;

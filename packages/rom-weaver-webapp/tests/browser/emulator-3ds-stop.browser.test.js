@@ -63,7 +63,7 @@ test(
     await stopGame();
     expect((await readEmulatorStopState(CHECKSUM)).data.length).toBeGreaterThan(emptySize + NOISE_BYTES / 2);
 
-    // As after a reload.
+    // Reopen the game as after a page reload.
     closeGame();
     openGame();
     const resumed = (await resumeGame(BOOT_TIMEOUT_MS)).EJS_emulator;

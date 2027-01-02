@@ -272,7 +272,7 @@ ${PLAYER_MENU_SCRIPT}
         };
         // The app page puts a stand-in object in place of a missing MediaRecorder.
         const canRecord = () => typeof window.MediaRecorder === "function";
-        // A core without a feature hides EmulatorJS's setting for it. The list's own includes() names rows.
+        // A core without a feature hides EmulatorJS's setting for it. Use hidesSetting: the tagging script wraps the list's includes().
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();

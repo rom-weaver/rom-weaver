@@ -40,7 +40,7 @@ const N3DS_INPUT = `
         // EmulatorJS follows two hints in the core's build report that take controls away here. It locks the mouse on
         // a click. A locked mouse has no place on the touch screen. It sends keys to the core as a keyboard, not as
         // buttons. A 3DS has no keyboard. Neither setting is offered, and a stored choice does not count.
-        // Rewind is not offered either: the 3DS state grows after launch, so its buffer holds only the launch state.
+        // Rewind is not offered either. The 3DS state grows after launch, so its buffer holds only the launch state.
         window.EJS_hideSettings = [
           ...(window.EJS_hideSettings || []),
           "lockMouse",
