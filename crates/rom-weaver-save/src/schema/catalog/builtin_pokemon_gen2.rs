@@ -269,18 +269,8 @@ fn fields(offsets: &Offsets, is_crystal: bool) -> Vec<FieldDefinition> {
     fields.extend(dex(&table, "owned", offsets.dex, DEX_ENTRIES));
     fields.extend(dex(&table, "seen", offsets.dex + 32, DEX_ENTRIES));
     fields.extend(machines(&table, offsets.machines()));
-    // Crystal reports each PC (item storage) item one byte before its real place.
-    let crystal_pc_table = FieldTable {
-        place: &|offset| flat_place(offset - 1),
-    };
     for list in offsets.item_lists() {
-        let is_crystal_pc = is_crystal && list.id == "pc";
-        let table = if is_crystal_pc {
-            &crystal_pc_table
-        } else {
-            &table
-        };
-        fields.extend(item_fields(table, &list));
+        fields.extend(item_fields(&table, &list));
     }
     fields
 }
