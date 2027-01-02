@@ -6,6 +6,7 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 // Turns the alpha tools on, gives the player a size, and closes each game.
 import "./emulator-core-controls.js";
+import { reachPlace, resumeGame, stopGame } from "./emulator-stop-place.js";
 
 // A real game goes to a second browser realm over a real WebRTC connection. Only the public relays are made up, so the
 // test needs no internet.
@@ -115,6 +116,15 @@ const countColors = (video) => {
 const player = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const button = (name) => screen.getByRole("button", { hidden: true, name });
 
+/** Shares the running game. Returns the room of its invite link. */
+const inviteFriend = async () => {
+  await expect.poll(() => button("Menu").disabled, { timeout: 10_000 }).toBe(false);
+  fireEvent.click(button("Menu"));
+  fireEvent.click(button("Invite"));
+  const { value: invite } = await screen.findByRole("textbox", { hidden: true, name: "Invite link" });
+  return new URL(invite).hash.replace("#netplay=", "");
+};
+
 test(
   "a friend sees the host's game and presses as player two",
   async () => {
@@ -131,12 +141,7 @@ test(
     });
     render(createElement(RomWeaverSettingsProvider, { settings: {} }, createElement(EmulatorTestView)));
     await expect.poll(() => player()?.__romWeaverGameStarted, { timeout: BOOT_TIMEOUT_MS }).toBe(true);
-    await expect.poll(() => button("Menu").disabled, { timeout: 10_000 }).toBe(false);
-    fireEvent.click(button("Menu"));
-    fireEvent.click(button("Invite"));
-    const { value: invite } = await screen.findByRole("textbox", { hidden: true, name: "Invite link" });
-
-    const { friend, video } = await joinAsFriend(new URL(invite).hash.replace("#netplay=", ""));
+    const { friend, video } = await joinAsFriend(await inviteFriend());
     await expect.poll(() => friend.statuses.at(-1), { timeout: CONNECT_TIMEOUT_MS }).toBe("connected");
     await screen.findByText("Your friend is connected as player 2.");
     expect(friend.game).toEqual({ core: "nes", wii: false });
@@ -159,6 +164,21 @@ test(
 
     fireEvent.click(button("Stop sharing"));
     expect(screen.queryByRole("textbox", { hidden: true, name: "Invite link" })).toBeNull();
+
+    // Stop ends the room, and the game that Resume brings back can be shared again.
+    await reachPlace();
+    const room = await inviteFriend();
+    const { friend: secondFriend } = await joinAsFriend(room);
+    await expect.poll(() => secondFriend.statuses.at(-1), { timeout: CONNECT_TIMEOUT_MS }).toBe("connected");
+    await stopGame();
+    await expect.poll(() => secondFriend.statuses.at(-1), { timeout: 10_000 }).toBe("lost");
+    expect(screen.queryByText("Your friend is connected as player 2.")).toBeNull();
+    await resumeGame();
+    const nextRoom = await inviteFriend();
+    expect(nextRoom).not.toBe(room);
+    const { friend: thirdFriend, video: resumedVideo } = await joinAsFriend(nextRoom);
+    await expect.poll(() => thirdFriend.statuses.at(-1), { timeout: CONNECT_TIMEOUT_MS }).toBe("connected");
+    await expect.poll(() => countColors(resumedVideo), { timeout: CONNECT_TIMEOUT_MS }).toBeGreaterThan(1);
   },
-  BOOT_TIMEOUT_MS + 4 * CONNECT_TIMEOUT_MS,
+  2 * BOOT_TIMEOUT_MS + 8 * CONNECT_TIMEOUT_MS,
 );

@@ -33,7 +33,8 @@ const NETPLAY_SCRIPT = `
         };
         const drawNetplayFrame = (canvas, context) => {
           // A paused game may draw nothing. Its last picture is sent again, so a friend who joins now sees it.
-          if (emulator.paused) return context.drawImage(canvas, 0, 0);
+          // A Stop can run the game on for some seconds, and the host sees a still picture then. So does the friend.
+          if (emulator.paused || window.__romWeaverHoldsPicture) return context.drawImage(canvas, 0, 0);
           const [left, top, width, height] = gameArea();
           if (!(width > 0 && height > 0)) return;
           const scale = Math.min(1, ${MAX_PICTURE_HEIGHT} / height);

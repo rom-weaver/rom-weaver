@@ -24,7 +24,7 @@ const startFrame = ({ area = [10, 0, 1920, 1440], canCapture = true, context = u
     Module: context ? { AL: { currentCtx: context } } : undefined,
     paused: false,
   };
-  const window: { __romWeaverNetplay?: NetplayFrame } = {};
+  const window: { __romWeaverHoldsPicture?: boolean; __romWeaverNetplay?: NetplayFrame } = {};
   runInNewContext(NETPLAY_SCRIPT, {
     console,
     document: { createElement: () => canvas },
@@ -52,6 +52,7 @@ const startFrame = ({ area = [10, 0, 1920, 1440], canCapture = true, context = u
     stream,
     tracks,
     videoTrack,
+    window,
   };
 };
 
@@ -87,6 +88,18 @@ describe("netplay frame script", () => {
     emulator.paused = true;
     drawFrame();
     expect(drawImage).toHaveBeenLastCalledWith(canvas, 0, 0);
+  });
+
+  it("repeats the last picture while a Stop runs the game on", () => {
+    const { canvas, drawFrame, drawImage, gameCanvas, netplay, window } = startFrame();
+    netplay.start();
+    drawFrame();
+    window.__romWeaverHoldsPicture = true;
+    drawFrame();
+    expect(drawImage).toHaveBeenLastCalledWith(canvas, 0, 0);
+    window.__romWeaverHoldsPicture = false;
+    drawFrame();
+    expect(drawImage).toHaveBeenLastCalledWith(gameCanvas, 10, 0, 1920, 1440, 0, 0, 960, 720);
   });
 
   it("presses as player two, and only while the game is shared", () => {
