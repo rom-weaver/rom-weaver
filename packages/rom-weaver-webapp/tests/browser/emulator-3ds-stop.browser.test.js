@@ -7,9 +7,9 @@ import { RomWeaverSettingsProvider } from "../../src/public/react/settings-conte
 import { deleteEmulatorSave, readEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 import { setEmulatorOption } from "../../src/storage/browser/emulator-settings.ts";
 import { build3dsxTestProgram, N3DSX_DATA_BYTES, N3DSX_PROGRAM_START } from "./emulator-3ds-fixture.js";
-import { closeGame, pause, showPlayer } from "./emulator-core-controls.js";
+import { pause, showPlayer } from "./emulator-core-controls.js";
 import { DRAWN_SHARE, expectPicture } from "./emulator-picture.js";
-import { fillUnusedMemory, NOISE_BYTES, reachPlace, resumeGame, stopGame } from "./emulator-stop-place.js";
+import { closeGame, fillUnusedMemory, NOISE_BYTES, reachPlace, resumeGame, stopGame } from "./emulator-stop-place.js";
 
 beforeEach(showPlayer);
 

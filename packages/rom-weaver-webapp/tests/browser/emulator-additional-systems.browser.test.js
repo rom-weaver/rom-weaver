@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { server } from "vitest/browser";
@@ -6,12 +6,12 @@ import { getIngestOutputBlob } from "../../src/platform/browser/browser-api.ts";
 import { browserRuntime } from "../../src/platform/browser/workflow-runtime.ts";
 import { createEmulatorGameIdentity } from "../../src/public/react/components/emulator-document.ts";
 import { PAD_PREFERENCES_KEY } from "../../src/public/react/emulator-pad-preferences.ts";
-import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, listEmulatorSaves } from "../../src/storage/browser/emulator-saves.ts";
 import { expectPicture } from "./emulator-picture.js";
-import { currentPlayer, expectResumeReturnsToPlace, reachPlace, stopGame } from "./emulator-stop-place.js";
+import { closeGame, currentPlayer, expectResumeReturnsToPlace, reachPlace, stopGame } from "./emulator-stop-place.js";
 import { selectFileInputs } from "./patcher-test-shared.js";
 import { sha1Hex } from "../wasm/test-helpers.mjs";
 
@@ -150,11 +150,6 @@ const SYSTEMS = [
     save: { bytes: savedBytes(0x1000, 0x8d), name: "Save.srm" },
   },
 ];
-
-const closeGame = () => {
-  cleanup();
-  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
-};
 
 afterEach(async () => {
   closeGame();

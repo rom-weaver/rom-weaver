@@ -1,13 +1,13 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
-import { addEntry, disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave } from "../../src/storage/browser/emulator-saves.ts";
 import { expectPicture } from "./emulator-picture.js";
-import { currentPlayer, expectResumeReturnsToPlace, stopGame } from "./emulator-stop-place.js";
+import { closeGame, currentPlayer, expectResumeReturnsToPlace, stopGame } from "./emulator-stop-place.js";
 
 // Each bundled core runs a made-up program and shows its picture, then takes the app's frame rate switch and its Stop button. The cores
 // are spread over several test files, so no file holds up one CI shard.
@@ -35,11 +35,6 @@ beforeEach(() => {
 });
 
 const saveIds = [];
-
-export const closeGame = () => {
-  cleanup();
-  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
-};
 
 afterEach(async () => {
   closeGame();

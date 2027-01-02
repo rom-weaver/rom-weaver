@@ -348,7 +348,6 @@
 /* Most places are saved before this shows. */
 .rw-app .emulator-saving > .fileprog {
   position: relative;
-  inline-size: min(100%, 22rem);
   animation: emulator-saving-in 0.2s 0.3s backwards;
 }
 @keyframes emulator-saving-in {
@@ -406,7 +405,7 @@
 .rw-app .emulator-status.is-crashed {
   background: rgb(0 0 0 / 65%);
 }
-.rw-app .emulator-status > .fileprog {
+.rw-app :is(.emulator-status, .emulator-saving) > .fileprog {
   inline-size: min(100%, 22rem);
 }
 .rw-app .emulator-player-frame {
