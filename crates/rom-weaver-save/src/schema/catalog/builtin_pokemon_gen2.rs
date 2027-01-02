@@ -10,9 +10,9 @@ const SAVE_SIZE: usize = 32768;
 /// The start of the main copy, with the trainer ID and then the trainer name.
 const DATA: usize = 8201;
 const OPTIONS: usize = 8192;
-/// English Crystal keeps a second copy of the options at 0x1200. Gold and Silver back up party data
-/// there, so they MUST NOT write options to it. Their own copy is at 0x7E30 (`sBackupOptions`,
-/// https://github.com/pret/pokegold), and edits leave it as it is.
+/// English Crystal's second options copy, at 0x1200, where Gold and Silver back up party data.
+/// They MUST NOT write options here: theirs are at 0x7E30 (`sBackupOptions`,
+/// https://github.com/pret/pokegold).
 const CRYSTAL_OPTIONS_COPY: usize = 4608;
 const DEX_ENTRIES: usize = 251;
 const CODEC: &str = "pokemon_gen2_english";
@@ -80,7 +80,7 @@ impl Offsets {
     }
 }
 
-/// The place of a trainer value in Gold and Silver, which count the money and badges from 9177.
+/// Gold and Silver count the money and badges from 9177.
 fn gold_silver_place(offset: usize) -> (u8, u16) {
     let start = if offset < 9177 { DATA } else { 9177 };
     flat_place(offset - start)
@@ -217,7 +217,7 @@ fn badges(table: &FieldTable, offset: usize) -> impl Iterator<Item = FieldDefini
         .chain(kanto.map(|badge| badge.description("Kanto Gym Badge flag".into())))
 }
 
-/// The number of each TM, and then of each HM.
+/// The number of each technical machine (TM), and then of each hidden machine (HM).
 fn machines(table: &FieldTable, offset: usize) -> impl Iterator<Item = FieldDefinition> {
     (1..=57).map(move |number| {
         let name = match number {
@@ -269,7 +269,7 @@ fn fields(offsets: &Offsets, is_crystal: bool) -> Vec<FieldDefinition> {
     fields.extend(dex(&table, "owned", offsets.dex, DEX_ENTRIES));
     fields.extend(dex(&table, "seen", offsets.dex + 32, DEX_ENTRIES));
     fields.extend(machines(&table, offsets.machines()));
-    // Crystal reports each PC item one byte before its real place.
+    // Crystal reports each PC (item storage) item one byte before its real place.
     let crystal_pc_table = FieldTable {
         place: &|offset| flat_place(offset - 1),
     };
@@ -305,9 +305,8 @@ fn stop_play_time(offsets: &Offsets) -> rules::Store {
     })
 }
 
-/// One copy of the save. `spans` lists its parts as `(physical offset, length)` in logical order.
-/// The checksum adds them up in the order of `checksum`. Each marker is a byte that the copy must
-/// hold.
+/// One copy of the save, with `spans` as `(physical offset, length)` in logical order.
+/// Each marker is a byte that the copy MUST hold.
 fn save_copy(
     id: u8,
     spans: &[(usize, usize)],
@@ -415,9 +414,8 @@ fn crystal_layout() -> layout::Layout {
     two_copies(LENGTH, copies)
 }
 
-/// Japanese Gold and Silver put their main copy where English Crystal does, with the same
-/// length and checksum, but keep the backup copy at 0x7209 with its checksum at 0x7F0D.
-/// English Crystal rejects a save holding that valid backup.
+/// Japanese Gold and Silver match English Crystal's main copy: place, length, and checksum.
+/// English Crystal rejects a save with their valid backup (0x7209, checksum 0x7F0D).
 fn is_not_japanese_gold_silver() -> rules::Condition {
     const BACKUP_SENTINEL: usize = 0x7208;
     const BACKUP_START: usize = 0x7209;
