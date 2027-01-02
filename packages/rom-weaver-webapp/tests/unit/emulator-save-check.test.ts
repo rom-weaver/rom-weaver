@@ -148,6 +148,56 @@ describe("the once-a-second save check", () => {
     expect(await stored()).toEqual([1, 2]);
   });
 
+  it("asks the Master System core for a state before it loads one", async () => {
+    const calls: string[] = [];
+    const player = await play({
+      core: "segaMS",
+      // This system's script takes its player as EmulatorJS sets it.
+      prepare: ({ emulator, frameWindow }) => Object.assign(frameWindow, { EJS_emulator: emulator }),
+    });
+    Object.assign(player.gameManager, {
+      getState: () => calls.push("getState"),
+      loadState: () => calls.push("loadState"),
+    });
+    await player.send({ data: new Uint8Array([5, 6]), kind: "load-state" });
+    expect(calls).toEqual(["getState", "loadState"]);
+  });
+
+  describe("on a core that loads states in its own way", () => {
+    /** Resume on a PlayStation 2 game. The test says when the core runs, and ends the load. */
+    const resumePs2 = async ({ isRunning = true } = {}) => {
+      const core = { isRunning };
+      let end: { resolve: () => void; reject: (reason: Error) => void } | undefined;
+      const load = vi.fn(() => new Promise<void>((resolve, reject) => (end = { reject, resolve })));
+      const player = await play({ core: "tabstationtoo" });
+      Object.assign(player.frameWindow, { __romWeaverOwnStates: { isRunning: () => core.isRunning, load } });
+      await player.send({ data: new Uint8Array([5, 6]), kind: "load-state", resume: true });
+      return { core, end: () => end, load, player };
+    };
+
+    it("loads the place once the core runs, and takes no new one before that", async () => {
+      const { core, end, load, player } = await resumePs2({ isRunning: false });
+      expect(load).not.toHaveBeenCalled();
+      expect(player.canStop()).toBe(false);
+      core.isRunning = true;
+      await player.checks();
+      expect(Array.from(load.mock.lastCall?.at(0) as unknown as Uint8Array)).toEqual([5, 6]);
+      expect(player.canStop()).toBe(false);
+      end()?.resolve();
+      await settle();
+      expect(player.posted("resume-failed")).toEqual([]);
+    });
+
+    it("says so when the core refuses the place", async () => {
+      vi.spyOn(console, "error").mockReturnValue();
+      const { end, player } = await resumePs2();
+      end()?.reject(new Error("refused"));
+      await settle();
+      expect(player.posted("resume-failed")).toHaveLength(1);
+      expect(player.canStop()).toBe(true);
+    });
+  });
+
   it("keeps the stored save when a core without the check writes blank memory", async () => {
     await importSave([1, 2]);
     const player = await play({ core: "psp" });

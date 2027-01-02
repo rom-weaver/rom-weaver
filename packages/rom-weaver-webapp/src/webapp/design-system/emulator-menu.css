@@ -430,7 +430,7 @@ button.emulator-tile-name {
 }
 @container emulator-player (min-width: 52.5rem) {
   /* What lies over the picture stays beside the menu. The menu's script moves the picture itself. */
-  .rw-app .emulator-player-stage.has-menu .emulator-stopped {
+  .rw-app .emulator-player-stage.has-menu :is(.emulator-stopped, .emulator-saving) {
     margin-inline-end: 30rem;
   }
   .rw-app .emulator-player-stage.has-menu .emulator-player-notes {

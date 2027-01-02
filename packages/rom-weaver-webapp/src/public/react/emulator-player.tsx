@@ -39,7 +39,7 @@ import { PlayerToastView, useIsToastBehindMenu, type usePlayerToast } from "./em
 import { PlayerHeading } from "./emulator-player-title.tsx";
 import type { EmulatorSessionEntry } from "./emulator-session-store.ts";
 import type { useStoppedGame } from "./emulator-stopped-game.ts";
-import { StoppedView } from "./emulator-stopped-view.tsx";
+import { SavingView, StoppedView } from "./emulator-stopped-view.tsx";
 import { useRomWeaverSettings } from "./settings-context.tsx";
 import { PlayerPlaceholder } from "./emulator-test-view-parts.tsx";
 import { usePlayerMenu } from "./use-player-menu.ts";
@@ -418,6 +418,7 @@ const EmulatorPlayer = ({
               status={playerStatus}
             />
           )}
+          <SavingView saving={stoppedGame.saving} />
           {/* A message lies just under the copy row, so it never moves a button. */}
           <div className="emulator-player-notes">
             <div className="emulator-offer-slot" ref={offerSlotRef} />
