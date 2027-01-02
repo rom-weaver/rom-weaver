@@ -6,7 +6,7 @@ import process from "node:process";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { ROTATION_WEEKS } from "./quality-deep-plan.mjs";
-import { assertSubprocessFinished, parseShard } from "./quality-mutation.mjs";
+import { assertSubprocessFinished, gapsReported, parseShard } from "./quality-mutation.mjs";
 import { runMain } from "./run-main.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -116,6 +116,7 @@ export function sourceFiles(packageDir) {
 }
 
 export function runWebappMutation(argv, { run = spawnSync, root = ROOT, env = process.env } = {}) {
+  const reportGaps = gapsReported(env);
   const packageDir = path.join(root, PACKAGE);
   const sources = sourceFiles(packageDir);
   let files = selectShard(sources, argv[0] ?? "0/1");
@@ -158,12 +159,17 @@ export function runWebappMutation(argv, { run = spawnSync, root = ROOT, env = pr
   const { survivors, ...totals } = summary;
   console.log(JSON.stringify(totals, null, 2));
   for (const { outcome, mutant } of survivors) console.log(`${outcome}: ${mutant.name}`);
-  if (summary.timeouts || summary.surviving) return 1;
+  const gaps = summary.timeouts + summary.surviving;
+  if (gaps && !reportGaps) return 1;
   if (result.status !== 0) return result.status;
   if (summary.caught === 0) {
     console.log("No caught mutants; this run provides no mutation evidence.");
     return 1;
   }
+  if (gaps)
+    console.log(
+      `Listed ${summary.surviving} surviving and ${summary.timeouts} timed-out mutants; this sweep does not fail on them.`,
+    );
   return 0;
 }
 
