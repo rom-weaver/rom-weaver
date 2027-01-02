@@ -1,4 +1,4 @@
-import { BookOpen } from "lucide-react";
+import { BookOpen, ChevronDown, List } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef, useContext } from "react";
 import { createLogger } from "../../../../lib/logging.ts";
 import { markDropReceived } from "../../../../lib/perf/op-perf-marks.ts";
@@ -84,8 +84,12 @@ const HeroGuideLink = ({ guide }: { guide: WorkflowGuide }) => {
   const { hrefLang, text } = guideLink(guide.path, localizer.message(guide.label), localizer);
   return (
     <a className="hero-guide" href={href} hrefLang={hrefLang}>
-      <BookOpen aria-hidden="true" />
-      {text}
+      <BookOpen aria-hidden="true" className="hero-help-icon" />
+      <span className="hero-help-copy">
+        <span className="hero-help-title">{text}</span>
+        <span className="hero-help-hint">{localizer.message("ui.hero.guideHint")}</span>
+      </span>
+      <span className="hero-help-end">{localizer.message("ui.hero.guideOpen")}</span>
     </a>
   );
 };
@@ -111,21 +115,31 @@ const HeroHelp = ({
   if (!(hasLinks || supportedFormats)) return null;
   return (
     <div className="hero-help">
-      {hasLinks ? (
-        <div className="hero-help-links">
-          {onboarding}
-          {guide ? <HeroGuideLink guide={guide} /> : null}
-          {extraGuides?.map((extra) => (
-            <HeroGuideLink guide={extra} key={extra.path} />
-          ))}
-        </div>
-      ) : null}
-      {supportedFormats ? (
-        <details className="hero-formats-help">
-          <summary>{localizer.message("ui.hero.supportedFormats")}</summary>
-          {supportedFormats}
-        </details>
-      ) : null}
+      <p className="hero-help-heading">{localizer.message("ui.hero.helpHeading")}</p>
+      <div className="hero-help-list">
+        {hasLinks ? (
+          <div className="hero-help-links">
+            {onboarding}
+            {guide ? <HeroGuideLink guide={guide} /> : null}
+            {extraGuides?.map((extra) => (
+              <HeroGuideLink guide={extra} key={extra.path} />
+            ))}
+          </div>
+        ) : null}
+        {supportedFormats ? (
+          <details className="hero-formats-help">
+            <summary>
+              <List aria-hidden="true" className="hero-help-icon" />
+              <span className="hero-help-copy">
+                <span className="hero-help-title">{localizer.message("ui.hero.supportedFormats")}</span>
+                <span className="hero-help-hint">{localizer.message("ui.hero.formatsHint")}</span>
+              </span>
+              <ChevronDown aria-hidden="true" className="hero-help-chevron" />
+            </summary>
+            {supportedFormats}
+          </details>
+        ) : null}
+      </div>
     </div>
   );
 };
