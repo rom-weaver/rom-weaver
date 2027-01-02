@@ -201,6 +201,8 @@ const OutputCard = ({
   disabled,
   action,
   jobs,
+  jobsTitle,
+  leadingJobs,
   next,
   startOver,
   nameSource,
@@ -266,7 +268,14 @@ const OutputCard = ({
         </Drawer>
       ) : null}
       <OutputDetailsDrawer details={details} />
-      <ResultSections action={action} jobs={jobs} next={next} startOver={startOver} />
+      <ResultSections
+        action={action}
+        jobs={jobs}
+        jobsTitle={jobsTitle}
+        leadingJobs={leadingJobs}
+        next={next}
+        startOver={startOver}
+      />
     </div>
   );
 };

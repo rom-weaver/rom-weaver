@@ -800,6 +800,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Kombiniert"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Kombinierter Patch"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", eine Ausgabe-Endung. Die Formatauswahl fügt die Endung hinzu; entferne sie, um einen doppelten Namen zu vermeiden."
 
@@ -3420,16 +3430,6 @@ msgstr "Fasst die Patches zu einem Patch für die Original-ROM zusammen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Kombiniert"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Kombinierter Patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.stackOutput"
 msgstr "Kombiniertes Ergebnis"
 
@@ -4526,7 +4526,7 @@ msgstr "{name} erneut herunterladen"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr "Kombinierten Patch herunterladen"
+msgstr "Einzelnen Patch herunterladen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5067,6 +5067,11 @@ msgstr "Esc oder ✕ beendet die Anleitung."
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr "Jedes Ergebnis ist eine neue Datei."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Alles in einer Datei, die auch andere Patcher anwenden können."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7910,6 +7915,11 @@ msgstr "Trotzdem patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "NES-ROMs patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr "Nintendo-3DS-ROMs patchen"
 
@@ -7942,11 +7952,6 @@ msgstr "PS2-Spiele patchen"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Patch-Ergebnis"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "NES-ROMs patchen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8017,6 +8022,11 @@ msgstr "Patches & Cheats"
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.title"
 msgstr "Patches und Cheats"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Patches und Einstellungen. Wird in ROM Weaver geöffnet, wo jeder Patch an- oder abgeschaltet werden kann."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10050,6 +10060,11 @@ msgstr "Teile den kleinen Patch statt der ROM. Um deine eigene Kopie sofort zu �
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Diese Patches teilen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr "Weave teilen"
 
@@ -10127,6 +10142,11 @@ msgstr "Einfach"
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr "Einfach"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Einzelner Patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

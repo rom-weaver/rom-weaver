@@ -621,6 +621,7 @@ export const WeaveOutputStep = ({
 
 export const SecondaryOutputJob = ({
   children,
+  description,
   hash,
   id,
   label,
@@ -628,6 +629,8 @@ export const SecondaryOutputJob = ({
   title,
 }: {
   children: ReactNode;
+  /** One line under the button's text, which makes the job a full-width row. */
+  description?: string;
   hash?: string;
   id: string;
   /** The button's text. */
@@ -666,9 +669,18 @@ export const SecondaryOutputJob = ({
     <div id={id}>
       <Drawer
         bodyClassName="weave-job-content"
-        className="weave-job"
+        className={description ? "weave-job is-described" : "weave-job"}
         headingRef={headingRef}
-        label={<FitLabel {...label} />}
+        label={
+          description ? (
+            <>
+              <FitLabel {...label} />
+              <span className="result-job-desc">{description}</span>
+            </>
+          ) : (
+            <FitLabel {...label} />
+          )
+        }
         onToggle={setOpen}
         open={open}
       >
@@ -696,6 +708,7 @@ export const WeaveSecondaryJob = ({
   const localizer = useUiLocalizer();
   return (
     <SecondaryOutputJob
+      description={localizer.message("ui.result.weaveFileDescription")}
       hash="#weave"
       id="rom-weaver-weave-job"
       label={{ full: localizer.message("ui.result.weaveFile") }}

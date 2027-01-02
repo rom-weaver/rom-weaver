@@ -130,7 +130,7 @@ Open **Options** for compression settings, **Output Header**, or what happens af
 
 ## Download one combined patch
 
-Expand **Combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
+Expand **Single patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
 [Create](create-rom-patches.md#build-from-patches-and-cheats) also supports this workflow.
 
