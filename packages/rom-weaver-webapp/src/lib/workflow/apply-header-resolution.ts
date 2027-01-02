@@ -42,40 +42,40 @@ type ApplyN64Resolution = {
   checksums?: Record<string, string>;
 };
 
-const getN64SourceOrder = (variant: ChecksumVariant | undefined): ApplyN64Resolution["sourceOrder"] | undefined => {
-  const transform = variant?.transforms?.n64ByteOrder;
-  if (!(transform && typeof transform === "object")) return undefined;
-  const sourceOrder = (transform as { sourceOrder?: unknown }).sourceOrder;
-  return sourceOrder === "big-endian" || sourceOrder === "little-endian" || sourceOrder === "byte-swapped"
-    ? sourceOrder
-    : undefined;
-};
+type N64SourceOrder = ApplyN64Resolution["sourceOrder"];
+
+const isN64SourceOrder = (value: unknown): value is N64SourceOrder =>
+  value === "big-endian" || value === "little-endian" || value === "byte-swapped";
+
+/** One detail of a variant's transform. A transform that is not an object has none. */
+const getTransformDetail = (
+  variant: ChecksumVariant | undefined,
+  transform: "n64ByteOrder" | "removeHeader",
+  key: string,
+): unknown => (variant?.transforms?.[transform] as Record<string, unknown> | null | undefined)?.[key];
+
+const getN64TargetOrder = ({ applyCompatibility }: ChecksumVariant): string =>
+  String(applyCompatibility?.n64ByteOrder || applyCompatibility?.n64_byte_order || "");
 
 const getN64Match = (
   variants: ChecksumVariant[],
   requiredCrc32: string,
-  sourceOrder: ApplyN64Resolution["sourceOrder"],
+  sourceOrder: N64SourceOrder,
 ): ApplyN64Resolution => {
-  const matches = variants.filter((variant) => toNormalizedCrc32(variant.checksums?.crc32) === requiredCrc32);
-  if (matches.length !== 1) return { decided: false, mode: "keep", sourceOrder };
-  const mode = String(
-    matches[0]?.applyCompatibility?.n64ByteOrder || matches[0]?.applyCompatibility?.n64_byte_order || "",
+  const undecided: ApplyN64Resolution = { decided: false, mode: "keep", sourceOrder };
+  const [match, ...others] = variants.filter(
+    (variant) => toNormalizedCrc32(variant.checksums?.crc32) === requiredCrc32,
   );
-  if (mode !== "big-endian" && mode !== "little-endian" && mode !== "byte-swapped")
-    return { decided: false, mode: "keep", sourceOrder };
-  return {
-    checksums: matches[0]?.checksums ? { ...matches[0].checksums } : undefined,
-    decided: true,
-    mode,
-    sourceOrder,
-  };
+  if (!match || others.length) return undecided;
+  const mode = getN64TargetOrder(match);
+  if (!isN64SourceOrder(mode)) return undecided;
+  return { checksums: { ...match.checksums }, decided: true, mode, sourceOrder };
 };
 
 const toNormalizedCrc32 = (value: unknown): string | undefined => {
-  if (typeof value === "number" && Number.isFinite(value)) return (value >>> 0).toString(16).padStart(8, "0");
+  if (Number.isFinite(value)) return ((value as number) >>> 0).toString(16).padStart(8, "0");
   if (typeof value !== "string") return undefined;
   const normalized = value.trim().toLowerCase().replace(/^0x/, "");
-  if (!normalized) return undefined;
   if (/^[0-9a-f]+$/i.test(normalized) && normalized.length <= 8)
     return Number.parseInt(normalized, 16).toString(16).padStart(8, "0");
   if (/^\d+$/.test(normalized)) return (Number.parseInt(normalized, 10) >>> 0).toString(16).padStart(8, "0");
@@ -88,16 +88,12 @@ const findRemoveHeaderVariant = (variants: ChecksumVariant[] | undefined): Check
   );
 
 const getVariantStrippedBytes = (variant: ChecksumVariant): number | undefined => {
-  const transform = variant.transforms?.removeHeader;
-  if (!transform || typeof transform !== "object") return undefined;
-  const bytes = (transform as { strippedBytes?: unknown }).strippedBytes;
-  return typeof bytes === "number" && Number.isFinite(bytes) ? bytes : undefined;
+  const bytes = getTransformDetail(variant, "removeHeader", "strippedBytes");
+  return Number.isFinite(bytes) ? (bytes as number) : undefined;
 };
 
 const getVariantRetainOnOutput = (variant: ChecksumVariant): boolean | undefined => {
-  const transform = variant.transforms?.removeHeader;
-  if (!transform || typeof transform !== "object") return undefined;
-  const retain = (transform as { retainOnOutput?: unknown }).retainOnOutput;
+  const retain = getTransformDetail(variant, "removeHeader", "retainOnOutput");
   return typeof retain === "boolean" ? retain : undefined;
 };
 
@@ -105,9 +101,7 @@ const getVariantExtension = (
   variant: ChecksumVariant,
   key: "headeredExtension" | "headerlessExtension",
 ): string | undefined => {
-  const transform = variant.transforms?.removeHeader;
-  if (!transform || typeof transform !== "object") return undefined;
-  const extension = (transform as Record<string, unknown>)[key];
+  const extension = getTransformDetail(variant, "removeHeader", key);
   return typeof extension === "string" && extension.startsWith(".") ? extension : undefined;
 };
 
@@ -137,12 +131,11 @@ const resolveApplyHeaderMode = (
     ...(headerlessExtension ? { headerlessExtension } : {}),
   };
   const requiredCrc32 = toNormalizedCrc32(requirements?.sourceCrc32) ?? toNormalizedCrc32(requirements?.filenameCrc32);
-  if (!requiredCrc32) return { ...base, decided: false, mode: "keep" };
   const rawCrc32 = toNormalizedCrc32(target.checksums?.crc32);
   if (rawCrc32 && rawCrc32 === requiredCrc32) return { ...base, decided: true, mode: "keep" };
   if (headerlessCrc32 && headerlessCrc32 === requiredCrc32) return { ...base, decided: true, mode: "strip" };
-  // The requirement matches neither variant - the apply will likely fail validation
-  // either way, so stay on the untouched bytes and let the user override.
+  // If there is no requirement, or neither variant matches, keep the untouched bytes.
+  // Let the user override.
   return { ...base, decided: false, mode: "keep" };
 };
 
@@ -150,11 +143,10 @@ const resolveApplyN64ByteOrder = (
   requirements: HeaderRequirements | undefined,
   target: Pick<InputAsset, "checksums" | "checksumVariants">,
 ): ApplyN64Resolution | undefined => {
-  const variants = (target.checksumVariants || []).filter((variant) =>
-    String(variant.applyCompatibility?.n64ByteOrder || variant.applyCompatibility?.n64_byte_order || "").trim(),
-  );
-  const sourceOrder = getN64SourceOrder(variants[0]);
-  if (!sourceOrder) return undefined;
+  if (!target.checksumVariants) return undefined;
+  const variants = target.checksumVariants.filter((variant) => getN64TargetOrder(variant).trim());
+  const sourceOrder = getTransformDetail(variants[0], "n64ByteOrder", "sourceOrder");
+  if (!isN64SourceOrder(sourceOrder)) return undefined;
   const requiredCrc32 = toNormalizedCrc32(requirements?.sourceCrc32) ?? toNormalizedCrc32(requirements?.filenameCrc32);
   const rawCrc32 = toNormalizedCrc32(target.checksums?.crc32);
   if (!(requiredCrc32 && rawCrc32) || rawCrc32 === requiredCrc32) {

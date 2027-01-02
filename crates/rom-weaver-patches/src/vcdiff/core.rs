@@ -1512,6 +1512,27 @@ pub(super) struct CreateEncodeProgress<'a> {
     band_end: f64,
 }
 
+impl CreateEncodeProgress<'_> {
+    fn emit(&self, completed: u64, total: u64) {
+        self.progress
+            .emit_band(self.band_start, self.band_end, completed, total);
+    }
+
+    /// Splits the band in two. The first part is `share` of its width.
+    fn split(&self, share: f64) -> (Self, Self) {
+        let middle = self.band_start + (self.band_end - self.band_start) * share;
+        let part = |band_start, band_end| CreateEncodeProgress {
+            progress: self.progress,
+            band_start,
+            band_end,
+        };
+        (part(self.band_start, middle), part(middle, self.band_end))
+    }
+}
+
+/// Share of the diff's progress band that reading the original for moved data takes.
+const INDEX_PROGRESS_SHARE: f64 = 0.25;
+
 /// File inputs and window geometry shared by both window-encode loops.
 pub(super) struct WindowEncodeInputs<'a> {
     source_path: &'a Path,
@@ -1519,8 +1540,20 @@ pub(super) struct WindowEncodeInputs<'a> {
     source_len: u64,
     target_len: u64,
     window_size: usize,
+    index: Option<&'a MovedDataIndex>,
     options: &'a CompressOptions,
     cancel: rom_weaver_core::CancellationToken,
+}
+
+impl<'a> WindowEncodeInputs<'a> {
+    fn planner(&self) -> Result<WindowPlanner<'a>> {
+        WindowPlanner::new(
+            self.source_path,
+            self.target_path,
+            self.window_size,
+            self.index,
+        )
+    }
 }
 
 /// Sequential single-threaded entry point. Produces output byte-identical to the parallel path;
@@ -1596,17 +1629,45 @@ pub(super) fn encode_patch_native(
         ),
     };
 
+    // The streaming test entry point has no context, so it never cancels.
+    let cancel = progress.map_or_else(rom_weaver_core::CancellationToken::new, |progress| {
+        progress.progress.context.cancel().clone()
+    });
+    // Each window reads all of an original that fits in one, so only a larger original needs the
+    // index.
+    let finds_moved_data = source_len > window_size as u64;
+    let bands = progress.map(|progress| {
+        progress.split(if finds_moved_data {
+            INDEX_PROGRESS_SHARE
+        } else {
+            0.0
+        })
+    });
+    let index = finds_moved_data
+        .then(|| {
+            MovedDataIndex::build(
+                &mut File::open(source_path)?,
+                source_len,
+                &cancel,
+                |completed| {
+                    if let Some((progress, _)) = &bands {
+                        progress.emit(completed, source_len);
+                    }
+                },
+            )
+        })
+        .transpose()?;
+    let progress = bands.as_ref().map(|(_, progress)| progress);
+
     let inputs = WindowEncodeInputs {
         source_path,
         target_path,
         source_len,
         target_len,
         window_size,
+        index: index.as_ref(),
         options: &options,
-        // The streaming test entry point has no context, so it never cancels.
-        cancel: progress.map_or_else(rom_weaver_core::CancellationToken::new, |progress| {
-            progress.progress.context.cancel().clone()
-        }),
+        cancel,
     };
     if execution.used_parallelism {
         let pool = pool
@@ -1650,40 +1711,28 @@ pub(super) fn encode_windows_sequential<W: Write>(
     inputs: &WindowEncodeInputs<'_>,
     progress: Option<&CreateEncodeProgress<'_>>,
 ) -> Result<()> {
-    let mut source = File::open(inputs.source_path)?;
-    let mut target = BufReader::with_capacity(NATIVE_CHUNK_SIZE, File::open(inputs.target_path)?);
+    let mut planner = inputs.planner()?;
     let mut target_offset = 0_u64;
-    let mut target_buffer = vec![0; inputs.window_size];
 
     loop {
         inputs.cancel.check()?;
-        let bytes_read = read_next_chunk(&mut target, &mut target_buffer)?;
-        if bytes_read == 0 {
+        let Some(window) = planner.next_window()? else {
             break;
-        }
-
-        let source_offset = target_offset.min(inputs.source_len);
-        let source_window = read_source_window(
-            &mut source,
-            source_offset,
-            target_buffer.len(),
-            inputs.source_len,
-        )?;
+        };
         let encoded = build_native_window(
-            &source_window,
-            source_offset,
-            &target_buffer[..bytes_read],
+            &window.source,
+            window.source_offset,
+            &window.target,
             inputs.options,
         )?;
         encoder.write_raw_window(&encoded)?;
-        target_offset = checked_add(target_offset, bytes_read as u64, "encoded target offset")?;
+        target_offset = checked_add(
+            target_offset,
+            window.target.len() as u64,
+            "encoded target offset",
+        )?;
         if let Some(progress) = progress {
-            progress.progress.emit_band(
-                progress.band_start,
-                progress.band_end,
-                target_offset,
-                inputs.target_len,
-            );
+            progress.emit(target_offset, inputs.target_len);
         }
     }
 
@@ -1701,8 +1750,7 @@ pub(super) fn encode_windows_parallel<W: Write>(
     execution: &ThreadExecution,
     progress: Option<&CreateEncodeProgress<'_>>,
 ) -> Result<()> {
-    let mut source = File::open(inputs.source_path)?;
-    let mut target = BufReader::with_capacity(NATIVE_CHUNK_SIZE, File::open(inputs.target_path)?);
+    let mut planner = inputs.planner()?;
     let mut target_offset = 0_u64;
     let batch_size = execution.effective_threads.max(1);
     debug!(
@@ -1716,22 +1764,17 @@ pub(super) fn encode_windows_parallel<W: Write>(
 
     loop {
         inputs.cancel.check()?;
-        let mut batch: Vec<(u64, Vec<u8>, Vec<u8>)> = Vec::with_capacity(batch_size);
-        for _ in 0..batch_size {
-            let mut target_buffer = vec![0; inputs.window_size];
-            let bytes_read = read_next_chunk(&mut target, &mut target_buffer)?;
-            if bytes_read == 0 {
+        let mut batch: Vec<PlannedWindow> = Vec::with_capacity(batch_size);
+        while batch.len() < batch_size {
+            let Some(window) = planner.next_window()? else {
                 break;
-            }
-            let source_offset = target_offset.min(inputs.source_len);
-            let source_window = read_source_window(
-                &mut source,
-                source_offset,
-                target_buffer.len(),
-                inputs.source_len,
+            };
+            target_offset = checked_add(
+                target_offset,
+                window.target.len() as u64,
+                "encoded target offset",
             )?;
-            batch.push((source_offset, source_window, target_buffer));
-            target_offset = checked_add(target_offset, bytes_read as u64, "encoded target offset")?;
+            batch.push(window);
         }
         if batch.is_empty() {
             break;
@@ -1745,12 +1788,12 @@ pub(super) fn encode_windows_parallel<W: Write>(
         let encoded_windows = pool.install(|| {
             batch
                 .into_par_iter()
-                .map(|(source_offset, source_window, target_window)| {
+                .map(|window| {
                     inputs.cancel.check()?;
                     build_native_window(
-                        &source_window,
-                        source_offset,
-                        &target_window,
+                        &window.source,
+                        window.source_offset,
+                        &window.target,
                         inputs.options,
                     )
                 })
@@ -1760,12 +1803,7 @@ pub(super) fn encode_windows_parallel<W: Write>(
             encoder.write_raw_window(encoded)?;
         }
         if let Some(progress) = progress {
-            progress.progress.emit_band(
-                progress.band_start,
-                progress.band_end,
-                target_offset,
-                inputs.target_len,
-            );
+            progress.emit(target_offset, inputs.target_len);
         }
     }
 
@@ -1865,16 +1903,12 @@ pub(super) fn build_native_window(
         }
     } else {
         let config = config::config_for_level(options.level);
-        let mut engine = MatchEngine::new(config, source.len() as u64, target.len().max(64));
-        if !source.is_empty() {
-            engine.index_source(&source);
-        }
-        let raw = if source.is_empty() {
-            engine.find_matches(target, None::<&&[u8]>)
-        } else {
-            engine.find_matches(target, Some(&source))
-        };
-        split_mixed_runs(pipeline::optimize(&raw, target), target)
+        let raw = find_matches(config, source, target);
+        split_invalid_merges(
+            pipeline::optimize(&raw, target),
+            source.len() as u64,
+            target,
+        )
     };
 
     let mut window = WindowEncoder::new(source_window, options.checksum);
@@ -1883,10 +1917,13 @@ pub(super) fn build_native_window(
     assemble_native_sections(sections, options)
 }
 
-/// Splits every `Run` whose target bytes are not all equal into one `Run` per byte value.
-/// `try_coalesce` in oxidelta 0.1.4 (`compress/pipeline.rs`) merges adjacent `Run`s without
-/// comparing their bytes, and a `Run` can only carry one byte.
-fn split_mixed_runs(instructions: Vec<Instruction>, target: &[u8]) -> Vec<Instruction> {
+/// Undoes two `try_coalesce` merges from oxidelta 0.1.4 (`compress/pipeline.rs`). A `Run` carries
+/// one byte, and a `Copy` MUST NOT cross `source_len`.
+fn split_invalid_merges(
+    instructions: Vec<Instruction>,
+    source_len: u64,
+    target: &[u8],
+) -> Vec<Instruction> {
     let mut result = Vec::with_capacity(instructions.len());
     let mut target_pos = 0_usize;
     for instruction in instructions {
@@ -1897,7 +1934,24 @@ fn split_mixed_runs(instructions: Vec<Instruction>, target: &[u8]) -> Vec<Instru
         let covered = &target[target_pos..target_pos + len];
         target_pos += len;
         if !is_run {
-            result.push(instruction);
+            match instruction {
+                Instruction::Copy { len, addr, mode }
+                    if addr < source_len && addr + u64::from(len) > source_len =>
+                {
+                    let source_part = (source_len - addr) as u32;
+                    result.push(Instruction::Copy {
+                        len: source_part,
+                        addr,
+                        mode,
+                    });
+                    result.push(Instruction::Copy {
+                        len: len - source_part,
+                        addr: source_len,
+                        mode,
+                    });
+                }
+                _ => result.push(instruction),
+            }
             continue;
         }
         result.extend(

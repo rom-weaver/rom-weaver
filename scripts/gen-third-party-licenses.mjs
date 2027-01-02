@@ -69,7 +69,7 @@ React, marked, EmulatorJS, TabStationToo, nod, libarchive, chd-rs, several
 compression libraries, and everything those depend on in turn. Each of those keeps its own
 license and copyright notice.
 
-The Test page uses a self-hosted EmulatorJS build and selected emulator cores,
+The Test page uses a player that began as EmulatorJS's and selected emulator cores,
 including a Dolphin (GPL-2.0-or-later) core for GameCube.
 Read its [license](/emulatorjs/LICENSE) and [core notice](/emulatorjs/NOTICE),
 which links the Dolphin source.

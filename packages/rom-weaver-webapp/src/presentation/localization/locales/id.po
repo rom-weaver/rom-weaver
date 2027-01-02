@@ -485,6 +485,71 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlace"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptEarlier"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.keptByItself"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.setting.keepsPlaceNote"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.savedByStop"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereLeft"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.whereStopped"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.stopped.kept"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.player.beforeStartOver"
+#~ msgstr "Sebelum Anda mulai ulang"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Gabungan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Patch gabungan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -622,6 +687,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.playlist.lineCount"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.minutes"
+msgstr "{count, plural, other {# menit}}"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1441,7 +1511,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr ""
+msgstr "Tambahkan satu ROM asli untuk membuat satu patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1452,11 +1522,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyBody3"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Tambahkan satu berkas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1592,6 +1657,11 @@ msgstr "Alfa"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.alsoMore"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveNote"
+msgstr "Juga saat Anda keluar. Lanjutkan lalu membawa Anda kembali"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1820,6 +1890,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.ask"
+msgstr "Tanyakan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "settings.supportPromptEnabled"
 msgstr "Minta dukungan setelah tugas"
 
@@ -1877,6 +1952,41 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.n64ByteOrderHelp"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.autoSave"
+msgstr "Simpan otomatis"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.confirm"
+msgstr "Simpan dan berhenti"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSave"
+msgstr "Simpan otomatis saat bermain"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.title"
+msgstr "Simpan otomatis sebelum berhenti?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutes"
+msgstr "Simpan otomatis setiap"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.loadedStopped"
+msgstr "Simpanan otomatis dimuat"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave"
+msgstr "Simpan otomatis saat berhenti"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2352,6 +2462,11 @@ msgstr "CD"
 #: src/presentation/localization/messages.ts
 msgid "settings.chdCreateCdCodecs"
 msgstr "Codec CD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Ubah format atau ukuran save game agar dapat dimuat di emulator lain atau flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2850,11 +2965,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Pilih satu berkas"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.saves.emulator.importHint"
 msgstr ""
 
@@ -3057,16 +3167,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Gabungan"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Patch gabungan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3690,13 +3790,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
+msgid "ui.cheats.creatingPatch"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr ""
+msgid "ui.combinedPatch.working"
+msgstr "Membuat satu patch…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4166,7 +4266,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr ""
+msgstr "Unduh satu patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4402,6 +4502,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.weaveChecksAnswer"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.earlierAutoSave"
+msgstr "Simpanan otomatis sebelumnya"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4705,6 +4810,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Semuanya digabung menjadi satu berkas yang bisa diterapkan patcher lain."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.convertBody3"
 msgstr ""
 
@@ -4960,6 +5070,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.formatsHint"
+msgstr "Jenis file yang bisa ditambahkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.file"
 msgstr ""
 
@@ -4982,6 +5097,11 @@ msgstr "Berkas"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.filesStayDescription"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingleWhy"
+msgstr "File membuka folder yang sama lagi"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5252,6 +5372,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.gci"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.autoSaveMinutesNote"
+msgstr "GameCube, Wii, PSP, PS2, dan 3DS hanya menyimpan saat Anda keluar"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5925,6 +6050,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.lastAutoSave"
+msgstr "Simpanan otomatis terakhir: {age}."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.log.viewPrevious"
 msgstr "Kunjungan terakhir"
 
@@ -6071,11 +6201,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.loadedSlot"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.loadedStopped"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -6515,11 +6640,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr ""
 
@@ -6560,6 +6680,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.helpHeading"
+msgstr "Baru di sini?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.next"
 msgstr "Berikutnya"
 
@@ -6597,6 +6722,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.trimBody1"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.no"
+msgstr "Tidak"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6727,6 +6857,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceHint"
+msgstr "Tidak perlu ROM. File latihan sudah disertakan."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7085,6 +7220,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.guideOpen"
+msgstr "Buka"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.browse.open"
 msgstr ""
 
@@ -7380,8 +7520,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr ""
+msgid "ui.home.routeCompressBody"
+msgstr "Kemas berkas ke dalam ZIP atau 7z, atau kompres citra cakram."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7540,6 +7680,11 @@ msgstr "Tambal saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Patch ROM NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr ""
 
@@ -7645,6 +7790,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Patch dan pengaturan. Penerima membukanya di ROM Weaver dan bisa mengaktifkan atau menonaktifkan tiap patch."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
 msgstr ""
 
@@ -7742,6 +7892,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingle"
+msgstr "Pilih satu file saja"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8796,7 +8951,12 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.resume"
-msgstr ""
+msgstr "Lanjutkan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.body"
+msgstr "Lanjutkan akan membawa Anda kembali ke momen ini. Save dalam game tetap disimpan apa pun pilihannya."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9280,6 +9440,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.savedAgo"
+msgstr "Disimpan {age}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.playlist.doneSaved"
 msgstr ""
 
@@ -9291,11 +9456,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.output.savedSize"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.player.savedByStop"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -9670,6 +9830,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Bagikan patch ini"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr ""
 
@@ -9747,6 +9912,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Satu patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9895,6 +10065,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceStart"
+msgstr "Mulai"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
 msgstr ""
 
@@ -9990,6 +10165,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.guideHint"
+msgstr "Petunjuk langkah demi langkah"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.errorRecovery.fixGuide"
 msgstr ""
 
@@ -10012,6 +10192,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.player.stopRecording"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopSave.skip"
+msgstr "Berhenti tanpa menyimpan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10350,6 +10535,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.saves.emulator.deleteStopBody"
+msgstr "Simpanan otomatis {label} dihapus dari perangkat ini. Tindakan ini tidak dapat dibatalkan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.verifyBoot.error"
 msgstr ""
 
@@ -10480,6 +10670,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.otherBuild"
+msgstr "Emulator sudah diperbarui sejak itu, jadi posisi ini mungkin tidak bisa dibuka."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.patch.outputCheckHint"
 msgstr ""
 
@@ -10590,6 +10785,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSaveNote"
+msgstr "Save dalam game selalu disimpan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStates"
 msgstr ""
 
@@ -10686,11 +10886,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.patch.preflightCompared"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.saves.emulator.deleteStopBody"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -11045,6 +11240,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skippedNoSave"
+msgstr "Penghentian ini tidak disimpan otomatis."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.skipped"
+msgstr "Penghentian ini tidak disimpan otomatis. Save dalam game tetap disimpan."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.player.stopped.noStatesNoSave"
 msgstr ""
 
@@ -11300,6 +11505,11 @@ msgstr "Ubah kode cheat yang didukung menjadi patch untuk ROM Anda."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Ubah kode cheat yang didukung menjadi patch yang dapat Anda bagikan tanpa ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr ""
 
@@ -11432,6 +11642,11 @@ msgstr "Pembaruan siap"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Gunakan data pembatalan dalam patch PPF3 untuk memulihkan ROM seperti sebelum dipatch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11840,11 +12055,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.player.whereStopped"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.about.checksumAlgorithmsQuestion"
 msgstr ""
 
@@ -11995,6 +12205,11 @@ msgstr "XISO bukan format keluaran di sini, tetapi Pangkas dapat membangun ulang
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.player.setting.stopSave.yes"
+msgstr "Ya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.about.identifyLookupAnswer"
 msgstr ""
 
@@ -12132,6 +12347,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.sampleBusy"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.player.stopped.newerSave"
+msgstr "Save dalam game lebih baru daripada posisi ini. Untuk memakainya, mulai dari awal."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -27,33 +27,29 @@ type SimpleRuntimeProgress = {
   stage?: string;
 };
 
+/** The value when it is a finite number. `Number.isFinite` is false for every other type. */
+const toFiniteNumber = (value: unknown): number | undefined => (Number.isFinite(value) ? (value as number) : undefined);
+
 const clampPercent = (value: unknown): number | null => {
-  if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  return Math.max(0, Math.min(100, value));
+  const percent = toFiniteNumber(value);
+  return percent === undefined ? null : Math.max(0, Math.min(100, percent));
 };
 
 const isLiveProgressEvent = (event: RomWeaverRunJsonEvent): boolean => {
   return isRomWeaverLiveRunEvent(event);
 };
 
-const getLastEvent = (result: RomWeaverRunJsonResult): RomWeaverRunJsonEvent | null => {
-  const events = Array.isArray(result.events) ? result.events : [];
-  if (!events.length) return null;
-  const last = events.at(-1);
-  return last || null;
-};
+const getEvents = (result: RomWeaverRunJsonResult): RomWeaverRunJsonEvent[] =>
+  Array.isArray(result.events) ? result.events : [];
 
-const getTerminalEvent = (result: RomWeaverRunJsonResult): RomWeaverRunJsonEvent | null => {
-  const events = Array.isArray(result.events) ? result.events : [];
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (event && isRomWeaverTerminalRunEvent(event)) return event;
-  }
-  return getLastEvent(result);
-};
+const getLastEvent = (result: RomWeaverRunJsonResult): RomWeaverRunJsonEvent | null => getEvents(result).at(-1) || null;
 
-const createRuntimeTiming = (elapsedMs: unknown) => {
-  if (typeof elapsedMs !== "number" || !Number.isFinite(elapsedMs) || elapsedMs < 0) return undefined;
+const getTerminalEvent = (result: RomWeaverRunJsonResult): RomWeaverRunJsonEvent | null =>
+  getEvents(result).findLast((event) => event && isRomWeaverTerminalRunEvent(event)) ?? getLastEvent(result);
+
+const createRuntimeTiming = (value: unknown) => {
+  const elapsedMs = toFiniteNumber(value);
+  if (elapsedMs === undefined || elapsedMs < 0) return undefined;
   const normalizedMs = Math.round(elapsedMs);
   return {
     elapsedMs: normalizedMs,
@@ -92,9 +88,7 @@ const getRunResultWarnings = (result: RomWeaverRunJsonResult): string[] => {
 const getEmittedFileDetails = (
   result: RomWeaverRunJsonResult,
 ): { fileName?: string; path?: string; sizeBytes?: number } | null => {
-  const emittedFiles = getEmittedFiles(result);
-  if (!emittedFiles.length) return null;
-  const first = emittedFiles[0] || null;
+  const first = getEmittedFiles(result)[0];
   if (!first) return null;
   return {
     fileName: first.fileName,
@@ -130,16 +124,14 @@ type RomWeaverEmittedFile = {
 const normalizeExtractTiming = (value: unknown): ExtractTiming | undefined => {
   const record = asRecord(value);
   if (!record) return undefined;
-  const num = (input: unknown): number | undefined =>
-    typeof input === "number" && Number.isFinite(input) ? input : undefined;
   const timing: ExtractTiming = {
-    checksumMs: num(record.checksum_ms),
-    decodeMs: num(record.decode_ms),
-    opfsWriteMs: num(record.opfs_write_ms),
-    overlapMs: num(record.overlap_ms),
+    checksumMs: toFiniteNumber(record.checksum_ms),
+    decodeMs: toFiniteNumber(record.decode_ms),
+    opfsWriteMs: toFiniteNumber(record.opfs_write_ms),
+    overlapMs: toFiniteNumber(record.overlap_ms),
     threaded: typeof record.threaded === "boolean" ? record.threaded : undefined,
-    totalMs: num(record.total_ms),
-    workers: num(record.workers),
+    totalMs: toFiniteNumber(record.total_ms),
+    workers: toFiniteNumber(record.workers),
   };
   return Object.values(timing).some((entry) => entry !== undefined) ? timing : undefined;
 };
@@ -156,23 +148,21 @@ const normalizeEmittedFileChecksums = (value: unknown): Record<string, string> |
   return Object.keys(checksums).length ? checksums : undefined;
 };
 
+const toHexChecksum = (checksum: unknown): string | undefined => {
+  const text = typeof checksum === "number" || typeof checksum === "bigint" ? checksum.toString(16) : checksum;
+  if (typeof text !== "string") return undefined;
+  const normalized = text.trim().toLowerCase();
+  return /^[0-9a-f]+$/.test(normalized) ? normalized : undefined;
+};
+
 const readChecksumMap = (value: unknown): ChecksumMap | undefined => {
   const record = asRecord(value);
   if (!record) return undefined;
   const checksums: ChecksumMap = {};
   for (const [algorithm, checksum] of Object.entries(record)) {
-    const normalizedAlgorithm = String(algorithm || "")
-      .trim()
-      .toLowerCase();
-    const normalizedChecksum =
-      typeof checksum === "string"
-        ? checksum.trim().toLowerCase()
-        : typeof checksum === "number" || typeof checksum === "bigint"
-          ? checksum.toString(16).toLowerCase()
-          : "";
-    if (normalizedAlgorithm && /^[0-9a-f]+$/i.test(normalizedChecksum)) {
-      checksums[normalizedAlgorithm] = normalizedChecksum;
-    }
+    const normalizedAlgorithm = algorithm.trim().toLowerCase();
+    const normalizedChecksum = toHexChecksum(checksum);
+    if (normalizedAlgorithm && normalizedChecksum) checksums[normalizedAlgorithm] = normalizedChecksum;
   }
   return Object.keys(checksums).length ? checksums : undefined;
 };
@@ -188,14 +178,15 @@ const parseChecksumVariants = (details: unknown): ChecksumVariant[] | undefined 
   const variants: ChecksumVariant[] = [];
   for (const row of rows) {
     const record = asRecord(row);
-    const checksums = readChecksumMap(record?.checksums);
-    const id = typeof record?.id === "string" ? record.id.trim() : "";
-    if (!(record && id && checksums)) continue;
+    if (!record) continue;
+    const checksums = readChecksumMap(record.checksums);
+    const id = getOptionalTrimmedStringField(record, "id");
+    if (!(id && checksums)) continue;
     variants.push({
       applyCompatibility: cloneRuntimeRecord(record.applyCompatibility),
       checksums,
       id,
-      label: typeof record.label === "string" && record.label.trim() ? record.label.trim() : id,
+      label: getOptionalTrimmedStringField(record, "label") ?? id,
       transforms: cloneRuntimeRecord(record.transforms),
     });
   }
@@ -205,10 +196,10 @@ const parseChecksumVariants = (details: unknown): ChecksumVariant[] | undefined 
 const romTypeFromEmittedFile = (
   entry: { platform?: string; discFormat?: string; recommendedFormat?: string; chdCreateMode?: string } | undefined,
 ): RomTypeTag | undefined => {
-  const platform = entry?.platform?.trim() ? entry.platform.trim() : undefined;
-  const discFormat = entry?.discFormat?.trim() ? entry.discFormat.trim() : undefined;
-  const recommendedFormat = entry?.recommendedFormat?.trim() ? entry.recommendedFormat.trim() : undefined;
-  const chdCreateMode = entry?.chdCreateMode?.trim() ? entry.chdCreateMode.trim() : undefined;
+  const platform = entry?.platform?.trim();
+  const discFormat = entry?.discFormat?.trim();
+  const recommendedFormat = entry?.recommendedFormat?.trim();
+  const chdCreateMode = entry?.chdCreateMode?.trim();
   if (!(platform || discFormat || recommendedFormat || chdCreateMode)) return undefined;
   return {
     ...(platform ? { platform } : {}),
@@ -230,11 +221,6 @@ const getOptionalTrimmedStringField = (record: Record<string, unknown>, key: str
   return trimmed || undefined;
 };
 
-const getOptionalFiniteNumberField = (record: Record<string, unknown>, key: string): number | undefined => {
-  const value = record[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
-};
-
 const parseEmittedFile = (value: unknown): RomWeaverEmittedFile | null => {
   const entry = asRecord(value);
   if (!entry) return null;
@@ -247,28 +233,23 @@ const parseEmittedFile = (value: unknown): RomWeaverEmittedFile | null => {
     cueText: getOptionalStringField(entry, "cue_text"),
     discFormat: getOptionalTrimmedStringField(entry, "disc_format"),
     discGroupId: getOptionalStringField(entry, "disc_group_id"),
-    extractTimeMs: getOptionalFiniteNumberField(entry, "extract_time_ms"),
+    extractTimeMs: toFiniteNumber(entry.extract_time_ms),
     extractTiming: normalizeExtractTiming(entry.timing),
     fileName,
     gdiText: getOptionalStringField(entry, "gdi_text"),
     kind: getOptionalStringField(entry, "kind"),
     path,
     platform: getOptionalTrimmedStringField(entry, "platform"),
-    sizeBytes: getOptionalFiniteNumberField(entry, "size_bytes"),
-    trackNumber: getOptionalFiniteNumberField(entry, "track_number"),
+    sizeBytes: toFiniteNumber(entry.size_bytes),
+    trackNumber: toFiniteNumber(entry.track_number),
   };
 };
 
 const getEmittedFiles = (result: RomWeaverRunJsonResult): RomWeaverEmittedFile[] => {
   const terminal = getTerminalEvent(result);
   const details = asRecord(terminal ? getRomWeaverRunEventDetails(terminal) : null);
-  const emitted = Array.isArray(details?.emitted_files) ? details?.emitted_files : [];
-  const output: RomWeaverEmittedFile[] = [];
-  for (const value of emitted) {
-    const parsed = parseEmittedFile(value);
-    if (parsed) output.push(parsed);
-  }
-  return output;
+  if (!Array.isArray(details?.emitted_files)) return [];
+  return details.emitted_files.flatMap((value) => parseEmittedFile(value) ?? []);
 };
 
 const parseContainerEntry = (entry: unknown): CompressionProbeResult["entries"][number] | null => {
@@ -287,13 +268,11 @@ const parseContainerEntry = (entry: unknown): CompressionProbeResult["entries"][
   const typed = record as WireRecord<ExtractedFileEntry>;
   const fileName = String(typed.file_name || record.fileName || record.filename || record.name || "").trim();
   if (!fileName) return null;
-  const sizeValue = typed.size_bytes ?? record.size;
-  const size = typeof sizeValue === "number" && Number.isFinite(sizeValue) ? sizeValue : undefined;
   return {
     fileName,
     filename: fileName,
     name: getPathBaseName(fileName, fileName),
-    size,
+    size: toFiniteNumber(typed.size_bytes ?? record.size),
   };
 };
 
@@ -314,12 +293,9 @@ const getContainerEntriesFromProbe = (result: RomWeaverRunJsonResult): Compressi
 // thread count in the bottom-left of the progress indicator (as the prototype
 // did) without threading a dedicated field through every runtime call site.
 const withEffectiveThreads = (details: RuntimeValue, event: RomWeaverRunJsonEvent): RuntimeValue => {
-  const effectiveThreads = getRomWeaverRunEventEffectiveThreads(event);
-  if (typeof effectiveThreads !== "number" || !Number.isFinite(effectiveThreads) || effectiveThreads <= 0) {
-    return details === null || details === undefined ? undefined : details;
-  }
-  const baseDetails = asRecord(details) || {};
-  return { ...baseDetails, effective_threads: effectiveThreads } as RuntimeValue;
+  const effectiveThreads = toFiniteNumber(getRomWeaverRunEventEffectiveThreads(event));
+  if (effectiveThreads === undefined || effectiveThreads <= 0) return details ?? undefined;
+  return { ...asRecord(details), effective_threads: effectiveThreads } as RuntimeValue;
 };
 
 const toSimpleProgress = (event: RomWeaverRunJsonEvent): SimpleRuntimeProgress | null => {

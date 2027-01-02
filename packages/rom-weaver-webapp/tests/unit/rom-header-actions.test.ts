@@ -20,6 +20,24 @@ describe("romHeaderActions", () => {
     expect(actions).toEqual([{ edit: { tool: "remove" }, id: "header-remove", outputName: "Game.sfc" }]);
   });
 
+  const copierHeader = { bytes: 512, kept_by_default: false, kind: "snes-copier", nsrt: false } as const;
+
+  it.each([
+    ["Game.SFC", copierHeader, "Game (no header).SFC"],
+    ["Game.sfc", copierHeader, "Game (no header).sfc"],
+    ["", copierHeader, "rom.sfc"],
+    ["Game.SMC", undefined, "Game (header).SMC"],
+    ["", undefined, "rom.smc"],
+  ])("names the copy of %j apart from the input", (fileName, removable_header, expected) => {
+    const actions = romHeaderActions(info({ removable_header, system: "snes" }), fileName);
+    expect(actions.map((action) => action.outputName)).toEqual([expected]);
+  });
+
+  it("names the copy of an unnamed ROM", () => {
+    const wrong = info({ checksum: { expected: "0x1234", stored: "0x0000", valid: false }, system: "game-boy" });
+    expect(romHeaderActions(wrong, "").map((action) => action.outputName)).toEqual(["rom (fixed checksum)"]);
+  });
+
   it("keeps the extension when the copy would take the input's own name", () => {
     const actions = romHeaderActions(
       info({ removable_header: { bytes: 16, kept_by_default: true, kind: "ines", nsrt: false }, system: "nes" }),
@@ -43,6 +61,7 @@ describe("romHeaderActions", () => {
     ["Game.sfc.ZST", "Game.sfc", "Game.sfc"],
     ["roms.tar.gz", "inner.sfc", "inner.sfc"],
     ["roms.zip", "inner.sfc", "inner.sfc"],
+    ["Game.gz.sfc", "inner.sfc", "inner.sfc"],
     ["Game.sfc", undefined, "Game.sfc"],
   ])("names the ROM read from %s (inner %s) %s", (fileName, extractedName, expected) => {
     expect(romFileName(fileName, extractedName)).toBe(expected);
@@ -63,6 +82,13 @@ describe("romHeaderActions", () => {
       { edit: { to: "z64", tool: "n64-byte-order" }, id: "n64-byte-order-z64", outputName: "Game.z64" },
       { edit: { to: "n64", tool: "n64-byte-order" }, id: "n64-byte-order-n64", outputName: "Game.n64" },
     ]);
+  });
+});
+
+describe("romHeaderActions byte orders", () => {
+  it("offers none without an N64 ROM of a known order", () => {
+    expect(romHeaderActions(info({ system: "n64" }), "Game.n64")).toEqual([]);
+    expect(romHeaderActions(info({ byte_order: "big-endian", system: "nes" }), "Game.nes")).toEqual([]);
   });
 });
 

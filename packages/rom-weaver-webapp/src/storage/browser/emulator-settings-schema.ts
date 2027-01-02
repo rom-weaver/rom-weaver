@@ -18,12 +18,9 @@ const EMULATOR_SHADERS = [
   { value: "crt-aperture.glslp", label: "CRT aperture" },
   { value: "crt-easymode.glslp", label: "CRT easymode" },
   { value: "crt-geom.glslp", label: "CRT geom" },
-  { value: "crt-mattias.glslp", label: "CRT mattias" },
-  { value: "crt-beam", label: "CRT beam" },
   { value: "crt-caligari", label: "CRT caligari" },
   { value: "crt-lottes", label: "CRT lottes" },
   { value: "crt-zfast", label: "CRT zfast" },
-  { value: "crt-yeetron", label: "CRT yeetron" },
   { value: "bicubic", label: "Bicubic" },
   { value: "mix-frames", label: "Mix frames" },
 ] as const;
@@ -83,12 +80,17 @@ const EMULATOR_PAD_OPACITIES = ["40", "70", "100"] as const;
 const EMULATOR_SLOT_SIZES = ["small", "medium", "large"] as const;
 const EMULATOR_RECENT_SAVE_COUNTS = [3, 5, 10, 20] as const;
 const EMULATOR_RECENT_SAVE_DEFAULT = 10;
+const EMULATOR_AUTO_SAVE_MINUTES = [1, 2, 5, 10, 15, 30] as const;
+const EMULATOR_AUTO_SAVE_MINUTES_DEFAULT = 1;
+/** Whether Stop auto saves. */
+const EMULATOR_STOP_SAVES = ["yes", "no", "ask"] as const;
 
 type EmulatorAspectRatio = (typeof EMULATOR_ASPECT_RATIOS)[number];
 type EmulatorPadMode = (typeof EMULATOR_PAD_MODES)[number];
 type EmulatorPadSize = (typeof EMULATOR_PAD_SIZES)[number];
 type EmulatorPadOpacity = (typeof EMULATOR_PAD_OPACITIES)[number];
 type EmulatorSlotSize = (typeof EMULATOR_SLOT_SIZES)[number];
+type EmulatorStopSave = (typeof EMULATOR_STOP_SAVES)[number];
 
 type EmulatorSystemInfo = {
   system: Exclude<PadSystem, "generic">;
@@ -399,7 +401,16 @@ type EmulatorPadGlobalPreferences = {
   doubleTapClick: boolean;
 };
 
-type EmulatorPlayerPreferences = { slotSize: EmulatorSlotSize; savesKept: number };
+type EmulatorPlayerPreferences = {
+  slotSize: EmulatorSlotSize;
+  savesKept: number;
+  /** Set only when the visitor turned this off. */
+  autoSave?: false;
+  /** The time between two auto saves of a running game. Unset for the default. */
+  autoSaveMinutes?: number;
+  /** Unset for a Stop that auto saves. */
+  stopSave?: Exclude<EmulatorStopSave, "yes">;
+};
 
 type EmulatorGlobalSettings = {
   options: EmulatorOptionMap;
@@ -570,12 +581,15 @@ const clonePlayerPreferences = (player: EmulatorPlayerPreferences): EmulatorPlay
 const normalizeAspectRatio = (value: unknown): EmulatorAspectRatio | undefined =>
   EMULATOR_ASPECT_RATIOS.find((ratio) => ratio === value);
 
+const EMULATOR_SHADER_VALUES: ReadonlySet<string> = new Set(EMULATOR_SHADERS.map((shader) => shader.value));
+
 const normalizeOptionMap = (raw: unknown, system?: PadSystem): EmulatorOptionMap => {
   const options: EmulatorOptionMap = {};
   if (!isRecord(raw)) return options;
   for (const [name, value] of Object.entries(raw)) {
     if (typeof value !== "string" || !isAllowedEmulatorOption(name, value, system)) continue;
-    options[name] = value;
+    // A saved filter that no longer ships turns filtering off; dropping it would inherit a wider scope's filter.
+    options[name] = name === "shader" && !EMULATOR_SHADER_VALUES.has(value) ? "disabled" : value;
   }
   return options;
 };
@@ -605,9 +619,14 @@ const normalizePadPreferences = (raw: unknown): EmulatorPadGlobalPreferences => 
 const normalizePlayerPreferences = (raw: unknown): EmulatorPlayerPreferences => {
   const source = isRecord(raw) ? raw : {};
   const savesKept = EMULATOR_RECENT_SAVE_COUNTS.find((count) => count === source.savesKept);
+  const autoSaveMinutes = EMULATOR_AUTO_SAVE_MINUTES.find((minutes) => minutes === source.autoSaveMinutes);
+  const stopSave = pickOneOf(EMULATOR_STOP_SAVES, source.stopSave, "yes");
   return {
     savesKept: savesKept ?? EMULATOR_RECENT_SAVE_DEFAULT,
     slotSize: pickOneOf(EMULATOR_SLOT_SIZES, source.slotSize, "small"),
+    ...(source.autoSave === false ? { autoSave: false } : {}),
+    ...(autoSaveMinutes && autoSaveMinutes !== EMULATOR_AUTO_SAVE_MINUTES_DEFAULT ? { autoSaveMinutes } : {}),
+    ...(stopSave === "yes" ? {} : { stopSave }),
   };
 };
 
@@ -815,8 +834,11 @@ const padHasDefaultToggles = (pad: EmulatorPadGlobalPreferences): boolean =>
 const padMatchesDefault = (pad: EmulatorPadGlobalPreferences): boolean =>
   padHasDefaultChoices(pad) && padHasDefaultToggles(pad);
 
+const autoSaveMatchesDefault = ({ autoSave, autoSaveMinutes, stopSave }: EmulatorPlayerPreferences): boolean =>
+  autoSave === undefined && autoSaveMinutes === undefined && stopSave === undefined;
+
 const playerMatchesDefault = (player: EmulatorPlayerPreferences): boolean =>
-  player.savesKept === EMULATOR_RECENT_SAVE_DEFAULT && player.slotSize === "small";
+  player.savesKept === EMULATOR_RECENT_SAVE_DEFAULT && player.slotSize === "small" && autoSaveMatchesDefault(player);
 
 const hasSystemOverride = (override: EmulatorSystemOverride): boolean =>
   Object.keys(override.options ?? {}).length > 0 ||
@@ -981,6 +1003,16 @@ const validatePlayerPreferences = (raw: unknown): EmulatorPlayerPreferences => {
       throw new Error("Invalid emulator settings: global.player.savesKept is not valid.");
     }
   }
+  if (source.autoSave !== undefined) expectBoolean(source.autoSave, "global.player.autoSave");
+  if (source.autoSaveMinutes !== undefined) {
+    const minutes = expectFiniteNumber(source.autoSaveMinutes, "global.player.autoSaveMinutes");
+    if (!EMULATOR_AUTO_SAVE_MINUTES.some((candidate) => candidate === minutes)) {
+      throw new Error("Invalid emulator settings: global.player.autoSaveMinutes is not valid.");
+    }
+  }
+  if (source.stopSave !== undefined && !isOneOf(EMULATOR_STOP_SAVES, source.stopSave)) {
+    throw new Error("Invalid emulator settings: global.player.stopSave is not valid.");
+  }
   return normalizePlayerPreferences(source);
 };
 
@@ -1130,6 +1162,7 @@ export type {
   EmulatorPlayerPreferences,
   EmulatorSettingsScope,
   EmulatorSettingsStore,
+  EmulatorStopSave,
   EmulatorSystemOverride,
   ResolvedEmulatorSettings,
 };
@@ -1137,6 +1170,8 @@ export {
   createDefaultEmulatorSettingsStore,
   diffControlsFromBase,
   EMULATOR_ASPECT_RATIOS,
+  EMULATOR_AUTO_SAVE_MINUTES,
+  EMULATOR_AUTO_SAVE_MINUTES_DEFAULT,
   EMULATOR_CORE_OPTIONS_CACHE_KEY,
   EMULATOR_DEFAULT_CONTROLS,
   EMULATOR_DEFAULT_VOLUME,
@@ -1154,6 +1189,7 @@ export {
   EMULATOR_SHADERS,
   EMULATOR_SLOT_SIZES,
   EMULATOR_SM_RATIOS,
+  EMULATOR_STOP_SAVES,
   EMULATOR_SYSTEMS,
   emulatorSystemLabel,
   EMULATOR_UI_OPTION_KEYS,

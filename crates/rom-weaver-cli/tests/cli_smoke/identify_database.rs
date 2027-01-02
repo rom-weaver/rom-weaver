@@ -814,6 +814,28 @@ fn database_install_needs_something_to_install() {
     assert!(!dir.exists(), "nothing is written");
 }
 
+/// A file where the database folder belongs stops `--all` before it downloads anything.
+#[test]
+fn database_install_all_starts_with_the_database_folder() {
+    let temp = setup_temp_dir();
+    let blocked = temp.child("db");
+    fs::write(blocked.path(), b"not a folder").expect("blocking file");
+    let report = parse_single_json_line(&command_stdout(
+        &[
+            "database",
+            "install",
+            "--all",
+            "--database-dir",
+            blocked.path().to_str().expect("path"),
+            "--json",
+        ],
+        1,
+    ));
+    assert_eq!(report["status"], "failed");
+    assert_eq!(report["error_kind"], "io", "{report}");
+    assert_eq!(fs::read(blocked.path()).expect("file"), b"not a folder");
+}
+
 /// `setup` keeps an installed database unless `--from` or `--force` is given. It also replaces
 /// a copy from another rom-weaver release.
 #[test]
@@ -2131,7 +2153,8 @@ fn root_help_groups_commands_in_order() {
                 (
                     "Inspect",
                     vec![
-                        "probe", "identify", "checksum", "verify", "cheat", "formats", "test"
+                        "probe", "identify", "audit", "checksum", "verify", "cheat", "formats",
+                        "test"
                     ]
                 ),
                 (

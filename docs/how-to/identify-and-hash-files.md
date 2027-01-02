@@ -9,6 +9,7 @@ Find out which game a ROM file is (even if it was renamed), check its format and
 - [Identify from a checksum](#identify-from-a-checksum)
 - [Force a system](#force-a-system)
 - [Find a game by name](#find-a-game-by-name)
+- [Check a folder of ROMs](#check-a-folder-of-roms)
 - [Make a RetroArch playlist](#make-a-retroarch-playlist)
 - [Inspect a file](#inspect-a-file)
 - [Hash a file](#hash-a-file)
@@ -86,6 +87,27 @@ Show more than the default 50 results with `--limit`:
 ```bash
 rom-weaver identify --system snes --name zelda --limit 200
 ```
+
+## Check a folder of ROMs
+
+See which files in a collection match a known dump:
+
+```bash
+rom-weaver audit roms/snes
+```
+
+Each file is listed as `matched`, `bad dump`, `ambiguous`, or `unknown`. Files that match a dump also show its name or names. Folders inside it are included.
+
+Preview the dump names as new file names, then apply them:
+
+```bash
+rom-weaver audit roms/snes --rename --dry-run
+rom-weaver audit roms/snes --rename
+```
+
+Only `matched` files are renamed. If a name is already taken, the command lists the files involved and renames nothing. Move the extra copies away, then run it again.
+
+Save files keep their names. If your emulator finds saves by the ROM's name, rename them to match. The [`audit` reference](../reference/cli.md#audit) covers discs, archives, and the JSON result.
 
 ## Make a RetroArch playlist
 

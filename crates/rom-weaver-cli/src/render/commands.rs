@@ -97,6 +97,13 @@ pub(super) fn render_success(
     event: &ProgressEvent,
     selection: &OutputSelection,
 ) {
+    if let Some(audit) = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("audit"))
+    {
+        return render_audit(surface, event, audit);
+    }
     if is_dry_run(event) && save_editor_details(event).is_none() {
         return render_dry_run(surface, event);
     }
@@ -108,18 +115,7 @@ pub(super) fn render_success(
         | "header-add" | "header-repair" => {
             render_emitted_files(surface, event, selection);
         }
-        "patch-create" => {
-            if event
-                .details
-                .as_ref()
-                .and_then(|details| details.get("patch_create_format_candidates"))
-                .is_some()
-            {
-                render_candidates(surface, event);
-            } else {
-                render_emitted_files(surface, event, selection);
-            }
-        }
+        "patch-create" => render_patch_create(surface, event, selection),
         "patch-validate" => label_line(surface, event),
         "weave-parse" => render_weave_parse(surface, event),
         "checksum" => render_checksum(surface, event, selection),
@@ -145,6 +141,20 @@ pub(super) fn render_success(
         }
         "save-export-schema" => render_save_schema(surface, event),
         _ => render_details_or_label(surface, event),
+    }
+}
+
+/// The formats to choose from, or the patch that was written.
+fn render_patch_create(surface: &Surface, event: &ProgressEvent, selection: &OutputSelection) {
+    let has_candidates = event
+        .details
+        .as_ref()
+        .and_then(|details| details.get("patch_create_format_candidates"))
+        .is_some();
+    if has_candidates {
+        render_candidates(surface, event);
+    } else {
+        render_emitted_files(surface, event, selection);
     }
 }
 
@@ -1403,6 +1413,43 @@ fn render_hack_links(surface: &Surface, matches: &[Value]) {
     }
     surface.line("Hack links:");
     surface.rows(&rows);
+}
+
+/// One row for each file, then each new name, then the counts in the label.
+fn render_audit(surface: &Surface, event: &ProgressEvent, audit: &Value) {
+    let list = |value: &Value, key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default()
+    };
+    let rows = list(audit, "files")
+        .iter()
+        .map(|file| {
+            let names = list(file, "names")
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join("; ");
+            let mut row = vec![
+                string_field(file, "status").replace('_', " "),
+                string_field(file, "path"),
+                names,
+            ];
+            row.extend(nonempty_string_field(file, "note"));
+            row
+        })
+        .collect::<Vec<_>>();
+    surface.rows(&rows);
+    for rename in list(audit, "renames") {
+        surface.line(&format!(
+            "{} -> {}",
+            string_field(&rename, "from"),
+            string_field(&rename, "to")
+        ));
+    }
+    label_line(surface, event);
 }
 
 fn identify_rows(matches: &[Value]) -> Vec<Vec<String>> {

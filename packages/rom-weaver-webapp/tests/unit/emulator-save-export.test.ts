@@ -297,10 +297,10 @@ describe("restoring the saves of a backup", () => {
     ]);
     const incoming = createDefaultEmulatorSettingsStore();
     incoming.global.options = { shader: "sabr" };
-    incoming.systems = { nes: { options: { shader: "crt-beam" } } };
+    incoming.systems = { nes: { options: { shader: "crt-geom.glslp" } } };
     incoming.games["b".repeat(40)] = { options: { yabause_addon_cartridge: "4M_ram" }, updatedAt: 1 };
     const localSha = "c".repeat(40);
-    setEmulatorOption({ kind: "game", sha1: localSha }, { name: "shader", value: "crt-geom" });
+    setEmulatorOption({ kind: "game", sha1: localSha }, { name: "shader", value: "crt-geom.glslp" });
     saveMocks.storeImportedEmulatorSave.mockResolvedValue({});
 
     const result = await importEmulatorSaveBackups([
@@ -316,9 +316,9 @@ describe("restoring the saves of a backup", () => {
     expect(saveMocks.storeImportedEmulatorSave).toHaveBeenCalledWith(expect.objectContaining({ gameId }));
     const stored = readEmulatorSettings();
     expect(stored.global.options).toEqual({ shader: "sabr" });
-    expect(stored.systems.nes?.options).toEqual({ shader: "crt-beam" });
+    expect(stored.systems.nes?.options).toEqual({ shader: "crt-geom.glslp" });
     expect(stored.games["b".repeat(40)]?.options).toEqual({ yabause_addon_cartridge: "4M_ram" });
-    expect(stored.games[localSha]?.options).toEqual({ shader: "crt-geom" });
+    expect(stored.games[localSha]?.options).toEqual({ shader: "crt-geom.glslp" });
   });
 
   it("imports a settings-only backup by its JSON format even with a generic name", async () => {
@@ -426,7 +426,7 @@ describe("restoring the saves of a backup", () => {
   });
 
   it("reports a settings storage failure and preserves current settings", async () => {
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     const storage = localStorage;
     vi.stubGlobal("localStorage", {
       getItem: (key: string) => storage.getItem(key),
@@ -446,7 +446,7 @@ describe("restoring the saves of a backup", () => {
         imported: 3,
         importedSettings: false,
       });
-      expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-geom" });
+      expect(readEmulatorSettings().global.options).toEqual({ shader: "crt-geom.glslp" });
     } finally {
       vi.unstubAllGlobals();
     }

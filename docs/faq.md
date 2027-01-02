@@ -16,7 +16,7 @@ Find ROM Weaver guides for ROM patching, checksum errors, supported files, priva
   - [Can I share the result?](#can-i-share-the-result)
 - [Applying a patch](#applying-a-patch)
   - [Which page should I use?](#which-page-should-i-use)
-  - [Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?](#can-i-patch-a-game-boy-advance-super-nintendo-nintendo-ds-or-playstation-1-game)
+  - [Can I patch a Game Boy Advance, Super Nintendo, NES, Nintendo DS, or PlayStation 1 game?](#can-i-patch-a-game-boy-advance-super-nintendo-nes-nintendo-ds-or-playstation-1-game)
   - [How do I apply a BPS, IPS, UPS, or xdelta patch?](#how-do-i-apply-a-bps-ips-ups-or-xdelta-patch)
   - [How do I apply a PPF patch?](#how-do-i-apply-a-ppf-patch)
   - [Which patch format should I choose?](#which-patch-format-should-i-choose)
@@ -102,9 +102,9 @@ No, with one exception: Playlist can rename discs in a folder you let it change.
 
 [How to patch a ROM](how-to/apply-rom-patches.md), or [practise with supplied files](tutorials/first-patch.md).
 
-### Can I patch a Game Boy Advance, Super Nintendo, Nintendo DS, or PlayStation 1 game?
+### Can I patch a Game Boy Advance, Super Nintendo, NES, Nintendo DS, or PlayStation 1 game?
 
-Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](how-to/patch-snes-roms-browser.md), [Nintendo DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) game.
+Patch a [Game Boy Advance](how-to/patch-gba-roms-browser.md), [Super Nintendo](how-to/patch-snes-roms-browser.md), [NES](how-to/patch-nes-roms-browser.md), [Nintendo DS](how-to/patch-ds-roms-browser.md), or [PlayStation 1](how-to/patch-ps1-games-browser.md) game.
 
 ### How do I apply a BPS, IPS, UPS, or xdelta patch?
 

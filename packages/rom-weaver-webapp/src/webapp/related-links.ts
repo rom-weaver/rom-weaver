@@ -66,6 +66,9 @@ const RELATED_LINKS: Record<string, RelatedEntry> = {
   "docs/patch-snes-roms": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },
+  "docs/patch-nes-roms": {
+    tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
+  },
   "docs/patch-ds-roms": {
     tools: [{ labelId: "ui.docs.toolApply", view: "patcher" }],
   },

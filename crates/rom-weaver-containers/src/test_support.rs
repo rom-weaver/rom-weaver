@@ -7,6 +7,10 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 
+#[path = "../../rom-weaver-patches/tests/support/deadline.rs"]
+mod deadline;
+pub(crate) use deadline::Deadline;
+
 /// A scratch directory removed when the guard drops, with unique paths per test.
 pub(crate) struct TempDir(PathBuf);
 

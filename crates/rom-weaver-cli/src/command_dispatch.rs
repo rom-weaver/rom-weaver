@@ -54,6 +54,8 @@ impl CliApp {
             Commands::Extract(args) => self.run_extract(args),
             Commands::Checksum(args) => self.run_checksum(args),
             Commands::Identify(args) => self.run_identify(*args),
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Audit(args) => self.run_audit(args),
             Commands::Setup(args) => self.run_setup(args),
             Commands::Database(command) => self.run_identify_database(command),
             Commands::Ingest(args) => self.run_ingest(args),
@@ -107,6 +109,8 @@ impl CliApp {
             Commands::Checksum(_) => "checksum",
             Commands::Identify(args) if args.subcommand.is_some() => "database",
             Commands::Identify(_) => "identify",
+            #[cfg(not(target_arch = "wasm32"))]
+            Commands::Audit(_) => "audit",
             Commands::Database(_) => "database",
             Commands::Setup(_) => "setup",
             Commands::Ingest(_) => "ingest",

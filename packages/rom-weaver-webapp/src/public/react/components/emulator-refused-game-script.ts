@@ -1,3 +1,4 @@
+import { createRuntimeHook } from "./emulator-hook-script.ts";
 import { PS2_CORE } from "./emulatorjs.ts";
 
 /** These cores say in their own way that they refused a game. */
@@ -15,7 +16,6 @@ const createRefusedGameScript = (core: string) =>
     : `
       (() => {
         const refusal = /\\[ERROR\\] \\[Content\\]:? Failed to load content/;
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_Runtime");
         // RetroArch prints nothing without \`-v\`. Without the core log, only its errors are needed.
         const printErrors = (FS) => {
           const path = "/home/web_user/.config/retroarch/retroarch.cfg";
@@ -52,19 +52,7 @@ const createRefusedGameScript = (core: string) =>
             return module;
           });
         };
-        let runtime;
-        Object.defineProperty(window, "EJS_Runtime", {
-          configurable: true,
-          get: () => runtime,
-          set: (value) => {
-            runtime = value;
-            if (previous && previous.set) {
-              previous.set(value);
-              runtime = previous.get();
-            }
-            if (typeof runtime === "function") runtime = startCore(runtime);
-          },
-        });
+        ${createRuntimeHook("startCore")}
       })();`;
 
 export { createRefusedGameScript };

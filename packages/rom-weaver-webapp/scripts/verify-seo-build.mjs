@@ -410,6 +410,7 @@ assertIncludes(llmsTxt, `](${siteOrigin}/trim-rom)`, "llms.txt trim link");
 assertIncludes(llmsTxt, `](${siteOrigin}/create-m3u-playlist)`, "llms.txt playlist link");
 assertIncludes(llmsTxt, `](${siteOrigin}/convert-files)`, "llms.txt convert link");
 assertIncludes(llmsTxt, `](${siteOrigin}/docs/apply-ppf-patch)`, "llms.txt PPF guide link");
+assertIncludes(llmsTxt, `](${siteOrigin}/docs/patch-nes-roms)`, "llms.txt NES guide link");
 assertIncludes(llmsTxt, `](${siteOrigin}/index.md)`, "llms.txt Markdown link");
 assertIncludes(read("index.md"), `](${siteOrigin}/docs.md)`, "home Markdown documentation link");
 if (openapi.servers?.[0]?.url !== siteOrigin) throw new Error(`OpenAPI server must be ${siteOrigin}`);
@@ -621,7 +622,10 @@ assertIncludes(homeHtml, 'id="home-file-input"', "home drop zone picker");
 assertIncludes(homeHtml, 'href="/create-rom-patch"', "home Create card");
 assertIncludes(homeHtml, 'href="/apply-cheats"', "home Cheats card");
 assertIncludes(homeHtml, 'href="/trim-rom"', "home Trim link");
-assertIncludes(homeHtml, 'href="/ppf-undo"', "home PPF undo link");
+assertIncludes(homeHtml, 'class="home-tile" href="/ppf-undo"', "home PPF undo card");
+assertIncludes(homeHtml, 'class="home-tile" href="/create-rom-cheat-patch"', "home Create cheat patch card");
+assertIncludes(homeHtml, 'class="home-tile" href="/compress-files"', "home Compress card");
+assertIncludes(homeHtml, 'class="home-tile" href="/convert-save"', "home Convert save card");
 assertIncludes(homeHtml, 'href="/create-m3u-playlist"', "home Make playlist link");
 assertIncludes(homeHtml, 'href="/docs/features"', "home feature reference link");
 assertIncludes(homeHtml, 'href="/docs/apply-bps-patch"', "home BPS patch guide link");
@@ -635,12 +639,15 @@ assertIncludes(homeHtml, 'href="/docs/convert-to-z3ds"', "home Z3DS compress gui
 assertIncludes(homeHtml, 'href="/docs/search-rom-checksums"', "home checksum search guide link");
 assertIncludes(homeHtml, 'href="/docs/checksum-roms-browser"', "home checksum guide link");
 for (const slug of [
+  "docs/apply-ppf-patch",
   "docs/patch-gba-roms",
   "docs/patch-snes-roms",
+  "docs/patch-nes-roms",
   "docs/patch-ds-roms",
   "docs/patch-ps1-games",
   "docs/convert-wbfs-to-iso",
   "docs/convert-cso-to-iso",
+  "docs/convert-ecm-to-bin",
   "docs/extract-pbp",
   "docs/merge-bin-cue",
   "docs/retroachievements-hash",

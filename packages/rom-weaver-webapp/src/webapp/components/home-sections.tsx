@@ -15,7 +15,9 @@ import {
   ROM_WEAVER_CREATE_PATCH_FORMAT_POLICY,
   ROM_WEAVER_PATCH_FORMATS,
 } from "../../wasm/generated/rom-weaver-format-metadata.ts";
+import { TOOL_GROUPS, type ToolSlug } from "../tool-groups.ts";
 import { TOOL_LABEL_IDS } from "../tool-label-ids.ts";
+import { NAV_GROUP_TITLES } from "./shell-nav.tsx";
 
 /**
  * The home page below the hero. Each section points somewhere else: the file
@@ -53,32 +55,30 @@ const DISC_GUIDES = [
 type HomeTool = {
   beta?: boolean;
   body: MessageId;
-  slug: keyof typeof TOOL_LABEL_IDS;
   /** The `home-swatch-*` dye the tile shares with the loom. */
   swatch: string;
 };
 
-/** Each tile has the name its tool has in the menu and in Find. */
-const HOME_TOOLS: readonly HomeTool[] = [
-  { body: "ui.home.routePatchBody", slug: "apply-rom-patches", swatch: "weft-1" },
-  { body: "ui.home.routeEditedBody", slug: "create-rom-patch", swatch: "weft-2" },
-  { body: "ui.home.routeWeaveBody", slug: "weave-rom-patches", swatch: "wefts" },
-  { body: "ui.home.routeTestBody", slug: "rom-emulator", swatch: "verified" },
-  { body: "ui.home.routeConvertBody", slug: "convert-files", swatch: "muted" },
-  { body: "ui.home.routeExtractBody", slug: "extract-files", swatch: "muted" },
-  { body: "ui.home.routeUnknownBody", slug: "identify-rom", swatch: "muted" },
-  { body: "ui.home.routeChecksumBody", slug: "file-checksum", swatch: "seam" },
-  { body: "ui.home.routeCheatsBody", slug: "apply-cheats", swatch: "weft-3" },
+/** What each tile says. Each tile has the name its tool has in the menu and in Find. */
+const HOME_TOOLS: Record<ToolSlug, HomeTool> = {
+  "apply-rom-patches": { body: "ui.home.routePatchBody", swatch: "weft-1" },
+  "create-rom-patch": { body: "ui.home.routeEditedBody", swatch: "weft-2" },
+  "weave-rom-patches": { body: "ui.home.routeWeaveBody", swatch: "wefts" },
+  "ppf-undo": { body: "ui.home.routePpfUndoBody", swatch: "seam" },
+  "apply-cheats": { body: "ui.home.routeCheatsBody", swatch: "weft-3" },
+  "create-rom-cheat-patch": { body: "ui.home.routeCheatPatchBody", swatch: "weft-2" },
+  "identify-rom": { body: "ui.home.routeUnknownBody", swatch: "muted" },
+  "trim-rom": { body: "ui.home.routeTrimBody", swatch: "seam" },
+  "create-m3u-playlist": { body: "ui.home.routePlaylistBody", swatch: "weft-3" },
+  "rom-emulator": { body: "ui.home.routeTestBody", swatch: "verified" },
   // The Save Editor is generally available with a Beta chip (BETA_WORKFLOW_VIEWS). The alpha setting never gates it.
-  {
-    beta: true,
-    body: "ui.home.routeSaveBody",
-    slug: "rom-save-editor",
-    swatch: "weft-1",
-  },
-  { body: "ui.home.routeTrimBody", slug: "trim-rom", swatch: "seam" },
-  { body: "ui.home.routePlaylistBody", slug: "create-m3u-playlist", swatch: "weft-3" },
-];
+  "rom-save-editor": { beta: true, body: "ui.home.routeSaveBody", swatch: "weft-1" },
+  "file-checksum": { body: "ui.home.routeChecksumBody", swatch: "seam" },
+  "compress-files": { body: "ui.home.routeCompressBody", swatch: "muted" },
+  "convert-files": { body: "ui.home.routeConvertBody", swatch: "muted" },
+  "convert-save": { body: "ui.home.routeConvertSaveBody", swatch: "weft-1" },
+  "extract-files": { body: "ui.home.routeExtractBody", swatch: "muted" },
+};
 
 /** How-to pages for the tools above, grouped by task. */
 const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: MessageId }[] = [
@@ -88,8 +88,10 @@ const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: Mes
       { label: "ui.home.guideIps", path: "docs/apply-ips-patch" },
       { label: "ui.home.guideUps", path: "docs/apply-ups-patch" },
       { label: "ui.home.guideXdelta", path: "docs/apply-xdelta-patch" },
+      { label: "ui.hero.applyPpfGuide", path: "docs/apply-ppf-patch" },
       { label: "ui.hero.patchGbaGuide", path: "docs/patch-gba-roms" },
       { label: "ui.hero.patchSnesGuide", path: "docs/patch-snes-roms" },
+      { label: "ui.hero.patchNesGuide", path: "docs/patch-nes-roms" },
       { label: "ui.hero.patchDsGuide", path: "docs/patch-ds-roms" },
       { label: "ui.hero.patchPs1Guide", path: "docs/patch-ps1-games" },
       { label: "ui.hero.patchPs2Guide", path: "docs/patch-ps2-games" },
@@ -104,6 +106,7 @@ const HOME_GUIDE_GROUPS: readonly { guides: readonly WorkflowGuide[]; title: Mes
       ...DISC_GUIDES,
       { label: "ui.hero.convertWbfsGuide", path: "docs/convert-wbfs-to-iso" },
       { label: "ui.hero.convertCsoGuide", path: "docs/convert-cso-to-iso" },
+      { label: "ui.hero.convertEcmGuide", path: "docs/convert-ecm-to-bin" },
       { label: "ui.hero.extractPbpGuide", path: "docs/extract-pbp" },
       { label: "ui.hero.mergeBinCueGuide", path: "docs/merge-bin-cue" },
     ],
@@ -175,21 +178,31 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
         {localizer.message("ui.home.routesDescription")}{" "}
         <a href={featuresHref}>{localizer.message("ui.home.formatsEyebrow")}</a>
       </p>
-      <ul className="home-tile-list">
-        {HOME_TOOLS.map((tool) => (
-          <li key={tool.slug}>
-            <a className="home-tile" href={route(tool.slug)}>
-              <span className="home-tile-head">
-                <i aria-hidden="true" className={`home-swatch home-swatch-${tool.swatch}`} />
-                {localizer.message(TOOL_LABEL_IDS[tool.slug])}
-                {tool.beta ? <span className="home-tile-beta">{localizer.message("ui.tools.beta")}</span> : null}
-                <ArrowRight aria-hidden="true" />
-              </span>
-              <span className="home-tile-body">{localizer.message(tool.body)}</span>
-            </a>
-          </li>
+      <div className="home-tool-groups">
+        {TOOL_GROUPS.map(({ group, slugs }) => (
+          <div key={group}>
+            <h3 id={`home-tools-${group}`}>{localizer.message(NAV_GROUP_TITLES[group])}</h3>
+            <ul aria-labelledby={`home-tools-${group}`} className="home-tile-list">
+              {slugs.map((slug) => {
+                const { beta, body, swatch } = HOME_TOOLS[slug];
+                return (
+                  <li key={slug}>
+                    <a className="home-tile" href={route(slug)}>
+                      <span className="home-tile-head">
+                        <i aria-hidden="true" className={`home-swatch home-swatch-${swatch}`} />
+                        {localizer.message(TOOL_LABEL_IDS[slug])}
+                        {beta ? <span className="home-tile-beta">{localizer.message("ui.tools.beta")}</span> : null}
+                        <ArrowRight aria-hidden="true" />
+                      </span>
+                      <span className="home-tile-body">{localizer.message(body)}</span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         ))}
-      </ul>
+      </div>
       <div className="home-guides">
         {HOME_GUIDE_GROUPS.map((group) => (
           <div key={group.title}>
@@ -209,12 +222,6 @@ const HomeRoutes = ({ featuresHref, route }: HomeRoutesProps): React.ReactElemen
           </div>
         ))}
       </div>
-      <p className="home-routes-more">
-        {localizer.message("ui.home.routesCompressBefore")}{" "}
-        <a href={route("compress-files")}>{localizer.message("ui.nav.short.compress")}</a>.{" "}
-        {localizer.message("ui.home.routesMoreBefore")}{" "}
-        <a href={route("ppf-undo")}>{localizer.message("ui.nav.tool.ppfUndo")}</a>.
-      </p>
     </section>
   );
 };

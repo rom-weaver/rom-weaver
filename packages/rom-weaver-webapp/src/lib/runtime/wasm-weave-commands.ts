@@ -106,24 +106,18 @@ type WeaveCreateMetadataInput = {
 
 const createAlignedWeaveMetadata = (input: WeaveCreateMetadataInput, patchCount: number) => {
   const alignedStrings = (values: string[] | undefined): string[] | undefined => {
-    const normalized = (values || []).map((value) => String(value ?? "").trim());
-    if (!normalized.some((value) => !!value)) return undefined;
-    while (normalized.length < patchCount) normalized.push("");
-    return normalized.slice(0, patchCount);
+    if (!values?.some((value) => String(value ?? "").trim())) return undefined;
+    return Array.from({ length: patchCount }, (_, index) => String(values[index] ?? "").trim());
   };
-  const patchHeaders =
-    input.patchHeaders?.length && input.patchHeaders.some((mode) => mode !== "auto")
-      ? Array.from({ length: patchCount }, (_, index) => input.patchHeaders?.[index] || "auto")
-      : undefined;
-  const patchBases =
-    input.patchBases?.length && input.patchBases.some((mode) => mode !== "auto")
-      ? Array.from({ length: patchCount }, (_, index) => input.patchBases?.[index] || "auto")
+  const alignedModes = <Mode extends string>(modes: Mode[] | undefined): Array<Mode | "auto"> | undefined =>
+    modes?.some((mode) => mode !== "auto")
+      ? Array.from({ length: patchCount }, (_, index) => modes[index] || "auto")
       : undefined;
   const args: Partial<RomWeaverCommandBranchArgs<"weave-create">> = {
     patch_author: alignedStrings(input.patchAuthors),
-    patch_basis: patchBases,
+    patch_basis: alignedModes(input.patchBases),
     patch_description: alignedStrings(input.patchDescriptions),
-    patch_header: patchHeaders,
+    patch_header: alignedModes(input.patchHeaders),
     patch_id: alignedStrings(input.patchIds),
     patch_input:
       input.patchInputs?.length === patchCount && input.patchInputs.some(Boolean) ? input.patchInputs : undefined,

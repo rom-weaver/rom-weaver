@@ -39,7 +39,7 @@ Patch, convert, identify, cheat, edit saves for, and play the games you already 
 ### Patch a game
 
 - [Apply a patch](how-to/apply-rom-patches.md): [BPS](how-to/apply-bps-patch-browser.md), [IPS](how-to/apply-ips-patch-browser.md), [UPS](how-to/apply-ups-patch-browser.md), [xdelta](how-to/apply-xdelta-patch-browser.md), [PPF](how-to/apply-ppf-patch-browser.md), and more
-- By console: [GBA](how-to/patch-gba-roms-browser.md), [SNES](how-to/patch-snes-roms-browser.md), [DS](how-to/patch-ds-roms-browser.md), [PS1](how-to/patch-ps1-games-browser.md), [PS2](how-to/patch-ps2-games-browser.md), [3DS](how-to/patch-3ds-roms-browser.md), [GameCube and Wii](how-to/patch-gamecube-wii-games-browser.md)
+- By console: [GBA](how-to/patch-gba-roms-browser.md), [SNES](how-to/patch-snes-roms-browser.md), [NES](how-to/patch-nes-roms-browser.md), [DS](how-to/patch-ds-roms-browser.md), [PS1](how-to/patch-ps1-games-browser.md), [PS2](how-to/patch-ps2-games-browser.md), [3DS](how-to/patch-3ds-roms-browser.md), [GameCube and Wii](how-to/patch-gamecube-wii-games-browser.md)
 - [Fix a checksum mismatch or "needs a different ROM" error](how-to/fix-checksum-errors.md)
 - [Undo a PPF patch](how-to/undo-ppf-browser.md)
 

@@ -777,14 +777,14 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.combinedPatch.description",
     message: "Combine the enabled patches and cheats into one patch for the original ROM.",
   }),
-  "ui.combinedPatch.working": msg({ id: "ui.combinedPatch.working", message: "Creating combined patch…" }),
+  "ui.combinedPatch.working": msg({ id: "ui.combinedPatch.working", message: "Creating single patch…" }),
   "ui.combinedPatch.download": msg({ id: "ui.combinedPatch.download", message: "Download patch" }),
   "ui.combinedPatch.create": msg({ id: "ui.combinedPatch.create", message: "Create patch & download" }),
   "ui.combinedPatch.title": msg({ id: "ui.combinedPatch.title", message: "Create patch" }),
-  "ui.combinedPatch.downloadTitle": msg({ id: "ui.combinedPatch.downloadTitle", message: "Download a combined patch" }),
+  "ui.combinedPatch.downloadTitle": msg({ id: "ui.combinedPatch.downloadTitle", message: "Download a single patch" }),
   "ui.combinedPatch.needsRom": msg({
     id: "ui.combinedPatch.needsRom",
-    message: "Add one original ROM to create a combined patch.",
+    message: "Add one original ROM to create a single patch.",
   }),
   "ui.player.menu": msg({ id: "ui.player.menu", message: "Menu" }),
   "ui.player.sound": msg({ id: "ui.player.sound", message: "Sound" }),
@@ -886,6 +886,15 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Only this page holds your place. Closing the game loses it.",
   }),
   "ui.player.close.plain": msg({ id: "ui.player.close.plain", message: "The game closes." }),
+  "ui.player.autoSave": msg({ id: "ui.player.autoSave", message: "Auto save" }),
+  "ui.player.savedAgo": msg({ id: "ui.player.savedAgo", message: "Saved {age}" }),
+  "ui.player.stopSave.title": msg({ id: "ui.player.stopSave.title", message: "Auto save before you stop?" }),
+  "ui.player.stopSave.body": msg({
+    id: "ui.player.stopSave.body",
+    message: "Resume then brings you back to this moment. Your in-game save is kept either way.",
+  }),
+  "ui.player.stopSave.confirm": msg({ id: "ui.player.stopSave.confirm", message: "Auto save and stop" }),
+  "ui.player.stopSave.skip": msg({ id: "ui.player.stopSave.skip", message: "Stop without it" }),
   "ui.player.saving": msg({ id: "ui.player.saving", message: "Saving your place" }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
@@ -928,6 +937,23 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.stopped.unstored": msg({
     id: "ui.player.stopped.unstored",
     message: "The in-game save could not be stored.",
+  }),
+  "ui.player.stopped.skipped": msg({
+    id: "ui.player.stopped.skipped",
+    message: "This Stop was not auto saved. The in-game save is kept.",
+  }),
+  "ui.player.stopped.skippedNoSave": msg({
+    id: "ui.player.stopped.skippedNoSave",
+    message: "This Stop was not auto saved.",
+  }),
+  "ui.player.stopped.lastAutoSave": msg({ id: "ui.player.stopped.lastAutoSave", message: "Last auto save: {age}." }),
+  "ui.player.stopped.newerSave": msg({
+    id: "ui.player.stopped.newerSave",
+    message: "Your in-game save is newer than this place. To use that save, start from the beginning.",
+  }),
+  "ui.player.stopped.otherBuild": msg({
+    id: "ui.player.stopped.otherBuild",
+    message: "The emulator was updated since then, so this place may not open.",
   }),
   "ui.player.stopped.startOver": msg({ id: "ui.player.stopped.startOver", message: "Start from the beginning" }),
   "ui.player.crashed.title": msg({ id: "ui.player.crashed.title", message: "The game stopped working" }),
@@ -987,7 +1013,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.inUse": msg({ id: "ui.player.inUse", message: "In use" }),
   "ui.player.loadSlot": msg({ id: "ui.player.loadSlot", message: "Load slot {slot}" }),
   "ui.player.loadedFile": msg({ id: "ui.player.loadedFile", message: "Loaded {fileName}" }),
-  "ui.player.loadedStopped": msg({ id: "ui.player.loadedStopped", message: "Loaded where you stopped" }),
+  "ui.player.loadedStopped": msg({ id: "ui.player.loadedStopped", message: "Auto save loaded" }),
   "ui.player.needsGame": msg({ id: "ui.player.needsGame", message: "Start the game to use these." }),
   "ui.player.noMatches": msg({ id: "ui.player.noMatches", message: 'Nothing matches "{query}". Try a shorter word.' }),
   "ui.player.noSaveList": msg({
@@ -1009,7 +1035,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.restartedWithSave": msg({ id: "ui.player.restartedWithSave", message: "Restarted with that save" }),
   "ui.player.saveHere": msg({ id: "ui.player.saveHere", message: "Save here" }),
   "ui.player.saveHereNext": msg({ id: "ui.player.saveHereNext", message: "Save here next" }),
-  "ui.player.savedByStop": msg({ id: "ui.player.savedByStop", message: "Saved by Stop, {age}" }),
   "ui.player.savesIntro": msg({
     id: "ui.player.savesIntro",
     message: "Stored as soon as the game saves. Pick one to restart the game from it.",
@@ -1072,6 +1097,28 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.setting.rotation": msg({ id: "ui.player.setting.rotation", message: "Rotation" }),
   "ui.player.setting.saveInterval": msg({ id: "ui.player.setting.saveInterval", message: "Save interval" }),
   "ui.player.setting.saveSlot": msg({ id: "ui.player.setting.saveSlot", message: "Save to a slot" }),
+  "ui.player.setting.autoSave": msg({ id: "ui.player.setting.autoSave", message: "Auto save as you play" }),
+  "ui.player.setting.autoSaveNote": msg({
+    id: "ui.player.setting.autoSaveNote",
+    message: "Also when you leave. Resume then brings you back",
+  }),
+  "ui.player.setting.autoSaveMinutes": msg({ id: "ui.player.setting.autoSaveMinutes", message: "Auto save every" }),
+  "ui.player.setting.autoSaveMinutesNote": msg({
+    id: "ui.player.setting.autoSaveMinutesNote",
+    message: "GameCube, Wii, PSP, PS2 and 3DS save only when you leave",
+  }),
+  "ui.player.setting.minutes": msg({
+    id: "ui.player.setting.minutes",
+    message: "{count, plural, one {# minute} other {# minutes}}",
+  }),
+  "ui.player.setting.stopSave": msg({ id: "ui.player.setting.stopSave", message: "Auto save on Stop" }),
+  "ui.player.setting.stopSaveNote": msg({
+    id: "ui.player.setting.stopSaveNote",
+    message: "The in-game save is always kept",
+  }),
+  "ui.player.setting.stopSave.yes": msg({ id: "ui.player.setting.stopSave.yes", message: "Yes" }),
+  "ui.player.setting.stopSave.no": msg({ id: "ui.player.setting.stopSave.no", message: "No" }),
+  "ui.player.setting.stopSave.ask": msg({ id: "ui.player.setting.stopSave.ask", message: "Ask" }),
   "ui.player.setting.savesKept": msg({ id: "ui.player.setting.savesKept", message: "Saves to keep" }),
   "ui.player.setting.savesKeptNote": msg({ id: "ui.player.setting.savesKeptNote", message: "The oldest go first" }),
   "ui.player.setting.screenshot": msg({ id: "ui.player.setting.screenshot", message: "Take a screenshot" }),
@@ -1122,7 +1169,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.player.tab.play": msg({ id: "ui.player.tab.play", message: "Play" }),
   "ui.player.tab.save": msg({ id: "ui.player.tab.save", message: "In-game save" }),
   "ui.player.tab.states": msg({ id: "ui.player.tab.states", message: "Save states" }),
-  "ui.player.whereStopped": msg({ id: "ui.player.whereStopped", message: "Where you stopped" }),
+  "ui.player.earlierAutoSave": msg({ id: "ui.player.earlierAutoSave", message: "Earlier auto save" }),
   "ui.player.saveInSlot": msg({ id: "ui.player.saveInSlot", message: "Save to slot {slot}" }),
   "ui.player.restart": msg({ id: "ui.player.restart", message: "Restart" }),
   "ui.player.rewind": msg({ id: "ui.player.rewind", message: "Rewind (hold)" }),
@@ -1790,6 +1837,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
+  "ui.home.routePpfUndoBody": msg({
+    id: "ui.home.routePpfUndoBody",
+    message: "Use a PPF3 patch's undo data to restore the ROM as it was before the patch.",
+  }),
+  "ui.home.routeCheatPatchBody": msg({
+    id: "ui.home.routeCheatPatchBody",
+    message: "Turn supported cheat codes into a patch you can share without the ROM.",
+  }),
+  "ui.home.routeCompressBody": msg({
+    id: "ui.home.routeCompressBody",
+    message: "Pack files into a ZIP or 7z, or compress a disc image.",
+  }),
+  "ui.home.routeConvertSaveBody": msg({
+    id: "ui.home.routeConvertSaveBody",
+    message: "Change a game save's format or size so it loads in another emulator or flashcart.",
+  }),
   "ui.home.routeConvertBody": msg({
     id: "ui.home.routeConvertBody",
     message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
@@ -1804,14 +1867,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
-  "ui.home.routesCompressBefore": msg({
-    id: "ui.home.routesCompressBefore",
-    message: "Packing files into a ZIP or 7z? Open",
-  }),
-  "ui.home.routesMoreBefore": msg({
-    id: "ui.home.routesMoreBefore",
-    message: "Need to undo a PPF3 patch? Open",
-  }),
   "ui.home.routeEditedBody": msg({
     id: "ui.home.routeEditedBody",
     message: "Compare your edited ROM with the original to make a patch you can share.",
@@ -2718,8 +2773,8 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.drop.applyBeforeTestTitle": msg({ id: "ui.drop.applyBeforeTestTitle", message: "Apply the patch first?" }),
   "ui.drop.homeChoose": msg({ id: "ui.drop.homeChoose", message: "Choose files" }),
-  "ui.drop.addSingle": msg({ id: "ui.drop.addSingle", message: "Add single file" }),
-  "ui.drop.chooseSingle": msg({ id: "ui.drop.chooseSingle", message: "Choose single file" }),
+  "ui.drop.pickSingle": msg({ id: "ui.drop.pickSingle", message: "Pick just one file" }),
+  "ui.drop.pickSingleWhy": msg({ id: "ui.drop.pickSingleWhy", message: "Files reopens in the same folder" }),
   "ui.drop.homeDrop": msg({ id: "ui.drop.homeDrop", message: "or drop files here" }),
   "ui.drop.noteApplyFiles": msg({ id: "ui.drop.noteApplyFiles", message: "Open these files in Apply." }),
   "ui.drop.noteApplyFirst": msg({
@@ -3165,6 +3220,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.testDescription",
     message: "Emulate, play, and test local ROMs and patched games in your browser. Open a ROM, ZIP, or 7z file.",
   }),
+  "ui.hero.helpHeading": msg({ id: "ui.hero.helpHeading", message: "New here?" }),
+  "ui.hero.practiceHint": msg({ id: "ui.hero.practiceHint", message: "No ROM needed. Practice files are included." }),
+  "ui.hero.practiceStart": msg({ id: "ui.hero.practiceStart", message: "Start" }),
+  "ui.hero.guideHint": msg({ id: "ui.hero.guideHint", message: "Step-by-step instructions" }),
+  "ui.hero.guideOpen": msg({ id: "ui.hero.guideOpen", message: "Open" }),
+  "ui.hero.formatsHint": msg({ id: "ui.hero.formatsHint", message: "File types you can add" }),
   "ui.hero.supportedFormats": msg({ id: "ui.hero.supportedFormats", message: "Supported formats" }),
   "ui.hero.createThesis": msg({
     id: "ui.hero.createThesis",
@@ -3756,8 +3817,12 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.related.useRomInApply": msg({ id: "ui.related.useRomInApply", message: "Use this ROM in Apply" }),
   "ui.result.clear": msg({ id: "ui.result.clear", message: "Clear" }),
   "ui.result.clearNote": msg({ id: "ui.result.clearNote", message: "Starts over" }),
-  "ui.result.combined": msg({ id: "ui.result.combined", message: "Combined" }),
-  "ui.result.combinedPatch": msg({ id: "ui.result.combinedPatch", message: "Combined patch" }),
+  "ui.result.share": msg({ id: "ui.result.share", message: "Share these patches" }),
+  "ui.result.singlePatch": msg({ id: "ui.result.singlePatch", message: "Single patch" }),
+  "ui.result.singlePatchDescription": msg({
+    id: "ui.result.singlePatchDescription",
+    message: "Everything merged into one file that other patchers can apply.",
+  }),
   "ui.result.editSave": msg({ id: "ui.result.editSave", message: "Edit this save" }),
   "ui.result.editSaveShort": msg({ id: "ui.result.editSaveShort", message: "Edit save" }),
   "ui.result.inApply": msg({ id: "ui.result.inApply", message: "In Apply" }),
@@ -3779,6 +3844,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.result.viewCheats": msg({ id: "ui.result.viewCheats", message: "View cheats" }),
   "ui.result.viewCheatsNote": msg({ id: "ui.result.viewCheatsNote", message: "Read only" }),
   "ui.result.weaveFile": msg({ id: "ui.result.weaveFile", message: "Weave file" }),
+  "ui.result.weaveFileDescription": msg({
+    id: "ui.result.weaveFileDescription",
+    message: "Patches and settings. The recipient opens it in ROM Weaver and can toggle each one.",
+  }),
   "ui.result.download": msg({ id: "ui.result.download", message: "Download" }),
   "ui.rom.baseConflict": msg({
     id: "ui.rom.baseConflict",
@@ -4335,7 +4404,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.saves.emulator.deleteStopBody": msg({
     id: "ui.saves.emulator.deleteStopBody",
-    message: "The place where you stopped {label} is deleted from this device. This cannot be undone.",
+    message: "The auto save of {label} is deleted from this device. This cannot be undone.",
   }),
   "ui.saves.emulator.deleteSlotConfirm": msg({
     id: "ui.saves.emulator.deleteSlotConfirm",
@@ -4653,6 +4722,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.hero.patchGbaGuide": msg({ id: "ui.hero.patchGbaGuide", message: "Patch Game Boy Advance ROMs" }),
   "ui.hero.patchSnesGuide": msg({ id: "ui.hero.patchSnesGuide", message: "Patch SNES ROMs" }),
+  "ui.hero.patchNesGuide": msg({ id: "ui.hero.patchNesGuide", message: "Patch NES ROMs" }),
   "ui.hero.patchDsGuide": msg({ id: "ui.hero.patchDsGuide", message: "Patch Nintendo DS ROMs" }),
   "ui.hero.patchPs1Guide": msg({ id: "ui.hero.patchPs1Guide", message: "Patch PlayStation 1 games" }),
   "ui.hero.savePokemonGuide": msg({ id: "ui.hero.savePokemonGuide", message: "Edit Pokémon saves" }),

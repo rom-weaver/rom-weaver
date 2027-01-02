@@ -7,7 +7,7 @@
 use tracing::{debug, trace};
 
 use super::formats::{MEMORY_CARD_ECC_SIZE, MEMORY_CARD_MAGIC};
-use super::ps2_archive::{default_entry, link_entry};
+use super::ps2_archive::{DEFAULT_DIRECTORY_MODE, default_entry, link_entry};
 use super::ps2_container::{
     CARD_FLAG_ECC, ECC_TRAILER_SIZE, ENTRY_DIRECTORY, ENTRY_EXISTS, FAT_ENTRY_ALLOCATED,
     FAT_ENTRY_END, PAGE_SIZE, PAGES_PER_CLUSTER, Ps2Directory, Ps2Entry, is_memory_card, page_ecc,
@@ -128,7 +128,7 @@ impl Card {
             }
             card.write_cluster(cluster, &table);
         }
-        let mut root = default_entry(ENTRY_DIRECTORY, ".".into(), 2);
+        let mut root = default_entry(DEFAULT_DIRECTORY_MODE, ".".into(), 2);
         card.write_entry(0, 0, &root, 0);
         root.name = "..".into();
         root.length = 0;

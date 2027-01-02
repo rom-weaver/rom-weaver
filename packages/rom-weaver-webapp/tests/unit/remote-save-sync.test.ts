@@ -35,6 +35,9 @@ import { createStoredZip } from "../../src/storage/shared/stored-zip.ts";
 import { createFakeIndexedDb, gameCubeCard } from "./local-folder-fixture.ts";
 
 const inPlayer = vi.hoisted(() => new Set<string>());
+import { PACK_FROM_BYTES } from "../../src/storage/browser/emulator-packed-states.ts";
+import { FakeZstdWorker, largeState, resetCodec } from "./zstd-worker-fixture.ts";
+
 vi.mock("../../src/storage/browser/emulator-saves.ts", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/storage/browser/emulator-saves.ts")>()),
   isEmulatorSaveInPlayer: (saveId: string) => inPlayer.has(saveId),
@@ -176,6 +179,23 @@ describe("syncing with a WebDAV server", () => {
     files.set(remote(saveId, "save.srm"), bytes("second"));
     await launch(saveId);
     expect(await localSram(saveId)).toBe("second");
+  });
+
+  it("sends a packed state as the core gave it", async () => {
+    const saveId = newSaveId();
+    resetCodec();
+    vi.stubGlobal("Worker", FakeZstdWorker);
+    await launch(saveId);
+    await saveEmulatorStateSlot({ data: largeState(3), gameId: saveId, gameName: saveId, label: "Game", slot: 2 });
+    await vi.waitFor(() => expect(files.get(remote(saveId, "save.slot2.state"))?.length).toBe(PACK_FROM_BYTES));
+    expect(files.get(remote(saveId, "save.slot2.state"))?.[0]).toBe(3);
+  });
+
+  it("takes a state file larger than an in-game save from the server", async () => {
+    const saveId = newSaveId();
+    files.set(remote(saveId, "save.slot2.state"), new Uint8Array(129 * 1024 * 1024));
+    await launch(saveId);
+    expect((await readEmulatorStateSlot(saveId, 2))?.length).toBe(129 * 1024 * 1024);
   });
 
   it("does not download an unchanged save state again, but reads the small in-game save", async () => {

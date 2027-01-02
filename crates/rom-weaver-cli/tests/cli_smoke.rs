@@ -37,6 +37,9 @@ mod identify;
 #[path = "cli_smoke/identify_database.rs"]
 mod identify_database;
 
+#[path = "cli_smoke/audit.rs"]
+mod audit;
+
 #[path = "cli_smoke/ingest.rs"]
 mod ingest;
 

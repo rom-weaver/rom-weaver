@@ -1,6 +1,10 @@
-EmulatorJS 4.2.3 and selected EmulatorJS core assets are self-hosted by RomWeaver.
+The emulator player and selected EmulatorJS core assets are self-hosted by RomWeaver.
 
-EmulatorJS runtime license: GPL-3.0. See LICENSE.
+The player (data/loader.js and data/emulator.min.js) began as EmulatorJS 4.3.0-pre
+(GPL-3.0, see LICENSE) and is now part of rom-weaver. Source:
+https://github.com/rom-weaver/rom-weaver/tree/main/packages/rom-weaver-webapp/src/emulator-player
+Its shaders (data/shaders) come from https://github.com/libretro/glsl-shaders.
+The shader files keep the author and license lines that they came with.
 
 Self-hosted cores:
 @emulatorjs/core-beetle_vb (COPYING)
@@ -27,8 +31,8 @@ EmulatorJS core. Source: https://github.com/rom-weaver/TabStationToo/tree/emulat
 
 Source: https://github.com/EmulatorJS/EmulatorJS
 
-The EmulatorJS runtime and the @emulatorjs cores above are unmodified upstream
-builds, downloaded from this release:
+The archive decoders, the translations and the @emulatorjs cores above are
+unmodified upstream builds, downloaded from this release:
 https://github.com/rom-weaver/EmulatorJS/releases/tag/data-20261231-184617
 Its SOURCES.md links the matching source for the runtime and each core.
 Its LICENSES.txt holds their license texts.

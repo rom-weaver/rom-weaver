@@ -35,6 +35,7 @@ Cheat support covers writes to the ROM. Codes that need live game memory cannot 
 | Feature | In plain words | Browser guide | CLI guide |
 | --- | --- | --- | --- |
 | Identify | Match a file's fingerprint to a known game, region, and revision. Search by name or checksum without a file, too. | [Identify](../how-to/identify-roms-browser.md) | [Identify](../how-to/identify-and-hash-files.md) |
+| Audit a folder | Check a whole collection for known, bad, and unknown dumps, and give matched files their dump names. | CLI only | [Check a folder](../how-to/identify-and-hash-files.md#check-a-folder-of-roms) |
 | Checksums | Calculate a fingerprint to compare two files, even if their names differ. | [Checksum a file](../how-to/checksum-roms-browser.md) | [Hash files](../how-to/identify-and-hash-files.md#hash-a-file) |
 | Extract | Take files out of an archive or disc image. Nested archives are supported. | [Extract files](../how-to/extract-files-browser.md) | [Extract files](../how-to/work-with-archives.md#extract-an-archive) |
 | Compress and convert | Put a ROM into a smaller container, or change its container. This does not port a game to another console. | [How to compress ROMs to CHD, RVZ or Z3DS](../how-to/convert-roms-browser.md); one-step [Convert](../how-to/convert-files-browser.md) | [Archives and disc images](../how-to/work-with-archives.md); one-step [`convert`](../how-to/work-with-archives.md#convert-a-rom-or-disc-image) |

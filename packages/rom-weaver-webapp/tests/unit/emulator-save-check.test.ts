@@ -376,6 +376,18 @@ describe("the once-a-second save check", () => {
   });
 });
 
+describe("a page that goes away", () => {
+  it("stores the in-game save, and keeps EmulatorJS from resetting the game first", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    player.emulator.started = true;
+    player.saveInGame([3, 4]);
+    expect(player.leavePage()).toBe(false);
+    await settle();
+    expect(await stored()).toEqual([3, 4]);
+  });
+});
+
 describe("a Resume", () => {
   it.each([
     ["a stored save", [1, 2]],
@@ -390,6 +402,109 @@ describe("a Resume", () => {
     player.runFrame();
     expect(player.posted("resumed")).toHaveLength(1);
     expect(player.canStop()).toBe(true);
+  });
+
+  it("gives no state between its save and its place, which would hold the game's start", async () => {
+    const posts = vi.fn();
+    await importSave([1, 2]);
+    const player = await play({
+      prepare: () => {
+        const source = document.querySelector("iframe")?.contentWindow as Window;
+        const post = source.postMessage.bind(source) as (...args: unknown[]) => void;
+        source.postMessage = (...args: unknown[]) => {
+          posts(args[0]);
+          post(...args);
+        };
+      },
+      takeResumeState: () => new Uint8Array([7, 7]),
+    });
+    expect(posts.mock.calls.map(([message]) => message)).toMatchObject([
+      { kind: "load-sram", returnsToPlace: true },
+      { kind: "load-state", resume: true },
+    ]);
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.canStop()).toBe(true);
+
+    await player.send({ data: new Uint8Array([1, 2]), kind: "load-sram", returnsToPlace: true });
+    expect(player.canStop()).toBe(false);
+    await player.send({ data: new Uint8Array([7, 7]), kind: "load-state", resume: true });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.canStop()).toBe(true);
+  });
+
+  it("takes auto saves again after a place that could not be read", async () => {
+    await importSave([1, 2]);
+    const player = await play();
+    await player.send({ data: new Uint8Array([1, 2]), kind: "load-sram", returnsToPlace: true });
+    expect(player.canStop()).toBe(false);
+    await player.send({ data: null, kind: "load-state", resume: true });
+    expect(player.canStop()).toBe(true);
+    expect(player.posted("resume-failed")).toHaveLength(1);
+  });
+
+  const PLACE = new Uint8Array(64).fill(7);
+  /** A core that gives its state, and drops this many of the states it gets. */
+  const dropLoads = (count: number) => (player: ReturnType<typeof attachPlayer>) => {
+    const load = player.gameManager.loadState;
+    let drops = count;
+    Object.assign(player.gameManager, {
+      getState: () => new Uint8Array(PLACE.length).fill(player.memory()[0] ?? 0),
+      loadState: (state: Uint8Array) => {
+        drops -= 1;
+        if (drops < 0) load(state);
+      },
+    });
+  };
+
+  it("loads its state again when the core dropped it, and tells the page only then", async () => {
+    const player = await play({ prepare: dropLoads(2), takeResumeState: () => PLACE });
+    for (let frame = 0; frame < 4; frame += 1) {
+      player.runFrame();
+      expect(player.canStop()).toBe(false);
+    }
+    expect(player.memory()).toEqual(PLACE);
+    expect(player.posted("resumed")).toEqual([]);
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toMatchObject([{ isSure: true }]);
+    expect(player.canStop()).toBe(true);
+  });
+
+  it("says that it failed when the core never loads its state", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const player = await play({
+      prepare: dropLoads(Number.POSITIVE_INFINITY),
+      takeResumeState: () => PLACE,
+    });
+    for (let frame = 0; frame < 20; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toEqual([]);
+    expect(player.posted("resume-failed")).toHaveLength(1);
+    expect(logged).toHaveBeenCalledOnce();
+    expect(player.canStop()).toBe(true);
+    logged.mockRestore();
+  });
+
+  it("takes a game that differs from its place by a few counters as resumed, without vouching for it", async () => {
+    const player = await play({
+      prepare: ({ gameManager }) =>
+        Object.assign(gameManager, {
+          // Counters go round, so they can match the state from before the load again.
+          getState: () => new Uint8Array(64),
+        }),
+      takeResumeState: () => new Uint8Array(64).fill(9, 0, 8),
+    });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    // The place can be still on its way, so it is loaded again first.
+    expect(player.posted("resumed")).toEqual([]);
+    expect(player.canStop()).toBe(false);
+    for (let frame = 0; frame < 6; frame += 1) player.runFrame();
+    expect(player.posted("resume-failed")).toEqual([]);
+    expect(player.posted("resumed")).toMatchObject([{ isSure: false }]);
+  });
+
+  it("does not vouch for a core that gives no state to compare", async () => {
+    const player = await play({ takeResumeState: () => new Uint8Array([7, 7]) });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.posted("resumed")).toMatchObject([{ isSure: false }]);
   });
 
   it.each([

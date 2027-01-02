@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import path from "node:path";
 import process from "node:process";
 import react from "@vitejs/plugin-react";
@@ -19,7 +20,7 @@ import {
 import { stampBuildChannel } from "./scripts/vite-config/channel-stamp.mjs";
 import { deferDevHotUpdates, runtimeScratchIgnorePatterns } from "./scripts/vite-config/dev-hot-updates.mjs";
 import { importDevServiceWorkerDefines } from "./scripts/vite-config/dev-service-worker.mjs";
-import { emulatorJsLock, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
+import { emulatorJsLock, readEmulatorJsHashes, serveEmulatorJsAssets } from "./scripts/vite-config/emulatorjs.mjs";
 import { securityHeaders } from "./scripts/vite-config/headers.mjs";
 import { identifyManifestFiles, identifyOptionalPackGroups } from "./scripts/vite-config/identify-data.mjs";
 import { repoRoot, rootDir } from "./scripts/vite-config/paths.mjs";
@@ -41,7 +42,9 @@ const SERVICE_WORKER_FILENAME = "rom-weaver-service-worker.ts";
 /** Shared chunks below this many raw bytes are folded back into their importer; see build.rollupOptions.output. */
 const SHARED_CHUNK_MIN_SIZE = 30_000;
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(async ({ command, mode }) => {
+  const emulatorJsHashes = await readEmulatorJsHashes();
+  const emulatorCoreHashes = Object.entries(emulatorJsHashes).filter(([file]) => file.startsWith("cores/"));
   const buildInfo = resolveAppBuildInfo(process.env);
   const devServiceWorkerEnabled = process.env.VITE_SW_DEV === "1";
   const serviceWorkerEnabled = command === "build" || devServiceWorkerEnabled;
@@ -105,7 +108,11 @@ export default defineConfig(({ command, mode }) => {
       transformer: "lightningcss",
     },
     define: {
-      __EMULATORJS_FILES__: JSON.stringify(emulatorJsLock.files),
+      // Changes with every core, because a save state fits only the cores that made it.
+      __EMULATORJS_BUILD__: JSON.stringify(
+        createHash("sha256").update(JSON.stringify(emulatorCoreHashes)).digest("hex").slice(0, 12),
+      ),
+      __EMULATORJS_FILES__: JSON.stringify(emulatorJsHashes),
       __EMULATORJS_VERSION__: JSON.stringify(emulatorJsLock.version),
       __IDENTIFY_MANIFEST_FILES__: JSON.stringify(identifyManifestFiles),
       __IDENTIFY_OPTIONAL_PACK_GROUPS__: JSON.stringify(identifyOptionalPackGroups),

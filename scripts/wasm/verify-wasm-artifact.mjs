@@ -12,7 +12,7 @@
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-import { WASM_APP_MODULE, WASM_MODULES, wasmModuleFiles } from "./wasm-modules.mjs";
+import { WASM_APP_MODULE, WASM_MODULES, WASM_PROGRAM_MODULES, wasmModuleFiles } from "./wasm-modules.mjs";
 import { PINNED_CRATE_VERSION } from "./wasm-version-pin.mjs";
 
 const EXPECTED_MAX_PAGES = 65536; // 4 GiB / 64 KiB
@@ -153,7 +153,7 @@ function main() {
   if (!ok) return;
 
   // The save part of a development build is empty and has no memory to check.
-  for (const name of dev ? [WASM_APP_MODULE] : WASM_MODULES) verifyModule(path.join(dir, name));
+  for (const name of dev ? [WASM_APP_MODULE] : WASM_PROGRAM_MODULES) verifyModule(path.join(dir, name));
 }
 
 /** Checks the module for a pinned crate version and a shared 4 GiB imported memory. */

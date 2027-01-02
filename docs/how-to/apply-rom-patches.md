@@ -1,6 +1,6 @@
 # How to patch a ROM: BPS, IPS, UPS, or xdelta
 
-Add a translation, ROM hack, or other patch to your own copy of a game with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). No uploads.
+Apply a BPS, IPS, UPS, xdelta, or PPF patch with the free [online ROM patcher](https://rom-weaver.com/apply-rom-patches). Works for translations and ROM hacks with no uploads.
 
 No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 
@@ -20,7 +20,7 @@ No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 - [Add cheats to the patch order](#add-cheats-to-the-patch-order)
 - [Choose the output and apply](#choose-the-output-and-apply)
   - [Output details](#output-details)
-- [Download one combined patch](#download-one-combined-patch)
+- [Download a single patch](#download-a-single-patch)
 - [Open a weave](#open-a-weave)
 - [Rename an MSU-1 audio pack](#rename-an-msu-1-audio-pack)
 - [Apply a Dreamcast DCP patch](#apply-a-dreamcast-dcp-patch)
@@ -65,7 +65,7 @@ Keep your clean copy. You need it for the next version of the patch.
 ## Guides for your format or console
 
 - By format: [BPS](apply-bps-patch-browser.md), [IPS and IPS32](apply-ips-patch-browser.md), [UPS](apply-ups-patch-browser.md), [xdelta and VCDIFF](apply-xdelta-patch-browser.md), [PPF](apply-ppf-patch-browser.md), [Dreamcast DCP](#apply-a-dreamcast-dcp-patch), or [another format](#apply-another-patch-format).
-- By console: [Game Boy Advance](patch-gba-roms-browser.md), [Super Nintendo](patch-snes-roms-browser.md), [Nintendo DS](patch-ds-roms-browser.md), [PlayStation 1](patch-ps1-games-browser.md), [PlayStation 2](patch-ps2-games-browser.md), [3DS](patch-3ds-roms-browser.md), or [GameCube and Wii](patch-gamecube-wii-games-browser.md).
+- By console: [Game Boy Advance](patch-gba-roms-browser.md), [Super Nintendo](patch-snes-roms-browser.md), [NES](patch-nes-roms-browser.md), [Nintendo DS](patch-ds-roms-browser.md), [PlayStation 1](patch-ps1-games-browser.md), [PlayStation 2](patch-ps2-games-browser.md), [3DS](patch-3ds-roms-browser.md), or [GameCube and Wii](patch-gamecube-wii-games-browser.md).
 
 <a id="put-several-patches-in-order"></a>
 
@@ -128,9 +128,9 @@ Open **Options** for compression settings, **Output Header**, or what happens af
 - **`.bin` files:** the format starts on **.chd** only when the contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names the file. A cartridge `.bin` stays on **.bin**.
 - **Disc files:** with one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 
-## Download one combined patch
+## Download a single patch
 
-Expand **Combined patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
+Expand **Single patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
 [Create](create-rom-patches.md#build-from-patches-and-cheats) also supports this workflow.
 

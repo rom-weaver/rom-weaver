@@ -121,6 +121,7 @@ import { useEmulatorGameUrl } from "./use-emulator-game-url.ts";
 import { type SaveWarnings, useEmulatorSaveReport } from "./use-emulator-save-report.ts";
 import { useEmulatorSteps } from "./use-emulator-steps.ts";
 import { useFdsCheck } from "./use-fds-check.ts";
+import { useKeptPlace } from "./use-kept-place.ts";
 import { useLatestRef } from "./use-latest-ref.ts";
 import { useFullscreenDialog, usePlayerFullscreen } from "./use-player-fullscreen.ts";
 import { usePlayerStatus } from "./use-player-status.ts";
@@ -817,7 +818,8 @@ const EmulatorTestView = ({
   }, [currentGame, romSha1, saveId]);
   // A ref, because the stopped game is read further down, after the player's state.
   const stoppedGameRef =
-    useRef<Pick<ReturnType<typeof useStoppedGame>, "onPlayerRemoved" | "takeResumeState">>(undefined);
+    useRef<Pick<ReturnType<typeof useStoppedGame>, "onPlayerAdded" | "onPlayerRemoved" | "takeResumeState">>(undefined);
+  const keepPlaceRef = useRef<ReturnType<typeof useKeptPlace>>(undefined);
   // Nothing moves until EmulatorJS has loaded. The page says so when that takes long.
   const [isLoadSlow, setLoadSlow] = useState(false);
   const registerPlayerFrame = useCallback(
@@ -828,6 +830,7 @@ const EmulatorTestView = ({
       // A new frame, such as a retry, has only begun to load.
       setLoadSlow(false);
       forgetSaveLoadFailure();
+      stoppedGameRef.current?.onPlayerAdded();
       const unregister = registerEmulatorSaveBridge(frame, saveId, {
         onReadFailed: () => setSaveNotice({ kind: "unread", saveId }),
         onCardSetAside: () => setSaveNotice({ kind: "cardSetAside", saveId }),
@@ -851,6 +854,7 @@ const EmulatorTestView = ({
         takeResumeState: () => stoppedGameRef.current?.takeResumeState(currentGameId ?? undefined),
       });
       return () => {
+        keepPlaceRef.current?.();
         stoppedGameRef.current?.onPlayerRemoved(frame);
         unregister();
         iframeRef.current = null;
@@ -1446,6 +1450,21 @@ const EmulatorTestView = ({
   const stoppedGame = remoteLaunch.gate(stoppedPlayer);
   const { stop: stopGame } = stoppedGame;
   stoppedGameRef.current = stoppedGame;
+  const keepPlace = useKeptPlace({
+    active,
+    core: currentGame?.core,
+    entryId: currentGame?.id,
+    frameRef: iframeRef,
+    playerStatus,
+    saveId,
+    storageEnabled,
+    stopKey: stoppedGame.stopKey,
+    touch: isCoarsePointer(),
+  });
+  // In an effect, because a player that gives way to another game is removed after the render for that game.
+  useLayoutEffect(() => {
+    keepPlaceRef.current = keepPlace;
+  }, [keepPlace]);
 
   const discardPendingSave = async () => {
     try {

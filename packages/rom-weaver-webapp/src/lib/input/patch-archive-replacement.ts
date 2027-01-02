@@ -34,9 +34,7 @@ const markPatchArchiveReplacement = <TSource extends object>(source: TSource, pr
 
 /** Read the replacement intent off a staged source, or undefined for a normal
  * (non-replacement) source. */
-const getPatchArchiveReplacement = (source: unknown): PatchArchiveReplacement | undefined => {
-  if (typeof source !== "object" || source === null) return undefined;
-  return (source as PatchArchiveReplacementSource).__patchArchiveReplacement;
-};
+const getPatchArchiveReplacement = (source: unknown): PatchArchiveReplacement | undefined =>
+  (source as PatchArchiveReplacementSource | null | undefined)?.__patchArchiveReplacement;
 
 export { getPatchArchiveReplacement, markPatchArchiveReplacement, type PatchArchiveReplacement };

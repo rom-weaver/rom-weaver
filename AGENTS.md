@@ -129,8 +129,10 @@ Pick commit and PR title types with
 - Browser wasm runtime (OPFS, thread pool, worker client):
   `packages/rom-weaver-webapp/src/wasm`
 - Webapp workflows/forms: `packages/rom-weaver-webapp/src`
-- Vendored libarchive, LZMA SDK, nod, and xdvdfs sources:
+- Vendored chd-rs, libarchive, LZMA SDK, and xdvdfs sources:
   `crates/rom-weaver-containers` (`docs/development/vendor-code.md`)
+- GameCube and Wii disc code: `crates/rom-weaver-containers/src/nod`, adapted from
+  nod and now ours to edit
 - Tests: Rust in `crates/*/tests/unit/`, CLI end-to-end in
   `crates/rom-weaver-cli/tests/cli_smoke/`, browser in
   `packages/rom-weaver-webapp/tests/browser/`

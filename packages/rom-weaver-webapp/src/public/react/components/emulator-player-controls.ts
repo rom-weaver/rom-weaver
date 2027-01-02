@@ -3,6 +3,7 @@
  * `player-state`. EmulatorJS's own hotkeys, gamepads and menus then keep the app's bar correct.
  */
 
+import { gameArea } from "../../../emulator-player/game-area.ts";
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import type { EmulatorCheatEntry, EmulatorControlsMap } from "../../../storage/browser/emulator-settings-schema.ts";
 import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
@@ -157,7 +158,8 @@ const createPlayerControlsScript = ({
         const gameId = ${gameIdLiteral};
         const gameLabel = ${gameLabelLiteral};
         const inputRemap = ${inputRemap ? JSON.stringify(inputRemap) : "null"};
-        const post = (kind, extra) => window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*");
+        const post = (kind, extra, transfer = []) =>
+          window.parent.postMessage({ source: channel, kind, gameId, ...extra }, "*", transfer);
         let emulator = null;
         let lastState = "";
         let lastMenu = "";
@@ -309,20 +311,20 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS player state", error);
           }
         };
-        // The game alone. On a portrait canvas, RetroArch draws it at the top (video_top_portrait_viewport).
+        const gameArea = ${gameArea.toString()};
+        // The game alone.
         // EmulatorJS's own screenshot is a centred crop. It cuts the picture in half and adds the black below it.
         const copyGame = () =>
           new Promise((resolve, reject) => {
             requestAnimationFrame(() => {
               try {
                 const canvas = emulator.frontend.canvas;
-                const rotated = parseInt(emulator.getSettingValue("videoRotation") || 0, 10) % 2 === 1;
-                const coreAspect = emulator.gameManager.getVideoDimensions("aspect") || 4 / 3;
-                const aspect = rotated ? 1 / coreAspect : coreAspect;
-                const width = Math.min(canvas.width, canvas.height * aspect);
-                const height = width / aspect;
-                const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
-                resolve(drawScaled(canvas, [(canvas.width - width) / 2, top, width, height], 1));
+                const { height, left, top, width } = gameArea(
+                  canvas,
+                  emulator.gameManager.getVideoDimensions("aspect"),
+                  parseInt(emulator.getSettingValue("videoRotation") || 0, 10),
+                );
+                resolve(drawScaled(canvas, [left, top, width, height], 1));
               } catch (error) {
                 reject(error);
               }
@@ -353,6 +355,8 @@ ${PLAYER_MENU_SCRIPT}
             );
           });
         const takeGamePicture = async () => encodeGame(await copyGame());
+        // At the core's own size, which is quicker while the game runs on.
+        const takeSmallPicture = async () => encodeGame(await copyGame(), { upscale: 0 });
         // The core writes its own picture only while it runs. A paused game runs until the picture is there.
         const takeCorePicture = async () => {
           const wasPaused = emulator.paused;
@@ -394,45 +398,73 @@ ${PLAYER_MENU_SCRIPT}
           }
           // A state without its picture is still a state. A paused game may draw nothing, so the menu's picture stands.
           const thumbnail = (menuSession && menuSession.picture) || (await tryWithin(takeGamePicture));
-          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel });
+          // The page takes the state's memory. A copy of a GameCube or Wii state would be another 159 MB.
+          post("save-state", { data, slot, thumbnail, gameName: gameId, gameLabel }, [data.buffer]);
         };
         const hasStopState = () => emulator && window.__romWeaverCanStop() && emulator.gameManager.supportsStates();
-        const stopPlace = (data) => {
-          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takeGamePicture));
+        const stopPlace = (data, takePicture = takeGamePicture) => {
+          const thumbnail = Promise.resolve((menuSession && menuSession.picture) || tryWithin(takePicture));
           return { data, gameName: gameId, gameLabel, thumbnail };
         };
         // The page calls this as it removes the player. It MUST wait for the picture first.
-        window.__romWeaverTakeStopState = () => {
+        window.__romWeaverTakeStopState = (hasSmallPicture) => {
           if (${packsStopState} || !hasStopState()) return null;
-          return stopPlace(new Uint8Array(emulator.gameManager.getState()));
+          const data = new Uint8Array(emulator.gameManager.getState());
+          return stopPlace(data, hasSmallPicture ? takeSmallPicture : takeGamePicture);
         };
 ${TAKE_CORE_STATE_SCRIPT}
         // A GameCube or Wii state is about 150 MB. Chromium refuses to store a value over 127 MB, and the copies made
         // on the way can crash a phone's tab. This compresses it a part at a time, straight out of the core's memory.
-        const packState = async () => {
+        // The core frees that memory at its next state, so a newer call ends this one before it reads on.
+        let packTurn = 0;
+        let packs = 0;
+        let ownState = Promise.resolve();
+        const packState = async (isWanted) => {
+          packTurn += 1;
+          const turn = packTurn;
           const core = emulator.gameManager.Module;
           const state = takeCoreState(core);
           if (!state) throw new Error("The core gave no state");
           const { address, size } = state;
           const gzip = new CompressionStream("gzip");
           const packed = new Response(gzip.readable).arrayBuffer();
+          // A call that ends early never waits for this.
+          packed.catch(() => {});
           const writer = gzip.writable.getWriter();
           const part = 4 * 1024 * 1024;
           // Each slice is a copy, because a stream takes no view of a threaded core's shared memory.
           for (let at = address; at < address + size; at += part) {
+            if (turn !== packTurn || !isWanted()) {
+              void writer.abort().catch(() => {});
+              throw new Error("The state is no longer wanted");
+            }
             await writer.write(core.HEAPU8.slice(at, Math.min(at + part, address + size)));
           }
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // Packs the stop state on a core whose state takes a while.
-        window.__romWeaverPackStopState = () => {
+        // The same call on a core whose state takes a while. Its data is a promise. Stop takes over from a call under way.
+        // A call with isWanted, which the page makes by itself, gives way instead and ends once that is false.
+        window.__romWeaverPackStopState = (isWanted) => {
           const ownStates = window.__romWeaverOwnStates;
           if (ownStates) {
-            return emulator && window.__romWeaverCanStop() && ownStates.isRunning() ? stopPlace(ownStates.take()) : null;
+            if (!emulator || !window.__romWeaverCanStop() || !ownStates.isRunning() || (isWanted && packs)) return null;
+            packs += 1;
+            // Such a core takes one request at a time.
+            ownState = ownState.then(() => ownStates.take(isWanted));
+            const data = ownState.finally(() => {
+              packs -= 1;
+            });
+            ownState = ownState.catch(() => undefined);
+            return stopPlace(data);
           }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
-          return stopPlace(packState());
+          if (isWanted && packs) return null;
+          packs += 1;
+          const data = packState(isWanted || (() => true)).finally(() => {
+            packs -= 1;
+          });
+          return stopPlace(data);
         };
         let activityPostedAt = -Infinity;
         // A mouse over the frame sends the app no events of its own. The app's fullscreen bar hides without them.
@@ -552,8 +584,8 @@ ${TAKE_CORE_STATE_SCRIPT}
           const message = event.data;
           if (!message || message.source !== channel || message.gameId !== gameId) return;
           try {
-            if (message.kind === "load-failed" && message.slot === hotkeyLoadSlot) {
-              hotkeyLoadSlot = null;
+            if (message.kind === "load-failed") {
+              if (message.slot === hotkeyLoadSlot) hotkeyLoadSlot = null;
               post("slot-load-failed", { slot: message.slot });
               return;
             }

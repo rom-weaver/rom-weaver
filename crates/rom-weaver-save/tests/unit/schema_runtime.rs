@@ -1,6 +1,6 @@
 use super::{
-    MAX_SAVE_SIZE,
-    rules::{Check, Condition, ReadValue},
+    MAX_COMPONENTS, MAX_SAVE_SIZE, Storage,
+    rules::{Check, Condition, ReadValue, Scalar, Store},
     runtime::{PakSlots, Runtime},
     slot_mask::SlotMask,
 };
@@ -8,6 +8,7 @@ use super::{
 const LOGICAL_SIZE_LIMIT: &str = "logical_size exceeds the schema limit";
 const LAYOUT_REQUIRED: &str = "logical_size requires a layout";
 const PAK_SLOTS: &str = "multi-note Controller Pak saves need a serial and equal slots";
+const WRITE_EFFECTS: &str = "game write effects exceed 4096 entries";
 const SLOT_MASK: &str = "a slot mask must fit equal slots of the save";
 
 /// The validation message of `runtime` for a save of `save_size` bytes, or `None` if it is valid.
@@ -105,6 +106,31 @@ fn a_slot_mask_fits_equal_slots_of_the_save() {
             refusal(&runtime(slot_size, range.clone()), 64).as_deref(),
             Some(SLOT_MASK),
             "{slot_size} {range:?}"
+        );
+    }
+}
+
+#[test]
+fn write_effects_may_number_up_to_the_component_limit() {
+    let stores = |count| {
+        let destination = Scalar {
+            offset: 0,
+            storage: Storage::U8,
+            mask: None,
+        };
+        vec![Store::new(destination, |_| Ok(0)); count]
+    };
+    let runtime = |before, after| Runtime {
+        before_edit: stores(before),
+        after_edit: stores(after),
+        ..Runtime::default()
+    };
+    assert_eq!(refusal(&runtime(MAX_COMPONENTS, MAX_COMPONENTS), 16), None);
+    for (before, after) in [(MAX_COMPONENTS + 1, 0), (0, MAX_COMPONENTS + 1)] {
+        assert_eq!(
+            refusal(&runtime(before, after), 16).as_deref(),
+            Some(WRITE_EFFECTS),
+            "{before} {after}"
         );
     }
 }

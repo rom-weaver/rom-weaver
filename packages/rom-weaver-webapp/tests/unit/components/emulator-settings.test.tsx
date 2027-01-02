@@ -36,7 +36,13 @@ type StoredSettings = {
       leftHanded: boolean;
       doubleTapClick: boolean;
     };
-    player: { savesKept: number; slotSize: string };
+    player: {
+      savesKept: number;
+      slotSize: string;
+      autoSave?: boolean;
+      autoSaveMinutes?: number;
+      stopSave?: string;
+    };
     volume: number;
   };
   systems: Record<string, { options?: Record<string, string>; aspectRatio?: string; padDirection?: string }>;
@@ -82,12 +88,24 @@ afterEach(() => {
 });
 
 describe("EmulatorSettingsSection", () => {
+  it("sets when a game auto saves, for all games only", () => {
+    renderSection();
+    changeSelect("Auto save every", "10");
+    changeSelect("Auto save on Stop", "no");
+    expect(stored().global.player).toMatchObject({ autoSaveMinutes: 10, stopSave: "no" });
+    fireEvent.click(screen.getByLabelText("Auto save as you play"));
+    expect(stored().global.player.autoSave).toBe(false);
+    expect(screen.queryByLabelText("Auto save every")).toBeNull();
+    chooseScope("System");
+    expect(screen.queryByLabelText("Auto save on Stop")).toBeNull();
+  });
+
   it("persists system overrides immediately and clears them back to inherited", () => {
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     renderSection();
 
     const shader = screen.getByLabelText("Screen filter") as HTMLSelectElement;
-    expect(shader.value).toBe("crt-beam");
+    expect(shader.value).toBe("crt-geom.glslp");
     expect(screen.getByText("Preferences apply to the browser Emulator and save immediately.")).toBeTruthy();
     expect(screen.getByText(/System \/ Game/)).toBeTruthy();
 
@@ -100,7 +118,7 @@ describe("EmulatorSettingsSection", () => {
     fireEvent.change(systemSelect, { target: { value: "snes" } });
     const inheritedShader = screen.getByLabelText("Screen filter") as HTMLSelectElement;
     expect(inheritedShader.value).toBe("");
-    expect(inheritedShader.options[0]?.textContent).toBe("Inherited (CRT beam)");
+    expect(inheritedShader.options[0]?.textContent).toBe("Inherited (CRT geom)");
 
     fireEvent.change(inheritedShader, { target: { value: "sabr" } });
     expect(stored().systems.snes?.options?.shader).toBe("sabr");
@@ -282,7 +300,7 @@ describe("EmulatorSettingsSection", () => {
   it("asks for confirmation before resetting a scope", () => {
     const sha1 = "b".repeat(40);
     const meta = { core: "nes", label: "Zelda", system: "nes" as const };
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-beam" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     setEmulatorGameCheats(sha1, [{ checked: true, code: "AAAA", desc: "Cheat" }], meta);
     setEmulatorAspectRatio({ kind: "game", sha1 }, "16:9", meta);
     renderSection();
@@ -291,7 +309,7 @@ describe("EmulatorSettingsSection", () => {
     const globalDialog = screen.getByRole("dialog", { name: "Reset emulator settings?" });
     expect(within(globalDialog).getByText(/All games/)).toBeTruthy();
     fireEvent.click(within(globalDialog).getByRole("button", { name: "Cancel" }));
-    expect(stored().global.options.shader).toBe("crt-beam");
+    expect(stored().global.options.shader).toBe("crt-geom.glslp");
 
     fireEvent.click(screen.getByRole("button", { name: "Reset All games" }));
     fireEvent.click(

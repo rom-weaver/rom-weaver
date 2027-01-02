@@ -75,10 +75,11 @@ test(
     );
     expect(controlNames).toEqual(expect.arrayContaining(["Z", "L", "R", "STICK UP", "C-STICK UP"]));
     expect(controlNames).not.toContain("L2");
-    const { controlMenu, controlPopup } = player.EJS_emulator.frontend;
+    const { frontend } = player.EJS_emulator;
+    const { controlMenu, controlPopup } = frontend;
     controlMenu.querySelector('[data-id="12"]').dispatchEvent(new player.MouseEvent("mousedown", { bubbles: true }));
     expect(controlPopup.textContent).toContain("[ L ]");
-    controlPopup.parentElement.parentElement.setAttribute("hidden", "");
+    frontend.clearRemapTarget();
     const padButtons = () =>
       [...document.querySelectorAll(".emulator-pad-host button")].map((button) => button.getAttribute("aria-label"));
     await expect.poll(padButtons).toEqual(expect.arrayContaining(["A", "B", "X", "Y", "L", "R", "Z", "Start"]));

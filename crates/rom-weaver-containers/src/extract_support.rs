@@ -1181,6 +1181,7 @@ mod tests {
         let events = sink.snapshot();
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].stage, "decode");
+        assert_eq!(events[0].format.as_deref(), Some("test"));
         assert_eq!(events[0].family, OperationFamily::Container);
         assert_eq!(events[0].status, OperationStatus::Running);
         assert!(events[0].percent.is_none());

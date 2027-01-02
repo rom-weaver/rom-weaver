@@ -19,6 +19,7 @@ The browser runtime runs `rom-weaver` in dedicated workers. The webapp imports i
 
 - Browser OPFS runner (`createRomWeaverBrowserOpfs`) for Dedicated Workers
 - Two parts of one program: `rom-weaver-save.wasm` holds the save-only code, and `rom-weaver-app.wasm` holds the rest
+- A Zstandard codec for save states (`zstd-codec.ts`, `rom-weaver-zstd.wasm`)
 - Browser WASI thread support when cross-origin isolation enables `SharedArrayBuffer`
 - Dedicated browser worker client (`createBrowserWorkerClient`)
 - First-party TypeScript declarations

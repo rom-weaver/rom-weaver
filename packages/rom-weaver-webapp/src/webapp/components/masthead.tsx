@@ -24,6 +24,7 @@ import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
 import type { NavEntry, NavGroup, NavSectionData, WorkflowEntryLink, WorkflowTab } from "./shell-nav.tsx";
 import { localizeNavLabels, MenuSheet, NAV_GROUP_TITLES, PhoneDock, SideNav, fullNameFor } from "./shell-nav.tsx";
+import { TOOL_GROUPS } from "../tool-groups.ts";
 import { AccentTile, ProjectTiles, SettingsTile, ThemeTile } from "./menu-tools.tsx";
 import { requestRemoteChoice } from "../../lib/remote/remote-play-request.ts";
 import type { OfflineWarmupDisplayProgress, RuntimeState } from "./runtime-status.tsx";
@@ -455,6 +456,7 @@ const Masthead = ({
       entries: tabs
         // Keep the current alpha page in the nav while the setting is off.
         .filter((tab) => tab.group === group && (!tab.alpha || alphaVisible || tab.id === currentTab))
+        .sort((first, second) => (first.menuOrder ?? 0) - (second.menuOrder ?? 0))
         .flatMap((tab) => [
           {
             alpha: tab.alpha,
@@ -567,10 +569,9 @@ const Masthead = ({
     }
     return [
       project,
-      workflowGroup("patches"),
-      ...cheatSections(entryLinks, currentEntry, localizer),
-      workflowGroup("roms"),
-      workflowGroup("files"),
+      ...TOOL_GROUPS.flatMap(({ group }) =>
+        group === "cheats" ? cheatSections(entryLinks, currentEntry, localizer) : [workflowGroup(group)],
+      ),
       device,
     ];
   }, [

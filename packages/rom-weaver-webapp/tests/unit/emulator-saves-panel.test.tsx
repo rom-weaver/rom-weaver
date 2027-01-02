@@ -135,7 +135,7 @@ describe("EmulatorSavesPanel listing", () => {
     const { container } = render(<EmulatorSavesPanel />);
 
     await screen.findByText("Sample Game");
-    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Where you stopped");
+    expect(container.querySelector(".emulator-save-sizes")?.textContent).toBe("Auto save");
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Export all saves" }).disabled).toBe(true);
     expect(container.querySelector(".emulator-save-actions")?.textContent?.trim()).toBe("Delete");
   });
@@ -296,7 +296,7 @@ describe("EmulatorSavesPanel delete", () => {
     await screen.findByText("Sample Game");
 
     fireEvent.click(screen.getByRole("button", { name: /Delete/ }));
-    expect(confirmDialog().getByText(/^The place where you stopped Sample Game is deleted/)).toBeTruthy();
+    expect(confirmDialog().getByText(/^The auto save of Sample Game is deleted/)).toBeTruthy();
     expect(confirmDialog().queryByRole("button", { name: /Export/ })).toBeNull();
   });
 
@@ -760,7 +760,7 @@ describe("EmulatorSavesPanel import", () => {
   it("reports a standalone settings write failure without changing the current settings", async () => {
     setEmulatorOption({ kind: "global" }, { name: "shader", value: "sabr" });
     const file = new File([createEmulatorSettingsExport()], "custom.rw-emulator-settings.json");
-    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom" });
+    setEmulatorOption({ kind: "global" }, { name: "shader", value: "crt-geom.glslp" });
     render(<EmulatorSavesPanel />);
     selectFile(file);
     await screen.findByText(/Includes emulator settings/);
@@ -776,7 +776,7 @@ describe("EmulatorSavesPanel import", () => {
       submitImportForm();
       expect((await screen.findByRole("alert")).textContent).toBe("Storage quota exceeded");
       expect(screen.queryByText("Emulator settings imported.")).toBeNull();
-      expect(readEmulatorSettings().global.options.shader).toBe("crt-geom");
+      expect(readEmulatorSettings().global.options.shader).toBe("crt-geom.glslp");
     } finally {
       vi.unstubAllGlobals();
     }

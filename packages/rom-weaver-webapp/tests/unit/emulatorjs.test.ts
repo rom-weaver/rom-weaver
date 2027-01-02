@@ -1298,7 +1298,7 @@ describe("createEmulatorDocument", () => {
         defaultOptions: {
           ejs_threads: "disabled",
           fps: "show",
-          shader: "crt-beam",
+          shader: "crt-geom.glslp",
           webgl2Enabled: "enabled",
           yabause_addon_cartridge: "4M_ram",
           yabause_empty: "",
