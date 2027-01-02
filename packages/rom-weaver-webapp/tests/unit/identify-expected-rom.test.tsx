@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { lookupExpectedRom } from "../../src/lib/apply/expected-rom-lookup.ts";
 import { saveRemoteServer } from "../../src/lib/remote/remote-server.ts";
 import { SendFilesContext } from "../../src/public/react/send-files-context.tsx";
 import { IdentifyForm } from "../../src/webapp/components/identify-form.tsx";
+import { openFindFromField } from "./find-request-fixture.ts";
 
 // The checksum search and the file identify are the two seams the form runs on;
 // stubbing both keeps this test on the expectation logic.
@@ -37,16 +38,17 @@ beforeEach(() => {
   mockedLookup.mockResolvedValue({ matches: [MATCH], status: "matched" });
 });
 
+/** Presses the form's search field. It then hands back what Find would for a picked checksum hit. */
 const searchChecksum = async (container: HTMLElement, hash: string) => {
-  const input = container.querySelector<HTMLInputElement>(".identify-search-input");
-  if (!input) throw new Error("the checksum search input is missing");
-  fireEvent.change(input, { target: { value: hash } });
-  fireEvent.submit(input.closest("form") as HTMLFormElement);
-  await waitFor(() => expect(container.querySelector(".identify-search-result-btn--version")).not.toBeNull());
-  const choice = container.querySelector<HTMLButtonElement>(".identify-search-result-btn--version");
-  if (!choice) throw new Error("the checksum result choice is missing");
-  expect(container.querySelector("#identify-container-expected-rom")).toBeNull();
-  fireEvent.click(choice);
+  const request = openFindFromField();
+  expect(request.scope).toBe("identify");
+  act(() =>
+    request.deliver({
+      checks: { checksums: { crc32: hash } },
+      foundBy: "checksum",
+      identification: { matches: [MATCH], status: "matched" },
+    }),
+  );
   await waitFor(() => expect(container.querySelector("#identify-container-expected-rom")).not.toBeNull());
   expect(container.querySelector(".identify-cheat-inspect")?.textContent).toContain("View cheats");
 };
@@ -75,13 +77,26 @@ it("offers the optional ROM drop zone beside a checksum match", async () => {
   expect(container.querySelector(".ghost-steps")).toBeNull();
 });
 
+it("reports nothing to Apply until there is a result", async () => {
+  const onLookupResultChange = vi.fn();
+  const { container } = render(<IdentifyForm onLookupResultChange={onLookupResultChange} />);
+
+  expect(onLookupResultChange).not.toHaveBeenCalled();
+  await searchChecksum(container, "abcd1234");
+  expect(onLookupResultChange).toHaveBeenCalledOnce();
+});
+
 it("accepts the exact Find record and exposes it for Apply", async () => {
   const onLookupResultChange = vi.fn();
   const { container } = render(
     <IdentifyForm
       lookupRequest={{
         id: 1,
-        selection: { foundBy: "checksum", kind: "version", match: MATCH, query: "abcd1234" },
+        result: {
+          checks: { checksums: { crc32: "abcd1234" } },
+          foundBy: "checksum",
+          identification: { matches: [MATCH], status: "matched" },
+        },
       }}
       onLookupResultChange={onLookupResultChange}
       onSelectTab={vi.fn()}
@@ -135,28 +150,18 @@ it("clearing the expectation clears the lookup", async () => {
   fireEvent.click(remove);
 
   await waitFor(() => expect(container.querySelector("#identify-container-expected-rom")).toBeNull());
-  expect(container.querySelector<HTMLInputElement>(".identify-search-input")?.value).toBe("");
   expect(container.querySelector(".ghost-steps")).not.toBeNull();
 });
 
-it("keeps the hero while a checksum is typed and moves the search into step 2 on a match", async () => {
+it("moves the search into step 2 once a game is picked", async () => {
   const { container } = render(<IdentifyForm />);
-  expect(container.querySelector(".unified-drop-step--hero")).not.toBeNull();
-
-  const input = container.querySelector<HTMLInputElement>(".identify-search-input");
-  if (!input) throw new Error("the checksum search input is missing");
-  fireEvent.change(input, { target: { value: "abcd" } });
-
-  // Typing is not an answer, so nothing flips.
   expect(container.querySelector(".unified-drop-step--hero")).not.toBeNull();
   expect(container.querySelector(".ghost-steps")).not.toBeNull();
 
   await searchChecksum(container, "abcd1234");
   expect(container.querySelector(".unified-drop-step--hero")).toBeNull();
   const refine = container.querySelector(".identify-search--compact");
-  expect(refine).not.toBeNull();
   expect(refine?.textContent).toContain("Not the ROM you meant?");
-  expect(container.querySelector<HTMLInputElement>(".identify-search-input")?.value).toBe("abcd1234");
 });
 
 it.each(["matched", "unknown"])("carries uploaded %s ROM bytes to Apply", async (status) => {

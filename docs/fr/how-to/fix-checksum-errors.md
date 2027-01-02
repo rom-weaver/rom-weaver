@@ -35,7 +35,7 @@ Un patch BPS ou UPS enregistre le CRC32 de la ROM dont il a été créé. Recher
 1. Ouvrez [Appliquer](https://rom-weaver.com/apply-rom-patches) et ajoutez votre ROM et le patch.
 2. Ouvrez **Propriétés** sur la carte ROM, ou **Entrée** sous **Propriétés** sur la carte du patch. Comparez le CRC32 **Attendue** avec le CRC32 **Calculée** de votre ROM.
 3. Ouvrez une nouvelle [page Identifier](https://rom-weaver.com/identify-rom).
-4. Collez le CRC32 attendu dans **Identify by checksum or game name**, puis sélectionnez la version.
+4. Sélectionnez **Rechercher par somme de contrôle ou nom de jeu**, collez le CRC32 attendu, puis sélectionnez la version.
 5. Revenez à [Appliquer](https://rom-weaver.com/apply-rom-patches), touchez **Choisir une autre ROM** sur la carte du patch et choisissez votre propre copie de cette version. Elle remplace la mauvaise ROM.
 
 Par exemple, Identifier nomme le CRC32 `DD88761C` comme `Pokemon - Fire Red Version (U) (V1.0) [!]` et `84EE4776` comme `Pokemon - Fire Red Version (U) (V1.1) [!]`. Un patch créé pour l'une échoue sur l'autre.

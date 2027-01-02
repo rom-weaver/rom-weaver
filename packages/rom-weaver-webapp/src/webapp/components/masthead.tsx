@@ -10,15 +10,19 @@ import {
   Search,
   Settings,
 } from "lucide-react";
+import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { appPathHref } from "../app-routes.ts";
 import { DocsNavigation } from "../docs-navigation.tsx";
 import { BrandMark } from "./brand-mark.tsx";
+import { FindDialog } from "./find-dialog.tsx";
 import { FIND_SHORTCUT_HINT, FindPalette } from "./find-palette.tsx";
 import type { FindAction } from "../find-index.ts";
 import type { Localizer } from "../../presentation/localization/index.ts";
-import type { RomLookupSelection } from "../../public/react/use-rom-lookup.ts";
+import type { RomLookupResult } from "../../public/react/use-rom-lookup.ts";
+import { useScopedFind } from "./use-find-request.ts";
+import { useKeyboardInset } from "./use-keyboard-inset.ts";
 import { useRomWeaverSettings, useUiLocalizer } from "../../public/react/settings-context.tsx";
 import type { ServiceWorkerStatus } from "../pwa/service-worker-cache-state.ts";
 import { Github } from "./shell-common.tsx";
@@ -43,9 +47,6 @@ import {
   resolveRuntimeState,
   useHydratedServiceWorkerStatus,
 } from "./runtime-status.tsx";
-
-/* Browser toolbars take less than this from the visual viewport; keyboards take more. */
-const KEYBOARD_MIN_HEIGHT = 120;
 
 /** The extra name and dot a control labelled `name` carries while unread news waits. */
 const newsMark = (hasNews: boolean, localizer: Localizer, name: string) =>
@@ -108,6 +109,87 @@ const describeRuntime = (
   };
 };
 
+/** `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias. */
+const useFindShortcut = ({
+  openTools,
+  setFindOpen,
+  setMenuOpen,
+}: {
+  openTools: (focusFind: boolean) => void;
+  setFindOpen: Dispatch<SetStateAction<boolean>>;
+  setMenuOpen: Dispatch<SetStateAction<boolean>>;
+}) => {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!isFindShortcut(event)) return;
+      // A modal dialog makes the shell inert; the shortcut must not open a
+      // palette nobody can reach behind its backdrop.
+      if (document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      // Below the threshold the top bar is hidden and Find lives in Menu, so
+      // the shortcut opens Menu; Escape then has a visible trigger to return to.
+      if (window.matchMedia("(max-width: 999px)").matches) {
+        if (document.getElementById("menu-sheet")?.hidden === false) setMenuOpen(false);
+        else openTools(true);
+        return;
+      }
+      setMenuOpen(false);
+      setFindOpen((open) => !open);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [openTools, setFindOpen, setMenuOpen]);
+};
+
+/** The build tag, and beside it the runtime chip when the header previews one. */
+const BuildFacts = ({
+  runtimeStatus,
+  showRuntimeStatus,
+  version,
+  ...tag
+}: Omit<ComponentProps<typeof BuildTag>, "version"> & {
+  runtimeStatus: ReactNode;
+  showRuntimeStatus: boolean;
+  version: string | undefined;
+}) => (
+  <span className="build-facts">
+    {version ? <BuildTag {...tag} version={version} /> : null}
+    {showRuntimeStatus ? <span className="build-runtime">{runtimeStatus}</span> : null}
+  </span>
+);
+
+/** The mark and wordmark, with the build facts under the wordmark or in their own row. */
+const Brand = ({
+  buildFacts,
+  buildFactsBelow,
+  homeHref,
+  localizer,
+}: {
+  buildFacts: ReactNode;
+  buildFactsBelow: boolean;
+  homeHref: string;
+  localizer: Localizer;
+}) => (
+  <span className="brand">
+    {/* The wordmark link below is the one labelled home link; the mark is a
+        pointer-only duplicate, hidden from assistive tech and the tab order. */}
+    <span aria-hidden="true" className="brand-mark-wrap">
+      <a className="brand-mark-link" href={homeHref} tabIndex={-1}>
+        <BrandMark />
+      </a>
+    </span>
+    <span className="brand-copy">
+      <a aria-label={localizer.message("ui.nav.home")} className="brand-word-link" href={homeHref}>
+        <span className="brand-word">
+          ROM <b>Weaver</b>
+        </span>
+      </a>
+      {buildFactsBelow ? null : buildFacts}
+    </span>
+    {buildFactsBelow ? <span className="title-build-row">{buildFacts}</span> : null}
+  </span>
+);
+
 const Masthead = ({
   channelBadge,
   commitsSinceVersion,
@@ -130,6 +212,7 @@ const Masthead = ({
   onPreloadLog,
   onOpenSettings,
   onOpenSettingsField,
+  onApplyQuery,
   onIdentifyQuery,
   serviceWorkerStatus,
   offlineProgress = null,
@@ -170,8 +253,10 @@ const Masthead = ({
   onOpenSettings: () => void;
   /** Find's deep link into one settings field; falls back to plain Settings. */
   onOpenSettingsField?: (fieldId: string) => void;
-  /** Send a Find title or checksum result to the Identify workflow. */
-  onIdentifyQuery?: (selection: RomLookupSelection) => void;
+  /** Send a game picked in Find to Apply's or the cheats page's missing ROM. */
+  onApplyQuery?: (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => void;
+  /** Send a game picked in Find to the Identify workflow. */
+  onIdentifyQuery?: (result: RomLookupResult) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
   offlineProgress?: OfflineWarmupDisplayProgress | null;
   previewRuntimeState?: RuntimeState | null;
@@ -232,17 +317,39 @@ const Masthead = ({
      asks for the box. iOS raises the keyboard only for a focus made inside the
      keypress, on a field that is already rendered, so the sheet MUST commit
      before this returns. */
-  const openTools = useCallback((focusFind: boolean) => {
-    flushSync(() => {
-      setFindOpen(false);
-      // A header popover would paint over the sheet.
-      setOpenTool(null);
-      setMenuMounted(true);
-      setMenuOpen(true);
-    });
-    if (focusFind) document.querySelector<HTMLInputElement>("#menu-sheet .find-input")?.focus();
+  const showMenu = useCallback(() => {
+    setFindOpen(false);
+    // A header popover would paint over the sheet.
+    setOpenTool(null);
+    setMenuMounted(true);
+    setMenuOpen(true);
   }, []);
+  const openTools = useCallback(
+    (focusFind: boolean) => {
+      flushSync(showMenu);
+      if (focusFind) document.querySelector<HTMLInputElement>("#menu-sheet .find-input")?.focus();
+    },
+    [showMenu],
+  );
   const closeMenu = useCallback(() => setMenuOpen(false), []);
+  /* A page's search button opens the Find box this width has; one inside a
+     dialog gets its own Find over that dialog. */
+  const scopedFind = useScopedFind({
+    isShellFindOpen: menuOpen || findOpen,
+    onApplyQuery,
+    onIdentifyQuery,
+    show: (inDialog) => {
+      if (inDialog) return;
+      if (window.matchMedia("(max-width: 999px)").matches) {
+        showMenu();
+        return;
+      }
+      setOpenTool(null);
+      setMenuOpen(false);
+      setFindOpen(true);
+    },
+  });
+  const { sheetRequest } = scopedFind;
   /* Desktop docs pages stack the docs navigation over the tool rail; the arrow
      rolls it back without leaving the page. */
   const [railLevel, setRailLevel] = useState(railLevelFor(currentTab));
@@ -272,6 +379,7 @@ const Masthead = ({
     if (menuRoute.current === route) return;
     menuRoute.current = route;
     setMenuOpen(false);
+    setFindOpen(false);
   }, [currentEntry, currentTab, docsSlug]);
   useEffect(() => {
     if (currentTab !== "docs") return;
@@ -302,9 +410,6 @@ const Masthead = ({
     switch (action.type) {
       case "view":
         onSelectTab(action.view);
-        break;
-      case "identify":
-        onIdentifyQuery?.(action.selection);
         break;
       case "server-file":
         requestRemoteChoice(action.entry);
@@ -338,27 +443,7 @@ const Masthead = ({
         break;
     }
   };
-  // `/` from anywhere outside a text field, plus the ⌘K / Ctrl+K alias.
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!isFindShortcut(event)) return;
-      // A modal dialog makes the shell inert; the shortcut must not open a
-      // palette nobody can reach behind its backdrop.
-      if (document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      // Below the threshold the top bar is hidden and Find lives in Menu, so
-      // the shortcut opens Menu; Escape then has a visible trigger to return to.
-      if (window.matchMedia("(max-width: 999px)").matches) {
-        if (document.getElementById("menu-sheet")?.hidden === false) setMenuOpen(false);
-        else openTools(true);
-        return;
-      }
-      setMenuOpen(false);
-      setFindOpen((open) => !open);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [openTools]);
+  useFindShortcut({ openTools, setFindOpen, setMenuOpen });
 
   /* The sheet covers the page and its scrim blocks pointer input, so the
      keyboard has to agree: what the sheet covers goes inert while it is open,
@@ -378,38 +463,7 @@ const Masthead = ({
     };
   }, [menuOpen]);
 
-  /* The on-screen keyboard covers the dock without resizing the layout
-     viewport on iOS, so the sheet reads the visual viewport and sits on top of
-     the keyboard instead of behind it. iOS also pans the page, so
-     the inset can be smaller than the dock. */
-  useEffect(() => {
-    const viewport = window.visualViewport;
-    if (!(menuOpen && viewport)) return undefined;
-    const root = document.documentElement;
-    const clear = () => {
-      root.style.removeProperty("--keyboard-inset");
-      root.style.removeProperty("--keyboard-view-height");
-    };
-    const update = () => {
-      const layoutHeight = Math.max(window.innerHeight, root.clientHeight);
-      // Scale cancels pinch zoom, which shrinks the visual viewport as well.
-      if (layoutHeight - viewport.height * viewport.scale < KEYBOARD_MIN_HEIGHT) {
-        clear();
-        return;
-      }
-      const covered = Math.max(0, layoutHeight - viewport.height - viewport.offsetTop);
-      root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
-      root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
-    };
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      clear();
-    };
-  }, [menuOpen]);
+  useKeyboardInset(menuOpen || !!scopedFind.dialogRequest);
 
   // Pointer-down rather than click so a press that starts outside dismisses
   // before the target's own handler runs.
@@ -654,20 +708,6 @@ const Masthead = ({
   // No alpha workflow claims a dock slot, so the dock needs no reveal pass.
   const dockTabs = tabs.filter((tab) => tab.dock && !tab.alpha);
   const menuLabel = localizer.message("ui.tools.menu");
-  const buildTag = version ? (
-    <BuildTag
-      channelBadge={channelBadge}
-      commitsSinceVersion={commitsSinceVersion}
-      confirmExternalNavigation={confirmExternalNavigation}
-      dirty={dirty}
-      githubBaseHref={githubBaseHref}
-      hasNews={hasNews}
-      localizer={localizer}
-      onOpenWhatsNew={onOpenWhatsNew}
-      version={version}
-      versionTitle={versionTitle}
-    />
-  ) : null;
   const headerStatus = (
     <StatusChip
       iconOnly
@@ -683,24 +723,32 @@ const Masthead = ({
     />
   );
   const buildFacts = (
-    <span className="build-facts">
-      {buildTag}
-      {previewVersionStatus ? (
-        <span className="build-runtime">
-          <StatusChip
-            label={headerRuntimeLabel}
-            localizer={localizer}
-            onOpenStatus={() => {
-              closeMenu();
-              onOpenStatus();
-            }}
-            percent={runtimePercent}
-            state={runtimeState}
-            title={runtimeTitle}
-          />
-        </span>
-      ) : null}
-    </span>
+    <BuildFacts
+      channelBadge={channelBadge}
+      commitsSinceVersion={commitsSinceVersion}
+      confirmExternalNavigation={confirmExternalNavigation}
+      dirty={dirty}
+      githubBaseHref={githubBaseHref}
+      hasNews={hasNews}
+      localizer={localizer}
+      onOpenWhatsNew={onOpenWhatsNew}
+      runtimeStatus={
+        <StatusChip
+          label={headerRuntimeLabel}
+          localizer={localizer}
+          onOpenStatus={() => {
+            closeMenu();
+            onOpenStatus();
+          }}
+          percent={runtimePercent}
+          state={runtimeState}
+          title={runtimeTitle}
+        />
+      }
+      showRuntimeStatus={previewVersionStatus}
+      version={version}
+      versionTitle={versionTitle}
+    />
   );
   /* Theme, accent, and settings appear in the chrome (the top bar on desktop,
      the brand row on the phone) and again inside navigation, so each copy owns
@@ -768,24 +816,12 @@ const Masthead = ({
         <div className="side-col">
           <div className="shell-head">
             <div className="shell-head-top">
-              <span className="brand">
-                {/* The wordmark link below is the one labelled home link; the mark is a
-                    pointer-only duplicate, hidden from assistive tech and the tab order. */}
-                <span aria-hidden="true" className="brand-mark-wrap">
-                  <a className="brand-mark-link" href={homeHref} tabIndex={-1}>
-                    <BrandMark />
-                  </a>
-                </span>
-                <span className="brand-copy">
-                  <a aria-label={localizer.message("ui.nav.home")} className="brand-word-link" href={homeHref}>
-                    <span className="brand-word">
-                      ROM <b>Weaver</b>
-                    </span>
-                  </a>
-                  {previewVersionStatus ? null : buildFacts}
-                </span>
-                {previewVersionStatus ? <span className="title-build-row">{buildFacts}</span> : null}
-              </span>
+              <Brand
+                buildFacts={buildFacts}
+                buildFactsBelow={previewVersionStatus}
+                homeHref={homeHref}
+                localizer={localizer}
+              />
               {/* The phone carries the same tools, in the same order, as the desktop top bar. */}
               <div className="shell-head-tools">{headerTools("phone")}</div>
             </div>
@@ -825,9 +861,11 @@ const Masthead = ({
               localizer={localizer}
               onAction={onFindAction}
               onClose={closeFind}
+              onPick={scopedFind.pickGame}
               open={findOpen}
+              request={sheetRequest}
               sources={findSources}
-              triggerRef={findTriggerRef}
+              triggerRef={scopedFind.returnFocusRef(findTriggerRef)}
             />
           </div>
           <div className="topbar-tools">{headerTools("desktop")}</div>
@@ -869,6 +907,7 @@ const Masthead = ({
       />
       {/* The parser-time resolver runs here, after the identity slots exist. */}
       <span className="shell-identity" hidden />
+      <FindDialog find={scopedFind} localizer={localizer} onAction={onFindAction} sources={findSources} />
       <MenuSheet
         appearance={appearanceTiles("sheet", true)}
         localizer={localizer}
@@ -881,9 +920,11 @@ const Masthead = ({
             localizer={localizer}
             onAction={onFindAction}
             onClose={closeMenu}
+            onPick={scopedFind.pickGame}
             open={menuOpen}
+            request={sheetRequest}
             sources={findSources}
-            triggerRef={menuTriggerRef}
+            triggerRef={scopedFind.returnFocusRef(menuTriggerRef)}
           />
         }
         sections={[

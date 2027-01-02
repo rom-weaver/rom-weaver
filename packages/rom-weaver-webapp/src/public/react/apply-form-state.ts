@@ -163,11 +163,17 @@ export const resolveExpectedRom = ({
     Object.keys(expectedRomChecks?.checksums || {}).length || typeof expectedRomChecks?.size === "number"
   );
   const awaitsRom = romInputs.length === 0;
+  // A weave or patch still names its ROM after the staged one is gone.
+  const namedWithoutRom = weaveExpectedRomChecks ?? parseChainInputExpectation(patches, disabledPatchFlags);
+  const namesRom = !!(
+    Object.keys(namedWithoutRom?.checksums || {}).length || typeof namedWithoutRom?.size === "number"
+  );
   return {
     awaitsDeclaredRom: awaitsRom && hasExpectedChecks,
     awaitsRom,
     baseConflict: !!planBaseExpectation?.conflict,
     expectedRomChecks,
+    canReplaceRom: !(awaitsRom || namesRom),
     canSearchRom: awaitsRom && !hasExpectedChecks,
     /** The checks to look up for a title. */
     identifiableChecks: hasExpectedChecks ? expectedRomChecks : undefined,

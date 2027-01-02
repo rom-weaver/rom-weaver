@@ -755,6 +755,36 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.find.scopeHint"
+#~ msgstr "Or type {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.find.searchGamesFor"
+#~ msgstr "Search games for {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.titleResults"
+#~ msgstr "Choose the game you need"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.more"
+#~ msgstr "More"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.versionResultsList"
+#~ msgstr "Versions"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr "Identify by checksum or game name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.player.setting.keepsPlace"
 #~ msgstr "Keep my place automatically"
 
@@ -1257,6 +1287,16 @@ msgstr "{name}, updated since your last visit"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.andMore"
 msgstr "{names}, and more"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetBody"
+msgstr "{page} already has a ROM, or a patch or weave that says which ROM it needs. Resetting clears the files on the page, then uses the game you picked."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.replaceBody"
+msgstr "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both remove any cheats, then use the game you picked."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3240,11 +3280,6 @@ msgstr "Choose the game format"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.titleResults"
-msgstr "Choose the game you need"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
 msgstr "Choose the ROM that this patch was made for, or turn on Apply anyway in step 4."
 
@@ -3342,6 +3377,11 @@ msgstr "Clear search"
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searchClear"
 msgstr "Clear search"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.clearOrClose"
+msgstr "Clear search or go back"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5845,11 +5885,6 @@ msgstr "Identify also lists known cheat codes for a matched game, and can pass t
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr "Identify by checksum or game name"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr "Identify could not name {count, plural, one {this file} other {these files}}:"
 
@@ -6237,6 +6272,11 @@ msgstr "Keep these offline. Databases that are off still download when a ROM nee
 #: src/presentation/localization/messages.ts
 msgid "ui.saveSync.keepDevice"
 msgstr "Keep this device's"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetCancel"
+msgstr "Keep what I have"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6781,11 +6821,6 @@ msgstr "Modified ROM"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
-msgstr "More"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.more"
 msgstr "More"
 
 #. js-lingui-explicit-id
@@ -8940,6 +8975,11 @@ msgstr "Remove {name} from the cheat list"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.removeScope"
+msgstr "Remove {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.removeDisc"
 msgstr "Remove disc"
 
@@ -9080,6 +9120,11 @@ msgstr "Replace the Original ROM"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceConfirm"
+msgstr "Replace the ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.add.replaceOrPatches"
 msgstr "Replace the ROM or add patches"
 
@@ -9147,6 +9192,16 @@ msgstr "Reset {scope}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr "Reset all"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetConfirm"
+msgstr "Reset and use it"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetTitle"
+msgstr "Reset and use this game?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9860,6 +9915,11 @@ msgstr "Search by checksum"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Search by checksum or game name"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.searchPlaceholder"
 msgstr "Search by name or code…"
 
@@ -10120,11 +10180,6 @@ msgstr "Show browser guides"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.showChecksums"
-msgstr "Show checksums"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Show CLI guides"
 
@@ -10146,6 +10201,11 @@ msgstr "Show keys on the pad"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.showMore"
+msgstr "Show more"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.showMore"
 msgstr "Show more"
 
 #. js-lingui-explicit-id
@@ -11790,6 +11850,11 @@ msgstr "Type"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.typeGame"
+msgstr "Type a game name or checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr "Unchanged"
 
@@ -11955,6 +12020,11 @@ msgstr "Use these in Apply"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceTitle"
+msgstr "Use this game?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr "Use this ROM as"
 
@@ -12047,11 +12117,6 @@ msgstr "Version"
 #: src/presentation/localization/messages.ts
 msgid "ui.status.version"
 msgstr "Version"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.versionResultsList"
-msgstr "Versions"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

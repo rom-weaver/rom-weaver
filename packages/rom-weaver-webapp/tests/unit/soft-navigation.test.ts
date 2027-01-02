@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from "vitest";
-import { getSoftNavigationUrl } from "../../src/webapp/soft-navigation.ts";
+import { followAppLink, getSoftNavigationUrl } from "../../src/webapp/soft-navigation.ts";
 
 const click = (anchor: HTMLAnchorElement, options: MouseEventInit = {}) =>
   new MouseEvent("click", { bubbles: true, button: 0, ...options });
@@ -54,4 +54,21 @@ test("keeps fragment-only links on the current route despite the app base URL", 
     anchor.remove();
     base.remove();
   }
+});
+
+test("follows an app link without repeating the open address", () => {
+  window.history.replaceState({}, "", "/apply-cheats");
+  const followed: string[] = [];
+  const record = (event: MouseEvent) => {
+    event.preventDefault();
+    followed.push((event.target as HTMLAnchorElement).href);
+  };
+  document.addEventListener("click", record);
+  try {
+    followAppLink("/apply-cheats");
+    followAppLink("/apply-rom-patches");
+  } finally {
+    document.removeEventListener("click", record);
+  }
+  expect(followed).toEqual([`${window.location.origin}/apply-rom-patches`]);
 });

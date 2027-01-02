@@ -114,6 +114,11 @@ type ApplyPatchFormProps = {
   defaultSettings?: ApplyPatchFormSettings;
   pageDrop?: PageFileDrop | null;
   romLookupRequest?: RomLookupResultRequest;
+  /**
+   * `searchable`: the form can use a game picked elsewhere, with no ROM staged or declared.
+   * `replaceable`: removing the staged ROM would make it so.
+   */
+  onRomSearchableChange?: (searchable: boolean, replaceable: boolean) => void;
   disabled?: boolean;
   threads?: number | string;
   containerInputsEnabled?: boolean;

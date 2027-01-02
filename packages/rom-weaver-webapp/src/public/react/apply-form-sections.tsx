@@ -14,7 +14,7 @@ import { InfoPopover, NeedsInput } from "./components/ds/layout.tsx";
 import {
   discSetProps,
   RomExpectationCard,
-  RomSearch,
+  RomSearchButton,
   type RomExpectation,
 } from "./components/ds/rom-expectation-card.tsx";
 import { UnifiedDropZone } from "./components/ds/unified-drop-zone.tsx";
@@ -44,12 +44,16 @@ const getApplySupportedFiles = (localizer: ReturnType<typeof useUiLocalizer>) =>
 /** Why the last drop was not taken. `failed` is set when reading it failed, not only when a file was refused. */
 export type DropError = { failed: boolean; message: string };
 
+const searchScope = (cheatsPage: boolean) => (cheatsPage ? "cheats" : "apply");
+
 /** What the drop zone shows under its box. `romLookup` is set while the search belongs here. */
 const ApplyAfterDropZone = ({
+  cheatsPage,
   dropError,
   pendingDrops,
   romLookup,
 }: {
+  cheatsPage: boolean;
   dropError: DropError | null;
   pendingDrops: PendingDrop[];
   romLookup: RomLookup | undefined;
@@ -65,7 +69,14 @@ const ApplyAfterDropZone = ({
       ) : null}
       {/* Apply keeps the search available without competing with the
           primary file-drop action. The form moves to step 2 after a match. */}
-      {romLookup ? <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum={SAMPLE_CHECKSUM} /> : null}
+      {romLookup ? (
+        <RomSearchButton
+          localizer={localizer}
+          lookup={romLookup}
+          sampleChecksum={SAMPLE_CHECKSUM}
+          scope={searchScope(cheatsPage)}
+        />
+      ) : null}
     </>
   );
 };
@@ -117,6 +128,7 @@ export const ApplyDropStep = ({
       addLabel={localizer.message(romCount ? "ui.apply.add.replaceOrPatches" : "ui.apply.add.romOrPatches")}
       afterDropZone={
         <ApplyAfterDropZone
+          cheatsPage={cheatsPage}
           dropError={dropError}
           pendingDrops={pendingDrops}
           romLookup={empty ? romLookup : undefined}
@@ -176,6 +188,7 @@ export const ApplyGhostSteps = ({ weavePage }: { weavePage: boolean }) => {
 };
 
 type ExpectedRomProps = {
+  cheatsPage: boolean;
   clearManualRomLookup: () => void;
   expectation: RomExpectation | undefined;
   identification: ReturnType<typeof useExpectedRomIdentification>;
@@ -186,6 +199,7 @@ type ExpectedRomProps = {
 
 /** The ROM that the run waits for. */
 const ExpectedRom = ({
+  cheatsPage,
   clearManualRomLookup,
   expectation,
   identification,
@@ -209,7 +223,7 @@ const ExpectedRom = ({
           concrete. A weave's or patch's check is not up for
           revision, so those get no refine row. */}
       {manualRomLookup ? (
-        <RomSearch localizer={localizer} lookup={romLookup} sampleChecksum={SAMPLE_CHECKSUM} variant="compact" />
+        <RomSearchButton localizer={localizer} lookup={romLookup} scope={searchScope(cheatsPage)} variant="compact" />
       ) : null}
     </>
   );
@@ -257,10 +271,10 @@ export const ApplyRomStep = ({
               the hero carried follows the gap here as an island: the ROM can still be
               named before it exists. It leaves once a match or a derived check answers. */}
           {searchable && !expected.manualRomLookup ? (
-            <RomSearch
+            <RomSearchButton
               localizer={localizer}
               lookup={expected.romLookup}
-              sampleChecksum={SAMPLE_CHECKSUM}
+              scope={searchScope(expected.cheatsPage)}
               variant="section"
             />
           ) : null}

@@ -1,10 +1,10 @@
 import { Search } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { isSelectableCheat, type CheatRomIdentity, type CheatSystemShard } from "../../../lib/cheats/index.ts";
-import { useRomLookup } from "../use-rom-lookup.ts";
+import { useRomLookup, ROM_LOOKUP_MESSAGES } from "../use-rom-lookup.ts";
 import type { Localizer } from "../../../presentation/localization/index.ts";
 import { useUiLocalizer } from "../settings-context.tsx";
-import { ROM_LOOKUP_MESSAGES, RomSearch } from "./ds/rom-expectation-card.tsx";
+import { RomSearchButton } from "./ds/rom-expectation-card.tsx";
 import type { CheatDatabaseRecordsState } from "./use-cheat-database-records.ts";
 import { DropdownSelect } from "./ds/dropdown-select.tsx";
 import { Notice } from "./ds/feedback.tsx";
@@ -212,7 +212,13 @@ const IdentifyCheatGame = ({
           </button>
         </p>
       ) : null}
-      <RomSearch idPrefix={`rom-weaver-cheat-identify-${id}`} localizer={localizer} lookup={lookup} variant="section" />
+      <RomSearchButton
+        idPrefix={`rom-weaver-cheat-identify-${id}`}
+        localizer={localizer}
+        lookup={lookup}
+        scope="cheats"
+        variant="section"
+      />
     </>
   );
 };

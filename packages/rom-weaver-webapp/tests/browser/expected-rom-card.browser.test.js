@@ -1,5 +1,6 @@
 import { createElement } from "react";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { findInput, mountFindHost, typeInFind } from "./find-host.js";
 import { ApplyPatchForm } from "../../src/public/react/index.tsx";
 import { installPatcherTestHooks, loadFixtureFile, mount, RAW_PATCH, VALID_BPS } from "./patcher-test-shared.js";
 
@@ -9,22 +10,19 @@ const EXPECTED_CARD = "#rom-weaver-weave-rom-expectation";
 
 const getExpectationCard = () => document.querySelector(EXPECTED_CARD);
 const getHashForm = () => document.getElementById("rom-weaver-rom-search-form");
-const getHashInput = () => document.getElementById("rom-weaver-rom-search");
-const getHashError = () => document.querySelector("#rom-weaver-rom-search-form .identify-search-error");
+const getHashField = () => document.getElementById("rom-weaver-rom-search");
+const getFindNote = () => document.querySelector(".find-empty")?.textContent || "";
+
+let unmountFind;
+beforeEach(() => {
+  unmountFind = mountFindHost();
+});
+afterEach(() => unmountFind());
 
 const getExpectationChecks = () =>
   Array.from(document.querySelectorAll(`${EXPECTED_CARD} .ck`)).map((row) =>
     [row.querySelector(".ck-k")?.textContent || "", row.querySelector(".ck-v")?.textContent || ""].join(" "),
   );
-
-// React tracks the input's value through the prototype setter, so assigning
-// `input.value` directly leaves its onChange unfired and the state stale.
-const submitHash = (value) => {
-  const input = getHashInput();
-  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, value);
-  input.dispatchEvent(new Event("input", { bubbles: true }));
-  getHashForm().dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-};
 
 test("a checks-only weave shows the expected ROM before one is staged", async () => {
   const patchFile = await loadFixtureFile(RAW_PATCH);
@@ -70,16 +68,18 @@ test("the empty apply page shows the ROM search that validates before looking up
   mount(createElement(ApplyPatchForm, {}));
 
   await expect.poll(() => !!getHashForm(), { timeout: 30000 }).toBe(true);
-  expect(getHashForm().querySelector("label")?.textContent).toBe("Identify by checksum or game name");
-  expect(getHashInput().getBoundingClientRect().height).toBeGreaterThan(0);
-  expect(getHashInput().placeholder).toBe("Game, ID, system, or checksum");
+  expect(getHashField().getBoundingClientRect().height).toBeGreaterThan(0);
+  expect(getHashField().tagName).toBe("BUTTON");
+  expect(getHashField().textContent).toBe("Search by checksum or game name");
   expect(document.querySelector(".ghost-steps")).not.toBeNull();
 
   // Hex of no checksum length is a mistyped checksum; one letter is too short
   // to be a name. Both stop before any lookup.
-  submitHash("abc123abc123");
-  await expect.poll(() => getHashError()?.textContent || "", { timeout: 30000 }).toContain("8 (CRC32)");
-  submitHash("m");
-  await expect.poll(() => getHashError()?.textContent || "", { timeout: 30000 }).toContain("at least 2 characters");
+  getHashField().click();
+  await expect.poll(findInput).toBeTruthy();
+  await typeInFind("abc123abc123");
+  await expect.poll(getFindNote, { timeout: 30000 }).toContain("8 (CRC32)");
+  await typeInFind("m");
+  await expect.poll(getFindNote, { timeout: 30000 }).toContain("at least 2 characters");
   expect(getExpectationCard()).toBeNull();
 });

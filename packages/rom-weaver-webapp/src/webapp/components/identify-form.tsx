@@ -19,10 +19,9 @@ import {
   compareRomExpectation,
   discSetProps,
   expectedChecksFor,
-  ROM_LOOKUP_MESSAGES,
   romLookupSource,
   RomExpectationCard,
-  RomSearch,
+  RomSearchButton,
   type RomExpectation,
 } from "../../public/react/components/ds/rom-expectation-card.tsx";
 import { IdentifyHackLinks } from "./identify-hack-links.tsx";
@@ -40,7 +39,8 @@ import {
   checksForMatch,
   useRomLookup,
   type RomLookupResult,
-  type RomLookupSelection,
+  type RomLookupResultRequest,
+  ROM_LOOKUP_MESSAGES,
 } from "../../public/react/use-rom-lookup.ts";
 import { matchedDiscs } from "../../lib/identify/disc-set.ts";
 import { identifyRecordChecks } from "../../lib/identify/identify-record-checks.ts";
@@ -71,7 +71,7 @@ const canStartOverIdentify = (busy: boolean, expectation: unknown, entries: read
 type IdentifyFormProps = {
   containerId?: string;
   inputId?: string;
-  lookupRequest?: { id: number; selection: RomLookupSelection };
+  lookupRequest?: RomLookupResultRequest;
   onLookupResultChange?: (result: RomLookupResult | undefined) => void;
   /** The nav's own tab-switch handler, threaded down for the result's related-links strip. */
   onSelectTab?: (id: string) => void;
@@ -464,13 +464,11 @@ const ExpectedRomStep = ({
   expectation,
   lookup,
   result,
-  searchKey,
 }: {
   containerId: string;
   expectation: RomExpectation;
   lookup: ReturnType<typeof useRomLookup>;
   result: ReactNode;
-  searchKey: number | undefined;
 }) => {
   const localizer = useUiLocalizer();
   return (
@@ -489,7 +487,13 @@ const ExpectedRomStep = ({
             <IdentifyHackLinks matches={lookup.result?.identification.matches ?? []} />
           </RomExpectationCard>
           {lookup.result ? <RemoteGameFiles lookup={lookup.result} /> : null}
-          <RomSearch key={searchKey} idPrefix={containerId} localizer={localizer} lookup={lookup} variant="compact" />
+          <RomSearchButton
+            idPrefix={containerId}
+            localizer={localizer}
+            lookup={lookup}
+            scope="identify"
+            variant="compact"
+          />
         </>
       }
       items={[]}
@@ -563,12 +567,18 @@ const IdentifyForm = ({
 }: IdentifyFormProps) => {
   const localizer = useUiLocalizer();
   const romLookup = useRomLookup(ROM_LOOKUP_MESSAGES(localizer), { includeHackLinks: true });
-  const applyLookupRef = useRef(romLookup.select);
-  applyLookupRef.current = romLookup.select;
+  const applyLookupRef = useRef(romLookup.selectResult);
+  applyLookupRef.current = romLookup.selectResult;
   useEffect(() => {
-    if (lookupRequest) applyLookupRef.current(lookupRequest.selection);
+    if (lookupRequest?.result) applyLookupRef.current(lookupRequest.result);
   }, [lookupRequest]);
-  useEffect(() => onLookupResultChange?.(romLookup.result), [onLookupResultChange, romLookup.result]);
+  // Only changes are reported. The empty result at mount would clear the game picked on Apply.
+  const reportedResultRef = useRef(romLookup.result);
+  useEffect(() => {
+    if (reportedResultRef.current === romLookup.result) return;
+    reportedResultRef.current = romLookup.result;
+    onLookupResultChange?.(romLookup.result);
+  }, [onLookupResultChange, romLookup.result]);
   const [entries, setEntries] = useState<IdentifyEntry[]>([]);
   const handledDropRef = useRef(0);
   /* Every state write is gated on the entry's abort controller. A run that was
@@ -804,12 +814,12 @@ const IdentifyForm = ({
         supported={IDENTIFY_SUPPORTED_FILES}
         afterDropZone={
           heroShown ? (
-            <RomSearch
-              key={lookupRequest?.id}
+            <RomSearchButton
               idPrefix={containerId}
               localizer={localizer}
               lookup={romLookup}
               sampleChecksum="46df91ad"
+              scope="identify"
             />
           ) : null
         }
@@ -831,13 +841,7 @@ const IdentifyForm = ({
           verdict={expectationVerdict}
         />
       ) : expectation ? (
-        <ExpectedRomStep
-          containerId={containerId}
-          expectation={expectation}
-          lookup={romLookup}
-          result={resultCard}
-          searchKey={lookupRequest?.id}
-        />
+        <ExpectedRomStep containerId={containerId} expectation={expectation} lookup={romLookup} result={resultCard} />
       ) : (
         <GhostSteps steps={[{ num: "2", title: localizer.message("ui.step.rom") }]} />
       )}

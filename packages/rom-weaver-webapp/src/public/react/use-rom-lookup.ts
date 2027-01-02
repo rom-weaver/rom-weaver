@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Localizer } from "../../presentation/localization/index.ts";
 import {
   type ExpectedRomTitle,
   lookupExpectedRom,
@@ -16,9 +17,10 @@ import { identifyHashAlgorithm } from "../../types/identify.ts";
 const logger = createLogger("rom-lookup");
 
 /** Smallest name the search accepts; one character matches most of the index. */
-const MIN_QUERY_LENGTH = 2;
+export const MIN_QUERY_LENGTH = 2;
 
 const SEARCH_DELAY_MS = 300;
+const COMPOSING_SEARCH_DELAY_MS = 1500;
 
 /**
  * How many pack records a title's release lookup reads before the exact-title
@@ -61,16 +63,12 @@ type RomLookupResult = {
   discs?: RomDisc[];
 };
 
-type RomLookupSelection =
-  | { kind: "title"; query: string; title: ExpectedRomTitle }
-  | {
-      foundBy: "checksum" | "name";
-      kind: "version";
-      match: ParsedIdentifyTitleMatch;
-      query: string;
-    };
-
-type RomLookupResultRequest = { id: number; result: RomLookupResult | undefined };
+type RomLookupResultRequest = {
+  id: number;
+  result: RomLookupResult | undefined;
+  /** True once, when the staged ROM MUST go before the result can be used. */
+  takeReplaceRom?: () => boolean;
+};
 
 type RomLookupMessages = {
   failed: string;
@@ -87,7 +85,7 @@ type RomLookupState = {
   busy: boolean;
   checksum: ParsedWeaveChecks | undefined;
   error: string;
-  /** A typed query is waiting out the pause before it searches. */
+  /** A typed query is waiting out the pause, or its input-method composition, before it searches. */
   pending: boolean;
   result: RomLookupResult | undefined;
   stage: string;
@@ -122,6 +120,19 @@ const checksForMatch = (match: ParsedIdentifyTitleMatch): ParsedWeaveChecks => {
 
 const matchedBy = (names: string[] | undefined) => (names ? { matchedReleases: names } : {});
 
+/* Every message the lookup reports - one catalog entry per wording, so the
+   pages and Find cannot drift apart. */
+const ROM_LOOKUP_MESSAGES = (localizer: Localizer): RomLookupMessages => ({
+  failed: localizer.message("ui.identify.searchFailed"),
+  hashInvalid: localizer.message("ui.identify.hashInvalid"),
+  hashNoMatch: localizer.message("ui.identify.hashNoMatch"),
+  hashUnavailable: localizer.message("ui.identify.hashUnavailable"),
+  nameNoMatch: localizer.message("ui.identify.nameNoMatch"),
+  nameUnavailable: localizer.message("ui.identify.nameUnavailable"),
+  tooShort: localizer.message("ui.identify.nameTooShort"),
+  versionsNoMatch: localizer.message("ui.identify.versionsNoMatch"),
+});
+
 /** Look up the other discs when the settled release is one disc of a game. */
 const useDiscSet = (
   result: RomLookupResult | undefined,
@@ -154,10 +165,18 @@ const describeError = (error: unknown, fallback: string) => (error instanceof Er
  * expected-ROM result. Typing waits for a pause before searching. Releases
  * MUST remain choices until the user selects their expected checksums.
  */
-const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { includeHackLinks?: boolean } = {}) => {
+const useRomLookup = (
+  messages: RomLookupMessages,
+  { includeHackLinks, titleLimit = Infinity }: { includeHackLinks?: boolean; titleLimit?: number } = {},
+) => {
   const [state, setState] = useState<RomLookupState>(IDLE);
+  // Read when the search runs. Typing that changes the limit also starts the pause before it.
+  const titleLimitRef = useRef(titleLimit);
+  titleLimitRef.current = titleLimit;
   const abortRef = useRef<AbortController | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** The query a composing pause already searched. Its composition ending MUST NOT search it again. */
+  const composedQueryRef = useRef<string | undefined>(undefined);
   // A late answer from a superseded lookup must not overwrite a newer one.
   const runRef = useRef(0);
   const mountedRef = useRef(true);
@@ -202,11 +221,13 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
   );
 
   const fail = useCallback((error: string) => {
+    composedQueryRef.current = undefined;
     setState((current) => ({ ...current, busy: false, error, stage: "" }));
   }, []);
 
   const clear = useCallback(() => {
     cancel();
+    composedQueryRef.current = undefined;
     setState(IDLE);
   }, [cancel]);
 
@@ -256,7 +277,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
       const { controller, run } = begin();
       try {
         const found = await searchExpectedRomTitles(query, {
-          limit: Infinity,
+          limit: titleLimitRef.current,
           onProgress: onProgress(run),
           signal: controller.signal,
         });
@@ -288,6 +309,14 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
 
   const setText = useCallback(
     (text: string, composing = false) => {
+      const query = text.trim();
+      // A new search would drop the rows on screen. A tap on one ends the composition first.
+      const composedKey = `${titleLimitRef.current}:${query}`;
+      if (composedKey === composedQueryRef.current) {
+        setState((current) => ({ ...current, text }));
+        return;
+      }
+      composedQueryRef.current = undefined;
       cancel();
       setState((current) => ({
         ...current,
@@ -301,15 +330,18 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
         titles: [],
         versions: [],
       }));
-      if (composing) return;
-      const query = text.trim();
       if (query.length < MIN_QUERY_LENGTH) return;
       const hex = query.toLowerCase();
-      if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) {
-        if (!identifyHashAlgorithm(hex)) return;
-        timerRef.current = setTimeout(() => void searchHash(hex), SEARCH_DELAY_MS);
-      } else {
-        timerRef.current = setTimeout(() => void searchName(query), SEARCH_DELAY_MS);
+      const isHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH;
+      if (isHash && !identifyHashAlgorithm(hex)) return;
+      // Composing text waits with no timer. Nothing has searched it, so nothing failed to match.
+      // Android keyboards compose a Latin word until a space. Composing ASCII text searches after a pause.
+      if (!composing || /^[ -~]+$/u.test(query)) {
+        const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
+        timerRef.current = setTimeout(() => {
+          if (composing) composedQueryRef.current = composedKey;
+          void (isHash ? searchHash(hex) : searchName(query));
+        }, delay);
       }
       setState((current) => ({ ...current, pending: true }));
     },
@@ -382,39 +414,6 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
     [begin, fail, includeHackLinks, messages, onProgress, stale],
   );
 
-  /** Apply a record already selected by another app surface without repeating its search. */
-  const select = useCallback(
-    (selection: RomLookupSelection) => {
-      if (selection.kind === "title") {
-        cancel();
-        setState({ ...IDLE, text: selection.query, titles: [selection.title] });
-        void chooseTitle(selection.title);
-        return;
-      }
-      cancel();
-      const record = checksForMatch(selection.match);
-      const hash = selection.query.trim().toLowerCase();
-      const algorithm = selection.foundBy === "checksum" ? identifyHashAlgorithm(hash) : undefined;
-      setState({
-        ...IDLE,
-        result: {
-          checks: {
-            ...record,
-            checksums: {
-              ...record.checksums,
-              ...(algorithm ? { [algorithm]: hash } : {}),
-            },
-          },
-          foundBy: selection.foundBy,
-          identification: { matches: [selection.match], status: "matched" },
-          ...matchedBy(algorithm ? [selection.match.name] : undefined),
-        },
-        text: selection.query,
-      });
-    },
-    [cancel, chooseTitle],
-  );
-
   /** Carry a settled expected ROM between workflows without reading identification data again. */
   const selectResult = useCallback(
     (result: RomLookupResult) => {
@@ -452,14 +451,7 @@ const useRomLookup = (messages: RomLookupMessages, { includeHackLinks }: { inclu
   // say so instead of promising results.
   const hex = state.text.trim().toLowerCase();
   const incompleteHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH && !identifyHashAlgorithm(hex);
-  return { ...state, choose, chooseTitle, clear, incompleteHash, leaveTitle, search, select, selectResult, setText };
+  return { ...state, choose, chooseTitle, clear, incompleteHash, leaveTitle, search, selectResult, setText };
 };
 
-export {
-  checksForMatch,
-  useRomLookup,
-  type RomLookupMessages,
-  type RomLookupResult,
-  type RomLookupResultRequest,
-  type RomLookupSelection,
-};
+export { checksForMatch, ROM_LOOKUP_MESSAGES, useRomLookup, type RomLookupResult, type RomLookupResultRequest };

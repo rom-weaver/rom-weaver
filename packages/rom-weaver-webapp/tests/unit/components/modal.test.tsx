@@ -6,6 +6,41 @@ import { ConfirmDialog, Modal } from "../../../src/public/react/components/ds/mo
 afterEach(() => vi.restoreAllMocks());
 
 describe("Modal", () => {
+  it("closes on Back without the <dialog> that hosts it", () => {
+    const watchers: { destroyed: boolean; onclose: (() => void) | null }[] = [];
+    vi.stubGlobal(
+      "CloseWatcher",
+      class {
+        destroyed = false;
+        onclose: (() => void) | null = null;
+        constructor() {
+          watchers.push(this);
+        }
+        destroy() {
+          this.destroyed = true;
+        }
+      },
+    );
+    const host = document.body.appendChild(document.createElement("dialog"));
+    const querySelector = document.querySelector.bind(document);
+    vi.spyOn(document, "querySelector").mockImplementation((selector: string) =>
+      selector === "dialog:modal" ? host : querySelector(selector),
+    );
+    const onCancel = vi.fn();
+    const { unmount } = render(
+      <ConfirmDialog body="Body" onCancel={onCancel} onConfirm={vi.fn()} open title="Title" />,
+    );
+
+    expect(watchers).toHaveLength(1);
+    watchers[0]?.onclose?.();
+    expect(onCancel).toHaveBeenCalledOnce();
+    unmount();
+    expect(watchers[0]?.destroyed).toBe(true);
+
+    host.remove();
+    vi.unstubAllGlobals();
+  });
+
   it("keeps an open modal focused, traps Tab, and restores the page on close", () => {
     const onClose = vi.fn();
     const { rerender } = render(

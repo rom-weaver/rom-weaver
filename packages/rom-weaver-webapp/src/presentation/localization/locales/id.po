@@ -485,6 +485,36 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.find.scopeHint"
+#~ msgstr "Atau ketik {keyword}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.find.searchGamesFor"
+#~ msgstr "Cari game untuk {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.titleResults"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.tools.more"
+#~ msgstr "Lainnya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.versionResultsList"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.identify.searchDisclosure"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.player.setting.keepsPlace"
 #~ msgstr ""
 
@@ -987,6 +1017,16 @@ msgstr "{name}, diperbarui sejak kunjungan terakhir Anda"
 #: src/presentation/localization/messages.ts
 msgid "ui.docs.andMore"
 msgstr "{names}, dan lainnya"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetBody"
+msgstr "{page} sudah memiliki ROM, atau patch atau weave yang menentukan ROM yang dibutuhkan. Atur ulang akan menghapus berkas di halaman, lalu menggunakan game yang Anda pilih."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.replaceBody"
+msgstr "{page} sudah memiliki ROM. Ganti ROM saja untuk mempertahankan patch Anda, atau atur ulang untuk mengosongkan seluruh halaman. Keduanya menghapus semua cheat, lalu menggunakan game yang Anda pilih."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2970,11 +3010,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.titleResults"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.patch.validationMismatchOverride"
 msgstr ""
 
@@ -3072,6 +3107,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searchClear"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.clearOrClose"
+msgstr "Hapus pencarian atau kembali"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5575,11 +5615,6 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.searchDisclosure"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.lpl.unidentified"
 msgstr ""
 
@@ -5967,6 +6002,11 @@ msgstr "Simpan ini secara offline. Basis data yang dimatikan tetap diunduh saat 
 #: src/presentation/localization/messages.ts
 msgid "ui.saveSync.keepDevice"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetCancel"
+msgstr "Pertahankan yang ada"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6512,11 +6552,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.more"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.tools.more"
-msgstr "Lainnya"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8670,6 +8705,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.removeScope"
+msgstr "Hapus {page}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.removeDisc"
 msgstr ""
 
@@ -8810,6 +8850,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceConfirm"
+msgstr "Ganti ROM"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.add.replaceOrPatches"
 msgstr ""
 
@@ -8877,6 +8922,16 @@ msgstr "Atur ulang {scope}"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.resetAll"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetConfirm"
+msgstr "Atur ulang dan gunakan"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.resetTitle"
+msgstr "Atur ulang dan gunakan game ini?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9590,6 +9645,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.identify.searchOpen"
+msgstr "Cari dengan checksum atau nama game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.cheats.searchPlaceholder"
 msgstr ""
 
@@ -9850,11 +9910,6 @@ msgstr "Tampilkan panduan browser"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.identify.showChecksums"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.docs.showCli"
 msgstr "Tampilkan panduan CLI"
 
@@ -9877,6 +9932,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.showMore"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.showMore"
+msgstr "Tampilkan lainnya"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11520,6 +11580,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.typeGame"
+msgstr "Ketik nama game atau checksum"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.sourceInfo.unchanged"
 msgstr ""
 
@@ -11685,6 +11750,11 @@ msgstr "Pakai semua ini di Terapkan"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.replaceTitle"
+msgstr "Gunakan game ini?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.romChoice.title"
 msgstr ""
 
@@ -11776,11 +11846,6 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.status.version"
-msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.identify.versionResultsList"
 msgstr ""
 
 #. js-lingui-explicit-id

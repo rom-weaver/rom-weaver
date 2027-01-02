@@ -2259,6 +2259,7 @@ function ApplyPatchForm(props: ApplyPatchFormProps) {
         dropError={dropError}
         pendingDrops={pendingDrops}
         romLookupRequest={props.romLookupRequest}
+        onRomSearchableChange={props.onRomSearchableChange}
         startup={startup}
       />
       {candidateSelectionDialog}

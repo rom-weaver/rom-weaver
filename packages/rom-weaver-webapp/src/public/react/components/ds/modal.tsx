@@ -76,6 +76,14 @@ const ModalShell = ({
     document.addEventListener("keydown", handle);
     return () => document.removeEventListener("keydown", handle);
   }, [open, onBackdrop]);
+  // Android Back skips the key handler above. It would close the host <dialog> with this overlay inside.
+  useLayoutEffect(() => {
+    const { CloseWatcher } = window as { CloseWatcher?: new () => { destroy(): void; onclose: (() => void) | null } };
+    if (!(open && onBackdrop && CloseWatcher && dialogRef.current?.closest("dialog"))) return undefined;
+    const watcher = new CloseWatcher();
+    watcher.onclose = onBackdrop;
+    return () => watcher.destroy();
+  }, [open, onBackdrop]);
   useLayoutEffect(() => {
     if (!open) return undefined;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -194,6 +202,7 @@ const ConfirmDialog = ({
   danger,
   leaving,
   extraAction,
+  stackActions,
   confirmDisabled,
   onConfirm,
   onCancel,
@@ -207,6 +216,8 @@ const ConfirmDialog = ({
   leaving?: boolean;
   /** A third button between Cancel and confirm. It leaves the dialog open. */
   extraAction?: ReactNode;
+  /** Stack the buttons full width on a phone, main action first. */
+  stackActions?: boolean;
   confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -220,7 +231,7 @@ const ConfirmDialog = ({
         {title}
       </div>
       <div className="c-body">{body}</div>
-      <div className="c-actions">
+      <div className={join("c-actions", stackActions && "is-stacked")}>
         <button className="btn ghost" onClick={onCancel} type="button">
           <X aria-hidden="true" />
           {cancelLabel}
@@ -275,4 +286,4 @@ const InfoDialog = ({
   );
 };
 
-export { ConfirmDialog, InfoDialog, Modal };
+export { ConfirmDialog, InfoDialog, Modal, ModalShell };

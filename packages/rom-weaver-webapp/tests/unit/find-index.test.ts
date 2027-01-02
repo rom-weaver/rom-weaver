@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createLocalizer, preloadCatalog } from "../../src/presentation/localization/index.ts";
-import { createFindIndex, loadIdentifyFindEntries, searchFind } from "../../src/webapp/find-index.ts";
+import { createFindIndex, searchFind } from "../../src/webapp/find-index.ts";
 
 const identifyMocks = vi.hoisted(() => ({
   lookupExpectedRom: vi.fn(),
@@ -289,68 +289,6 @@ describe("searchFind", () => {
     ]);
     const onlySpanish = createFindIndex(sources, [guide("docs/es/extract-chd", "CHD a ISO", "es")]);
     expect(searchFind(onlySpanish, "CHD ISO").at(-1)?.entry.hint).toBe("Español");
-  });
-});
-
-describe("loadIdentifyFindEntries", () => {
-  it("searches titles and opens Identify with the selected title", async () => {
-    identifyMocks.searchExpectedRomTitles.mockResolvedValueOnce({
-      status: "ok",
-      titles: [{ name: "Sonic the Hedgehog", platform: "Sega Genesis", slug: "sega-genesis" }],
-    });
-
-    await expect(loadIdentifyFindEntries("sonic", "Identify ROM")).resolves.toEqual([
-      expect.objectContaining({
-        action: {
-          type: "identify",
-          selection: {
-            kind: "title",
-            query: "sonic",
-            title: { name: "Sonic the Hedgehog", platform: "Sega Genesis", slug: "sega-genesis" },
-          },
-        },
-        hint: "Identify ROM",
-        label: "Sonic the Hedgehog",
-      }),
-    ]);
-    expect(identifyMocks.searchExpectedRomTitles).toHaveBeenCalledWith("sonic", {
-      limit: 4,
-      signal: undefined,
-    });
-  });
-
-  it("routes an exact checksum and does not search it as a title", async () => {
-    identifyMocks.lookupExpectedRom.mockResolvedValueOnce({
-      matches: [{ name: "Super Mario Bros. (World)", platform: "Nintendo - NES" }],
-      status: "matched",
-    });
-
-    await expect(loadIdentifyFindEntries("3337ec46", "Identify ROM")).resolves.toEqual([
-      expect.objectContaining({
-        action: {
-          type: "identify",
-          selection: {
-            foundBy: "checksum",
-            kind: "version",
-            match: { name: "Super Mario Bros. (World)", platform: "Nintendo - NES" },
-            query: "3337ec46",
-          },
-        },
-        hint: "Identify ROM",
-        label: "Super Mario Bros. (World)",
-      }),
-    ]);
-    expect(identifyMocks.lookupExpectedRom).toHaveBeenCalledWith(
-      { checksums: { crc32: "3337ec46" } },
-      { includeHackLinks: true, signal: undefined },
-    );
-    expect(identifyMocks.searchExpectedRomTitles).not.toHaveBeenCalled();
-  });
-
-  it("does not treat an incomplete checksum as a title", async () => {
-    await expect(loadIdentifyFindEntries("3337ec460", "Identify ROM")).resolves.toEqual([]);
-    expect(identifyMocks.lookupExpectedRom).not.toHaveBeenCalled();
-    expect(identifyMocks.searchExpectedRomTitles).not.toHaveBeenCalled();
   });
 });
 

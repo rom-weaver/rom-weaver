@@ -1,4 +1,5 @@
 import { setTestOriginalHandler } from "../public/react/test-original.ts";
+import { followAppLink } from "./soft-navigation.ts";
 import { isLocalFolderSupported } from "../storage/browser/local-folder-support.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
@@ -25,6 +26,7 @@ import {
   Stamp,
   Undo2,
   WandSparkles,
+  Trash2,
 } from "lucide-react";
 import {
   Suspense,
@@ -59,7 +61,7 @@ import { chosenConvertMode } from "./convert-mode.ts";
 // back into the entry and defeats the split below.
 import { RomWeaverSettingsProvider } from "../public/react/settings-context.tsx";
 import { setActiveSelectionForm } from "../public/react/input-selection-handler.ts";
-import type { RomLookupResult, RomLookupResultRequest, RomLookupSelection } from "../public/react/use-rom-lookup.ts";
+import type { RomLookupResult, RomLookupResultRequest } from "../public/react/use-rom-lookup.ts";
 import { useUiLocalizer } from "../public/react/settings-context.tsx";
 import {
   type DropEntry,
@@ -866,6 +868,14 @@ const VIEWS_WITHOUT_TOGGLE: ReadonlySet<WebappView> = new Set([
 const appClassName = (pageDragging: boolean, dropRouting: DropRouting | null) =>
   `rw-app${pageDragging ? " rw-page-dragging" : ""}${dropRouting ? " rw-drop-routing" : ""}`;
 
+const AlternateConfirmButton = ({ label, onClick }: { label: string | undefined; onClick: () => void }) =>
+  label ? (
+    <button className="btn danger" onClick={onClick} type="button">
+      <Trash2 aria-hidden="true" />
+      {label}
+    </button>
+  ) : null;
+
 function WebappRoot({
   state,
   pageUpdate,
@@ -928,10 +938,7 @@ function WebappRoot({
   const applyBench = useApplyBench(actions);
   const { markEmpty: markApplyEmpty } = applyBench;
   const [visitedViews, setVisitedViews] = useState<readonly WebappView[]>([state.currentView]);
-  const [identifyLookupRequest, setIdentifyLookupRequest] = useState<{
-    id: number;
-    selection: RomLookupSelection;
-  }>();
+  const [identifyLookupRequest, setIdentifyLookupRequest] = useState<RomLookupResultRequest>();
   const identifyLookupIdRef = useRef(0);
   const [applyRomLookupRequest, setApplyRomLookupRequest] = useState<RomLookupResultRequest>();
   const applyRomLookupIdRef = useRef(0);
@@ -1440,18 +1447,33 @@ function WebappRoot({
   }, []);
   const isViewMounted = (view: WebappView) => state.currentView === view || visitedViews.includes(view);
   const openIdentifyLookup = useCallback(
-    (selection: RomLookupSelection) => {
+    (result: RomLookupResult) => {
       identifyLookupIdRef.current += 1;
-      setIdentifyLookupRequest({ id: identifyLookupIdRef.current, selection });
+      setIdentifyLookupRequest({ id: identifyLookupIdRef.current, result });
       handleSelectTab("identify");
     },
     [handleSelectTab],
   );
-  const carryIdentifyResultToApply = useCallback((result: RomLookupResult | undefined) => {
+  const carryIdentifyResultToApply = useCallback((result: RomLookupResult | undefined, replaceRom = false) => {
     applyRomLookupIdRef.current += 1;
-    setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result });
+    // One use: a remounted form MUST NOT drop a ROM added after the pick.
+    let pending = replaceRom;
+    const takeReplaceRom = () => {
+      const take = pending;
+      pending = false;
+      return take;
+    };
+    setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result, takeReplaceRom });
   }, []);
-
+  /** The request that holds the game Identify sent, until Apply gets a newer one. */
+  const identifySentIdRef = useRef(0);
+  const carryReportedResultToApply = useCallback(
+    (result: RomLookupResult | undefined) => {
+      carryIdentifyResultToApply(result);
+      identifySentIdRef.current = result ? applyRomLookupIdRef.current : 0;
+    },
+    [carryIdentifyResultToApply],
+  );
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
@@ -1576,7 +1598,11 @@ function WebappRoot({
   const handleStartOverView = useCallback(
     (view: WebappView) => {
       if (view === "weave") setWeaveSession(null);
-      if (view === "identify") setIdentifyLookupRequest(undefined);
+      if (view === "identify") {
+        setIdentifyLookupRequest(undefined);
+        // Starting over also takes back the game Identify sent to Apply.
+        if (identifySentIdRef.current === applyRomLookupIdRef.current) carryIdentifyResultToApply(undefined);
+      }
       if (view === "patcher") {
         setApplyRomLookupRequest(undefined);
         resetApplySessionOverrides();
@@ -1588,7 +1614,29 @@ function WebappRoot({
         window.scrollTo({ top: 0 });
       }
     },
-    [actions, markApplyEmpty],
+    [actions, carryIdentifyResultToApply, markApplyEmpty],
+  );
+  /** False while the mounted Apply form could only drop a game picked elsewhere. */
+  const applyTakesPickRef = useRef(true);
+  const applyReplacesRomRef = useRef(false);
+  const onRomSearchableChange = useCallback((searchable: boolean, replaceable: boolean) => {
+    applyTakesPickRef.current = searchable;
+    applyReplacesRomRef.current = replaceable;
+  }, []);
+  const openApplyLookup = useCallback(
+    async (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => {
+      const choice = applyTakesPickRef.current
+        ? "take"
+        : await actions.onConfirmPickReset(scope, applyReplacesRomRef.current);
+      if (!choice) return;
+      leaveFind();
+      if (choice === "reset") handleStartOverView("patcher");
+      // The cheats page has its own address; the document's soft navigation opens it.
+      if (scope === "cheats") followAppLink(appPathHref("apply-cheats", resolvedAssetBaseUrl));
+      else handleSelectTab("patcher");
+      carryIdentifyResultToApply(result, choice === "replace");
+    },
+    [actions, carryIdentifyResultToApply, handleSelectTab, handleStartOverView, resolvedAssetBaseUrl],
   );
   const settingsDraft = state.draftSettings as Parameters<typeof getSettingsUiState>[0];
   const settingsProps = {
@@ -1696,6 +1744,7 @@ function WebappRoot({
               onPreloadLog={preloadLogDialog}
               onOpenSettings={() => openSettingsTab()}
               onOpenSettingsField={openSettingsTab}
+              onApplyQuery={openApplyLookup}
               onIdentifyQuery={openIdentifyLookup}
               serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
               offlineProgress={previewOfflineProgress}
@@ -1762,6 +1811,7 @@ function WebappRoot({
                           onSettingsChange={actions.onPatcherSettingsChange}
                           pageDrop={pageDropFor("patcher")}
                           romLookupRequest={applyRomLookupRequest}
+                          onRomSearchableChange={onRomSearchableChange}
                           startup={state.startup}
                         />,
                       )}
@@ -1847,7 +1897,7 @@ function WebappRoot({
                         "identify",
                         <IdentifyRouteForm
                           lookupRequest={identifyLookupRequest}
-                          onLookupResultChange={carryIdentifyResultToApply}
+                          onLookupResultChange={carryReportedResultToApply}
                           onSelectTab={handleSelectTab}
                           pageDrop={pageDropFor("identify")}
                         />,
@@ -1993,10 +2043,17 @@ function WebappRoot({
           body={confirmationDialog.message}
           cancelLabel={confirmationDialog.cancelLabel}
           confirmLabel={confirmationDialog.confirmLabel}
-          danger
+          danger={!confirmationDialog.alternateLabel}
+          extraAction={
+            <AlternateConfirmButton
+              label={confirmationDialog.alternateLabel}
+              onClick={actions.onAlternateConfirmation}
+            />
+          }
           leaving={confirmationDialog.level === "leave"}
           onCancel={actions.onCancelConfirmation}
           onConfirm={actions.onConfirmConfirmation}
+          stackActions={Boolean(confirmationDialog.alternateLabel)}
           open={confirmationDialog.open}
           title={confirmationDialog.title}
         />

@@ -49,6 +49,67 @@
 .rw-app .find-input::-webkit-search-cancel-button {
   appearance: none;
 }
+/* The page a search delivers its game to; a press removes it. */
+.rw-app .find-chip {
+  display: inline-flex;
+  flex: none;
+  gap: var(--sp-xs);
+  align-items: center;
+  min-block-size: 24px;
+  padding: 0 6px 0 8px;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--ink);
+  cursor: pointer;
+  background: var(--well);
+  border: 1px solid var(--seam-strong);
+  border-radius: 999px;
+}
+.rw-app .find-box .find-chip svg {
+  width: 12px;
+  height: 12px;
+}
+.rw-app .find-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 30px;
+  min-block-size: 30px;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-s);
+}
+@media (hover: hover) {
+  .rw-app .find-close:hover,
+  .rw-app .find-chip:hover {
+    background: var(--plate-2);
+  }
+}
+.rw-app .find-close:active,
+.rw-app .find-chip:active {
+  background: var(--plate-2);
+}
+/* The title whose releases are listed, and the way back to the other games. */
+.rw-app .find-head {
+  display: flex;
+  gap: var(--sp-s);
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.rw-app .find-head span {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.rw-app .find-head button {
+  flex: none;
+}
 .rw-app .find-key {
   flex: none;
   padding: 1px 5px;
@@ -159,6 +220,11 @@
 .rw-app .find-identify-result {
   inline-size: 100%;
 }
+.rw-app .find-option.is-more {
+  display: block;
+  color: var(--thread-text);
+  text-align: center;
+}
 @media (prefers-reduced-motion: reduce) {
   .rw-app .find-palette {
     animation: none;
@@ -188,6 +254,17 @@
   }
   .rw-app .find-key {
     display: none;
+  }
+  .rw-app .find-close {
+    inline-size: 44px;
+    min-block-size: 44px;
+  }
+  .rw-app .find-chip {
+    min-block-size: 32px;
+  }
+  /* The column runs upward, so this puts the head farthest from the field. */
+  .rw-app .find-head {
+    order: 1;
   }
   .rw-app .find-results {
     flex: 1;
@@ -261,4 +338,20 @@
 .rw-app .find-palette.is-embedded .find-input::placeholder {
   color: var(--ink-2);
   opacity: 1;
+}
+/* Find over a dialog, for a search button inside one. The box sits above the keyboard at the
+   foot on a phone, and at the top of the panel on desktop. */
+.rw-app .find-modal .find-palette.is-embedded {
+  flex-shrink: 1;
+  background: var(--plate);
+}
+@media (min-width: 1000px) {
+  .rw-app .find-modal .find-palette.is-embedded {
+    flex-direction: column;
+  }
+}
+@media (max-width: 999px) {
+  .rw-app .find-modal .find-palette.is-embedded {
+    block-size: 100%;
+  }
 }

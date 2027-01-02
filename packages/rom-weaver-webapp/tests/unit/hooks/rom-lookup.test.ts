@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-import { act, fireEvent, render, renderHook, waitFor } from "@testing-library/react";
-import { createElement } from "react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -11,8 +10,6 @@ import {
 import type { ParsedIdentifyTitleMatch } from "../../../src/types/identify.ts";
 import { useExpectedRomIdentification } from "../../../src/public/react/use-expected-rom-identification.ts";
 import { useRomLookup } from "../../../src/public/react/use-rom-lookup.ts";
-import { RomSearch } from "../../../src/public/react/components/ds/rom-expectation-card.tsx";
-import { createBrowserLocalizer } from "../../../src/presentation/localization/index.ts";
 
 // Every lookup reaches the identify data through one seam; stubbing that seam
 // tests the hooks' state machines without the runtime.
@@ -60,7 +57,7 @@ describe("hack links", () => {
     mockedByName.mockResolvedValue(undefined);
     const hook = renderHook(() => useRomLookup(MESSAGES, { includeHackLinks: true }));
     const title = { name: "Game", platform: "Nintendo - NES", slug: "nes" };
-    await act(async () => hook.result.current.select({ kind: "title", query: "game", title }));
+    await act(async () => hook.result.current.chooseTitle(title));
     expect(mockedByName).toHaveBeenCalledWith("nes", "Game", expect.objectContaining({ includeHackLinks: true }));
   });
 });
@@ -78,7 +75,7 @@ describe("a multi-disc game", () => {
       serial: "SLUS-00776",
       slug: "test-system",
     };
-    await act(async () => hook.result.current.select({ kind: "title", query: "SLUS-00776", title }));
+    await act(async () => hook.result.current.chooseTitle(title));
     await act(async () => hook.result.current.choose(hook.result.current.versions[0] as ParsedIdentifyTitleMatch));
     await waitFor(() => expect(hook.result.current.result?.discs).toHaveLength(2));
     expect(hook.result.current.result?.matchedReleases).toEqual(["Game (USA) (Disc 2)"]);
@@ -91,7 +88,7 @@ describe("a title found by game ID", () => {
     mockedByName.mockResolvedValue({ matches: releases, status: "ambiguous" });
     const hook = renderHook(() => useRomLookup(MESSAGES));
     const title = { name: "Game", platform: "Test System", releases: ids, serial: "SLUS-00594", slug: "test-system" };
-    await act(async () => hook.result.current.select({ kind: "title", query: "SLUS-00594", title }));
+    await act(async () => hook.result.current.chooseTitle(title));
     return hook.result.current.versions.map((release) => release.name);
   };
 
@@ -201,30 +198,12 @@ describe("useRomLookup", () => {
     expect(hook.result.current.result?.identification.matches).toEqual([second]);
   });
 
-  it("selects a Find checksum record without repeating the lookup", () => {
-    const selected = match("Selected", { expectedComponents: [{ crc32: "deadbeef", md5: "2".repeat(32) }] });
-    const hook = renderHook(() => useRomLookup(MESSAGES));
-
-    act(() =>
-      hook.result.current.select({
-        foundBy: "checksum",
-        kind: "version",
-        match: selected,
-        query: "deadbeef",
-      }),
-    );
-
-    expect(mockedLookup).not.toHaveBeenCalled();
-    expect(hook.result.current.result?.identification.matches).toEqual([selected]);
-    expect(hook.result.current.result?.checks.checksums).toEqual({ crc32: "deadbeef", md5: "2".repeat(32) });
-  });
-
   it("opens the releases for the exact Find title", async () => {
     const release = match("Hello World (USA)");
     mockedByName.mockResolvedValue({ matches: [release], status: "matched" });
     const hook = renderHook(() => useRomLookup(MESSAGES));
 
-    act(() => hook.result.current.select({ kind: "title", query: "hello", title: TITLE }));
+    act(() => void hook.result.current.chooseTitle(TITLE));
     await waitFor(() => expect(hook.result.current.versions).toEqual([release]));
 
     expect(mockedTitles).not.toHaveBeenCalled();
@@ -357,27 +336,6 @@ describe("useRomLookup", () => {
     expect(mockedTitles).toHaveBeenCalledWith("hello", expect.objectContaining({ limit: Infinity }));
     expect(hook.result.current.titles).toEqual([TITLE]);
     expect(hook.result.current.result).toBeUndefined();
-  });
-
-  it("makes matches after the first 50 accessible and resets for a new search", async () => {
-    const titles = Array.from({ length: 50 }, (_, index) => ({ ...TITLE, name: `Zelda ${index}` }));
-    titles.push({ ...TITLE, name: "The Legend of Zelda" });
-    mockedTitles.mockResolvedValue({ status: "ok", titles });
-    const hook = await search("zelda");
-    const localizer = createBrowserLocalizer();
-    const view = render(createElement(RomSearch, { lookup: hook.result.current, localizer }));
-    expect(view.queryByText("The Legend of Zelda")).toBeNull();
-    fireEvent.click(view.getByRole("button", { name: /More/u }));
-    expect(view.getByText("The Legend of Zelda")).toBeTruthy();
-    expect(view.queryByRole("button", { name: /More/u })).toBeNull();
-    view.rerender(
-      createElement(RomSearch, {
-        lookup: { ...hook.result.current, titles: [...titles] },
-        localizer,
-      }),
-    );
-    expect(view.queryByText("The Legend of Zelda")).toBeNull();
-    expect(view.getByRole("button", { name: /More/u })).toBeTruthy();
   });
 
   it("separates an unknown name from unavailable data", async () => {

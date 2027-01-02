@@ -2886,6 +2886,21 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.env.thread": msg({ id: "ui.env.thread", message: "thread" }),
   "ui.find.empty": msg({ id: "ui.find.empty", message: "Nothing matches" }),
   "ui.find.exactMatch": msg({ id: "ui.find.exactMatch", message: "Exact match" }),
+  "ui.find.replaceTitle": msg({ id: "ui.find.replaceTitle", message: "Use this game?" }),
+  "ui.find.replaceBody": msg({
+    id: "ui.find.replaceBody",
+    message:
+      "{page} already has a ROM. Replace only the ROM to keep your patches, or reset to clear the whole page. Both remove any cheats, then use the game you picked.",
+  }),
+  "ui.find.replaceConfirm": msg({ id: "ui.find.replaceConfirm", message: "Replace the ROM" }),
+  "ui.find.resetTitle": msg({ id: "ui.find.resetTitle", message: "Reset and use this game?" }),
+  "ui.find.resetBody": msg({
+    id: "ui.find.resetBody",
+    message:
+      "{page} already has a ROM, or a patch or weave that says which ROM it needs. Resetting clears the files on the page, then uses the game you picked.",
+  }),
+  "ui.find.resetCancel": msg({ id: "ui.find.resetCancel", message: "Keep what I have" }),
+  "ui.find.resetConfirm": msg({ id: "ui.find.resetConfirm", message: "Reset and use it" }),
   "ui.find.weaveHint": msg({
     id: "ui.find.weaveHint",
     message: "Build patch weaves and optionally apply them.",
@@ -2910,6 +2925,10 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.find.kindGuide": msg({ id: "ui.find.kindGuide", message: "Guide" }),
   "ui.find.kindSetting": msg({ id: "ui.find.kindSetting", message: "Setting" }),
   "ui.find.kindTool": msg({ id: "ui.find.kindTool", message: "Tool" }),
+  "ui.find.clearOrClose": msg({ id: "ui.find.clearOrClose", message: "Clear search or go back" }),
+  "ui.find.removeScope": msg({ id: "ui.find.removeScope", message: "Remove {page}" }),
+  "ui.find.showMore": msg({ id: "ui.find.showMore", message: "Show more" }),
+  "ui.find.typeGame": msg({ id: "ui.find.typeGame", message: "Type a game name or checksum" }),
   "ui.find.label": msg({ id: "ui.find.label", message: "Find" }),
   "ui.find.placeholder": msg({
     id: "ui.find.placeholder",
@@ -3644,9 +3663,9 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.hero.trimThesis",
     message: "Trim unused space from ROMs.",
   }),
-  "ui.identify.searchDisclosure": msg({
-    id: "ui.identify.searchDisclosure",
-    message: "Identify by checksum or game name",
+  "ui.identify.searchOpen": msg({
+    id: "ui.identify.searchOpen",
+    message: "Search by checksum or game name",
   }),
   "ui.identify.noMatchBody": msg({
     id: "ui.identify.noMatchBody",
@@ -3692,14 +3711,11 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.identify.nameUnavailable",
     message: "The identification data is not available on this device, so names cannot be searched.",
   }),
-  "ui.identify.titleResults": msg({ id: "ui.identify.titleResults", message: "Choose the game you need" }),
   "ui.identify.versionResults": msg({
     id: "ui.identify.versionResults",
     message: "Choose the version of {title} for {platform}",
   }),
-  "ui.identify.versionResultsList": msg({ id: "ui.identify.versionResultsList", message: "Versions" }),
   "ui.identify.headeredRom": msg({ id: "ui.identify.headeredRom", message: "Headered ROM" }),
-  "ui.identify.showChecksums": msg({ id: "ui.identify.showChecksums", message: "Show checksums" }),
   "ui.identify.unheaderedRom": msg({ id: "ui.identify.unheaderedRom", message: "Unheadered ROM" }),
   "ui.identify.versionsBack": msg({ id: "ui.identify.versionsBack", message: "Other games" }),
   "ui.identify.versionsNoMatch": msg({
@@ -3997,7 +4013,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.tools.githubShort": msg({ id: "ui.tools.githubShort", message: "GitHub" }),
   "ui.tools.log": msg({ id: "ui.tools.log", message: "Log" }),
   "ui.tools.menu": msg({ id: "ui.tools.menu", message: "Menu" }),
-  "ui.tools.more": msg({ id: "ui.tools.more", message: "More" }),
   "ui.tools.project": msg({ id: "ui.tools.project", message: "Project" }),
   "ui.tools.theme": msg({ id: "ui.tools.theme", message: "Theme" }),
   "ui.update.newSinceLastVisit": msg({

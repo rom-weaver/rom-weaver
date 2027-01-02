@@ -13,9 +13,12 @@ import {
   STORAGE_TAB_FIELDS,
   settingsGroupId,
 } from "./settings/settings-metadata.ts";
-import { identifyHashAlgorithm } from "../types/identify.ts";
+import type { ParsedIdentifyTitleMatch } from "../types/identify.ts";
+import type { ParsedWeaveChecks } from "../types/weave.ts";
+import { groupDiscReleases } from "../lib/identify/disc-set.ts";
+import type { ExpectedRomTitle } from "../lib/apply/expected-rom-lookup.ts";
 import type { RemoteEntry } from "../lib/remote/remote-directory.ts";
-import type { RomLookupSelection } from "../public/react/use-rom-lookup.ts";
+import type { SearchedChecksum } from "../public/react/components/ds/rom-search-result-summary.tsx";
 
 const logger = createLogger("find-index");
 
@@ -23,7 +26,12 @@ type FindKind = "tool" | "app" | "setting" | "guide" | "server";
 
 type FindAction =
   | { type: "view"; view: string }
-  | { type: "identify"; selection: RomLookupSelection }
+  /** A game title; Find lists its releases. */
+  | { type: "title"; title: ExpectedRomTitle }
+  /** One release, or the same release of each disc of a game. */
+  | { type: "release"; releases: ParsedIdentifyTitleMatch[]; checksum?: SearchedChecksum | undefined }
+  /** Lists ten more games; `nextId` is the first of them. */
+  | { type: "more"; nextId: string }
   /** Asks what to do with a file from the visitor's server. */
   | { type: "server-file"; entry: RemoteEntry }
   /** Reads the server's folders; Find stays open to show what matches. */
@@ -91,48 +99,44 @@ type FindSources = {
   tabs: readonly WorkflowTab[];
 };
 
-const MIN_IDENTIFY_QUERY_LENGTH = 2;
-const MIN_HASH_LENGTH = 8;
-const IDENTIFY_RESULT_LIMIT = 4;
+const versionKey = (match: ParsedIdentifyTitleMatch) =>
+  `${match.database}/${match.name}/${match.variant}/${match.region || ""}/${match.revision || ""}`;
 
-/**
- * Search the same lazy identification data as the Identify workflow. Hex text
- * that looks like a checksum never falls through to the title index.
- */
-const loadIdentifyFindEntries = async (
-  query: string,
+/** A game search shows a checksum's releases or a chosen title's releases. Otherwise it shows the titles found. */
+const gameEntries = (
+  {
+    checksum,
+    title,
+    titles,
+    versions,
+  }: {
+    checksum?: ParsedWeaveChecks | undefined;
+    title?: ExpectedRomTitle | undefined;
+    titles: readonly ExpectedRomTitle[];
+    versions: readonly ParsedIdentifyTitleMatch[];
+  },
   identifyLabel: string,
-  signal?: AbortSignal,
-): Promise<FindEntry[]> => {
-  const normalized = query.trim();
-  if (normalized.length < MIN_IDENTIFY_QUERY_LENGTH) return [];
-  // The app shell includes Find, so this file MUST NOT statically import the ROM name index.
-  const { lookupExpectedRom, searchExpectedRomTitles } = await import("../lib/apply/expected-rom-lookup.ts");
-  const hex = normalized.toLowerCase();
-  const algorithm = identifyHashAlgorithm(hex);
-  if (/^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH) {
-    if (!algorithm) return [];
-    // The Identify page shows a picked match as it is, links included.
-    const result = await lookupExpectedRom({ checksums: { [algorithm]: hex } }, { includeHackLinks: true, signal });
-    if (!result || result.status === "unavailable") return [];
-    return result.matches.slice(0, IDENTIFY_RESULT_LIMIT).map((match, index) => ({
-      action: { type: "identify", selection: { foundBy: "checksum", kind: "version", match, query: hex } },
-      hint: identifyLabel,
-      id: `identify:checksum:${hex}:${index}`,
-      keywords: "",
-      kind: "tool",
-      label: match.name,
-    }));
+): FindEntry[] => {
+  const base = { hint: identifyLabel, keywords: "", kind: "tool" } as const;
+  if (versions.length) {
+    const [algorithm, value] = Object.entries(checksum?.checksums ?? {})[0] ?? [];
+    const searched = value ? { algorithm: algorithm as SearchedChecksum["algorithm"], value } : undefined;
+    return groupDiscReleases(versions).map((releases) => {
+      const match = releases[0] as ParsedIdentifyTitleMatch;
+      return {
+        ...base,
+        action: { checksum: searched, releases, type: "release" },
+        id: `game:release:${versionKey(match)}`,
+        label: match.name,
+      };
+    });
   }
-  const result = await searchExpectedRomTitles(normalized, { limit: IDENTIFY_RESULT_LIMIT, signal });
-  if (result.status === "unavailable") return [];
-  return result.titles.map((title) => ({
-    action: { type: "identify", selection: { kind: "title", query: normalized, title } },
-    hint: title.serial ? `${identifyLabel} · ${title.serial}` : identifyLabel,
-    id: `identify:title:${title.slug}:${title.name}`,
-    keywords: "",
-    kind: "tool",
-    label: title.name,
+  if (title) return [];
+  return titles.map((found) => ({
+    ...base,
+    action: { title: found, type: "title" },
+    id: `game:title:${found.slug}:${found.name}`,
+    label: found.name,
   }));
 };
 
@@ -542,4 +546,4 @@ const searchFind = (index: FindIndex, query: string): FindResult[] => {
 };
 
 export type { FindAction, FindEntry, FindIndex, FindKind, FindResult, FindSources };
-export { createFindIndex, loadGuideRoutes, loadIdentifyFindEntries, searchFind };
+export { createFindIndex, gameEntries, loadGuideRoutes, searchFind };

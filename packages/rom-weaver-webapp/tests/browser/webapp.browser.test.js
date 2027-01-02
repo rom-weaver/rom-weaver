@@ -78,6 +78,7 @@ const createNoopActions = () => ({
   onCancelConfirmation: () => undefined,
   onCloseSettings: () => undefined,
   onConfirmConfirmation: () => undefined,
+  onConfirmPickReset: async () => false,
   onCreatorModifiedChange: () => undefined,
   onCreatorOriginalChange: () => undefined,
   onCreatorPatchTypeChange: () => undefined,

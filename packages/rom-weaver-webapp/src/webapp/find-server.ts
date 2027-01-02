@@ -23,14 +23,12 @@ const PATCH_ROWS = 3;
 
 /** The game a Find row from the identification data stands for. */
 const gameOf = ({ action }: FindEntry) => {
-  if (action.type !== "identify") return undefined;
-  const { selection } = action;
-  if (selection.kind === "title") {
-    const { name, platform, releases } = selection.title;
+  if (action.type === "title") {
+    const { name, platform, releases } = action.title;
     return { platform, releases, title: name };
   }
-  const { name, platform } = selection.match;
-  return { platform, releases: [name], title: name };
+  const match = action.type === "release" ? action.releases[0] : undefined;
+  return match ? { platform: match.platform, releases: [match.name], title: match.name } : undefined;
 };
 
 const statusEntry = (id: string, label: string, hint: string): FindEntry => ({

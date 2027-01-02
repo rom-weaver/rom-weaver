@@ -19,6 +19,8 @@ type ConfirmationDialogState = {
   message: string;
   confirmLabel: string;
   cancelLabel: string;
+  /** A second way to accept, beside `confirmLabel`. */
+  alternateLabel?: string;
   /** What confirming loses: `discard` throws work away here, `leave` does it by going elsewhere. */
   level: "discard" | "leave";
 };
@@ -31,6 +33,9 @@ const createEmptyConfirmationDialogState = (): ConfirmationDialogState => ({
   open: false,
   title: "",
 });
+
+/** How a picked game gets onto a page that cannot just take it. */
+type PickResetChoice = "replace" | "reset";
 
 type WebappRootProps = {
   docsSlug?: string;
@@ -91,6 +96,9 @@ type WebappRootProps = {
     onRestoreDefaults: () => void;
     onCancelConfirmation: () => void;
     onConfirmConfirmation: () => void;
+    onAlternateConfirmation: () => void;
+    /** Asks before a picked game replaces what the Apply page holds. Resolves null to keep it. */
+    onConfirmPickReset: (scope: "apply" | "cheats", replaceable: boolean) => Promise<PickResetChoice | null>;
     /** Resolves false to block an external link (footer GitHub/donate) when staged work would be lost. */
     onConfirmExternalNavigation: (href: string) => Promise<boolean>;
     onCreatorModifiedChange: (file: unknown) => void;
@@ -113,5 +121,5 @@ type WebappRootProps = {
   };
 };
 
-export type { ConfirmationDialogState, WebappRootProps };
+export type { ConfirmationDialogState, WebappRootProps, PickResetChoice };
 export { createEmptyConfirmationDialogState };

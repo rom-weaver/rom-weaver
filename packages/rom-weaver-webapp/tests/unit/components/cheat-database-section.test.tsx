@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CheatDatabaseSection,
@@ -16,18 +16,9 @@ import type {
   ManualCheatClassifier,
 } from "../../../src/lib/cheats/index.ts";
 
-import {
-  lookupExpectedRom,
-  searchExpectedRomByName,
-  searchExpectedRomTitles,
-} from "../../../src/lib/apply/expected-rom-lookup.ts";
+import { checksForMatch } from "../../../src/public/react/use-rom-lookup.ts";
 import type { ParsedIdentifyTitleMatch } from "../../../src/types/identify.ts";
-
-vi.mock("../../../src/lib/apply/expected-rom-lookup.ts", () => ({
-  lookupExpectedRom: vi.fn(),
-  searchExpectedRomByName: vi.fn(),
-  searchExpectedRomTitles: vi.fn(),
-}));
+import { openFindFromField } from "../find-request-fixture.ts";
 
 const cheatRecord = (id: string, description: string, rawCode: string): CheatRecord => ({
   id,
@@ -147,6 +138,21 @@ const props = {
 const openDialog = async (view: ReturnType<typeof render>) => {
   fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
   await view.findByText("Infinite lives");
+};
+
+/** Presses the section's search field, then hands back what Find would for a picked release. */
+const pickInFind = (release: ParsedIdentifyTitleMatch, searched?: Record<string, string>) => {
+  const request = openFindFromField();
+  if (request.scope !== "cheats") throw new Error(`Find was asked for ${request.scope}, not cheats`);
+  const record = checksForMatch(release);
+  const { deliver } = request;
+  act(() =>
+    deliver({
+      checks: { ...record, checksums: { ...record.checksums, ...searched } },
+      foundBy: searched ? "checksum" : "name",
+      identification: { matches: [release], status: "matched" },
+    }),
+  );
 };
 
 const addButton = (view: ReturnType<typeof render>, description: string) =>
@@ -659,14 +665,10 @@ describe("CheatDatabaseSection", () => {
         variant: "raw",
         expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
       };
-      vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
       const { onSelectionChange, view } = await openFirstGame();
       fireEvent.click(addButton(view, "Infinite lives"));
       const identify = async () => {
-        fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-          target: { value: "b".repeat(40) },
-        });
-        fireEvent.click(await view.findByRole("button", { name: /Yoshi/u }));
+        pickInFind(release);
         return view.findByRole("dialog", { name: "Remove the added cheats?" });
       };
 
@@ -699,7 +701,7 @@ describe("CheatDatabaseSection", () => {
     expect(view.getByLabelText(`Browse games for ${SNES}`)).toBeTruthy();
   });
 
-  it("uses Identify name search and maps its selected release to cheats", async () => {
+  it("maps a release picked by name in Find to cheats", async () => {
     const title = { name: "Pokemon - Emerald Version", platform: SNES, slug: index.entries[0].slug };
     const emerald = { ...shard.games[0], title: `${title.name} (USA, Europe)` };
     const release: ParsedIdentifyTitleMatch = {
@@ -710,8 +712,6 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "aa11" }],
     };
-    vi.mocked(searchExpectedRomTitles).mockResolvedValue({ status: "ok", titles: [title] });
-    vi.mocked(searchExpectedRomByName).mockResolvedValue({ status: "matched", matches: [release] });
     const view = render(
       <CheatDatabaseSection
         {...props}
@@ -720,13 +720,8 @@ describe("CheatDatabaseSection", () => {
       />,
     );
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: "pokemon emerald" },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /Pokemon - Emerald Version/u }));
-    fireEvent.click(await view.findByRole("button", { name: /Pokemon - Emerald Version/u }));
+    pickInFind(release);
     await view.findByText("Infinite lives");
-    expect(searchExpectedRomTitles).toHaveBeenCalledWith("pokemon emerald", expect.any(Object));
     expect(view.getByText(/ROM revision is unverified/u)).toBeTruthy();
     expect(view.getByText(/Selected game: Pokemon - Emerald Version/u)).toBeTruthy();
   });
@@ -735,7 +730,7 @@ describe("CheatDatabaseSection", () => {
     ["crc32", "0123abcd"],
     ["md5", "a".repeat(32)],
     ["sha1", "b".repeat(40)],
-  ])("uses Identify %s lookup without treating the staged hack as verified", async (algorithm, hash) => {
+  ])("does not treat the staged hack as verified after a %s pick in Find", async (algorithm, hash) => {
     const release: ParsedIdentifyTitleMatch = {
       algorithm,
       database: "test",
@@ -744,17 +739,12 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "aa11" }],
     };
-    vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
     const view = render(
       <CheatDatabaseSection {...props} rom={{ key: "hack", title: "Hack", checksums: { sha1: "no-match" } }} />,
     );
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: hash.toUpperCase() },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /Super Mario World/u }));
+    pickInFind(release, { [algorithm]: hash });
     await view.findByText("Infinite lives");
-    expect(lookupExpectedRom).toHaveBeenCalledWith({ checksums: { [algorithm]: hash } }, expect.any(Object));
     expect(view.getByText(/ROM revision is unverified/u)).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Use automatic match" }));
     await waitFor(() => expect(view.queryByText("Infinite lives")).toBeNull());
@@ -770,16 +760,12 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
     };
-    vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
     const view = render(<CheatDatabaseSection {...props} rom={{ key: "hack", platform: SNES, title: "Hack" }} />);
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: "b".repeat(40) },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /Other game/u }));
+    pickInFind(release);
     await view.findByText(/Selected game: Other game/u);
     expect(view.queryByText("Infinite lives")).toBeNull();
-    expect(view.getByRole("combobox", { name: "Identify by checksum or game name" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
     expect(view.getByText(/The cheat database has no game record for Other game/u)).toBeTruthy();
   });
 
@@ -792,7 +778,6 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
     };
-    vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
     let finish: ((value: CheatSystemShard) => void) | undefined;
     const client = {
       close: vi.fn(),
@@ -806,15 +791,12 @@ describe("CheatDatabaseSection", () => {
     );
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
     await view.findAllByText("Loading this system's cheat database…");
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: "b".repeat(40) },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /N64 game/u }));
+    pickInFind(release);
     await view.findByText(/No cheat database covers Nintendo - Nintendo 64/u);
     await waitFor(() => expect(view.queryAllByText("Loading this system's cheat database…")).toHaveLength(0));
     finish?.(shard);
     await waitFor(() => expect(view.queryByText("Infinite lives")).toBeNull());
-    expect(view.getByRole("combobox", { name: "Identify by checksum or game name" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
   });
 
   it("clears a previous shard error when Identify selects an unsupported platform", async () => {
@@ -826,7 +808,6 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
     };
-    vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
     const client = {
       close: vi.fn(),
       loadShard: async () => {
@@ -838,10 +819,7 @@ describe("CheatDatabaseSection", () => {
     );
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
     await view.findAllByText(/The cheat database is unavailable/u);
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: "b".repeat(40) },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /N64 game/u }));
+    pickInFind(release);
     await view.findByText(/No cheat database covers Nintendo - Nintendo 64/u);
     await waitFor(() => expect(view.queryAllByText(/The cheat database is unavailable/u)).toHaveLength(0));
   });
@@ -855,13 +833,9 @@ describe("CheatDatabaseSection", () => {
       variant: "raw",
       expectedComponents: [{ role: "rom", ordinal: 0, size: 1024, sha1: "b".repeat(40) }],
     };
-    vi.mocked(lookupExpectedRom).mockResolvedValue({ status: "matched", matches: [release] });
     const view = render(<CheatDatabaseSection {...props} rom={{ key: "hack", platform: SNES, title: "Hack" }} />);
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
-    fireEvent.change(view.getByRole("combobox", { name: "Identify by checksum or game name" }), {
-      target: { value: "b".repeat(40) },
-    });
-    fireEvent.click(await view.findByRole("button", { name: /N64 game/u }));
+    pickInFind(release);
     await view.findByText(/No cheat database covers Nintendo - Nintendo 64/u);
     expect(view.queryByText("Infinite lives")).toBeNull();
     view.rerender(<CheatDatabaseSection {...props} rom={{ ...props.rom, key: "new-rom" }} />);
@@ -956,7 +930,7 @@ describe("CheatDatabaseSection platform resolution", () => {
     fireEvent.click(view.getByRole("button", { name: /Add cheats to the patch order/u }));
     fireEvent.click(view.getByRole("button", { name: /Nintendo - Super Nintendo Entertainment System/u }));
     await view.findAllByText(/The cheat database is unavailable/u);
-    expect(view.getByRole("combobox", { name: "Identify by checksum or game name" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Search by checksum or game name" })).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Change system" }));
     expect(await view.findByPlaceholderText("Search cheat databases by system…")).toBeTruthy();
   });

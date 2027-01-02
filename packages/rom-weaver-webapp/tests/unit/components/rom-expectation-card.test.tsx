@@ -1,15 +1,14 @@
 // @vitest-environment happy-dom
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { fireEvent, render } from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
 import { loadCatalog } from "../../../src/presentation/localization/catalog.ts";
 import { RomWeaverSettingsProvider } from "../../../src/public/react/settings-context.tsx";
 import {
   compareRomExpectation,
   RomExpectationCard,
-  RomSearch,
 } from "../../../src/public/react/components/ds/rom-expectation-card.tsx";
-import type { ParsedIdentifyResolution, ParsedIdentifyTitleMatch } from "../../../src/types/identify.ts";
-import type { useRomLookup } from "../../../src/public/react/use-rom-lookup.ts";
+import { RomSearchResultSummary } from "../../../src/public/react/components/ds/rom-search-result-summary.tsx";
+import type { ParsedIdentifyResolution } from "../../../src/types/identify.ts";
 
 beforeAll(async () => {
   await loadCatalog("es");
@@ -242,98 +241,13 @@ describe("RomExpectationCard", () => {
   });
 });
 
-describe("RomSearch release choices", () => {
-  const lookup = (overrides: Partial<ReturnType<typeof useRomLookup>> = {}) =>
-    ({
-      busy: false,
-      choose: vi.fn(),
-      chooseTitle: vi.fn(),
-      clear: vi.fn(),
-      error: "",
-      leaveTitle: vi.fn(),
-      result: undefined,
-      search: vi.fn(),
-      setText: vi.fn(),
-      stage: "",
-      text: "",
-      title: undefined,
-      titles: [],
-      versions: [],
-      ...overrides,
-    }) as ReturnType<typeof useRomLookup>;
-
-  it("shows release checksums with one list checkbox", () => {
-    const choose = vi.fn();
-    render(
-      <RomSearch
-        localizer={{ message: (key: string) => key } as never}
-        lookup={lookup({
-          versions: [
-            {
-              algorithm: "sha1",
-              database: "Redump",
-              expectedComponents: [
-                {
-                  crc32: "a1b2c3d4",
-                  filename: "disc-1.bin",
-                  md5: "m".repeat(32),
-                  ordinal: 0,
-                  role: "data_track",
-                  sha1: "s".repeat(40),
-                  sha256: "h".repeat(64),
-                  size: 1,
-                },
-                { crc32: "d4c3b2a1", ordinal: 1, role: "audio_track", size: 2, track: 2 },
-              ],
-              name: "Game (USA)",
-              platform: "Sony - PlayStation",
-              region: "USA",
-              variant: "raw",
-            },
-          ],
-          choose,
-        })}
-      />,
-    );
-
-    const choice = screen.getByRole("button", { name: /Game \(USA\)/u });
-    expect(choice.textContent).toContain("Sony - PlayStation");
-    expect(choice.textContent).not.toContain("a1b2c3d4");
-    expect(choice.textContent).toContain("disc-1.bin");
-    expect(choice.textContent).toContain("Track 2");
-    const expand = screen.getByRole("checkbox", { name: "ui.identify.showChecksums" }) as HTMLInputElement;
-    expect(expand.checked).toBe(false);
-    expect(choice.querySelectorAll("button")).toHaveLength(0);
-    fireEvent.click(expand);
-    expect(expand.checked).toBe(true);
-    expect(screen.getByText("a1b2c3d4")).toBeTruthy();
-    expect(screen.getByText("m".repeat(32))).toBeTruthy();
-    expect(screen.getByText("s".repeat(40))).toBeTruthy();
-    expect(screen.getByText("h".repeat(64))).toBeTruthy();
-    fireEvent.click(choice);
-    expect(choose).toHaveBeenCalledOnce();
-  });
-
-  it("keeps the query editable and announces a pending search", () => {
-    render(
-      <RomSearch
-        localizer={{ message: (key: string) => (key === "ui.identify.searching" ? "Searching…" : key) } as never}
-        lookup={lookup({ busy: true, stage: "", text: "Metroid" })}
-      />,
-    );
-
-    const input = screen.getByRole("combobox");
-    expect((input as HTMLInputElement).disabled).toBe(false);
-    expect(screen.getByRole("status").textContent).toBe("Searching…");
-  });
-
+describe("release row in search", () => {
   it.each([
     { filenames: ["Game.unh", "Game.nes"], labels: ["Unheadered ROM", "Headered ROM"], language: "en" },
     { filenames: ["Game.UNH"], labels: ["Unheadered ROM"], language: "en" },
     { filenames: ["Game.unh", "Game.nes"], labels: ["ROM sin cabecera", "ROM con cabecera"], language: "es" },
   ])("labels NES header variants for $filenames in $language", ({ filenames, labels, language }) => {
-    const choose = vi.fn();
-    const version = {
+    const release = {
       algorithm: "name",
       database: "No-Intro",
       expectedComponents: filenames.map((filename, ordinal) => ({
@@ -348,127 +262,16 @@ describe("RomSearch release choices", () => {
     };
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language }}>
-        <RomSearch
-          localizer={{ message: (key: string) => key } as never}
-          lookup={lookup({ choose, versions: [version] })}
-        />
+        <RomSearchResultSummary kind="version" match={release} />
       </RomWeaverSettingsProvider>,
     );
 
     expect(
       [...container.querySelectorAll(".identify-search-result-component-name")].map((element) => element.textContent),
     ).toEqual(labels);
-    const choice = container.querySelector(".identify-search-result-btn") as HTMLButtonElement;
-    expect(choice.textContent).not.toContain("abcd1234");
-    expect(choice.textContent).not.toContain(".unh");
-    if (filenames.length > 1) {
-      expect(choice.textContent).toContain(labels[0]);
-      expect(choice.textContent).toContain(labels[1]);
-    }
-    fireEvent.click(screen.getByRole("checkbox"));
-    expect(container.textContent).toContain("CRC32abcd1234");
-    if (filenames.length > 1) expect(container.textContent).toContain("CRC32deadbeef");
-    fireEvent.click(choice);
-    expect(choose).toHaveBeenCalledWith(version);
-    expect(version.expectedComponents.map((component) => component.filename)).toEqual(filenames);
-  });
-
-  it.each(["title", "version"] as const)("dismisses %s results without clearing the query", (kind) => {
-    const version: ParsedIdentifyTitleMatch = {
-      algorithm: "name",
-      database: "test",
-      name: "First",
-      platform: "NES",
-      variant: "raw",
-    };
-    const title = { name: "First", platform: "NES", slug: "nes" };
-    const search = lookup({
-      text: "games",
-      titles: kind === "title" ? [title] : [],
-      versions: kind === "version" ? [version] : [],
-    });
-    const { getByRole, queryByRole } = render(
-      <RomSearch localizer={{ message: (key: string) => key } as never} lookup={search} />,
-    );
-    const input = getByRole("combobox") as HTMLInputElement;
-    const option = getByRole("option");
-    const choice = option.querySelector("button");
-    if (!choice) throw new Error("the result choice is missing");
-    choice.focus();
-    fireEvent.keyDown(choice, { key: "Escape" });
-
-    expect(input.getAttribute("aria-expanded")).toBe("false");
-    expect(input.hasAttribute("aria-activedescendant")).toBe(false);
-    expect(input.hasAttribute("aria-controls")).toBe(false);
-    expect(queryByRole("listbox")).toBeNull();
-    expect(input.value).toBe("games");
-    expect(document.activeElement).toBe(input);
-    expect(search.clear).not.toHaveBeenCalled();
-    expect(search.choose).not.toHaveBeenCalled();
-    expect(search.chooseTitle).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(input.getAttribute("aria-expanded")).toBe("true");
-    expect(getByRole("option").getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(input, { key: "Enter" });
-    if (kind === "version") expect(search.choose).toHaveBeenCalledWith(version);
-    else expect(search.chooseTitle).toHaveBeenCalledWith(title);
-
-    fireEvent.keyDown(input, { key: "Escape" });
-    fireEvent.click(input);
-    expect(getByRole("listbox")).toBeTruthy();
-    fireEvent.keyDown(input, { key: "Escape" });
-    fireEvent.change(input, { target: { value: "new query" } });
-    expect(search.setText).toHaveBeenCalledWith("new query", undefined);
-    expect(input.getAttribute("aria-expanded")).toBe("true");
-  });
-
-  it("keeps late search results dismissed until the query is reopened", () => {
-    const search = lookup({ busy: true, text: "games" });
-    const form = (value: ReturnType<typeof useRomLookup>) => (
-      <RomSearch localizer={{ message: (key: string) => key } as never} lookup={value} />
-    );
-    const { getByRole, queryByRole, rerender } = render(form(search));
-    const input = getByRole("combobox");
-    fireEvent.keyDown(input, { key: "Escape" });
-    rerender(form({ ...search, busy: false, titles: [{ name: "First", platform: "NES", slug: "nes" }] }));
-
-    expect(input.getAttribute("aria-expanded")).toBe("false");
-    expect(queryByRole("listbox")).toBeNull();
-    fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input.getAttribute("aria-expanded")).toBe("true");
-    expect(getByRole("option").getAttribute("aria-selected")).toBe("true");
-  });
-
-  it("starts on the first release and lets arrows move the Enter choice", () => {
-    const choose = vi.fn();
-    const versions: ParsedIdentifyTitleMatch[] = [
-      { algorithm: "name", database: "test", name: "First", platform: "NES", variant: "raw" },
-      { algorithm: "name", database: "test", name: "Second", platform: "NES", variant: "raw" },
-    ];
-    const { container } = render(
-      <RomSearch
-        localizer={{ message: (key: string) => key } as never}
-        lookup={lookup({ choose, text: "games", versions })}
-      />,
-    );
-
-    const input = container.querySelector<HTMLInputElement>(".identify-search-input");
-    if (!input) throw new Error("the search input is missing");
-    const buttons = [...container.querySelectorAll<HTMLButtonElement>(".identify-search-result-btn--version")];
-    const options = [...container.querySelectorAll<HTMLElement>('[role="option"]')];
-    expect(buttons[0]?.getAttribute("aria-current")).toBe("true");
-    expect(buttons[1]?.getAttribute("aria-current")).toBeNull();
-    expect(options[0]?.getAttribute("aria-selected")).toBe("true");
-    expect(options[1]?.getAttribute("aria-selected")).toBe("false");
-
-    fireEvent.keyDown(input, { key: "ArrowDown" });
-    expect(buttons[0]?.getAttribute("aria-current")).toBeNull();
-    expect(buttons[1]?.getAttribute("aria-current")).toBe("true");
-    expect(options[0]?.getAttribute("aria-selected")).toBe("false");
-    expect(options[1]?.getAttribute("aria-selected")).toBe("true");
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(choose).toHaveBeenCalledWith(versions[1]);
+    expect(container.textContent).not.toContain("abcd1234");
+    expect(container.textContent).not.toContain(".unh");
+    expect(release.expectedComponents.map((component) => component.filename)).toEqual(filenames);
   });
 });
 
