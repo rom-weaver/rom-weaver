@@ -532,6 +532,12 @@ describe("createEmulatorDocument", () => {
     expect(config.EJS_defaultOptions.yabause_addon_cartridge).toBe("4M_ram");
   });
 
+  it("starts PSP games on the model whose memory the core can hold", () => {
+    expect(readEmulatorConfig("psp").EJS_defaultOptions.ppsspp_psp_model).toBe("psp_1000");
+    const headless = createEmulatorDocument("/emulatorjs/data/", "blob:game", "game", "psp", { headless: true });
+    expect(headless).toContain('"ppsspp_psp_model":"psp_1000"');
+  });
+
   it.each(Object.keys(EMULATORJS_SYSTEM_CORES).filter((system) => system !== "segaSaturn"))(
     "leaves the Saturn cartridge option unset for %s",
     (system) => {
@@ -1590,6 +1596,18 @@ describe("emulator game identity", () => {
       expect(identity.gameId).toBe(createEmulatorGameIdentity({ checksum }).gameId);
     },
   );
+
+  it.each([
+    ["Game.gg", ".gg"],
+    ["Game.bin", ".gg"],
+    ["Game", ".gg"],
+    ["Game.zip", ".zip"],
+  ])("names a Game Gear game so the core starts that console (%s)", (fileName, suffix) => {
+    const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";
+    const identity = createEmulatorGameIdentity({ checksum, core: "segaGG", fileName });
+    expect(identity.gameName).toBe(`${checksum}${suffix}`);
+    expect(identity.saveId).toBe(checksum);
+  });
 
   it.each(["psx", "segaSaturn", "tabstationtoo"])("keeps the .bin extension of a %s disc track", (core) => {
     const checksum = "a9993e364706816aba3e25717850c26c9cd0d89d";

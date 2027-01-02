@@ -269,3 +269,50 @@ fn a_dcp_dry_run_refuses_what_the_run_refuses() {
     }
     fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn an_archive_applies_as_a_dcp_only_when_that_is_its_one_patch() {
+    let dir = scratch_dir("archived");
+    let input = write_fixture(&dir, "disc.cue", b"");
+    let (app, _) = app_with_sink();
+    for (name, entries, expected) in [
+        ("dcp.zip", &["mod.dcp", "readme.txt"][..], true),
+        ("no-patch.zip", &["readme.txt"][..], false),
+        ("two.zip", &["a.dcp", "b.dcp"][..], false),
+        ("mixed.zip", &["mod.dcp", "other.ips"][..], false),
+    ] {
+        let mut zip = b"".to_vec();
+        let mut central = Vec::new();
+        for entry in entries {
+            let offset = zip.len() as u32;
+            let name_len = (entry.len() as u16).to_le_bytes();
+            zip.extend_from_slice(b"PK\x03\x04\x14\0\0\0\0\0\0\0\0\0");
+            zip.extend_from_slice(&[0; 12]);
+            zip.extend_from_slice(&name_len);
+            zip.extend_from_slice(&[0; 2]);
+            zip.extend_from_slice(entry.as_bytes());
+            central.extend_from_slice(b"PK\x01\x02\x14\0\x14\0\0\0\0\0\0\0\0\0");
+            central.extend_from_slice(&[0; 12]);
+            central.extend_from_slice(&name_len);
+            central.extend_from_slice(&[0; 12]);
+            central.extend_from_slice(&offset.to_le_bytes());
+            central.extend_from_slice(entry.as_bytes());
+        }
+        let central_offset = zip.len() as u32;
+        zip.extend_from_slice(&central);
+        zip.extend_from_slice(b"PK\x05\x06\0\0\0\0");
+        for _ in 0..2 {
+            zip.extend_from_slice(&(entries.len() as u16).to_le_bytes());
+        }
+        zip.extend_from_slice(&(central.len() as u32).to_le_bytes());
+        zip.extend_from_slice(&central_offset.to_le_bytes());
+        zip.extend_from_slice(&[0; 2]);
+        let archive = write_fixture(&dir, name, &zip);
+        assert_eq!(
+            app.applies_dcp(&apply_args(&input, &archive)),
+            expected,
+            "{name}"
+        );
+    }
+    let _ = fs::remove_dir_all(&dir);
+}

@@ -6,6 +6,7 @@ import { ROTATION_WEEKS } from "./quality-deep-plan.mjs";
 import {
   isMutatedSource,
   runWebappMutation,
+  selectPart,
   selectShard,
   sourceFiles,
   webappMutationSummary,
@@ -118,6 +119,17 @@ test("a run mutates only its files and passes only when every mutant is caught",
   assert.equal(runWebappMutation(["0/1"], fixture(context, ["Killed"], { status: 3 })), 3);
 });
 
+test("a sweep that reports gaps passes with them, and still fails without a caught mutant", (context) => {
+  const env = { QUALITY_MUTATION_GAPS: "report" };
+  const run = (statuses, result) => {
+    const options = fixture(context, statuses, result);
+    return runWebappMutation(["0/1"], { ...options, env });
+  };
+  assert.equal(run(["Killed", "Survived", "Timeout", "NoCoverage"]), 0);
+  assert.equal(run(["Survived"]), 1);
+  assert.equal(run(["Killed", "Survived"], { status: 3 }), 3);
+});
+
 test("a run without a fresh report is an error", (context) => {
   const stale = fixture(context, null);
   const output = path.join(stale.root, ".agent/quality-mutation");
@@ -126,4 +138,15 @@ test("a run without a fresh report is an error", (context) => {
   assert.throws(() => runWebappMutation(["0/1"], stale), /no outcomes/);
   const killed = fixture(context, ["Killed"], { status: null, signal: "SIGTERM" });
   assert.throws(() => runWebappMutation(["0/1"], killed), /subprocess failed: SIGTERM/);
+});
+
+test("the two parts of a shard cover its files once each", () => {
+  const files = [
+    { file: "src/lib/a.ts", size: 900 },
+    { file: "src/lib/b.ts", size: 500 },
+    { file: "src/lib/c.ts", size: 450 },
+  ];
+  assert.deepEqual(selectPart(files, "0/2"), ["src/lib/a.ts"]);
+  assert.deepEqual(selectPart(files, "1/2"), ["src/lib/b.ts", "src/lib/c.ts"]);
+  assert.deepEqual(selectPart(files.slice(0, 1), "1/2"), []);
 });

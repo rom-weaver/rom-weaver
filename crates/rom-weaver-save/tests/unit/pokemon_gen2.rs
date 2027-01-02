@@ -156,6 +156,14 @@ fn repair(bytes: &mut [u8], layout: Layout) {
         .copy_from_slice(&checksum.to_le_bytes());
 }
 
+/// Address, capacity and slot size of each item list.
+const ITEM_LISTS: [(usize, usize, usize); 4] = [
+    (0x241f, 20, 2),
+    (0x2449, 25, 1),
+    (0x2464, 12, 2),
+    (0x247e, 50, 2),
+];
+
 pub(super) fn fixture(family: Family) -> Vec<u8> {
     let mut bytes = vec![0; 32 * 1024];
     bytes[0x2000] = 3;
@@ -166,7 +174,7 @@ pub(super) fn fixture(family: Family) -> Vec<u8> {
         bytes[layout.player_one.offset + 2..layout.player_one.offset + 9]
             .copy_from_slice(&[0x8f, 0x8b, 0x80, 0x98, 0x84, 0x91, 0x50]);
         let shift = usize::from(matches!(family, Family::Crystal));
-        for base in [0x241f, 0x2449, 0x2464, 0x247e] {
+        for (base, ..) in ITEM_LISTS {
             bytes[slot_offset(family, *layout, base + shift + 1)] = 0xff;
         }
         let items = slot_offset(family, *layout, 0x241f + shift);
@@ -406,7 +414,7 @@ fn dry_run_names_options_clock_and_dex_keep_both_copies_consistent() {
     assert_eq!(&bytes[0x23e2..0x23e4], &[0x27, 0x0f]);
     assert_eq!(&bytes[0x0c74..0x0c76], &[0x27, 0x0f]);
     assert_ne!(bytes[0x2000] & 0x80, 0);
-    assert_ne!(bytes[0x1200] & 0x80, 0);
+    assert_eq!(bytes[0x1200], source.bytes[0x1200]);
     for layout in GS {
         assert_eq!(
             u16::from_le_bytes([
@@ -490,5 +498,104 @@ fn names_cover_supported_symbols_and_reject_invalid_text() {
                 )
                 .is_err()
         );
+    }
+}
+
+/// Only Crystal mirrors the options at 0x1200. In Gold and Silver those bytes are party data of the
+/// backup copy.
+#[test]
+fn gold_silver_option_edits_leave_the_backup_copy_alone() {
+    let options = 0x2000..0x2008;
+    let handlers = catalog::builtin_pokemon_gen2::schemas()
+        .into_iter()
+        .chain(catalog::pokemon_generation_ii::schemas());
+    for handler in handlers {
+        let game = handler.definitions()[0].identity.clone();
+        let is_crystal = game.id.starts_with("pokemon-crystal");
+        let family = if is_crystal {
+            Family::Crystal
+        } else {
+            Family::GoldSilver
+        };
+        let source = input(fixture(family), &game.id);
+        let document = handler.parse(&source, &game).unwrap();
+        let fields: Vec<_> = document
+            .fields
+            .iter()
+            .filter(|field| field.id.starts_with("options."))
+            .collect();
+        assert_eq!(fields.len(), 8, "{}", game.id);
+        for field in fields {
+            let value = match &field.value {
+                SaveValue::Bool(value) => SaveValue::Bool(!value),
+                SaveValue::U32(value) => SaveValue::U32(value ^ 1),
+                SaveValue::Enum(value) => {
+                    let choices = &field.constraints.choices;
+                    let other = choices.iter().find(|choice| *choice != value);
+                    SaveValue::Enum(other.unwrap().clone())
+                }
+                value => panic!("{}: unexpected {value:?}", field.id),
+            };
+            let edit = SaveEdit {
+                field: field.id.clone(),
+                value,
+            };
+            let bytes = handler
+                .apply(&source, &game, &[edit], false)
+                .unwrap_or_else(|error| panic!("{} {}: {error}", game.id, field.id))
+                .bytes
+                .unwrap();
+            let mut expected = source.bytes.clone();
+            expected[options.clone()].copy_from_slice(&bytes[options.clone()]);
+            if is_crystal {
+                let changed = options.clone().find(|at| bytes[*at] != source.bytes[*at]);
+                let changed = changed.expect("the edit changes an option byte");
+                expected[changed - 0xe00] = bytes[changed];
+            }
+            assert_ne!(expected, source.bytes, "{} {}", game.id, field.id);
+            assert!(bytes == expected, "{} {}", game.id, field.id);
+        }
+    }
+}
+
+/// `set` writes the byte at a distance from the start of the list.
+fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) {
+    let end = capacity * size + 1;
+    set(0, capacity as u8);
+    set(end, 0xff);
+    // Neighbors differ, so a position that is off by one byte finds a wrong value.
+    for distance in 1..end {
+        set(distance, (distance % 97) as u8 + 1);
+    }
+}
+
+#[test]
+fn every_item_list_parses_when_full() {
+    for (id, family) in [
+        ("pokemon-gold", Family::GoldSilver),
+        ("pokemon-silver", Family::GoldSilver),
+        ("pokemon-crystal", Family::Crystal),
+    ] {
+        let mut bytes = fixture(family);
+        let shift = usize::from(matches!(family, Family::Crystal));
+        for layout in layouts(family) {
+            for (start, capacity, size) in ITEM_LISTS {
+                fill_item_list(capacity, size, |distance, value| {
+                    bytes[slot_offset(family, *layout, start + shift + distance)] = value;
+                });
+            }
+            repair(&mut bytes, *layout);
+        }
+        let handler = handler(id);
+        let game = handler.definitions()[0].identity.clone();
+        let document = handler.parse(&input(bytes, id), &game).unwrap();
+        let items = document
+            .fields
+            .iter()
+            .filter(|field| {
+                field.id.starts_with("inventory.") && !field.id.starts_with("inventory.tm_hm.")
+            })
+            .count();
+        assert_eq!(items, 20 * 2 + 25 + 12 * 2 + 50 * 2, "{id}");
     }
 }

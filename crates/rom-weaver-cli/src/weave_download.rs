@@ -58,9 +58,6 @@ impl CliApp {
                 downloaded += data.len() as u64;
                 if downloaded - last_emitted >= DOWNLOAD_PROGRESS_STRIDE {
                     last_emitted = downloaded;
-                    let percent = total_bytes.filter(|total| *total > 0).map(|total| {
-                        (((downloaded as f64 / total as f64) * 100.0).min(99.0)) as f32
-                    });
                     self.emit_running(
                         OperationLabel {
                             command: "patch-apply",
@@ -74,7 +71,7 @@ impl CliApp {
                             }
                             None => format!("downloading `{file_name}` ({downloaded} bytes)"),
                         },
-                        percent,
+                        download_percent(downloaded, total_bytes),
                         context.single_thread_execution(),
                     );
                 }
@@ -85,6 +82,13 @@ impl CliApp {
         trace!(url, bytes = downloaded, "weave url entry downloaded");
         Ok(target)
     }
+}
+
+/// Progress of a running download, which is never complete. `None` without an announced length.
+fn download_percent(downloaded: u64, total_bytes: Option<u64>) -> Option<f32> {
+    total_bytes
+        .filter(|total| *total > 0)
+        .map(|total| ((downloaded as f64 / total as f64) * 100.0).min(99.0) as f32)
 }
 
 /// Base of a URL for resolving relative weave entry references: everything
@@ -206,5 +210,37 @@ mod tests {
             Some("Main%20Hack%20[crc32:1a2b3c4d].ips")
         );
         assert_eq!(url_tail_file_name("https://example.test"), None);
+    }
+
+    #[test]
+    fn download_progress_needs_an_announced_length_and_stays_below_the_end() {
+        assert_eq!(download_percent(25, Some(100)), Some(25.0));
+        assert_eq!(download_percent(100, Some(100)), Some(99.0));
+        assert_eq!(download_percent(25, Some(0)), None);
+        assert_eq!(download_percent(25, None), None);
+    }
+
+    #[test]
+    fn only_http_urls_are_downloaded() {
+        let temp = assert_fs::TempDir::new().expect("temp dir");
+        let app = CliApp::new(
+            Arc::new(rom_weaver_core::NoopProgressSink),
+            Arc::new(rom_weaver_core::NoninteractivePrompter),
+            false,
+            false,
+            false,
+        );
+        let context = OperationContext::new(
+            ThreadBudget::Fixed(1),
+            temp.path().to_path_buf(),
+            Arc::new(rom_weaver_core::NoopProgressSink),
+            rom_weaver_core::CancellationToken::new(),
+        );
+        for url in ["ftp://example.test/main.ips", "main.ips"] {
+            let error = app
+                .download_weave_url(url, "patches[0]", &context)
+                .expect_err("not an http url");
+            assert!(error.to_string().contains("http or https"), "{error}");
+        }
     }
 }

@@ -1679,6 +1679,28 @@ mod tests {
     }
 
     #[test]
+    fn a_chain_mismatch_needs_two_declared_states_that_differ() {
+        let weave: RomWeaverWeave = serde_json::from_value(serde_json::json!({
+            "version": 2,
+            "patches": [
+                { "path": "a.ips", "outputChecks": { "checksums": { "crc32": "11111111" } } },
+                { "path": "b.ips", "inputChecks": { "checksums": { "crc32": "11111111" } } },
+                { "path": "c.ips", "inputChecks": { "checksums": { "crc32": "22222222" } } },
+                { "path": "d.ips" },
+            ],
+        }))
+        .expect("weave");
+        let mismatch = |previous: usize, index: usize| {
+            weave_chain_mismatch(&weave, &[previous, index], 1, &weave.patches[index])
+                .expect("checks resolve")
+        };
+        assert!(!mismatch(0, 1), "the declared states agree");
+        assert!(mismatch(0, 2), "the declared states differ");
+        assert!(!mismatch(0, 3), "the second patch declares no input");
+        assert!(!mismatch(3, 2), "the first patch declares no output");
+    }
+
+    #[test]
     fn expected_rom_fields_stay_silent_when_nothing_matches() {
         let temp = TempDir::new().expect("temp dir");
         let databases = IdentifyDatabaseSet::load(&[test_pack(temp.path())], None)

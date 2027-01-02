@@ -72,7 +72,6 @@ fn game_super_mario_kart_schema() -> GameDefinition {
                 bits: item * 160,
                 bit_stride: false,
                 index,
-                ordinal: item + 1,
                 prefix: String::new(),
                 group: scope.group.clone(),
                 guards: scope.guards.clone(),

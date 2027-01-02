@@ -26,7 +26,8 @@ type DescentExtractStep = {
  * is the path *inside the immediate parent archive*: a full work path relativized against the
  * longest level `out_dir` that contains it (depth 0 is the input archive itself, shown by name). The
  * extracted leaf is appended as the final level for a single payload; cue groups display their
- * primary entry.
+ * primary entry. Inner archives that hold none of the outputs, such as a ZIP of patches beside the
+ * ZIP of the ROM, are left out.
  */
 const buildDescentParentCompressions = ({
   archiveFile,
@@ -39,7 +40,10 @@ const buildDescentParentCompressions = ({
   outputs: Array<{ path: string }>;
   steps: DescentExtractStep[];
 }): InputParentCompression[] => {
-  const orderedSteps = [...steps].sort((left, right) => left.depth - right.depth);
+  const holdsOutput = (step: DescentExtractStep | undefined) =>
+    !!step?.outDir && outputs.some(({ path }) => path.startsWith(`${step.outDir}/`));
+  const sortedSteps = [...steps].sort((left, right) => left.depth - right.depth);
+  const orderedSteps = holdsOutput(sortedSteps[0]) ? sortedSteps.filter(holdsOutput) : sortedSteps;
   const outDirs = orderedSteps.map((step) => step.outDir).filter(Boolean);
   const inArchivePath = (fullPath: string): string => {
     let longestContainer = "";

@@ -968,4 +968,56 @@ mod tests {
             assert_ne!(u16::from_le_bytes([unit[0], unit[1]]) & 0x10, 0);
         }
     }
+
+    #[test]
+    fn each_codec_list_is_limited_on_its_own() {
+        let han = |count: u32| (0..count).map(|index| char::from_u32(0x4e00 + index).unwrap());
+
+        let mut codec = gen3_codec();
+        let mut set_aliases = |count| {
+            let TextMapping::Table { aliases, .. } = &mut codec.mapping else {
+                unreachable!();
+            };
+            *aliases = han(count).map(|alias| (alias, '’')).collect();
+            codec.validate("aliases").is_ok()
+        };
+        assert!(set_aliases(1024));
+        assert!(!set_aliases(1025));
+
+        let glyphs_fit = |count| {
+            let mapping = TextMapping::Table {
+                ranges: vec![],
+                glyphs: han(count).zip(0..).collect(),
+                aliases: BTreeMap::new(),
+            };
+            mapping.validate(u32::from(u16::MAX)).is_ok()
+        };
+        assert!(glyphs_fit(1024));
+        assert!(!glyphs_fit(1025));
+
+        let ranges_fit = |count| {
+            let ranges = han(count).zip(0..).map(|(glyph, code)| GlyphRange {
+                first: glyph,
+                last: glyph,
+                first_code: code,
+            });
+            let mapping = TextMapping::Table {
+                ranges: ranges.collect(),
+                glyphs: BTreeMap::new(),
+                aliases: BTreeMap::new(),
+            };
+            mapping.validate(u32::from(u16::MAX)).is_ok()
+        };
+        assert!(ranges_fit(1024));
+        assert!(!ranges_fit(1025));
+
+        let mut codec = gen5_codec();
+        let mut set_when_all = |count| {
+            codec.encode_transforms[0].when_all =
+                vec![CodepointSet::Range { min: 0, max: 4095 }; count];
+            codec.validate("when_all").is_ok()
+        };
+        assert!(set_when_all(1024));
+        assert!(!set_when_all(1025));
+    }
 }

@@ -1626,3 +1626,37 @@ fn database_update_rejects_an_unknown_system_before_any_download() {
     assert_eq!(outcome.status, OperationStatus::Failed);
     assert!(last_report(&sink).0.contains("unknown Redump system"));
 }
+
+#[test]
+fn downloaded_dats_are_imported_removed_and_checked_for_their_system() {
+    let temp = assert_fs::TempDir::new().expect("temporary directory");
+    let database = temp.path().join("db");
+    let platforms = ["Sony PlayStation".to_string(), "Sega Saturn".to_string()];
+    let dat_path = |platform: &str| temp.path().join(format!("{platform}.zip"));
+    let (imported, skipped, over_caps) =
+        download_and_import_redump(&platforms, &database, |platform, dir| {
+            assert_eq!(dir, database);
+            let games = [("Game", vec![("a.bin", 16, "aabbccdd")])];
+            Ok(dat_zip(
+                temp.path(),
+                &format!("{platform}.zip"),
+                platform,
+                &games,
+            ))
+        })
+        .expect("import");
+    let names: Vec<_> = imported.iter().map(|system| &system.platform).collect();
+    assert_eq!(names, platforms.iter().collect::<Vec<_>>());
+    assert!(skipped.is_empty());
+    assert_eq!(over_caps, 0);
+    for platform in &platforms {
+        assert!(!dat_path(platform).exists(), "{platform} DAT left behind");
+    }
+
+    let error = error_text(download_and_import_redump(
+        &platforms[..1],
+        &database,
+        |_, _| Err(RomWeaverError::Validation("offline".to_string())),
+    ));
+    assert!(error.contains("offline"), "{error}");
+}

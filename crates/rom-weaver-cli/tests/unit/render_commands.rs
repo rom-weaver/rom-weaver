@@ -643,3 +643,23 @@ fn database_change_line_counts_packs_and_built_in_platforms() {
     change.details = Some(json!({ "platform": "Sega Saturn" }));
     assert_eq!(database_change_line(&change), "label");
 }
+
+#[test]
+fn only_a_save_set_that_changed_nothing_is_an_unchanged_copy() {
+    let details = |changed: Value| {
+        Some(json!({ "save_editor": { "result": { "preview": { "changed": changed } } } }))
+    };
+    for (command, changed, expected) in [
+        ("save-set", json!(false), true),
+        ("save-set", json!(true), false),
+        ("save-set", Value::Null, false),
+        ("save-create", json!(false), false),
+    ] {
+        assert_eq!(
+            is_unchanged_save_copy(&event(command, "saved", details(changed.clone()))),
+            expected,
+            "{command} changed={changed}"
+        );
+    }
+    assert!(!is_unchanged_save_copy(&event("save-set", "saved", None)));
+}

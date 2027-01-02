@@ -41,6 +41,7 @@ type EmulatorPlayerState = {
   canSaveState: boolean;
   /** The core has fast forward, slow motion and rewind. */
   canChangeSpeed: boolean;
+  canRewind: boolean;
   /** The browser has MediaRecorder. */
   canRecord: boolean;
   disc: number;
@@ -272,6 +273,7 @@ ${PLAYER_MENU_SCRIPT}
         };
         // The app page puts a stand-in object in place of a missing MediaRecorder.
         const canRecord = () => typeof window.MediaRecorder === "function";
+        // A core without a feature hides EmulatorJS's setting for it. Use hidesSetting: the tagging script wraps the list's includes().
         const readState = () => {
           const manager = emulator.gameManager;
           const discCount = manager.getDiskCount();
@@ -284,11 +286,8 @@ ${PLAYER_MENU_SCRIPT}
             slowMotion: !!emulator.isSlowMotion,
             slowMotionRatio: String(emulator.getSettingValue("sm-ratio") || "3.0"),
             canSaveState: manager.supportsStates(),
-            // A core without these features hides EmulatorJS's settings for them. The list's own includes() names rows.
-            canChangeSpeed: !Array.prototype.includes.call(
-              (emulator.config && emulator.config.hideSettings) || [],
-              "fastForward",
-            ),
+            canChangeSpeed: !hidesSetting(emulator, "fastForward"),
+            canRewind: !hidesSetting(emulator, "rewindEnabled"),
             canRecord: canRecord(),
             disc: discCount > 1 ? manager.getCurrentDisk() : 0,
             discCount: discCount > 1 ? discCount : 1,
@@ -432,8 +431,12 @@ ${TAKE_CORE_STATE_SCRIPT}
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // The same call for Stop on a core whose state is compressed. Its data is a promise.
+        // Packs the stop state on a core whose state takes a while.
         window.__romWeaverPackStopState = () => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (ownStates) {
+            return emulator && window.__romWeaverCanStop() && ownStates.isRunning() ? stopPlace(ownStates.take()) : null;
+          }
           if (!${packsStopState} || typeof CompressionStream !== "function" || !hasStopState()) return null;
           return stopPlace(packState());
         };

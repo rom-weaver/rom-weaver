@@ -857,6 +857,15 @@ mod tests {
     }
 
     #[test]
+    fn the_first_hunk_follows_a_preallocated_map_without_a_gap() {
+        // 124 header bytes and a 160-byte map end inside the first hunk-sized block.
+        let options =
+            ChdWriteOptions::new(HUNK_BYTES, UNIT_BYTES).logical_bytes(40 * HUNK_BYTES as u64);
+        let (_, _, offsets) = read(write(options, &[7; HUNK_BYTES as usize]));
+        assert_eq!(offsets[0], HUNK_BYTES as u64);
+    }
+
+    #[test]
     fn unwritten_hunks_are_zero() {
         let data = vec![7u8; HUNK_BYTES as usize];
         let options =

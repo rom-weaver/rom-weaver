@@ -796,7 +796,14 @@ impl ChdContainerHandler {
     }
 
     pub(super) fn parse_wave_file(&self, path: &Path) -> Result<(u64, u64)> {
-        let mut reader = BufReader::new(File::open(path)?);
+        Self::parse_wave_chunks(BufReader::new(File::open(path)?), path)
+    }
+
+    /// Reads the WAVE file `reader`. `path` only names it in errors.
+    pub(super) fn parse_wave_chunks(
+        mut reader: impl Read + Seek,
+        path: &Path,
+    ) -> Result<(u64, u64)> {
         let mut header = [0_u8; 12];
         reader.read_exact(&mut header)?;
         if &header[..4] != b"RIFF" || &header[8..] != b"WAVE" {

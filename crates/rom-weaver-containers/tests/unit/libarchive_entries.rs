@@ -852,3 +852,32 @@ fn a_missing_source_is_reported_by_every_entry_helper() {
     );
     fs::remove_dir_all(&dir).ok();
 }
+
+#[test]
+fn only_an_undecodable_stream_counts_as_a_damaged_archive() {
+    use rom_weaver_core::{ERROR_CODE_ARCHIVE_READ_FAILED, ERROR_CODE_ARCHIVE_STORAGE_FAILED};
+    for (code, message, is_miss) in [
+        (
+            ERROR_CODE_ARCHIVE_READ_FAILED,
+            "open failed: Unrecognized archive format",
+            true,
+        ),
+        (
+            ERROR_CODE_ARCHIVE_READ_FAILED,
+            "open failed: No formats registered",
+            true,
+        ),
+        (
+            ERROR_CODE_ARCHIVE_READ_FAILED,
+            "open failed: Lzma library error",
+            false,
+        ),
+        (ERROR_CODE_ARCHIVE_STORAGE_FAILED, "open failed", true),
+    ] {
+        assert_eq!(
+            open_error_is_format_miss(&RomWeaverError::coded(code, message)),
+            is_miss,
+            "{code}: {message}"
+        );
+    }
+}

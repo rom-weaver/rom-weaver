@@ -67,4 +67,30 @@ describe("buildDescentParentCompressions", () => {
     expect(levels[0]?.fileName).toBe("one-rom.7z");
     expect(levels[0]?.decompressionTimeMs).toBeUndefined();
   });
+
+  it("leaves out inner archives beside the one that holds the ROM", () => {
+    const step = (depth: number, source: string, outDir: string): DescentExtractStep => ({
+      depth,
+      format: "zip",
+      outDir,
+      outputSize: 10,
+      source,
+      sourceName: source,
+    });
+    const steps = [
+      step(0, "/work/collection.zip", "/work/c"),
+      step(1, "/work/c/roms.zip", "/work/c/roms.nested"),
+      step(1, "/work/c/patches.zip", "/work/c/patches.nested"),
+      step(2, "/work/c/patches.nested/extras.zip", "/work/c/patches.nested/extras.nested"),
+    ];
+
+    const levels = buildDescentParentCompressions({
+      archiveFile: file("collection.zip", 160),
+      files: [file("usa.nes", 13)],
+      outputs: [{ path: "/work/c/roms.nested/usa.nes" }],
+      steps,
+    });
+
+    expect(levels.map((level) => level.fileName)).toEqual(["collection.zip", "roms.zip", "usa.nes"]);
+  });
 });

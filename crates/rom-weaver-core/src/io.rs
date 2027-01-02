@@ -1192,12 +1192,12 @@ impl BlockCacheReader {
         self.watermark.add_bytes(block.len());
         self.cache.insert(block_index, block);
         self.order.push_back(block_index);
-        while self.order.len() > self.max_blocks {
-            if let Some(evict_index) = self.order.pop_front()
-                && let Some(evicted) = self.cache.remove(&evict_index)
-            {
-                self.watermark.release_bytes(evicted.len());
-            }
+        // Each load adds one block, so at most one is over the limit.
+        if self.order.len() > self.max_blocks
+            && let Some(evict_index) = self.order.pop_front()
+            && let Some(evicted) = self.cache.remove(&evict_index)
+        {
+            self.watermark.release_bytes(evicted.len());
         }
 
         self.cache

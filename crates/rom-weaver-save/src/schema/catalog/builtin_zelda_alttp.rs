@@ -28,7 +28,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .editable(true)
             .text_codec("zelda_alttp_english_name")
             .presentation(
-                field::Presentation::new(0, 985)
+                field::Presentation::new(0)
                     .text_length(6)
                     .step(None)
                     .encoding(Some("zelda_alttp_english_name")),
@@ -47,7 +47,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 832)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "bow".into(),
@@ -71,7 +71,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 833)
+                    field::Presentation::new(0)
                         .choices(vec!["none".into(), "blue".into(), "red".into()])
                         .step(None),
                 ),
@@ -94,7 +94,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 836)
+                    field::Presentation::new(0)
                         .choices(vec!["none".into(), "mushroom".into(), "powder".into()])
                         .step(None),
                 ),
@@ -117,7 +117,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 844)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "shovel".into(),
@@ -145,7 +145,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 851)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "letter".into(),
@@ -168,7 +168,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 860)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "mushroom".into(),
@@ -196,7 +196,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 861)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "mushroom".into(),
@@ -224,7 +224,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 862)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "mushroom".into(),
@@ -252,7 +252,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 863)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "mushroom".into(),
@@ -278,22 +278,19 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .min(0)
             .max(999)
             .editable(true)
-            .copies(vec![scope.offset(864, 0)])
-            .presentation(field::Presentation::new(0, 864)),
+            .copies(vec![scope.offset(864, 0)]),
         scope
             .field("resources.bombs", "Bombs", 835, Storage::U8)
             .description("Bombs carried by the player".into())
             .min(0)
             .max(50)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 835)),
+            .editable(true),
         scope
             .field("resources.arrows", "Arrows", 887, Storage::U8)
             .description("Arrows carried by the player".into())
             .min(0)
             .max(70)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 887)),
+            .editable(true),
         scope
             .field(
                 "hearts.capacity_eighths",
@@ -305,7 +302,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .min(24)
             .max(160)
             .editable(true)
-            .presentation(field::Presentation::new(0, 876).step(Some(8))),
+            .presentation(field::Presentation::new(0).step(Some(8))),
         scope
             .field(
                 "hearts.current_eighths",
@@ -316,15 +313,13 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Current health. Eight units equal one heart.".into())
             .min(0)
             .max(160)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 877)),
+            .editable(true),
         scope
             .field("magic.current", "Current magic", 878, Storage::U8)
             .description("Current magic power. The original game caps this at 128.".into())
             .min(0)
             .max(128)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 878)),
+            .editable(true),
         scope
             .field("magic.consumption", "Magic consumption", 891, Storage::U8)
             .description("Magic consumption mode".into())
@@ -333,7 +328,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 891)
+                    field::Presentation::new(0)
                         .choices(vec!["normal".into(), "half".into(), "quarter".into()])
                         .step(None),
                 ),
@@ -353,8 +348,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of bomb capacity upgrades received".into())
             .min(0)
             .max(3)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 880)),
+            .editable(true),
         scope
             .field(
                 "resources.arrow_capacity_upgrades",
@@ -365,8 +359,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of arrow capacity upgrades received".into())
             .min(0)
             .max(3)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 881)),
+            .editable(true),
         scope
             .field(
                 "progress.heart_pieces",
@@ -377,8 +370,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Heart pieces collected toward the next container".into())
             .min(0)
             .max(3)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 875)),
+            .editable(true),
         scope
             .field("equipment.sword", "Sword", 857, Storage::U8)
             .description("Sword level".into())
@@ -393,7 +385,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 857)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "fighter".into(),
@@ -436,7 +428,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 858)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "none".into(),
                             "fighter".into(),
@@ -459,7 +451,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 859)
+                    field::Presentation::new(0)
                         .choices(vec!["green".into(), "blue".into(), "red".into()])
                         .step(None),
                 ),
@@ -477,7 +469,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 852)
+                    field::Presentation::new(0)
                         .choices(vec!["none".into(), "power".into(), "titan".into()])
                         .step(None),
                 ),
@@ -492,7 +484,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 834)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -501,7 +493,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 837)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -510,7 +502,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 838)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -519,7 +511,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 839)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -528,7 +520,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 840)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -537,7 +529,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 841)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -546,7 +538,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 842)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -555,7 +547,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 843)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -564,7 +556,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 845)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -578,7 +570,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 846)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -592,7 +584,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 848)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -606,7 +598,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 849)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -615,7 +607,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 850)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -629,7 +621,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 853)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -638,7 +630,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 854)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -647,7 +639,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Inventory item".into())
             .editable(true)
             .presentation(
-                field::Presentation::new(0, 855)
+                field::Presentation::new(0)
                     .kind(SaveFieldKind::BitfieldBoolean)
                     .step(None),
             ),
@@ -655,67 +647,67 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .bit_field("progress.pendant_1", "Pendant 1", 884, 0)
             .description("Progress bit from the pendant state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 884).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.pendant_2", "Pendant 2", 884, 1)
             .description("Progress bit from the pendant state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 884).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.pendant_3", "Pendant 3", 884, 2)
             .description("Progress bit from the pendant state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 884).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_1", "Crystal 1", 890, 0)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_2", "Crystal 2", 890, 1)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_3", "Crystal 3", 890, 2)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_4", "Crystal 4", 890, 3)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_5", "Crystal 5", 890, 4)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_6", "Crystal 6", 890, 5)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.crystal_7", "Crystal 7", 890, 6)
             .description("Progress bit from the crystal state byte".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 890).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.dungeons.sewers.compass", "Sewers compass", 868, 7)
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.dungeons.sewers.big_key", "Sewers big key", 870, 7)
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.dungeons.sewers.map", "Sewers map", 872, 7)
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.sewers.keys_earned",
@@ -726,8 +718,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 892)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.hyrule_castle.compass",
@@ -737,7 +728,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.hyrule_castle.big_key",
@@ -747,7 +738,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.hyrule_castle.map",
@@ -757,7 +748,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.hyrule_castle.keys_earned",
@@ -768,8 +759,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 893)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.eastern_palace.compass",
@@ -779,7 +769,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.eastern_palace.big_key",
@@ -789,7 +779,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.eastern_palace.map",
@@ -799,7 +789,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.eastern_palace.keys_earned",
@@ -810,8 +800,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 894)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.desert_palace.compass",
@@ -821,7 +810,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.desert_palace.big_key",
@@ -831,7 +820,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.desert_palace.map",
@@ -841,7 +830,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.desert_palace.keys_earned",
@@ -852,8 +841,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 895)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.agahnims_tower.compass",
@@ -863,7 +851,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.agahnims_tower.big_key",
@@ -873,7 +861,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.agahnims_tower.map",
@@ -883,7 +871,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.agahnims_tower.keys_earned",
@@ -894,8 +882,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 896)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.swamp_palace.compass",
@@ -905,7 +892,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.swamp_palace.big_key",
@@ -915,7 +902,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.swamp_palace.map",
@@ -925,7 +912,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.swamp_palace.keys_earned",
@@ -936,8 +923,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 897)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.palace_of_darkness.compass",
@@ -947,7 +933,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.palace_of_darkness.big_key",
@@ -957,7 +943,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.palace_of_darkness.map",
@@ -967,7 +953,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.palace_of_darkness.keys_earned",
@@ -978,8 +964,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 898)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.misery_mire.compass",
@@ -989,7 +974,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 868).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.misery_mire.big_key",
@@ -999,7 +984,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 870).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.misery_mire.map",
@@ -1009,7 +994,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 872).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.misery_mire.keys_earned",
@@ -1020,8 +1005,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 899)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.skull_woods.compass",
@@ -1031,7 +1015,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.skull_woods.big_key",
@@ -1041,7 +1025,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.skull_woods.map",
@@ -1051,7 +1035,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.skull_woods.keys_earned",
@@ -1062,8 +1046,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 900)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.ice_palace.compass",
@@ -1073,7 +1056,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.ice_palace.big_key",
@@ -1083,12 +1066,12 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.dungeons.ice_palace.map", "Ice Palace map", 873, 6)
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.ice_palace.keys_earned",
@@ -1099,8 +1082,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 901)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.tower_of_hera.compass",
@@ -1110,7 +1092,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.tower_of_hera.big_key",
@@ -1120,7 +1102,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.tower_of_hera.map",
@@ -1130,7 +1112,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.tower_of_hera.keys_earned",
@@ -1141,8 +1123,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 902)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.thieves_town.compass",
@@ -1152,7 +1133,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.thieves_town.big_key",
@@ -1162,7 +1143,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.thieves_town.map",
@@ -1172,7 +1153,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.thieves_town.keys_earned",
@@ -1183,8 +1164,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 903)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.turtle_rock.compass",
@@ -1194,7 +1174,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.turtle_rock.big_key",
@@ -1204,7 +1184,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.turtle_rock.map",
@@ -1214,7 +1194,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.turtle_rock.keys_earned",
@@ -1225,8 +1205,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 904)),
+            .editable(true),
         scope
             .bit_field(
                 "progress.dungeons.ganons_tower.compass",
@@ -1236,7 +1215,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon compass ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 869).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.ganons_tower.big_key",
@@ -1246,7 +1225,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon big key ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 871).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.dungeons.ganons_tower.map",
@@ -1256,7 +1235,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Dungeon map ownership".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 873).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.dungeons.ganons_tower.keys_earned",
@@ -1267,8 +1246,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Number of keys earned in this dungeon".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 905)),
+            .editable(true),
         scope
             .field("progress.game_state", "Game state", 965, Storage::U8)
             .description("Main story state".into())
@@ -1282,7 +1260,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 965)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "start".into(),
                             "uncle_reached".into(),
@@ -1315,7 +1293,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 967)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "castle".into(),
                             "kakariko".into(),
@@ -1351,7 +1329,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 968)
+                    field::Presentation::new(0)
                         .choices(vec![
                             "links_house".into(),
                             "sanctuary".into(),
@@ -1377,7 +1355,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             .behavior(field::FieldBehavior {
                 group: Some(format!("slot_{index}", index = scope.index)),
                 presentation: Some(
-                    field::Presentation::new(0, 970)
+                    field::Presentation::new(0)
                         .choices(vec!["light".into(), "dark".into()])
                         .step(None),
                 ),
@@ -1396,7 +1374,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Uncle visited in the secret passage".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.early_story.sanctuary_priest",
@@ -1406,7 +1384,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Priest visited in the sanctuary".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.early_story.zelda_sanctuary",
@@ -1416,7 +1394,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Zelda brought to the sanctuary".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.early_story.uncle_left_house",
@@ -1426,7 +1404,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Uncle left Link's house".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.early_story.book_progress",
@@ -1436,7 +1414,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Book of Mudora progress".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.early_story.fortune_teller_variant",
@@ -1446,7 +1424,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Fortune teller dialog variant".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 966).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.side_quests.smith_tempering",
@@ -1456,7 +1434,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Smiths are currently tempering the sword".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.side_quests.swordsmith_rescued",
@@ -1466,7 +1444,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Swordsmith has been rescued".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.side_quests.purple_chest_opened",
@@ -1476,7 +1454,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Purple chest has been opened".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.side_quests.stumpy_stumped",
@@ -1486,7 +1464,7 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Stumpy has been stumped".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field(
                 "progress.side_quests.bottle_purchased",
@@ -1496,12 +1474,12 @@ fn file(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Bottle was purchased from the vendor".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .bit_field("progress.side_quests.hobo_bottle", "hobo_bottle", 969, 0)
             .description("Bottle was received from the hobo".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 969).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
     ];
 
     fields
@@ -1834,7 +1812,6 @@ fn game_zelda_a_link_to_the_past() -> GameDefinition {
         fields.extend(file(&FieldScope {
             base: slot * 1280,
             index: (slot + 1).to_string(),
-            ordinal: 1,
             prefix: format!("slot_{}", slot + 1),
             group: Some(format!("slot_{}", slot + 1)),
             ..Default::default()

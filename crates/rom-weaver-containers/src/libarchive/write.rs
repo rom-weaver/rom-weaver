@@ -572,3 +572,24 @@ fn cstring(value: &str, label: &str, context: &str) -> Result<CString> {
         RomWeaverError::Validation(format!("{context}: {label} contained interior NUL"))
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::WriteFilter;
+
+    #[test]
+    fn a_write_filter_names_the_libarchive_module_it_needs() {
+        assert_eq!(WriteFilter::None.module_name(), None);
+        #[cfg(feature = "libarchive-write-extra")]
+        assert_eq!(
+            [
+                WriteFilter::Gzip,
+                WriteFilter::Bzip2,
+                WriteFilter::Xz,
+                WriteFilter::Zstd
+            ]
+            .map(WriteFilter::module_name),
+            [Some("gzip"), Some("bzip2"), Some("xz"), Some("zstd")]
+        );
+    }
+}

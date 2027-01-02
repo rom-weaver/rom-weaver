@@ -399,7 +399,7 @@ fn general_fields(base: usize) -> Vec<FieldDefinition> {
             .editable(true)
             .text_codec(NAME_CODEC)
             .presentation(
-                field::Presentation::new(0, 0)
+                field::Presentation::new(0)
                     .text_length(name_length)
                     .step(None)
                     .encoding(Some(NAME_CODEC)),

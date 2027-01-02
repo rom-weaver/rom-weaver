@@ -207,6 +207,10 @@ describe("player controls frame script", () => {
     Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
     await player.command("menu-data");
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: true } });
+    Object.assign(player.emulator, { config: { hideSettings: ["rewindEnabled"] } });
+    await player.command("menu-data");
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: false } });
   });
 
   it.each([
@@ -402,6 +406,27 @@ describe("player controls frame script", () => {
     // The core frees its state buffer itself.
     expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
+  });
+
+  it("takes the place from a core that saves states in its own way, once that core runs", async () => {
+    const player = startControls();
+    let isRunning = false;
+    const take = vi.fn(() => Promise.resolve(new Uint8Array([7])));
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => isRunning, take };
+    expect(player.stopState()).toBeNull();
+    expect(player.packStopState()).toBeNull();
+    isRunning = true;
+    expect(await player.packStopState()?.data).toEqual(new Uint8Array([7]));
+    expect(take).toHaveBeenCalledOnce();
+  });
+
+  it("takes no place from such a core before the game is at its own", () => {
+    const player = startControls({ canStop: false });
+    const take = vi.fn();
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState()).toBeNull();
+    expect(take).not.toHaveBeenCalled();
   });
 
   it("turns slow motion on and off, and reports it", async () => {

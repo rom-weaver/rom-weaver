@@ -771,3 +771,24 @@ impl AVHuffCodec {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{code_to_rle_count, rle_count_to_code};
+
+    #[test]
+    fn each_run_takes_the_largest_code_that_fits_it() {
+        for run in 1..8 {
+            assert_eq!(rle_count_to_code(run), 0, "a run of {run}");
+        }
+        for run in 8..5000 {
+            let code = rle_count_to_code(run);
+            assert!((0x100..=0x10f).contains(&code), "a run of {run}: {code:#x}");
+            assert!(code_to_rle_count(code) <= run, "a run of {run}");
+            assert!(
+                code == 0x10f || code_to_rle_count(code + 1) > run,
+                "a run of {run} fits the next code"
+            );
+        }
+    }
+}

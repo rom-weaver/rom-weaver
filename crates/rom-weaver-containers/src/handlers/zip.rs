@@ -554,3 +554,44 @@ impl ContainerHandlerOperations for ZipContainerHandler {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_level_reaches_libarchive_for_the_codecs_that_take_one() {
+        let handler = ZipContainerHandler::new(&crate::formats::ZIP, ZipContainerFlavor::Zip);
+        let level = |method, level| handler.libarchive_level(method, level);
+        assert_eq!(level(ZipCompressionMethod::Deflated, Some(7)), Some(7));
+        assert_eq!(level(ZipCompressionMethod::Deflated, None), None);
+        assert_eq!(
+            level(ZipCompressionMethod::Zstd, Some(19)),
+            Some(ZipContainerHandler::map_zstd_level_to_zip_level(19))
+        );
+        assert_eq!(level(ZipCompressionMethod::Stored, Some(7)), None);
+    }
+
+    #[test]
+    fn only_the_fast_zstd_strategy_has_no_chain_table() {
+        let bytes = |strategy, chain_log| {
+            zstd_single_worker_bytes(
+                1 << 30,
+                &ZstdCompressionParams {
+                    window_log: 20,
+                    chain_log,
+                    hash_log: 16,
+                    strategy,
+                },
+            )
+        };
+        let chain_table = (1 << 18) * ZSTD_WORKSPACE_WORD_BYTES;
+        for strategy in [ZstdStrategy::Dfast, ZstdStrategy::BtUltra2] {
+            assert_eq!(
+                bytes(strategy, 18),
+                bytes(ZstdStrategy::Fast, 18) + chain_table
+            );
+        }
+        assert_eq!(bytes(ZstdStrategy::Fast, 18), bytes(ZstdStrategy::Fast, 24));
+    }
+}

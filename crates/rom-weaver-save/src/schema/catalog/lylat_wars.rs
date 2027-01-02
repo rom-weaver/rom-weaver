@@ -114,7 +114,7 @@ fn ranking_fields() -> Vec<FieldDefinition> {
             .editable(true)
             .text_codec(NAME_CODEC)
             .presentation(
-                field::Presentation::new(0, name_offset as u16)
+                field::Presentation::new(0)
                     .text_length(3)
                     .step(None)
                     .encoding(Some(NAME_CODEC)),

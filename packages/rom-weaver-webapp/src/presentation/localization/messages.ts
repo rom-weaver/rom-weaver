@@ -886,6 +886,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     message: "Only this page holds your place. Closing the game loses it.",
   }),
   "ui.player.close.plain": msg({ id: "ui.player.close.plain", message: "The game closes." }),
+  "ui.player.saving": msg({ id: "ui.player.saving", message: "Saving your place" }),
   "ui.player.stopped.title": msg({ id: "ui.player.stopped.title", message: "Stopped" }),
   "ui.player.stopped.saved": msg({
     id: "ui.player.stopped.saved",
@@ -1506,10 +1507,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.create.tutorial.addFiles.tryIt": msg({
     id: "ui.create.tutorial.addFiles.tryIt",
     message: "Nothing to add for this run. Continue.",
-  }),
-  "ui.create.tutorial.pickCheats": msg({
-    id: "ui.create.tutorial.pickCheats",
-    message: "Pick from the cheat database",
   }),
   "ui.create.tutorial.output.title": msg({
     id: "ui.create.tutorial.output.title",
@@ -4254,7 +4251,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.cheats.choose.system": msg({ id: "ui.cheats.choose.system", message: "Choose a system above." }),
   "ui.cheats.choose.game": msg({ id: "ui.cheats.choose.game", message: "Choose a game above." }),
-  "ui.cheats.addTitleGame": msg({ id: "ui.cheats.addTitleGame", message: "Add cheats for {title}" }),
   "ui.cheats.patchCreated": msg({
     id: "ui.cheats.patchCreated",
     message: "Created {fileName} from {count, plural, one {# ROM cheat} other {# ROM cheats}}.",
@@ -4317,28 +4313,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   }),
   "ui.cheats.changeGameConfirm": msg({ id: "ui.cheats.changeGameConfirm", message: "Change game" }),
   "ui.cheats.changeSystem": msg({ id: "ui.cheats.changeSystem", message: "Change system" }),
-  "ui.cheats.needRom": msg({
-    id: "ui.cheats.needRom",
-    message: "Select an original ROM whose system supports cheat codes.",
-  }),
-  "ui.cheats.kindConflict": msg({
-    id: "ui.cheats.kindConflict",
-    message: "Create a separate patch for codes with a different code type.",
-  }),
-  "ui.cheats.checking": msg({ id: "ui.cheats.checking", message: "Checking…" }),
-  "ui.cheats.removeCode": msg({ id: "ui.cheats.removeCode", message: "Remove code {code}" }),
-  "ui.cheats.pickHint": msg({
-    id: "ui.cheats.pickHint",
-    message: "Choose codes for this game, or type your own below.",
-  }),
-  "ui.cheats.typeCodes": msg({ id: "ui.cheats.typeCodes", message: "Type codes" }),
-  "ui.cheats.codesPlaceholder": msg({ id: "ui.cheats.codesPlaceholder", message: "One per line or joined with +" }),
-  "ui.cheats.mixedSystems": msg({ id: "ui.cheats.mixedSystems", message: "Mixed systems" }),
-  "ui.cheats.mixedKinds": msg({ id: "ui.cheats.mixedKinds", message: "Mixed code types" }),
-  "ui.cheats.writeCount": msg({
-    id: "ui.cheats.writeCount",
-    message: "{count, plural, one {# write} other {# writes}}",
-  }),
   "ui.cheats.validation.empty": msg({
     id: "ui.cheats.validation.empty",
     message: "Add at least one cheat code to create a patch.",

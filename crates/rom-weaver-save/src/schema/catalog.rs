@@ -616,7 +616,6 @@ struct FieldScope {
     bit_stride: bool,
     prefix: String,
     index: String,
-    ordinal: usize,
     group: Option<String>,
     guards: Vec<field::ArrayGuard>,
 }
@@ -669,10 +668,6 @@ impl FieldScope {
             bit_stride: self.bit_stride,
         }
     }
-
-    fn scalar(&self, offset: usize, storage: Storage, mask: Option<u32>) -> rules::Scalar {
-        self.address().scalar(offset, storage, mask)
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -719,7 +714,6 @@ fn extend_fields(
             bits: item * repetition.stride,
             bit_stride: repetition.bit_stride,
             index,
-            ordinal: item + 1,
             prefix: String::new(),
             group: scope.group.clone(),
             guards: scope.guards.clone(),
@@ -858,6 +852,8 @@ pub(crate) mod gran_turismo;
 mod gtc_collection;
 #[cfg(test)]
 mod gtc_real_saves;
+#[cfg(test)]
+mod gtc_restore;
 pub(crate) mod half_minute_hero;
 pub(crate) mod holy_magic_century;
 pub(crate) mod kid_icarus_uprising;
@@ -914,6 +910,7 @@ pub(crate) mod playstation_card;
 pub(crate) mod pokemon_3ds;
 pub(crate) mod pokemon_box;
 pub(crate) mod pokemon_colosseum;
+pub(crate) mod pokemon_game_boy_tables;
 mod pokemon_gamecube;
 pub(crate) mod pokemon_generation_i;
 pub(crate) mod pokemon_generation_ii;
@@ -922,6 +919,7 @@ pub(crate) mod pokemon_mystery_dungeon_rescue_team;
 mod pokemon_mystery_dungeon_team_name;
 pub(crate) mod pokemon_pinball;
 pub(crate) mod pokemon_snap;
+pub(crate) mod pokemon_tables;
 pub(crate) mod pokemon_trading_card_game;
 pub(crate) mod pokemon_xd;
 #[cfg(test)]
@@ -1364,7 +1362,7 @@ fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> r
 // Makes `field` a text field of `length` bytes and up to `max_chars` characters.
 fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
     field.length(length).text_codec(codec).presentation(
-        field::Presentation::new(0, 0)
+        field::Presentation::new(0)
             .text_length(max_chars)
             .encoding(Some(codec)),
     )

@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { runEmulatorBootCheck } from "../../src/public/react/components/emulator-boot-check.ts";
+import { buildPlayStationBin } from "./emulator-core-fixtures.js";
 
 const bootOptions = {
   checksum: "a".repeat(40),
@@ -90,6 +91,8 @@ test("the boot check leaves a disc image in its Blob and reads it in pieces", as
   const PIECE_BYTES = 1_048_576;
   const bytes = new Uint8Array(PIECE_BYTES * 2 + 123);
   for (let index = 0; index < bytes.length; index += 1) bytes[index] = (index * 7 + (index >> 8)) & 0xff;
+  // The check ends at once, and removes its player, when the core refuses the disc.
+  bytes.set(buildPlayStationBin());
   // A piece starting with a byte order mark is what a text read corrupts.
   bytes.set([0xef, 0xbb, 0xbf], PIECE_BYTES);
   bytes.set([0xff, 0xfe], PIECE_BYTES * 2);

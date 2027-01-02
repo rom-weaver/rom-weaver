@@ -2080,3 +2080,123 @@ fn synthesized_gd_keeps_only_a_real_pregap_of_the_first_track() {
         assert!(!layout.tracks[1].pgtype_track_mode, "{case}");
     }
 }
+
+#[test]
+fn frames_are_split_whatever_the_chunk_sizes() {
+    let frame_len = ChdContainerHandler::CD_FRAME_BYTES as usize;
+    let stream: Vec<u8> = (0..5 * frame_len)
+        .map(|index| (index % 253) as u8)
+        .collect();
+    for chunk_len in [
+        1000,
+        frame_len / 2,
+        frame_len,
+        frame_len * 3 / 2,
+        frame_len * 2,
+        stream.len(),
+    ] {
+        let mut frames: Vec<Vec<u8>> = Vec::new();
+        let mut on_frame = |frame: &[u8]| {
+            frames.push(frame.to_vec());
+            Ok(())
+        };
+        let mut splitter = CdFrameSplitter::default();
+        for chunk in stream.chunks(chunk_len) {
+            splitter.push(chunk, &mut on_frame).unwrap();
+        }
+        splitter.finish().unwrap();
+        assert!(
+            frames.iter().eq(stream.chunks(frame_len)),
+            "chunks of {chunk_len} bytes"
+        );
+    }
+
+    let mut splitter = CdFrameSplitter::default();
+    splitter
+        .push(&stream[..frame_len + 1], &mut |_| Ok(()))
+        .unwrap();
+    let error = splitter.finish().unwrap_err();
+    assert!(error.to_string().contains("partial frame"), "{error}");
+}
+
+#[test]
+fn a_cue_track_that_starts_with_the_next_one_has_no_frames() {
+    let dir = scratch_dir("cue-empty-track");
+    write_file(&dir, "game.bin", &raw_frames(4));
+    let cue = write_file(
+        &dir,
+        "game.cue",
+        b"FILE \"game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n  \
+          TRACK 02 MODE1/2352\n    INDEX 01 00:00:00\n",
+    );
+    let error = ChdContainerHandler.parse_cue_file(&cue).err().unwrap();
+    assert!(
+        error.to_string().contains("has no frames before the next"),
+        "{error}"
+    );
+}
+
+#[test]
+fn a_merged_cue_writes_a_postgap_only_for_the_track_that_has_one() {
+    let dir = scratch_dir("cue-postgap");
+    let path = dir.join("game.cue");
+    let mut first = track(1, DiscTrackMode::Mode1Raw, 10, 0);
+    first.postgap_frames = 150;
+    let layout = DiscLayout {
+        kind: DiscKind::CdRom,
+        tracks: vec![first, track(2, DiscTrackMode::Audio, 5, 0)],
+    };
+    let mut writer = BufWriter::new(File::create(&path).unwrap());
+    ChdContainerHandler
+        .write_single_bin_cue(&mut writer, &layout, "game.bin", None)
+        .unwrap();
+    writer.flush().unwrap();
+    assert_eq!(
+        fs::read_to_string(&path).unwrap(),
+        "FILE \"game.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n    \
+         POSTGAP 00:02:00\n  TRACK 02 AUDIO\n    INDEX 01 00:00:10\n"
+    );
+}
+
+#[test]
+fn listing_a_cd_chd_names_the_files_an_extract_writes() {
+    let dir = scratch_dir("list-cd");
+    let (cue, _) = write_two_track_cd_fixture(&dir);
+    let chd_path = dir.join("disc.chd");
+    let context = test_context(&dir);
+    ChdContainerHandler
+        .create(&create_request(&cue, &chd_path), &context)
+        .expect("create cd chd");
+    let list = |split_bin| {
+        let request = ContainerProbeRequest {
+            source: chd_path.clone(),
+            split_bin,
+            parent: None,
+        };
+        ChdContainerHandler
+            .list_entries(&request, &context)
+            .unwrap()
+    };
+    assert_eq!(list(false), ["disc.cue", "disc.bin"]);
+    assert_eq!(
+        list(true),
+        ["disc.cue", "disc (Track 1).bin", "disc (Track 2).bin"]
+    );
+}
+
+#[test]
+fn a_finished_extract_checksum_is_recorded_for_its_file() {
+    let dir = scratch_dir("extract-checksum");
+    let path = write_file(&dir, "track.bin", b"123456789");
+    let mut checksum = StreamingChecksum::new(&["crc32".to_string()])
+        .unwrap()
+        .unwrap();
+    checksum.update(b"123456789").unwrap();
+    let mut recorded = Vec::new();
+    push_finalized_extract_checksum(&mut recorded, path.clone(), None).unwrap();
+    assert!(recorded.is_empty());
+    push_finalized_extract_checksum(&mut recorded, path.clone(), Some(checksum)).unwrap();
+    assert_eq!(recorded.len(), 1);
+    assert_eq!(recorded[0].path, path);
+    assert_eq!(recorded[0].size_bytes, 9);
+}

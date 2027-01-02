@@ -577,3 +577,26 @@ fn append_hash_exceptions_yields_nothing_for_a_group_without_a_list() {
 
     assert!(block.append_hash_exceptions(64, 0, &mut out).is_err());
 }
+
+#[test]
+fn append_hash_exceptions_restarts_offsets_at_each_64_sector_group() {
+    let exception = |sector: u16, byte| WIAException {
+        offset: (sector * HASHES_SIZE as u16).into(),
+        hash: [byte; 20],
+    };
+    let mut block = Block::sectors(0, 128, BlockKind::Raw);
+    block.hash_exceptions = vec![
+        vec![exception(2, 0x01)].into_boxed_slice(),
+        vec![exception(2, 0x02), exception(62, 0x03)].into_boxed_slice(),
+    ]
+    .into_boxed_slice();
+    for (sector, byte) in [(2, 0x01), (66, 0x02), (126, 0x03)] {
+        let mut out = Vec::new();
+        block
+            .append_hash_exceptions(sector, 0, &mut out)
+            .expect("sector is in the block");
+        assert_eq!(out.len(), 1, "sector {sector}");
+        assert_eq!(out[0].offset.get(), 0);
+        assert_eq!(out[0].hash, [byte; 20], "sector {sector}");
+    }
+}

@@ -18,8 +18,10 @@ import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
+import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
+import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -158,11 +160,15 @@ const CARTRIDGE_EXTENSION_CORES: Readonly<Record<string, string>> = {
   sgx: "pce",
 };
 
-const discImageSuffix = (fileName: string | undefined, core: string | undefined): string => {
+/** genesis_plus_gx reads the console from the file name. It runs a Game Gear game with any other name as a Mega Drive game. */
+const gameGearSuffix = (extension: string | undefined): string => (extension === "zip" ? ".zip" : ".gg");
+
+const gameFileSuffix = (fileName: string | undefined, core: string | undefined): string => {
   const extension = (fileName || "")
     .trim()
     .match(/\.([a-z0-9]+)$/i)?.[1]
     ?.toLowerCase();
+  if (core === "segaGG") return gameGearSuffix(extension);
   if (!extension) return "";
   const direct = core ? CORE_DIRECT_EXTENSIONS[core] : undefined;
   if (direct) return direct.has(extension) ? `.${extension}` : "";
@@ -186,7 +192,7 @@ const createEmulatorGameIdentity = ({ checksum, core, fileName }: EmulatorGameId
     gameId: hashString(normalizedChecksum),
     // Every PS2 game shares one memory card, as on the console.
     saveId: core === PS2_CORE ? PS2_MEMORY_CARD_ID : normalizedChecksum,
-    gameName: `${normalizedChecksum}${discImageSuffix(fileName, core)}`,
+    gameName: `${normalizedChecksum}${gameFileSuffix(fileName, core)}`,
   };
 };
 
@@ -286,10 +292,12 @@ const SINGLE_THREADED_CORES: ReadonlySet<string> = new Set(["segaSaturn"]);
 /**
  * Core options applied by default for one core only. The yabause core emulates
  * a RAM expansion cartridge that some Saturn games need to boot and that a few
- * others run faster with, and it ships with none. A value the user saved in
- * the EmulatorJS settings menu still wins over these defaults.
+ * others run faster with, and it ships with none. The ppsspp core holds a PSP-1000's 32 MB of memory and no more.
+ * As a PSP-2000, it gives a homebrew program 64 MB, overwrites its own memory and can crash. A value the user saved
+ * in the EmulatorJS settings menu still wins over these defaults.
  */
 const CORE_DEFAULT_OPTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  psp: { ppsspp_psp_model: "psp_1000" },
   segaSaturn: { yabause_addon_cartridge: "4M_ram" },
 };
 
@@ -783,7 +791,7 @@ const createPs2DiscScript = (waitForCard: boolean) => `
           } catch {}
         };
         const disc = ${FIND_GAME_BLOB};
-        window.EJS_tabStationToo = { waitForCard: ${waitForCard} };
+        window.EJS_tabStationToo = { logLevel: window.__romWeaverPs2LogLevel, waitForCard: ${waitForCard} };
         if (!disc) return;
         window.EJS_tabStationToo.disc = disc;
         ${createGameFetchScript("Promise.resolve(new ArrayBuffer(4))")}
@@ -841,6 +849,13 @@ const PRE_BOOT_SAVES: Readonly<Record<string, { folder: string; extension: strin
   mednafen_ngp: { extension: ".flash", folder: "Beetle NeoPop" },
   picodrive: { extension: ".srm", folder: "PicoDrive" },
 };
+
+/** The smsplus core ignores every state until it has given one. It reports no error. */
+const beforeStateLoad = (core: string) =>
+  core === "segaMS"
+    ? `
+          manager.getState();`
+    : "";
 
 /** Systems whose EmulatorJS core list can select a core in `PRE_BOOT_SAVES`. */
 const PRE_BOOT_SAVE_SYSTEMS: ReadonlySet<string> = new Set(["ngp", "sega32x", "segaMD", "segaMS"]);
@@ -1100,17 +1115,24 @@ ${TAKE_CORE_STATE_SCRIPT}
           setTimeout(remove, 5000);
           if (saveCheck) saveCheck.stateLoaded();
         };
-        const loadPackedState = async (bytes) => {
+        const loadOwnState = async (bytes) => {
+          const ownStates = window.__romWeaverOwnStates;
+          if (!(await waitForCore(ownStates.isRunning, ${CORE_START_WAIT_MS}))) throw new Error("The core did not start");
+          await ownStates.load(bytes);
+        };
+        const loadLater = async (load, bytes) => {
           unpacking += 1;
           try {
-            await loadUnpacked(bytes);
+            await load(bytes);
           } finally {
             unpacking -= 1;
           }
         };
         const loadState = (bytes) => {
-          if (isPacked(bytes)) return loadPackedState(bytes);
-          window.EJS_emulator.gameManager.loadState(bytes);
+          if (window.__romWeaverOwnStates) return loadLater(loadOwnState, bytes);
+          if (isPacked(bytes)) return loadLater(loadUnpacked, bytes);
+          const manager = window.EJS_emulator.gameManager;${beforeStateLoad(core)}
+          manager.loadState(bytes);
           if (saveCheck) saveCheck.stateLoaded();
           return undefined;
         };
@@ -1650,20 +1672,26 @@ const n3dsPlayerScripts = ({ headless }: EmulatorDocumentOptions) =>
     <script>${N3DS_PLAYER}</script>
     <script>${N3DS_INPUT}</script>`;
 
+const ps2PlayerScripts = ({ headless }: EmulatorDocumentOptions) => `
+    <script>${PS2_CONTROLS}</script>${
+      headless
+        ? ""
+        : `
+    <script>${PS2_STATE_SCRIPT}</script>`
+    }`;
+
 const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, options: EmulatorDocumentOptions) => {
   const saveId = options.saveId || gameName;
   return `
     <script>${createCoreLogScript({ core, headless: options.headless })}</script>
+    <script>${createRefusedGameScript(core)}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
     <script>${createFast7zScript()}</script>
     <script>${FIX_GAME_LOAD}</script>
     <script>${core === PS2_CORE ? createPs2DiscScript(!options.headless) : gameFileScript(gameName, core)}</script>${
-      core === PS2_CORE
-        ? `
-    <script>${PS2_CONTROLS}</script>`
-        : ""
+      core === PS2_CORE ? ps2PlayerScripts(options) : ""
     }${
       options.headless
         ? ""

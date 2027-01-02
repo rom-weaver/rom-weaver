@@ -136,3 +136,13 @@ fn frame_window_bytes_reads_the_zstd_header() {
     );
     let _ = fs::remove_file(&source);
 }
+
+#[test]
+fn metadata_keeps_an_item_that_ends_with_the_last_byte() {
+    let mut bytes = vec![Z3dsMetadata::VERSION];
+    Z3dsMetadata::push_binary_item(&mut bytes, "first", b"1");
+    Z3dsMetadata::push_binary_item(&mut bytes, "last", b"22");
+    assert_eq!(Z3dsMetadata::parse(&bytes).item_names, ["first", "last"]);
+    bytes.pop();
+    assert_eq!(Z3dsMetadata::parse(&bytes).item_names, ["first"]);
+}
