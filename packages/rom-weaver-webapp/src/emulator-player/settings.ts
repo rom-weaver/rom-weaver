@@ -1,8 +1,13 @@
 /** What the player's settings menu holds. The page reads it from the frame and draws it. */
 
+import {
+  EMULATOR_FF_RATIOS,
+  EMULATOR_REWIND_GRANULARITIES,
+  EMULATOR_SHADERS,
+  EMULATOR_SM_RATIOS,
+} from "../storage/browser/emulator-settings-schema.ts";
 import type { CoreOption } from "./game-manager.ts";
 import type { Player } from "./player.ts";
-import { SHADERS } from "./shaders.ts";
 
 type Setting = {
   choices: Readonly<Record<string, string>>;
@@ -18,8 +23,6 @@ type Translate = (text: string) => string;
 const sameLabels = (values: readonly string[]): Record<string, string> =>
   Object.fromEntries(values.map((value) => [value, value]));
 
-const SPEEDS = Array.from({ length: 18 }, (_, step) => (1.5 + step * 0.5).toFixed(1));
-
 const onOff = (t: Translate, id: string, label: string, isOn: boolean): Setting => ({
   choices: { enabled: t("Enabled"), disabled: t("Disabled") },
   id,
@@ -29,10 +32,7 @@ const onOff = (t: Translate, id: string, label: string, isOn: boolean): Setting 
 
 const graphicsSettings = (player: Player, t: Translate): Setting[] => [
   {
-    choices: {
-      disabled: t("Disabled"),
-      ...Object.fromEntries(Object.entries(SHADERS).map(([id, { label }]) => [id, t(label)])),
-    },
+    choices: Object.fromEntries(EMULATOR_SHADERS.map(({ label, value }) => [value, t(label)])),
     id: "shader",
     label: t("Shaders"),
     value: "disabled",
@@ -116,18 +116,18 @@ const captureSettings = ({ capture }: Player, t: Translate): Setting[] => {
 const speedSettings = ({ rewindEnabled }: Player, t: Translate): Setting[] => [
   onOff(t, "fastForward", "Fast Forward", false),
   {
-    choices: sameLabels([...SPEEDS, "unlimited"]),
+    choices: sameLabels(EMULATOR_FF_RATIOS),
     id: "ff-ratio",
     label: t("Fast Forward Ratio"),
     value: "3.0",
   },
   onOff(t, "slowMotion", "Slow Motion", false),
-  { choices: sameLabels(SPEEDS), id: "sm-ratio", label: t("Slow Motion Ratio"), value: "3.0" },
+  { choices: sameLabels(EMULATOR_SM_RATIOS), id: "sm-ratio", label: t("Slow Motion Ratio"), value: "3.0" },
   onOff(t, "rewindEnabled", `Rewind Enabled (${t("Requires restart")})`, false),
   ...(rewindEnabled
     ? [
         {
-          choices: sameLabels(["1", "3", "6", "12", "25", "50", "100"]),
+          choices: sameLabels(EMULATOR_REWIND_GRANULARITIES),
           id: "rewind-granularity",
           label: t("Rewind Granularity"),
           value: "6",

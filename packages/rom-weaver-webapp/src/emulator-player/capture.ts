@@ -1,21 +1,16 @@
+import { gameArea } from "./game-area.ts";
 import type { Player } from "./player.ts";
 
 type Picture = { format: string; screenshot: Uint8Array<ArrayBuffer> };
 
-const isTurned = (player: Player): boolean => Number(player.getSettingValue("videoRotation") ?? 0) % 2 === 1;
+const REVOKE_OBJECT_URL_DELAY_MS = 30_000;
 
-const gameAspect = (player: Player): number => {
-  const aspect = player.gameManager?.getVideoDimensions("aspect") || 4 / 3;
-  return isTurned(player) ? 1 / aspect : aspect;
-};
-
-/** The game's own part of the canvas, without the black bars. RetroArch draws it at the top of a tall canvas. */
-const gameArea = (canvas: HTMLCanvasElement, aspect: number) => {
-  const width = Math.min(canvas.width, canvas.height * aspect);
-  const height = width / aspect;
-  const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
-  return { height, left: (canvas.width - width) / 2, top, width };
-};
+const playerGameArea = (player: Player) =>
+  gameArea(
+    player.frontend.canvas,
+    player.gameManager?.getVideoDimensions("aspect"),
+    Number(player.getSettingValue("videoRotation") ?? 0),
+  );
 
 const encode = (canvas: HTMLCanvasElement, format: string): Promise<Blob> =>
   new Promise((resolve, reject) => {
@@ -30,7 +25,7 @@ const encode = (canvas: HTMLCanvasElement, format: string): Promise<Blob> =>
   });
 
 const enlarge = async (picture: Blob, scale: number, format: string, player: Player): Promise<Blob> => {
-  const { height, width } = gameArea(player.frontend.canvas, gameAspect(player));
+  const { height, width } = playerGameArea(player);
   const canvas = document.createElement("canvas");
   canvas.width = width * scale;
   canvas.height = height * scale;
@@ -68,6 +63,8 @@ const saveVideo = (parts: Blob[], name: string) => {
   link.href = URL.createObjectURL(new Blob(parts));
   link.download = name;
   link.click();
+  // The browser may read the URL after the click returns.
+  setTimeout(() => URL.revokeObjectURL(link.href), REVOKE_OBJECT_URL_DELAY_MS);
 };
 
 const fileStamp = (date: Date): string =>
@@ -88,7 +85,7 @@ const recordGame = (player: Player, baseName: string): MediaRecorder => {
   if (!context) throw new Error("The recording could not be drawn");
   let isRecording = true;
   const draw = () => {
-    const { height, left, top, width } = gameArea(source, gameAspect(player));
+    const { height, left, top, width } = playerGameArea(player);
     const size = { height: Math.round(height * scale), width: Math.round(width * scale) };
     // Setting a size clears the canvas, even when it stays the same.
     if (canvas.width !== size.width) canvas.width = size.width;

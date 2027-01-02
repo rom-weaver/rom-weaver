@@ -3,7 +3,11 @@
  * the cores and the page's frame scripts use on `window.EJS_emulator`. The page draws every control around the game.
  */
 
-import { EMULATOR_DEFAULT_CONTROLS, EMULATOR_KEY_MAP } from "../storage/browser/emulator-settings-schema.ts";
+import {
+  EMULATOR_DEFAULT_CONTROLS,
+  EMULATOR_KEY_MAP,
+  lookupEmulatorKeyCode,
+} from "../storage/browser/emulator-settings-schema.ts";
 import { type Picture, recordGame, takeCorePicture } from "./capture.ts";
 import {
   archiveKind,
@@ -20,7 +24,7 @@ import { Frontend, leftToPage, PLAYERS } from "./frontend.ts";
 import { pickGameFile } from "./game-file.ts";
 import { GameManager } from "./game-manager.ts";
 import { gamepadName, Gamepads } from "./gamepads.ts";
-import { KEY_CODES, PlayerInput, STICK_INPUTS } from "./input.ts";
+import { PlayerInput, STICK_INPUTS } from "./input.ts";
 import { SHADERS, writeShader } from "./shaders.ts";
 import { controlRows, CORES_THAT_NEED_THREADS, SYSTEM_CORES } from "./systems.ts";
 import type {
@@ -58,6 +62,7 @@ declare global {
 
 const HOUR_MS = 60 * 60 * 1000;
 const SPEED_CHANGE_MS = 10;
+const GAMEPAD_LABEL_UPDATE_MS = 10;
 const LIGHT_GUN = 4;
 const PORT_DEVICE = "controller-port-device-p";
 
@@ -158,7 +163,7 @@ class Player {
         if (used >= 0) gamepadSelection[used] = "";
         setTimeout(() => {
           this.frontend.updateGamepadLabels();
-        }, SPEED_CHANGE_MS);
+        }, GAMEPAD_LABEL_UPDATE_MS);
       },
       onPress: (press) => {
         this.input.pressGamepad(press);
@@ -241,7 +246,7 @@ class Player {
 
   keyLookup(key: number | string | undefined): number {
     if (typeof key === "number") return key;
-    return key === undefined ? 0 : (KEY_CODES.get(key.toLowerCase()) ?? -1);
+    return key === undefined ? 0 : (lookupEmulatorKeyCode(key) ?? -1);
   }
 
   isAutofireEnabled(port: number, input: number): boolean {

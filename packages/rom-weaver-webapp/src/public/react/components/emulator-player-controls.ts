@@ -3,6 +3,7 @@
  * `player-state`. EmulatorJS's own hotkeys, gamepads and menus then keep the app's bar correct.
  */
 
+import { gameArea } from "../../../emulator-player/game-area.ts";
 import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import type { EmulatorCheatEntry, EmulatorControlsMap } from "../../../storage/browser/emulator-settings-schema.ts";
 import { PLAYER_MENU_SCRIPT } from "./emulator-player-menu-script.ts";
@@ -309,20 +310,20 @@ ${PLAYER_MENU_SCRIPT}
             console.warn("Could not read the EmulatorJS player state", error);
           }
         };
-        // The game alone. On a portrait canvas, RetroArch draws it at the top (video_top_portrait_viewport).
+        const gameArea = ${gameArea.toString()};
+        // The game alone.
         // EmulatorJS's own screenshot is a centred crop. It cuts the picture in half and adds the black below it.
         const copyGame = () =>
           new Promise((resolve, reject) => {
             requestAnimationFrame(() => {
               try {
                 const canvas = emulator.frontend.canvas;
-                const rotated = parseInt(emulator.getSettingValue("videoRotation") || 0, 10) % 2 === 1;
-                const coreAspect = emulator.gameManager.getVideoDimensions("aspect") || 4 / 3;
-                const aspect = rotated ? 1 / coreAspect : coreAspect;
-                const width = Math.min(canvas.width, canvas.height * aspect);
-                const height = width / aspect;
-                const top = canvas.height > canvas.width ? 0 : (canvas.height - height) / 2;
-                resolve(drawScaled(canvas, [(canvas.width - width) / 2, top, width, height], 1));
+                const { height, left, top, width } = gameArea(
+                  canvas,
+                  emulator.gameManager.getVideoDimensions("aspect"),
+                  parseInt(emulator.getSettingValue("videoRotation") || 0, 10),
+                );
+                resolve(drawScaled(canvas, [left, top, width, height], 1));
               } catch (error) {
                 reject(error);
               }

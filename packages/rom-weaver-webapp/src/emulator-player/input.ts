@@ -1,4 +1,3 @@
-import { EMULATOR_KEY_MAP } from "../storage/browser/emulator-settings-schema.ts";
 import { PLAYERS } from "./frontend.ts";
 import { gamepadName, type PadPress } from "./gamepads.ts";
 import type { Player } from "./player.ts";
@@ -9,10 +8,6 @@ const INPUTS = 30;
 /** Both directions of each stick axis. They take an amount and have no autofire. */
 const STICK_INPUTS: readonly number[] = [16, 17, 18, 19, 20, 21, 22, 23];
 const FULL_TILT = 0x7fff;
-
-const KEY_CODES: ReadonlyMap<string, number> = new Map(
-  Object.entries(EMULATOR_KEY_MAP).map(([code, name]) => [name, Number(code)]),
-);
 
 /** Turns keys and gamepad presses into the core's inputs, by the player's bindings. */
 class PlayerInput {
@@ -156,4 +151,4 @@ class PlayerInput {
   }
 }
 
-export { KEY_CODES, PlayerInput, STICK_INPUTS };
+export { PlayerInput, STICK_INPUTS };

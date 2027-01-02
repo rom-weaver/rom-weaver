@@ -120,8 +120,10 @@ class Frontend {
     parent.addEventListener("contextmenu", (event) => {
       event.preventDefault();
     });
-    canvas.addEventListener("click", () => {
-      if (player.enableMouseLock && !player.paused) void canvas.requestPointerLock();
+    canvas.addEventListener("click", (event) => {
+      if (event instanceof PointerEvent && event.pointerType === "touch") return;
+      // iPadOS has no pointer lock.
+      if (player.enableMouseLock && !player.paused) void canvas.requestPointerLock?.();
     });
     // A light gun uses the mouse's back and forward buttons. They must not leave the page.
     for (const type of ["mousedown", "mouseup", "auxclick"] as const) {

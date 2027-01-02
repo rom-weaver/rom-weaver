@@ -220,6 +220,31 @@ describe("keys and gamepads", () => {
     expect(core.inputs()).toEqual([...tilt, ...tilt, [0, 8, 1]]);
   });
 
+  it.each([
+    ["a mouse", "mouse", 1],
+    ["a finger", "touch", 0],
+  ])("locks the pointer for %s as the core wants", (_name, pointerType, locks) => {
+    const { player } = runGame();
+    const request = vi.fn();
+    Object.assign(player.frontend.canvas, { requestPointerLock: request });
+    player.enableMouseLock = true;
+    player.frontend.canvas.dispatchEvent(new PointerEvent("click", { pointerType }));
+    expect(request).toHaveBeenCalledTimes(locks);
+  });
+
+  it("takes a click where the browser has no pointer lock", () => {
+    const { player } = runGame();
+    Object.assign(player.frontend.canvas, { requestPointerLock: undefined });
+    player.enableMouseLock = true;
+    const failed = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const onError = vi.fn();
+    window.addEventListener("error", onError);
+    player.frontend.canvas.dispatchEvent(new PointerEvent("click", { pointerType: "mouse" }));
+    window.removeEventListener("error", onError);
+    expect(onError).not.toHaveBeenCalled();
+    expect(failed).not.toHaveBeenCalled();
+  });
+
   it("keeps speed and slot keys from the core", () => {
     const { core, player } = runGame();
     player.gameManager?.simulateInput(0, 27, 1);
@@ -297,6 +322,32 @@ describe("the settings that the page reads", () => {
     expect(controls[0]?.label).toBe("Taste A");
     expect(sections[0]?.settings[0]?.label).toBe("Filter");
     expect(sections[0]?.settings[1]?.label).toBe("FPS");
+  });
+});
+
+describe("recordings", () => {
+  it("frees a video's URL once its download has had time to start", () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({ drawImage: () => undefined } as never);
+    Object.assign(HTMLCanvasElement.prototype, { captureStream: () => ({ addTrack: () => undefined }) });
+    class Recorder extends EventTarget {
+      static isTypeSupported = () => true;
+      start() {
+        // Nothing to record here.
+      }
+      stop() {
+        this.dispatchEvent(new Event("stop"));
+      }
+    }
+    vi.stubGlobal("MediaRecorder", Recorder);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    const created = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:video");
+    const revoked = vi.spyOn(URL, "revokeObjectURL");
+    const { player } = runGame();
+    player.screenRecord().stop();
+    expect(created).toHaveBeenCalledOnce();
+    expect(revoked).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(30_000);
+    expect(revoked).toHaveBeenCalledExactlyOnceWith("blob:video");
   });
 });
 

@@ -3,7 +3,7 @@ import { PLAYER_INPUTS } from "./systems.ts";
 import type { CoreFileSystem, CoreModule } from "./types.ts";
 
 const SAVE_FOLDER = "/data/saves";
-const QUICK_STATE_REMOVAL_MS = 5000;
+const STATE_FILE_REMOVAL_MS = 5000;
 const FALLBACK_SAMPLE_RATE = 44_100;
 
 /** RetroArch's exports that the player calls, as `cwrap` takes them. */
@@ -200,7 +200,7 @@ class GameManager {
     // The core reads the file at its next frame.
     setTimeout(() => {
       this.#removeFile(path);
-    }, QUICK_STATE_REMOVAL_MS);
+    }, STATE_FILE_REMOVAL_MS);
   }
 
   async screenshot(): Promise<Uint8Array<ArrayBuffer>> {
