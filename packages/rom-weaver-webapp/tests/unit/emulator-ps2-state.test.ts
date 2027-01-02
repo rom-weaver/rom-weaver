@@ -139,6 +139,14 @@ describe("the PlayStation 2 core's own states", () => {
     expect(simulateInput).toHaveBeenCalledWith(0, 0, 1);
   });
 
+  it("takes none by itself while the game writes its card, so the game never looks paused to a visitor", async () => {
+    const { emulator, ownStates, volume, writeCard } = startCore();
+    writeCard(3);
+    await expect(ownStates.take(() => true)).rejects.toThrow("The PS2 game still writes its memory card");
+    expect(emulator.paused).toBe(false);
+    expect(volume.value).toBe(0.5);
+  });
+
   it("gives up on a game that does not stop writing its card, and gives the sound back", async () => {
     const { emulator, ownStates, volume, writeCard } = startCore();
     writeCard(Number.POSITIVE_INFINITY);

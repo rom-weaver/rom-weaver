@@ -39,7 +39,7 @@ A Beta notice appears over the picture when a PS2 game starts. It closes after 1
 
 PlayStation 2 runs on the TabStationToo core in Beta. Some commercial games run slowly, show graphics glitches, or fail to start.
 
-- **No save state slots:** Save inside the game to the virtual memory card. **Stop** keeps your place, and **Resume** returns to it.
+- **No save state slots:** Save inside the game to the virtual memory card. **Stop** keeps your place, and **Resume** returns to it. On a computer, hiding the tab [also keeps it](emulator-saves-browser.md#go-back-to-a-game-you-left).
 - **No speed controls:** Rewind, fast forward, and slow motion are unavailable on PS2.
 - **Boot-check limit:** If you enable **Verify boot after Apply** after patching a PS2 disc, the check waits up to 90 seconds.
 - **Large disc memory:** A paused game over 128 MiB closes automatically if you start another workflow (such as Apply or Compress) on another page. Progress since your last in-game save is lost if the game closes before saving.

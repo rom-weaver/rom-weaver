@@ -1,9 +1,9 @@
 import { Play, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { join } from "./components/ds/cx.ts";
+import { FileProgress } from "./components/ds/feedback.tsx";
 import { usePictureUrl } from "./emulator-picture-url.ts";
 import { formatAge } from "./emulator-save-age.ts";
-import { FileProgress } from "./components/ds/feedback.tsx";
 import type { SavingGame, StoppedGame } from "./emulator-stopped-game.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 

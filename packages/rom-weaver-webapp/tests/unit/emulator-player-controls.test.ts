@@ -451,13 +451,21 @@ describe("player controls frame script", () => {
     expect(take).toHaveBeenCalledOnce();
   });
 
-  it("takes no auto save from such a core, whose state only Stop can wait for", () => {
+  it("asks such a core for one state at a time, and lets Stop wait for its own", async () => {
     const player = startControls();
-    const take = vi.fn();
-    Object.assign(player.gameManager, { supportsStates: () => false });
+    const answers: ((state: Uint8Array) => void)[] = [];
+    const take = vi.fn(() => new Promise<Uint8Array>((resolve) => answers.push(resolve)));
     player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    const own = player.packStopState(() => true)?.data;
+    const stop = player.packStopState()?.data;
     expect(player.packStopState(() => true)).toBeNull();
-    expect(take).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(take).toHaveBeenCalledOnce();
+    answers[0]?.(new Uint8Array([1]));
+    expect(await own).toEqual(new Uint8Array([1]));
+    await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
+    answers[1]?.(new Uint8Array([2]));
+    expect(await stop).toEqual(new Uint8Array([2]));
   });
 
   it("takes no place from such a core before the game is at its own", () => {

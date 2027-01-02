@@ -30,7 +30,7 @@ type PlayerWindow = Window & {
   /** False until the player has loaded its save and the place it returns to. */
   __romWeaverCanStop?: () => boolean;
   __romWeaverTakeStopState?: (hasSmallPicture?: boolean) => TakenState | null;
-  /** For a state too large to keep as it is. With `isWanted`, it gives way to Stop and ends once that is false. */
+  /** For a state that takes a while, such as one to compress. With `isWanted`, it gives way to Stop and ends once that is false. */
   __romWeaverPackStopState?: (
     isWanted?: () => boolean,
   ) => (Omit<TakenState, "data"> & { data: Promise<Uint8Array> }) | null;
@@ -83,11 +83,14 @@ const takePlayerState = (frame: HTMLIFrameElement | null) => {
   }
 };
 
+const coreHasStates = (player: PlayerWindow | null) =>
+  Boolean(player?.__romWeaverOwnStates) || player?.EJS_emulator?.gameManager?.supportsStates?.() !== false;
+
 /** Pauses a game that can give a place, and says how it goes on. */
 const pauseForAnswer = (frame: HTMLIFrameElement | null): { goOn: () => void } | undefined => {
   const player = playerWindow(frame);
   const emulator = player?.EJS_emulator;
-  const canSave = player?.__romWeaverCanStop?.() !== false && emulator?.gameManager?.supportsStates?.() !== false;
+  const canSave = player?.__romWeaverCanStop?.() !== false && coreHasStates(player);
   if (!(emulator && canSave)) return undefined;
   const wasPaused = emulator.paused === true;
   emulator.pause?.();
@@ -207,6 +210,7 @@ type StopRequest = {
   storageEnabled: boolean;
   /** Stops also when the in-game save cannot be stored. */
   mustStop: boolean;
+  onSaving: (saving: SavingGame) => void;
 };
 
 /** `storeStop` for a visitor who wants no auto save now. The last one stays, and is what the stopped view offers. */
@@ -227,16 +231,13 @@ const storeStopWithoutPlace = async (
   return { ...(await readLastPlace(stopKey)), hasInGameSave: await readHasInGameSave(saveId), kind: "skipped" };
 };
 
-const coreHasStates = (player: PlayerWindow | null) =>
-  Boolean(player?.__romWeaverOwnStates) || player?.EJS_emulator?.gameManager?.supportsStates?.() !== false;
-
 /**
  * Stores the running game's place and its in-game save while its player is still mounted. Rejects only when the
  * in-game save could not be stored.
  */
 const storeStop = async (
   frame: HTMLIFrameElement,
-  { saveId, stopKey, storageEnabled, mustStop, onSaving }: StopRequest & { onSaving: (saving: SavingGame) => void },
+  { saveId, stopKey, storageEnabled, mustStop, onSaving }: StopRequest,
 ): Promise<StopOutcome> => {
   const player = playerWindow(frame);
   // A Stop that another game replaced can end after a later Stop stored a newer place.
@@ -379,14 +380,17 @@ const useStoppedGame = ({
     let outcome: StopOutcome;
     try {
       const mustStop = unstoredRef.current === game.entryId;
-      const request = { mustStop, saveId: game.saveId, stopKey: game.stopKey, storageEnabled };
-      // The picture can come after the Stop has ended, or after another game replaced this one.
-      const onSaving = (next: SavingGame) => {
-        if (stoppingRef.current === frame && frameRef.current === frame) setSaving(next);
-      };
-      outcome = savesPlace
-        ? await storeStop(frame, { ...request, onSaving })
-        : await storeStopWithoutPlace(frame, request);
+      const store = savesPlace ? storeStop : storeStopWithoutPlace;
+      outcome = await store(frame, {
+        mustStop,
+        // The picture can come after the Stop has ended, or after another game replaced this one.
+        onSaving: (next) => {
+          if (stoppingRef.current === frame && frameRef.current === frame) setSaving(next);
+        },
+        saveId: game.saveId,
+        stopKey: game.stopKey,
+        storageEnabled,
+      });
     } catch (reason) {
       unstoredRef.current = game.entryId;
       onStopFailed(reason);
