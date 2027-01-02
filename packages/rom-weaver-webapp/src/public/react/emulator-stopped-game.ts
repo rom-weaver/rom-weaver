@@ -417,7 +417,7 @@ const useStoppedGame = ({
     const isForThisGame = held?.entryId === entryId && held?.stopKey === stopKey && held?.revision === revision;
     return isForThisGame ? held : undefined;
   };
-  /** Call this as a player is added. With no state to return to it starts from boot, whatever restarted it. */
+  /** With no state to return to, the player starts from boot. */
   const onPlayerAdded = () => {
     if (stopKey && !heldForThisGame()) releaseEmulatorPlace(stopKey);
   };

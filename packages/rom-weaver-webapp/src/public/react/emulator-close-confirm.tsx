@@ -15,7 +15,7 @@ const swallowDrop = (event: Event) => {
 const useDialogGuards = (open: boolean, cancelRef: RefObject<() => void>) => {
   useEffect(() => {
     if (!open) return undefined;
-    // The dialog's place goes with fullscreen.
+    // A fullscreen change also cancels the dialog.
     const cancel = () => cancelRef.current();
     document.addEventListener("fullscreenchange", cancel);
     window.addEventListener("dragover", swallowDrop, true);

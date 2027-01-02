@@ -15,7 +15,7 @@ import type { PlayerStatus } from "./use-player-status.ts";
 
 const logger = createLogger("kept-place");
 
-/** A game that only showed its title has no place worth keeping. This is about ten seconds of play. */
+/** A game that only showed its title has no place worth keeping. */
 const MIN_NEW_GAME_FRAMES = 600;
 const CHECK_INTERVAL_MS = 5000;
 /** The least time between two places of a running game, per 8 MiB of its state, so a large state does not wear out storage. */
@@ -118,7 +118,7 @@ const keepPackedState = (keeping: Keeping, isAway: () => boolean) => {
 
 /**
  * Keeps the place of a running game without a Stop: when its page is hidden or closed, when another game takes over,
- * and now and then while it runs, for a page that is lost. Call what it returns for a player that is about to go.
+ * and now and then while it runs, for a page that is lost. Returns a function that keeps the place of a player about to go.
  */
 const useKeptPlace = ({
   frameRef,

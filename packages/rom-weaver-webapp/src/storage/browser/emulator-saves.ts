@@ -1624,7 +1624,7 @@ const adoptLeftPlace = async (gameId: string): Promise<void> => {
 /** An open connection, because opening one takes an answer that a closing page does not get. */
 let leaveDatabase: IDBDatabase | undefined;
 
-/** Call this while a game runs, so [keepEmulatorPlace] can write at once. */
+/** Opens the database connection ahead of a leaving write. */
 const prepareEmulatorPlaces = async (): Promise<void> => {
   if (leaveDatabase || !saveStorageEnabled) return;
   const database = await openDatabase();
@@ -1709,8 +1709,7 @@ const keepEmulatorPlace = async (kept: KeptPlace): Promise<void> => {
 };
 
 /**
- * Call this when the in-game save can be newer than the stored places. A Resume of one then keeps its save apart. A
- * place stored after `storedUntil` stays as it is.
+ * A Resume of a marked place keeps its save apart. A place stored after `storedUntil` stays as it is.
  */
 const markEmulatorStopStateOutdated = async (gameId: string, storedUntil = Number.POSITIVE_INFINITY): Promise<void> => {
   await readEmulatorSave(gameId);

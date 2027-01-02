@@ -1,6 +1,6 @@
 /** Holds one auto save. Each reader checks whose it is. */
 const LEFT_COPY_KEY = "rom-weaver-emulator-left-auto-save";
-/** Browsers give a site about 5 million characters, which the settings share. */
+/** Shares the browser's localStorage quota with the settings. */
 const MAX_LEFT_COPY_BYTES = 2 * 1024 * 1024;
 
 const bytesToBase64 = (bytes: Uint8Array): string => {

@@ -82,7 +82,7 @@ const usePlayerStateActions = ({
   const releasePlace = useCallback(() => {
     if (stopKey) releaseEmulatorPlace(stopKey);
   }, [stopKey]);
-  /** Puts the game back where `takePlayerState` found it. Call this before the game goes somewhere else. */
+  /** Puts the game back where `takePlayerState` found it. */
   const returnTo = useCallback(() => {
     releasePlace();
     const before = takePlayerState(frameRef.current);
