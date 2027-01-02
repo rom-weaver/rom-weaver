@@ -404,12 +404,13 @@ describe("a Resume", () => {
     expect(player.canStop()).toBe(true);
   });
 
+  const PLACE = new Uint8Array(64).fill(7);
   /** A core that gives its state, and drops this many of the states it gets. */
   const dropLoads = (count: number) => (player: ReturnType<typeof attachPlayer>) => {
     const load = player.gameManager.loadState;
     let drops = count;
     Object.assign(player.gameManager, {
-      getState: () => player.memory(),
+      getState: () => new Uint8Array(PLACE.length).fill(player.memory()[0] ?? 0),
       loadState: (state: Uint8Array) => {
         drops -= 1;
         if (drops < 0) load(state);
@@ -418,12 +419,12 @@ describe("a Resume", () => {
   };
 
   it("loads its state again when the core dropped it, and tells the page only then", async () => {
-    const player = await play({ prepare: dropLoads(2), takeResumeState: () => new Uint8Array([7, 7]) });
+    const player = await play({ prepare: dropLoads(2), takeResumeState: () => PLACE });
     for (let frame = 0; frame < 4; frame += 1) {
       player.runFrame();
       expect(player.canStop()).toBe(false);
     }
-    expect(Array.from(player.memory())).toEqual([7, 7]);
+    expect(player.memory()).toEqual(PLACE);
     expect(player.posted("resumed")).toEqual([]);
     for (let frame = 0; frame < 2; frame += 1) player.runFrame();
     expect(player.posted("resumed")).toMatchObject([{ isSure: true }]);
@@ -434,7 +435,7 @@ describe("a Resume", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const player = await play({
       prepare: dropLoads(Number.POSITIVE_INFINITY),
-      takeResumeState: () => new Uint8Array([7, 7]),
+      takeResumeState: () => PLACE,
     });
     for (let frame = 0; frame < 20; frame += 1) player.runFrame();
     expect(player.posted("resumed")).toEqual([]);
@@ -442,6 +443,20 @@ describe("a Resume", () => {
     expect(logged).toHaveBeenCalledOnce();
     expect(player.canStop()).toBe(true);
     logged.mockRestore();
+  });
+
+  it("takes a game that differs from its place by a few counters as resumed, without vouching for it", async () => {
+    const player = await play({
+      prepare: ({ gameManager }) =>
+        Object.assign(gameManager, {
+          // Counters go round, so they can match the state from before the load again.
+          getState: () => new Uint8Array(64),
+        }),
+      takeResumeState: () => new Uint8Array(64).fill(9, 0, 8),
+    });
+    for (let frame = 0; frame < 2; frame += 1) player.runFrame();
+    expect(player.posted("resume-failed")).toEqual([]);
+    expect(player.posted("resumed")).toMatchObject([{ isSure: false }]);
   });
 
   it("does not vouch for a core that gives no state to compare", async () => {
