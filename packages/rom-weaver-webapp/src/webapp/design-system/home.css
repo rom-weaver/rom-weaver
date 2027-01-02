@@ -132,6 +132,18 @@
   font-size: 0.875rem;
   color: var(--ink-3);
 }
+.rw-app .home-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  justify-content: center;
+  padding-block-start: 16px;
+}
+.rw-app .home-search p {
+  font-size: 0.875rem;
+  color: var(--ink-3);
+}
 .rw-app .home-also {
   font-size: 0.9375rem;
   color: var(--ink-2);

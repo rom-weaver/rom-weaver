@@ -1405,6 +1405,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Tambahkan terjemahan, perbaikan, atau hack. Terapkan memeriksa apakah ROM Anda adalah ROM ini."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Tambahkan arsip"
 
@@ -5290,6 +5295,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Game"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr ""
 
@@ -5496,7 +5506,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceIdentify"
-msgstr ""
+msgstr "Kenali"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6675,6 +6685,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "Tidak perlu file. Pilih game, lalu patch atau kenali."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.serverNone"
 msgstr ""
 
@@ -7551,7 +7566,7 @@ msgstr "Patch tidak memiliki checksum"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePatch"
-msgstr ""
+msgstr "Patch"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9547,6 +9562,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.seeEveryTool"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "Lihat checksum dan hack yang dikenal, atau bandingkan ROM Anda dengannya."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11782,6 +11802,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "Apa yang ingin Anda lakukan dengan game ini?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

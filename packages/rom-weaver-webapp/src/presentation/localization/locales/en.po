@@ -1675,6 +1675,11 @@ msgstr "Add a translation, fix, or hack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Add a translation, fix, or hack. Apply checks that your ROM is this one."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Add archive"
 
@@ -5560,6 +5565,11 @@ msgstr "Gamepad"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Games"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "GameShark SP save (.sps)"
 
@@ -6942,6 +6952,11 @@ msgstr "No emulator saves yet"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
 msgstr "No emulator saves yet. Save a game in the Emulator to open its in-game save here."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "No file needed. Pick a game, then patch or identify it."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9820,6 +9835,11 @@ msgstr "See every tool"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "See its checksums and known hacks, or compare your ROM with it."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.seeWhatsNew"
 msgstr "See what’s new"
 
@@ -12052,6 +12072,11 @@ msgstr "What do you want to do with these discs?"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr "What do you want to do with this disc?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "What do you want to do with this game?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

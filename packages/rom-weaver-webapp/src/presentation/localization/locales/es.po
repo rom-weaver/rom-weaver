@@ -1675,6 +1675,11 @@ msgstr "Añade una traducción, una corrección o un hack."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Añade una traducción, una corrección o un hack. Aplicar comprueba que tu ROM sea esta."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Añadir archivo comprimido"
 
@@ -5560,6 +5565,11 @@ msgstr "Mando"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Juegos"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "Partida de GameShark SP (.sps)"
 
@@ -6942,6 +6952,11 @@ msgstr "Aún no hay partidas del emulador"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
 msgstr "Aún no hay partidas del emulador. Guarda un juego en el emulador para abrir aquí su SRAM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "No necesitas ningún archivo. Elige un juego y luego aplícale un parche o identifícalo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9820,6 +9835,11 @@ msgstr "Ver todas las herramientas"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "Consulta sus sumas de verificación y hacks conocidos, o compara tu ROM con este juego."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.seeWhatsNew"
 msgstr "Ver novedades"
 
@@ -12052,6 +12072,11 @@ msgstr "¿Qué quieres hacer con estos discos?"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr "¿Qué quieres hacer con este disco?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "¿Qué quieres hacer con este juego?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

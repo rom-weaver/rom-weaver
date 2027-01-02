@@ -1405,6 +1405,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Ajoutez une traduction, un correctif ou un hack. Appliquer vérifie que votre ROM est bien celle-ci."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Ajouter une archive"
 
@@ -5290,6 +5295,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Jeux"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr ""
 
@@ -5496,7 +5506,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choiceIdentify"
-msgstr ""
+msgstr "Identifier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6675,6 +6685,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "Aucun fichier nécessaire. Choisissez un jeu, puis patchez-le ou identifiez-le."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.identify.serverNone"
 msgstr ""
 
@@ -7551,7 +7566,7 @@ msgstr "Le patch n’a pas de somme de contrôle"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.choicePatch"
-msgstr ""
+msgstr "Patcher"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9547,6 +9562,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.seeEveryTool"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "Consultez ses sommes de contrôle et les hacks connus, ou comparez-lui votre ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11782,6 +11802,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "Que voulez-vous faire avec ce jeu ?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -90,6 +90,7 @@ import { releaseLargeEntriesOnLargeInput } from "./large-input-release.ts";
 import { APP_BUILD_VERSION, APP_VERSION, COMMITS_SINCE_VERSION, DIRTY_HASH } from "./build-version.ts";
 import { RemoteFileHost } from "./components/remote-file-host.tsx";
 import type { DropRouteRequest } from "./components/drop-route-dialog.tsx";
+import { useGameRoute } from "./components/use-game-route.tsx";
 import type { EmulatorSaveImportRequest } from "./components/emulator-saves-panel.tsx";
 import { getEmulatorSessionState, releaseLargeEntriesOnRunStart } from "../public/react/emulator-session-store.ts";
 import { hasStagedFiles } from "../public/react/staged-files.ts";
@@ -1612,6 +1613,12 @@ function WebappRoot({
     },
     [actions, carryIdentifyResultToApply, handleSelectTab, handleStartOverView, resolvedAssetBaseUrl],
   );
+  const gameRoute = useGameRoute({
+    iconFor: workflowIcon,
+    onApply: openApplyLookup,
+    onIdentify: openIdentifyLookup,
+    onReload: reloadAfterLoadFailure,
+  });
   const settingsDraft = state.draftSettings as Parameters<typeof getSettingsUiState>[0];
   const settingsProps = {
     draftSettings: settingsDraft,
@@ -1719,6 +1726,7 @@ function WebappRoot({
               onOpenSettings={() => openSettingsTab()}
               onOpenSettingsField={openSettingsTab}
               onApplyQuery={openApplyLookup}
+              onGameQuery={gameRoute.ask}
               onIdentifyQuery={openIdentifyLookup}
               serviceWorkerStatus={serviceWorkerCache.serviceWorkerStatus}
               offlineProgress={previewOfflineProgress}
@@ -2003,6 +2011,7 @@ function WebappRoot({
               )}
             </LazyDialog>
           ) : null}
+          {gameRoute.dialog}
           <RemoteFileHost
             from={remoteFileOrigin(state.currentView, notFound)}
             iconFor={workflowIcon}

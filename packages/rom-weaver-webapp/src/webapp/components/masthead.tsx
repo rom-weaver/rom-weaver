@@ -212,6 +212,7 @@ const Masthead = ({
   onOpenSettings,
   onOpenSettingsField,
   onApplyQuery,
+  onGameQuery,
   onIdentifyQuery,
   serviceWorkerStatus,
   offlineProgress = null,
@@ -254,6 +255,8 @@ const Masthead = ({
   onOpenSettingsField?: (fieldId: string) => void;
   /** Send a game picked in Find to Apply's or the cheats page's missing ROM. */
   onApplyQuery?: (result: RomLookupResult, scope: "apply" | "cheats", leaveFind: () => void) => void;
+  /** Ask what to do with a game picked in Find under the Games chip. */
+  onGameQuery?: (result: RomLookupResult, leaveFind: () => void) => void;
   /** Send a game picked in Find to the Identify workflow. */
   onIdentifyQuery?: (result: RomLookupResult) => void;
   serviceWorkerStatus?: ServiceWorkerStatus | null;
@@ -336,6 +339,7 @@ const Masthead = ({
   const scopedFind = useScopedFind({
     isShellFindOpen: menuOpen || findOpen,
     onApplyQuery,
+    onGameQuery,
     onIdentifyQuery,
     show: (inDialog) => {
       if (inDialog) return;

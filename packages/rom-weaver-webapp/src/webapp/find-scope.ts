@@ -1,12 +1,15 @@
 import type { Localizer } from "../presentation/localization/index.ts";
 import type { RomLookupResult } from "../public/react/use-rom-lookup.ts";
 
-/** The page a scoped search delivers its game to. */
-type FindScope = "apply" | "cheats" | "identify";
+/** A page that takes the game a scoped search picked. */
+type FindPageScope = "apply" | "cheats" | "identify";
+/** What a scoped search is limited to. `games` names no page, so a picked game asks for one. */
+type FindScope = FindPageScope | "games";
 
 const FIND_SCOPE_LABELS = {
   apply: "ui.nav.short.apply",
   cheats: "ui.nav.groupCheats",
+  games: "ui.find.scopeGames",
   identify: "ui.nav.short.identify",
 } as const;
 
@@ -17,12 +20,12 @@ type ScopedFindRequest = {
   scope: FindScope;
   /** Text the search opens filled with, such as the sample checksum. */
   query?: string;
-  /** Hands the picked game to the lookup that asked. */
-  deliver: (result: RomLookupResult) => void;
+  /** Hands the picked game to the lookup that asked. Without one, the picked game goes by its scope. */
+  deliver?: (result: RomLookupResult) => void;
   trigger: HTMLElement;
 };
 
-/** A scope's typed keywords and its localized page name, all lower case. */
+/** A scope's typed keywords and its localized name, all lower case. */
 const scopeNames = (scope: FindScope, localizer: Localizer) => [
   scope,
   localizer.message(FIND_SCOPE_LABELS[scope]).toLowerCase(),
@@ -53,4 +56,4 @@ const onFindRequest = (listener: (request: ScopedFindRequest) => void) => {
 };
 
 export { FIND_SCOPE_LABELS, onFindRequest, requestFind, splitScopeKeyword };
-export type { FindScope, ScopedFindRequest };
+export type { FindPageScope, FindScope, ScopedFindRequest };

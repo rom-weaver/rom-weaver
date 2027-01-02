@@ -1675,6 +1675,11 @@ msgstr "Eine Übersetzung, einen Fix oder einen Hack hinzufügen."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteApply"
+msgstr "Füge eine Übersetzung, einen Fix oder einen Hack hinzu. Anwenden prüft, ob du genau diese ROM hast."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.select.addArchive"
 msgstr "Archiv hinzufügen"
 
@@ -5560,6 +5565,11 @@ msgstr "Gamepad"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.scopeGames"
+msgstr "Spiele"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.saves.convert.layout.sps"
 msgstr "GameShark-SP-Spielstand (.sps)"
 
@@ -6942,6 +6952,11 @@ msgstr "Noch keine Emulator-Spielstände"
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.noEmulatorSaves"
 msgstr "Noch keine Emulator-Spielstände. Speichere ein Spiel im Emulator, um dessen In-Game-Spielstand hier zu öffnen."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.searchHint"
+msgstr "Keine Datei nötig. Wähle ein Spiel und patche oder identifiziere es."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -9820,6 +9835,11 @@ msgstr "Alle Tools ansehen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteIdentify"
+msgstr "Sieh dir die Prüfsummen und bekannten Hacks an oder vergleiche deine ROM damit."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.update.seeWhatsNew"
 msgstr "Neuigkeiten ansehen"
 
@@ -12052,6 +12072,11 @@ msgstr "Was möchtest du mit diesen Discs machen?"
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.routeDiscTitle"
 msgstr "Was möchtest du mit dieser Disc tun?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.find.gameRouteTitle"
+msgstr "Was möchtest du mit diesem Spiel machen?"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -1,7 +1,8 @@
 import { trackSelectionDelivery } from "../../lib/input/selection-delivery.ts";
 import { appPathHref } from "../app-routes.ts";
+import { requestFind } from "../find-scope.ts";
 import { useRef, useState, useSyncExternalStore } from "react";
-import { Check, Copy, Download, Server, Terminal, Upload } from "lucide-react";
+import { Check, Copy, Download, Search, Server, Terminal, Upload } from "lucide-react";
 import { SingleFilePicker } from "../../public/react/components/ds/single-file-picker.tsx";
 import { useClipboardCopy } from "../../public/react/components/ds/use-clipboard-copy.ts";
 import { useAnyFileAccept } from "../../public/react/use-any-file-accept.ts";
@@ -165,6 +166,27 @@ const HomeCli = ({ route }: HomeCliProps): React.ReactElement => {
   );
 };
 
+/** The way in for a visitor who has a checksum or a name instead of a file. */
+const HomeSearch = (): React.ReactElement => {
+  const localizer = useUiLocalizer();
+  return (
+    <div className="home-search">
+      <button
+        aria-describedby="home-search-hint"
+        aria-haspopup="dialog"
+        className="btn identify-search-open"
+        id="home-search"
+        onClick={(event) => requestFind({ scope: "games", trigger: event.currentTarget })}
+        type="button"
+      >
+        <Search aria-hidden="true" />
+        {localizer.message("ui.identify.searchOpen")}
+      </button>
+      <p id="home-search-hint">{localizer.message("ui.home.searchHint")}</p>
+    </div>
+  );
+};
+
 const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
   const localizer = useUiLocalizer();
   const anyFileAccept = useAnyFileAccept();
@@ -220,6 +242,7 @@ const HomePage = ({ baseUrl, onFiles }: HomePageProps): React.ReactElement => {
                 <a href={resolveGuidedSampleHref(baseUrl, "apply")}>{localizer.message("ui.home.tryLink")}</a>
               </p>
             </div>
+            <HomeSearch />
           </div>
           <p className="home-also">
             {localizer.message("ui.home.alsoMore")}{" "}

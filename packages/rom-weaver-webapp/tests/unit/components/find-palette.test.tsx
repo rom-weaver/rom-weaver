@@ -499,6 +499,7 @@ describe("Find with a page chip", () => {
     ["identify:zelda", "Identify", "zelda"],
     ["APPLY:  zelda", "Apply", "zelda"],
     ["Cheats:", "Cheats", ""],
+    ["games:zelda", "Games", "zelda"],
   ])("turns a leading %s keyword into the chip", async (typed, label, rest) => {
     identifyMocks.searchExpectedRomTitles.mockResolvedValue(titles(0));
     const container = openFind();
@@ -599,6 +600,40 @@ describe("Find with a page chip", () => {
       expect.any(Function),
     );
     expect(onIdentifyQuery).not.toHaveBeenCalled();
+  });
+
+  it("asks where a game goes when its chip names no page", async () => {
+    vi.useFakeTimers();
+    identifyMocks.lookupExpectedRom.mockResolvedValue({ matches: [release("Game (USA)")], status: "matched" });
+    const handlers = { onApplyQuery: vi.fn(), onGameQuery: vi.fn(), onIdentifyQuery: vi.fn() };
+    const { container } = render(withSettings(<Masthead {...props} {...handlers} />));
+    const trigger = document.createElement("button");
+    document.body.append(trigger);
+    await act(async () => {
+      requestFind({ scope: "games", trigger });
+      await vi.advanceTimersByTimeAsync(300);
+    });
+    expect(chip(container)?.textContent).toBe("Games");
+    // Only games: an empty box lists none of the app's own pages.
+    expect(container.querySelectorAll(".find-option")).toHaveLength(0);
+
+    await typeQuery(container, "CRC32: 0x3337EC46");
+    expect(identifyMocks.lookupExpectedRom).toHaveBeenCalledWith(
+      { checksums: { crc32: "3337ec46" } },
+      expect.anything(),
+    );
+    await act(async () => fireEvent.click(gameOption(container, "Game (USA)")));
+
+    expect(handlers.onGameQuery).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ foundBy: "checksum" }),
+      expect.any(Function),
+    );
+    expect(handlers.onApplyQuery).not.toHaveBeenCalled();
+    expect(handlers.onIdentifyQuery).not.toHaveBeenCalled();
+    expect(container.querySelector(".find-palette")).toBeNull();
+    // The question opens over the button that asked, so closing it can return there.
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
   });
 
   it("shows only the searched checksum and the variant that carries it", async () => {

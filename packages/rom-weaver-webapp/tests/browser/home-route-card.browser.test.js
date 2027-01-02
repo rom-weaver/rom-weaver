@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import "../../src/webapp/design-system/index.css";
+import { loadCatalog } from "../../src/presentation/localization/catalog.ts";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { HomePage } from "../../src/webapp/components/home-page.tsx";
 
@@ -14,16 +15,16 @@ afterEach(() => {
   host?.remove();
 });
 
-const renderHome = () => {
+const renderHome = ({ language = "en", width = "560px" } = {}) => {
   host = document.createElement("div");
   host.className = "rw-app";
-  host.style.width = "560px";
+  host.style.width = width;
   document.body.append(host);
   root = createRoot(host);
   root.render(
     createElement(
       RomWeaverSettingsProvider,
-      { settings: { language: "en" } },
+      { settings: { language } },
       createElement(HomePage, { baseUrl: "https://example.com/" }),
     ),
   );
@@ -60,4 +61,17 @@ test("a how-to guide link opens the guide, not a tool tile", async () => {
   });
   await userEvent.click(guideLink);
   expect(opened).toEqual(["/docs/apply-bps-patch"]);
+});
+
+test.each(["en", "de", "es"])("the %s game search stays inside the picker card on a narrow phone", async (language) => {
+  await loadCatalog(language);
+  renderHome({ language, width: "320px" });
+  await expect.poll(() => host.querySelector("#home-search")).not.toBeNull();
+  const card = host.querySelector(".home-drop").getBoundingClientRect();
+  const button = host.querySelector("#home-search");
+  const box = button.getBoundingClientRect();
+  expect(box.left).toBeGreaterThanOrEqual(card.left);
+  expect(box.right).toBeLessThanOrEqual(card.right);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
 });
