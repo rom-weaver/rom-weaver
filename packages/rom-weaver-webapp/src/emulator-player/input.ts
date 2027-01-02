@@ -81,20 +81,28 @@ class PlayerInput {
   }
 
   pressGamepad(press: PadPress) {
-    const player = this.#player;
-    if (!player.started) return;
-    const pad = player.gamepad.gamepads.find(({ index }) => index === press.gamepadIndex);
-    const port = pad ? player.frontend.gamepadSelection.indexOf(gamepadName(pad)) : -1;
+    const { frontend, started } = this.#player;
+    const port = started ? this.#portOf(press) : -1;
     if (port < 0) return;
-    if (player.frontend.isRemapping()) {
-      const { label } = press;
-      if (!(press.isPressed && label) || Number(player.frontend.getRemapTarget()?.player) !== port) return;
-      this.#endRemap((binding) => {
-        binding.value2 = label;
-      });
-      return;
-    }
-    if (player.frontend.isPopupOpen()) return;
+    if (frontend.isRemapping()) this.#remapGamepad(port, press);
+    else if (!frontend.isPopupOpen()) this.#sendGamepad(port, press);
+  }
+
+  /** The player who holds the gamepad, or -1. */
+  #portOf({ gamepadIndex }: PadPress): number {
+    const { frontend, gamepad } = this.#player;
+    const pad = gamepad.gamepads.find(({ index }) => index === gamepadIndex);
+    return pad ? frontend.gamepadSelection.indexOf(gamepadName(pad)) : -1;
+  }
+
+  #remapGamepad(port: number, { isPressed, label }: PadPress) {
+    if (!(isPressed && label) || Number(this.#player.frontend.getRemapTarget()?.player) !== port) return;
+    this.#endRemap((binding) => {
+      binding.value2 = label;
+    });
+  }
+
+  #sendGamepad(port: number, press: PadPress) {
     for (const [input, { value2 }] of this.#bindings(port)) {
       if (press.axis) this.#tilt(port, input, String(value2 ?? ""), press);
       else if (value2 === press.label) this.#press(port, input, press.isPressed);

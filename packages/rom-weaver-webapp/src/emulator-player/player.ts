@@ -35,7 +35,17 @@ import type {
 } from "./types.ts";
 
 type PlayerListener = (data: never) => void;
-type DownloadOptions = { responseType: "arraybuffer" | "text" };
+/** By position, because the page's scripts read some of these. */
+type DownloadRequest = [
+  path: string,
+  type: string,
+  onProgress?: ProgressListener | null,
+  isWholeUrl?: boolean,
+  options?: { responseType: "arraybuffer" | "text" },
+  isAlwaysArchive?: boolean,
+  isNeverCached?: boolean,
+  staysPacked?: boolean,
+];
 type CoreFiles = { info: CoreInfo; script: Uint8Array<ArrayBuffer>; wasm: Uint8Array<ArrayBuffer> };
 type StartedRuntime = Promise<CoreModule>;
 
@@ -274,16 +284,8 @@ class Player {
    * Gives a file as `{ data: { files } }`, or -1 for one that did not arrive. The page's scripts replace this to answer
    * for the game and for the archive decoder, and read the arguments by position.
    */
-  async downloadFile(
-    path: string,
-    _type: string,
-    onProgress?: ProgressListener | null,
-    isWholeUrl = false,
-    _options?: DownloadOptions,
-    isAlwaysArchive = false,
-    _isNeverCached = false,
-    staysPacked = false,
-  ): Promise<Download | -1> {
+  async downloadFile(...request: DownloadRequest): Promise<Download | -1> {
+    const [path, , onProgress, isWholeUrl = false, , isAlwaysArchive = false, , staysPacked = false] = request;
     const url = isWholeUrl ? path : this.config.dataPath + path;
     const listener = onProgress ?? undefined;
     try {
@@ -329,14 +331,12 @@ class Player {
     const url = URL.createObjectURL(new Blob([source.bytes], { type: "application/javascript" }));
     const worker = new Worker(url);
     try {
-      await unpackInWorker(
-        worker,
-        bytes,
-        (suffix) => {
+      await unpackInWorker(worker, bytes, {
+        onFile,
+        onProgress: (suffix) => {
           onProgress(suffix, true);
         },
-        onFile,
-      );
+      });
     } finally {
       worker.terminate();
       URL.revokeObjectURL(url);

@@ -81,12 +81,9 @@ type UnpackMessage =
   | { data: ArrayBuffer | Uint8Array<ArrayBuffer>; file: string; t: 2 }
   | { t: 1 };
 
-const unpackInWorker = (
-  worker: Worker,
-  bytes: Uint8Array,
-  onProgress: (suffix: string) => void,
-  onFile: FileListener,
-): Promise<void> =>
+type UnpackListeners = { onFile: FileListener; onProgress: (suffix: string) => void };
+
+const unpackInWorker = (worker: Worker, bytes: Uint8Array, { onFile, onProgress }: UnpackListeners): Promise<void> =>
   new Promise((resolve, reject) => {
     worker.onerror = (event) => {
       reject(new Error(event.message || "The archive could not be unpacked"));
