@@ -14,7 +14,7 @@ import {
 } from "../../../storage/browser/emulator-settings-schema.ts";
 import { N3DS_BUTTON_NAMES, N3DS_INPUT, N3DS_PICTURE_STYLE } from "./emulator-3ds-controls.ts";
 import { COUNTED_LINE, createCoreLogScript } from "./emulator-core-log.ts";
-import { TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
+import { LOCATE_CORE_STATE_SCRIPT, TAKE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
 import { NGP_FLASH_SCRIPT } from "./emulator-ngp-flash.ts";
 import { HIDE_PLAYER_BUTTONS, PLAYER_CONTROLS_STYLE, createPlayerControlsScript } from "./emulator-player-controls.ts";
 import { TAG_PLAYER_SETTINGS } from "./emulator-player-menu-script.ts";
@@ -22,6 +22,7 @@ import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
+import { FREE_READ_STATES_SCRIPT } from "./emulator-state-memory-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -733,15 +734,15 @@ const LABEL_MENU_BUTTONS = `
  * a core built for EmulatorJS 4.2.3 save states. EmulatorJS builds the menu in its constructor. So the rows are
  * renamed once the loader sets `window.EJS_emulator`.
  */
-const HOOK_PLAYER = `        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info: "size|address|1",
-        // or an error message first. Newer versions call this function on the core instead.
+const HOOK_PLAYER = `${LOCATE_CORE_STATE_SCRIPT}
+        // The core is built for EmulatorJS 4.2.3, which read a state through save_state_info. Newer versions call this
+        // function on the core instead.
         const addStateSaving = (module) => {
           if (typeof module.EmulatorJSGetState === "function") return;
           const saveStateInfo = module.cwrap("save_state_info", "string", []);
           module.EmulatorJSGetState = () => {
-            const [size, address, saved] = saveStateInfo().split("|");
-            if (saved !== "1") throw new Error(size);
-            return module.HEAPU8.slice(Number(address), Number(address) + Number(size));
+            const { start, end } = locateCoreState(saveStateInfo());
+            return module.HEAPU8.slice(start, end);
           };
         };
         const nameControls = (frontend) => {
@@ -1753,6 +1754,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
   return `
     <script>${createCoreLogScript({ core, headless: options.headless })}</script>
     <script>${createRefusedGameScript(core)}</script>
+    <script>${FREE_READ_STATES_SCRIPT}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
