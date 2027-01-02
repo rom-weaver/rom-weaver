@@ -54,13 +54,17 @@ type ResultSectionsProps = {
   action?: ReactNode;
   /** Optional jobs, each a `SecondaryOutputJob`. */
   jobs?: ReactNode;
+  /** Names what `jobs` are for, on its own line. */
+  jobsTitle?: string;
+  /** Jobs that `jobsTitle` does not describe, above it. */
+  leadingJobs?: ReactNode;
   /** Takes the result into another tool. */
   next?: ReactNode;
   startOver?: ReactNode;
 };
 
 /** The end of every result, always in this order: main buttons, the support prompt's place, optional jobs. */
-const ResultSections = ({ action, jobs, next, startOver }: ResultSectionsProps) => {
+const ResultSections = ({ action, jobs, jobsTitle, leadingJobs, next, startOver }: ResultSectionsProps) => {
   const localizer = useUiLocalizer();
   const [openId, setOpenId] = useState<string | null>(null);
   const openJob = useMemo(() => ({ openId, setOpenId }), [openId]);
@@ -81,7 +85,10 @@ const ResultSections = ({ action, jobs, next, startOver }: ResultSectionsProps) 
         <OpenJobContext.Provider value={openJob}>
           <div className="result-jobs">
             <div className="result-jobs-row">
-              <span className="result-jobs-title">{localizer.message("ui.result.more")}</span>
+              {leadingJobs}
+              <span className={jobsTitle ? "result-jobs-title is-heading" : "result-jobs-title"}>
+                {jobsTitle ?? localizer.message("ui.result.more")}
+              </span>
               {jobs}
             </div>
           </div>
