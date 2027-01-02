@@ -426,7 +426,7 @@ ${TAKE_CORE_STATE_SCRIPT}
           await writer.close();
           return new Uint8Array(await packed);
         };
-        // The same call for Stop on a core whose state takes a while. Its data is a promise.
+        // Packs the stop state on a core whose state takes a while.
         window.__romWeaverPackStopState = () => {
           const ownStates = window.__romWeaverOwnStates;
           if (ownStates) {

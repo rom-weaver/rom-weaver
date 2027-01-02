@@ -69,7 +69,7 @@ See [Save, load, and back up emulator saves](emulator-saves-browser.md) for back
 | What you see | What to do |
 | --- | --- |
 | The game runs slowly, freezes, or fails to start | PS2 emulation is in Beta and not every game runs at full speed. Close heavy browser tabs and try a desktop browser. If it fails to start, select **Copy details** to include in a bug report. |
-| Save states, rewind, or fast forward are missing | PS2 games have no save state slots or speed controls. Save inside the game to the shared memory card, or select **Stop** to keep your place. |
+| Save states, rewind, or fast forward are missing | PS2 games have no save state slots or speed controls. Save inside the game to the shared memory card. Or select **Stop** to keep your place. |
 | A dropped `.ps2` or `.psu` save did not stick after reloading | A dropped card or export plays on a session copy when a shared card already exists. Import it in **Saves & storage** to keep it. |
 | **PlayStation 2 memory card (wrong size)** in **Saves & storage** | The stored card had an invalid size, so the game started with a blank card. Export or delete the wrong-size copy and import a valid 8 MiB `.ps2` card. |
 | **WebGL 2 is required** | Enable hardware acceleration in your browser settings, or switch to a browser with WebGL 2 support. |

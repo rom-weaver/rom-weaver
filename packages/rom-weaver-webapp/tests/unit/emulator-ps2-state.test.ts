@@ -17,7 +17,7 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
   let now = 0;
   let state = 2;
   let result = 1;
-  // The game writes its card for this many more polls, which pass only while it runs.
+  // The game writes its card for this many more polls. Polls pass only while it runs.
   let cardPolls = 0;
   const emulator = {
     paused: false,

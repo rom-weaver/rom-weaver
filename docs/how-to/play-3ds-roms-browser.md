@@ -58,7 +58,7 @@ Nintendo 3DS runs on Azahar 2127.1.1 (rebuilt from [rom-weaver/azahar](https://g
 
 - **Decrypted ROMs only:** Encrypted cartridge (NCSD) and game-partition (NCCH) files are rejected before launch with an error message. ROM Weaver ships no console keys and cannot decrypt 3DS ROMs.
 - **Performance and compatibility:** Some games run slowly, show rendering issues, or crash. **Verify boot after Apply** waits up to 90 seconds for a 3DS game.
-- **Folder-based saves:** The 3DS keeps each game's in-game save as a folder of files, so 3DS in-game saves do not appear under **Emulator saves** in **Saves & storage** and single save files cannot be dropped from another emulator. Save states do not load yet, and **Resume** starts the game again after **Stop**, so save inside the game.
+- **Folder-based saves:** The 3DS keeps each game's in-game save as a folder of files, so 3DS in-game saves do not appear under **Emulator saves** in **Saves & storage** and single save files cannot be dropped from another emulator. Save states do not load yet, so save inside the game. After **Stop**, **Resume** starts the game again.
 - **Shared save ID:** A `.3ds` or `.cci` shares its save ID with its `.zcci` or `.z3ds` compressed copy (by uncompressed SHA-1). A `.cxi` and a `.cci` of the same game keep separate IDs.
 
 See [Emulator support](../reference/emulator-support.md#browser-emulator-systems) for every supported system and limit, or [browser limits](../explanation/local-first.md#what-this-costs-you) for memory constraints.
