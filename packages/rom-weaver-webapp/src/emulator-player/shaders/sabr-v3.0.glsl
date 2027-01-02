@@ -70,7 +70,7 @@ void main()
     gl_Position = MVPMatrix * VertexCoord;
     COL0 = COLOR;
     TEX0.xy = TexCoord.xy;
-   	float x = SourceSize.z;//1.0 / IN.texture_size.x;
+	float x = SourceSize.z;//1.0 / IN.texture_size.x;
 	float y = SourceSize.w;//1.0 / IN.texture_size.y;
 
 	tc = TEX0.xy * vec2(1.0004, 1.0);
