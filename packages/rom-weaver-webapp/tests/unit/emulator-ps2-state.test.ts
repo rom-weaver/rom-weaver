@@ -128,7 +128,7 @@ describe("the PlayStation 2 core's own states", () => {
     writeCard(3);
     const taken = ownStates.take();
     expect(volume.value).toBe(0);
-    // A button that is held as Stop is pressed comes up.
+    // Stop releases every button.
     expect(simulateInput).toHaveBeenCalledWith(0, 0, 0);
     simulateInput.mockClear();
     functions.simulateInput(0, 0, 1);

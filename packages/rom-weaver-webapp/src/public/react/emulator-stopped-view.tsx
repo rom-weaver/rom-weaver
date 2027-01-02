@@ -65,9 +65,11 @@ const StoppedView = ({
   );
 };
 
-const SavingCover = ({ saving }: { saving: SavingGame }) => {
+/** Covers the player while it saves its place, so the game looks paused. */
+const SavingView = ({ saving }: { saving: SavingGame | undefined }) => {
   const localizer = useUiLocalizer();
-  const picture = usePictureUrl(saving.picture);
+  const picture = usePictureUrl(saving?.picture);
+  if (!saving) return null;
   return (
     <div className={join("emulator-saving", picture && "has-picture")} role="status">
       {picture ? <img alt="" src={picture} /> : null}
@@ -75,9 +77,5 @@ const SavingCover = ({ saving }: { saving: SavingGame }) => {
     </div>
   );
 };
-
-/** Lies over a player that still works on its place, so the game looks paused. */
-const SavingView = ({ saving }: { saving: SavingGame | undefined }) =>
-  saving ? <SavingCover saving={saving} /> : null;
 
 export { SavingView, StoppedView };
