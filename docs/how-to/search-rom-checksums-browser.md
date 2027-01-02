@@ -26,7 +26,7 @@ To identify a file you already have, use [Identify a ROM by checksum](identify-r
 4. Select a release, even if only one result appears. Each result shows the checksum you searched. Some NES releases list both a headered and an unheadered ROM. Those also say which one your hash matched.
 5. Read the expected ROM's **Properties**. The **Simple** header shows the console and match status; use the **Simple / Detailed** switch at the top of the panel (or in **Settings**) to turn on **Detailed** view for the **Identify** section.
 
-Paste the hash on its own or as your source shows it, such as `CRC32: 0x46DF91AD`. Uppercase, lowercase, and a grouped MD5 or SHA-1 all work. Paste one hash at a time.
+Paste the hash on its own, or as your source shows it: `CRC32: 0x46DF91AD`. Uppercase, lowercase, and a grouped MD5 or SHA-1 all work. Paste one hash at a time.
 
 | Algorithm | Hash length |
 | --- | --- |
@@ -40,7 +40,7 @@ RetroAchievements (RA) hashes are also 32 characters long, so this search treats
 
 You can also paste a hash into the **Find games (by name/checksum), tools, docs, or settings...** search in the top bar (or at the bottom of **Menu** on a phone). Select a game to open its details in Identify.
 
-To start from the [home page](https://rom-weaver.com/), select **Search by checksum or game name** below **Choose files**. Pick a release, then choose **Patch it** to open Apply or **Identify it** to open Identify. To leave without choosing, close the question.
+On the [home page](https://rom-weaver.com/), select **Search by checksum or game name** below **Choose files**. Pick a release. Then choose **Patch it** to open Apply or **Identify it** to open Identify. To leave without choosing, close the question.
 
 To search only one page's games, start with `identify:`, `apply:`, or `cheats:`. To search games for any page, start with `games:`. You are then asked whether to patch or identify the one you pick. To search everything again, select the page label in the box. You can also press **Backspace** in the empty box.
 

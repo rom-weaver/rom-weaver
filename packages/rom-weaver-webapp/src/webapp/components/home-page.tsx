@@ -166,7 +166,7 @@ const HomeCli = ({ route }: HomeCliProps): React.ReactElement => {
   );
 };
 
-/** The way in for a visitor who has a checksum or a name instead of a file. */
+/** The way in for a visitor with a checksum or name instead of a file. */
 const HomeSearch = (): React.ReactElement => {
   const localizer = useUiLocalizer();
   return (

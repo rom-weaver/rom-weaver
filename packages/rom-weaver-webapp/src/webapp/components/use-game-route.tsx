@@ -10,7 +10,7 @@ const GAME_ROUTE_DIALOG = createLazySource(loadGameRouteDialog);
 
 type PickedGame = { leaveFind: () => void; result: RomLookupResult };
 
-/** Asks whether a game picked with no page in mind goes to Apply or Identify, then opens that page. */
+/** Asks whether a game picked with no page goes to Apply or Identify. Then opens that page. */
 const useGameRoute = ({
   iconFor,
   onApply,
@@ -18,7 +18,7 @@ const useGameRoute = ({
   onReload,
 }: {
   iconFor: (view: GameRouteView) => ReactNode;
-  /** MUST call `leaveFind` before it opens Apply, and not at all if the reader declines a reset. */
+  /** MUST call `leaveFind` before it opens Apply. If the user declines a reset, it does neither. */
   onApply: (result: RomLookupResult, scope: "apply", leaveFind: () => void) => void;
   onIdentify: (result: RomLookupResult) => void;
   onReload: () => void;

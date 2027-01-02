@@ -1,4 +1,4 @@
-/** The algorithm a readme or database names before the digest, and the mark after it: `CRC32: `. */
+/** The algorithm a readme or database names before the digest, and its mark after: `CRC32: `. */
 const CHECKSUM_LABEL = /^(?:crc-?32|crc|md5|sha-?1|sha-?256)(?:\s*(?:hash|checksum|sum))?(?![0-9a-z])[\s:=]*/u;
 
 /** Shortest digest. Shorter hex text such as "dead" or "cafe" is a plausible game name. */

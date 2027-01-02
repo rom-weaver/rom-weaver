@@ -15,7 +15,7 @@ const GAME_ROUTES = [
   { label: "ui.drop.choiceIdentify", note: "ui.find.gameRouteIdentify", view: "identify" },
 ] as const;
 
-/** Asks where a game picked in Find goes, with the look of the dialog that asks the same about a file. */
+/** Asks where a game picked in Find goes, styled like the dropped-file dialog. */
 const GameRouteDialog = ({
   iconFor,
   onCancel,
