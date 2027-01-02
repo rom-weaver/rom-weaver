@@ -46,7 +46,7 @@ The editor changes only the selected save.
 
 Select **Choose ROM and test** to test in the browser Emulator, or use your own emulator. [Test the edited copy](edit-game-saves.md#test-the-edited-copy) covers both.
 
-The browser's PlayStation 2 support is beta and uses bundled OpenPS2BIOS. All games share one memory card, and save states are unavailable. A dropped `.psu`, `.max`, or `.cbs` is added to a copy of the shared card.
+The browser's PlayStation 2 support is beta and uses bundled OpenPS2BIOS. All games share one memory card, and there are no save state slots. A dropped `.psu`, `.max`, or `.cbs` is added to a copy of the shared card.
 
 A `.ps2` card replaces the shared card for the session. Import the card in **Saves & storage** to keep it. [Load a save from another emulator](emulator-saves-browser.md#load-a-save-from-another-emulator) explains those choices.
 

@@ -1,4 +1,5 @@
 import { type AgentWorkflow, getAgentWorkflow } from "./agent/workflow-registry.ts";
+import { followAppLink } from "./soft-navigation.ts";
 import { configureWorkflowControl, executeWorkflowControl, getWorkflowControls } from "./agent/workflow-controls.ts";
 import { createLogger } from "../lib/logging.ts";
 import { ROM_WEAVER_FORMAT_METADATA } from "../wasm/generated/rom-weaver-format-metadata.ts";
@@ -99,11 +100,7 @@ export function installWebMcp(actions?: WorkflowActions) {
           actions.openAlphaWorkflow(alphaView);
           return { url: location.href };
         }
-        const anchor = document.createElement("a");
-        anchor.href = `/${slug}`;
-        document.body.append(anchor);
-        anchor.click();
-        anchor.remove();
+        followAppLink(`/${slug}`);
         return { url: location.href };
       },
     },

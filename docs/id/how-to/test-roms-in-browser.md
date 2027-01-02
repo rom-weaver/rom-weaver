@@ -34,7 +34,7 @@ Untuk Dreamcast atau Sega CD, Anda memerlukan emulator untuk konsol itu. Mengonv
 1. Buka [Emulator ROM](https://rom-weaver.com/rom-emulator).
 2. Letakkan ROM Anda di **Load a game**, atau pilih area itu untuk memilih berkas. ZIP atau 7z juga bisa—jika berisi beberapa gim, pilih satu. Lembar `.cue` dan berkas trek `.bin`-nya dihitung sebagai satu pilihan.
 3. Bila pemutar menampilkan **Play**, pilih tombol itu.
-4. Gunakan bilah kontrol di samping gim untuk menyimpan, memuat, atau membuka **Menu**. **Menu** menjeda gim; pilih **Resume** untuk kembali.
+4. Gunakan bilah kontrol di samping gim untuk menyimpan, memuat, atau membuka **Menu**. **Menu** menjeda gim; pilih **Lanjutkan** untuk kembali.
 
 **Menu** memiliki bagian **Play**, **Save states**, **In-game save**, **Picture**, **Capture**, **Controls**, **Cheats**, dan **Core options**. **Find a setting** mencari di semua bagian itu.
 
@@ -68,7 +68,7 @@ Pesan dengan **Undo** tetap tampil sampai Anda menutupnya, melakukan hal lain ya
 
 Catatan: ROM Weaver 0.30.0 memperbarui mesin emulator (core)-nya, sehingga save state dari versi sebelumnya mungkin tidak dapat dimuat, meskipun save dalam gim tidak terpengaruh.
 
-Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** membuat **Save** berikutnya menulis di slot kosong itu. **Where you stopped** menyimpan posisi yang disimpan oleh **Stop** terakhir. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.
+Di **Save states**, pilih nama slot untuk mengganti, mengunduh, atau menghapusnya. **Save here next** membuat **Save** berikutnya menulis di slot kosong itu. **Simpan otomatis** menyimpan posisi saat Anda terakhir kali menghentikan atau meninggalkan gim. Di **Pengaturan** → **Emulator**, pilih seberapa sering dan apakah **Stop** juga menyimpannya. **Load a state file** memuat state yang diunduh. Tombol pintas emulator memakai slot yang sama.
 
 **In-game save** mencantumkan save terbaru dan menandai yang sedang dipakai. Pilih yang lebih lama untuk memulai ulang gim dari sana. **Saves to keep** menentukan jumlah yang disimpan daftar: 3, 5, 10, atau 20. Anda juga dapat mengekspor atau mengimpor berkas save di sana. PlayStation 2, PSP, GameCube, Wii, dan Nintendo 3DS tidak memiliki daftar ini: mereka menyimpan ke kartu bersama atau ke folder.
 
@@ -94,9 +94,9 @@ Cadangan mengganti save dalam gim hanya jika berisi save tersebut; jika hanya be
 
 Pilih **Full** di bilah pemutar untuk masuk layar penuh, dan **Exit** untuk keluar. Dengan mouse, bilahnya melayang di atas gambar dan tersembunyi setelah 3 detik tanpa gerakan. Di iPhone dan iPad, tombol itu memakai pemutar selayar jendela karena Safari tidak menawarkan layar penuh untuk konten jenis ini. Pemutar sempit menampilkan lebih sedikit tombol; aksi lain ada di **Menu**.
 
-Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Resume** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Resume** lagi.
+Pilih **Choose another ROM** untuk mengganti gim saat ini. Pilih **Stop** di bilah pemutar untuk menghentikan gim. ROM Weaver menyimpan posisi dan save dalam gim, serta mempertahankan ROM: pilih **Lanjutkan** untuk kembali ke posisi yang sama atau **Start from the beginning** untuk memulai ulang. Setelah memuat ulang atau menutup halaman, tambahkan ROM yang sama untuk mendapatkan **Lanjutkan** lagi. **Lanjutkan** juga muncul jika Anda meninggalkan gim yang berjalan tanpa **Stop**, misalnya dengan menutup tab.
 
-Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, tetapi kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
+Gim terjeda yang lebih besar dari 128 MiB, seperti citra cakram, ditutup saat aksi lain dimulai, misalnya **Terapkan** atau **Kompres**. Gim itu juga ditutup jika Anda menambahkan lebih dari 1 GiB berkas sekaligus di halaman lain. Peringatan di halaman lain muncul saat gim seperti itu terjeda. Save dalam gim dipertahankan, begitu juga posisi Anda di sebagian besar sistem. Jika tidak, kemajuan sejak penyimpanan terakhir hilang; muat gim lagi untuk melanjutkan.
 
 ## MSU-1, server, dan penyimpanan
 

@@ -426,9 +426,11 @@ describe("translated guide metadata", () => {
 });
 
 describe("published doc titles", () => {
-  // SEO audits flag titles over 70 characters as likely to be truncated.
-  it("keeps every production page title under 70 characters", () => {
-    const tooLong = DOC_ROUTES.map((doc) => createDocsSeoMetadata(doc).title).filter((title) => title.length >= 70);
+  // Search results truncate titles past 60 characters.
+  it("keeps every indexed production page title at most 60 characters", () => {
+    const tooLong = DOC_ROUTES.filter((doc) => !doc.noindex)
+      .map((doc) => ({ slug: doc.slug, title: createDocsSeoMetadata(doc).title }))
+      .filter(({ title }) => title.length > 60);
     expect(tooLong).toEqual([]);
   });
 

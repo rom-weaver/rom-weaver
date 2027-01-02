@@ -77,6 +77,8 @@ export const captureConsoleTail = (page) => {
   });
 };
 
+export const readConsoleTail = (page) => (consoleTails.get(page)?.lines || []).slice(-80).join("\n");
+
 // Raises the persisted app log level so trace records reach the console after the next navigation.
 const enableTraceLogging = (page) =>
   page.evaluate(() => {
@@ -247,7 +249,7 @@ const pressAcrossLayoutShift = async (page, selector) => {
   }
 };
 
-const openWorkflow = async (page, baseUrl, route, pickerId) => {
+export const openWorkflow = async (page, baseUrl, route, pickerId) => {
   await page.goto(new URL(route, baseUrl).href, { waitUntil: "domcontentloaded" });
   await page.waitForFunction((id) => document.getElementById(id) instanceof HTMLInputElement, pickerId);
   const controls = await page.locator("input, select, button").evaluateAll((elements) =>

@@ -1,6 +1,6 @@
 # Fix a source ROM checksum mismatch
 
-Fix `Source ROM checksum mismatch`, `target window checksum mismatch`, or **This patch needs a different ROM** when patching.
+Fix `Source ROM checksum mismatch` (RomPatcher.js) or `target window checksum mismatch` (xdelta). Look up the expected CRC32, version, or header.
 
 This error means your ROM is not the exact version the patch expects—for example, v1.0 instead of v1.1 (such as Pokémon FireRed), or a file with an extra copier header (512 bytes added by old cartridge dumpers).
 

@@ -41,8 +41,7 @@ fn level(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld movement directions and level completion state".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, (scope.bits / 8) as u16)),
+            .editable(true),
     ];
 
     fields
@@ -61,7 +60,7 @@ fn event(scope: &FieldScope) -> Vec<FieldDefinition> {
                 )
                 .description("Overworld event activation bit".into())
                 .editable(true)
-                .presentation(field::Presentation::new(0, offset as u16).step(None))
+                .presentation(field::Presentation::new(0).step(None))
         })
         .collect()
 }
@@ -77,8 +76,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Current overworld submap".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 111)),
+            .editable(true),
         scope
             .field(
                 "players.player_1.animation",
@@ -89,8 +87,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld animation state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 113)),
+            .editable(true),
         scope
             .field(
                 "players.player_1.x",
@@ -101,8 +98,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 117)),
+            .editable(true),
         scope
             .field(
                 "players.player_1.y",
@@ -113,8 +109,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 119)),
+            .editable(true),
         scope
             .field(
                 "players.player_1.x_tile",
@@ -125,8 +120,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 125)),
+            .editable(true),
         scope
             .field(
                 "players.player_1.y_tile",
@@ -137,8 +131,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 127)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.submap",
@@ -149,8 +142,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Current overworld submap".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 112)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.animation",
@@ -161,8 +153,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld animation state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 115)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.x",
@@ -173,8 +164,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 121)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.y",
@@ -185,8 +175,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 123)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.x_tile",
@@ -197,8 +186,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 129)),
+            .editable(true),
         scope
             .field(
                 "players.player_2.y_tile",
@@ -209,8 +197,7 @@ fn player(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Overworld position state".into())
             .min(0)
             .max(65535)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 131)),
+            .editable(true),
     ];
 
     fields
@@ -227,7 +214,7 @@ fn progress(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Switch Palace completion flag".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 133).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.switch_palaces.green",
@@ -237,7 +224,7 @@ fn progress(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Switch Palace completion flag".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 134).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.switch_palaces.red",
@@ -247,7 +234,7 @@ fn progress(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Switch Palace completion flag".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 135).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.switch_palaces.blue",
@@ -257,7 +244,7 @@ fn progress(scope: &FieldScope) -> Vec<FieldDefinition> {
             )
             .description("Switch Palace completion flag".into())
             .editable(true)
-            .presentation(field::Presentation::new(0, 136).step(None)),
+            .presentation(field::Presentation::new(0).step(None)),
         scope
             .field(
                 "progress.exits_completed",
@@ -268,8 +255,7 @@ fn progress(scope: &FieldScope) -> Vec<FieldDefinition> {
             .description("Exit count shown on the file-select screen".into())
             .min(0)
             .max(255)
-            .editable(true)
-            .presentation(field::Presentation::new(0, 140)),
+            .editable(true),
     ];
 
     fields

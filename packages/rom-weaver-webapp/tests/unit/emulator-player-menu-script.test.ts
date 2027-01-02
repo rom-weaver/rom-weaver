@@ -106,6 +106,18 @@ describe("player menu frame script", () => {
     expect(names({ showSaveInterval: false })).toEqual([]);
   });
 
+  it("leaves out the rewind key of a core that hides the rewind setting", () => {
+    const { menu, emulator } = startMenu();
+    emulator.frontend.controlMenu.insertAdjacentHTML(
+      "beforeend",
+      '<div class="ejs_control_bar" data-index="0" data-id="28" data-label="REWIND"></div>',
+    );
+    const ids = () => menu.read().controls.map((control) => control.id);
+    expect(ids()).toEqual([8, 28]);
+    Object.assign(emulator, { config: { hideSettings: ["rewindEnabled"] } });
+    expect(ids()).toEqual([8]);
+  });
+
   it("names each settings row that EmulatorJS builds, but not a hidden setting's neighbour", () => {
     const player = {
       config: { hideSettings: ["webgl2Enabled"] },

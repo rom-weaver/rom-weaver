@@ -19,7 +19,7 @@ import type { PlayerStateActions } from "./emulator-player-actions.ts";
 import { EmulatorPlayerMenu } from "./emulator-player-menu.tsx";
 import { hasAnalogPad, padSystem } from "./emulator-pad-layouts.ts";
 import { changePadPreferences, usePadPreferences } from "./emulator-pad-preferences.ts";
-import { usePlayerPreferences } from "./emulator-player-preferences.ts";
+import { autoSaveChoices, usePlayerPreferences } from "./emulator-player-preferences.ts";
 import { usePlayerSaves } from "./emulator-player-saves.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
 
@@ -126,6 +126,7 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
   const { emulatorSettings, menuScope, onMenuScopeChange } = props;
   const localizer = useUiLocalizer();
   const { preferences, change } = usePlayerPreferences();
+  const autoSaves = autoSaveChoices(preferences);
   const padPreferences = usePadPreferences();
   const saves = usePlayerSaves({ ...game, onFailed: props.onFailed });
   const hasList = coreKeepsSaveList(game.core);
@@ -144,6 +145,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     exportSave: sram && (() => saves.exportBytes(sram)),
     fullscreen: props.fullscreen,
     holdRewind: pending.holdRewind,
+    autoSaves,
+    changeAutoSaves: change,
     importSave: (file) => {
       game.onImportSave(file);
       onClose();
@@ -177,8 +180,8 @@ const PlayerMenuPanel = (props: PlayerMenuPanelProps) => {
     setSlotSize: (slotSize) => change({ slotSize }),
     slotSize: preferences.slotSize,
     stop: () => {
-      // A stopped game asks first. Its menu stays, so the focus can return to the row.
-      if (!stopped) onClose();
+      // A Stop that asks first leaves the menu open, so the focus can return to the row.
+      if (!stopped && autoSaves.stopSave !== "ask") onClose();
       props.onStop();
     },
     pad: {

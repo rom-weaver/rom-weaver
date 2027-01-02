@@ -29,7 +29,7 @@ fn crystal_seen(scope: &FieldScope) -> Vec<FieldDefinition> {
     dex_field(scope, "seen", 3584)
 }
 
-// See `gold_silver_header` in `builtin_pokemon_gen2.rs` for why options have no copies.
+// See `CRYSTAL_OPTIONS_COPY` in `builtin_pokemon_gen2.rs` for why options have no copies.
 fn default() -> GameDefinition {
     {
         let mut fields = vec![

@@ -518,10 +518,13 @@ const useManualRomLookup = (
   clearRomInputRef.current = clearRomInput;
   /** A result that waits for the ROM it replaces to leave. */
   const replacementRef = useRef<RomLookupResultRequest["result"]>(undefined);
+  const canSearchRomRef = useRef(canSearchRom);
+  canSearchRomRef.current = canSearchRom;
   useEffect(() => {
     if (!romLookupRequest) return;
     replacementRef.current = undefined;
-    if (romLookupRequest.takeReplaceRom?.()) {
+    // The ROM can leave while the question is open, and then there is nothing to wait for.
+    if (romLookupRequest.takeReplaceRom?.() && !canSearchRomRef.current) {
       replacementRef.current = romLookupRequest.result;
       clearRomInputRef.current?.();
     } else if (romLookupRequest.result) applyRomLookupRequestRef.current.selectResult(romLookupRequest.result);

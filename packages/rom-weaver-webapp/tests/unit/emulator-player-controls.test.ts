@@ -163,7 +163,8 @@ const startControls = ({
     (
       window.__romWeaverTakeStopState as () => { data: Uint8Array; thumbnail: Promise<Uint8Array | undefined> } | null
     )();
-  const packStopState = () => (window.__romWeaverPackStopState as () => { data: Promise<Uint8Array> } | null)();
+  const packStopState = (isWanted?: () => boolean) =>
+    (window.__romWeaverPackStopState as (isWanted?: () => boolean) => { data: Promise<Uint8Array> } | null)(isWanted);
   const holdFrames = () => {
     drawsFrames = false;
   };
@@ -207,6 +208,10 @@ describe("player controls frame script", () => {
     Object.assign(player.emulator, { config: { hideSettings: ["fastForward"] } });
     await player.command("menu-data");
     expect(player.posted.at(-1)).toMatchObject({ state: { canChangeSpeed: false } });
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: true } });
+    Object.assign(player.emulator, { config: { hideSettings: ["rewindEnabled"] } });
+    await player.command("menu-data");
+    expect(player.posted.at(-1)).toMatchObject({ state: { canRewind: false } });
   });
 
   it.each([
@@ -402,6 +407,77 @@ describe("player controls frame script", () => {
     // The core frees its state buffer itself.
     expect(_free).not.toHaveBeenCalled();
     expect(getState).not.toHaveBeenCalled();
+  });
+
+  describe("a compressed state that the page takes by itself", () => {
+    const start = () => {
+      const player = startControls({ packsStopState: true });
+      // Nine megabytes, so it is read in several parts.
+      const size = 9 * 1024 * 1024;
+      const slice = vi.fn((from: number, to: number) => new Uint8Array(to - from));
+      Object.assign(player.gameManager, {
+        Module: { HEAPU8: { slice }, UTF8ToString: () => `${size}|8|1`, _save_state_info: () => 1 },
+      });
+      return { ...player, slice };
+    };
+
+    it("ends once it is no longer wanted, before it reads on", async () => {
+      const player = start();
+      let isWanted = true;
+      const data = player.packStopState(() => isWanted)?.data;
+      isWanted = false;
+      await expect(data).rejects.toThrow("no longer wanted");
+      expect(player.slice).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives way to Stop, whose state takes the place of the one it reads", async () => {
+      const player = start();
+      const own = player.packStopState(() => true)?.data;
+      const stop = player.packStopState()?.data;
+      // One more of its own would take the memory from Stop.
+      expect(player.packStopState(() => true)).toBeNull();
+      await expect(own).rejects.toThrow("no longer wanted");
+      expect((await stop)?.byteLength).toBeGreaterThan(0);
+      expect(player.packStopState(() => true)).not.toBeNull();
+    });
+  });
+
+  it("takes the place from a core that saves states in its own way, once that core runs", async () => {
+    const player = startControls();
+    let isRunning = false;
+    const take = vi.fn(() => Promise.resolve(new Uint8Array([7])));
+    Object.assign(player.gameManager, { supportsStates: () => false });
+    player.window.__romWeaverOwnStates = { isRunning: () => isRunning, take };
+    expect(player.stopState()).toBeNull();
+    expect(player.packStopState()).toBeNull();
+    isRunning = true;
+    expect(await player.packStopState()?.data).toEqual(new Uint8Array([7]));
+    expect(take).toHaveBeenCalledOnce();
+  });
+
+  it("asks such a core for one state at a time, and lets Stop wait for its own", async () => {
+    const player = startControls();
+    const answers: ((state: Uint8Array) => void)[] = [];
+    const take = vi.fn(() => new Promise<Uint8Array>((resolve) => answers.push(resolve)));
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    const own = player.packStopState(() => true)?.data;
+    const stop = player.packStopState()?.data;
+    expect(player.packStopState(() => true)).toBeNull();
+    await Promise.resolve();
+    expect(take).toHaveBeenCalledOnce();
+    answers[0]?.(new Uint8Array([1]));
+    expect(await own).toEqual(new Uint8Array([1]));
+    await vi.waitFor(() => expect(take).toHaveBeenCalledTimes(2));
+    answers[1]?.(new Uint8Array([2]));
+    expect(await stop).toEqual(new Uint8Array([2]));
+  });
+
+  it("takes no place from such a core before the game is at its own", () => {
+    const player = startControls({ canStop: false });
+    const take = vi.fn();
+    player.window.__romWeaverOwnStates = { isRunning: () => true, take };
+    expect(player.packStopState()).toBeNull();
+    expect(take).not.toHaveBeenCalled();
   });
 
   it("turns slow motion on and off, and reports it", async () => {

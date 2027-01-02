@@ -2568,4 +2568,46 @@ describe("apply workflow view - staging checks reservation", () => {
     });
     expect(clearRomInput).toHaveBeenCalledOnce();
   });
+
+  const pickedGame = {
+    checks: { checksums: { crc32: "3610a686" } },
+    foundBy: "name" as const,
+    identification: { matches: [], status: "matched" as const },
+  };
+
+  it("uses the picked game once the ROM it replaces has left", async () => {
+    const request = { id: 1, result: pickedGame, takeReplaceRom: () => true };
+    const view = renderView({
+      romLookupRequest: request,
+      ui: { ...createEmptyPatcherUiState(), clearRomInput: vi.fn(), romInputs: [romRow("old.bin")] },
+    });
+    const emptied = createEmptyPatcherUiState();
+    view.rerender(
+      <RomWeaverSettingsProvider settings={{}}>
+        <ApplyWorkflowFormView
+          controllers={{
+            output: storeOf(outputState()) as unknown as PatcherOutputController,
+            patchStack: {
+              ...storeOf({ items: [] }),
+              removeItem: () => undefined,
+              reorder: () => undefined,
+            } as unknown as PatcherStackController,
+            ui: Object.assign(storeOf(emptied), emptied) as unknown as PatcherUiController,
+          }}
+          romLookupRequest={request}
+        />
+      </RomWeaverSettingsProvider>,
+    );
+    await vi.waitFor(() => expect(view.container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());
+  });
+
+  it("uses the picked game at once when the ROM already left", async () => {
+    const clearRomInput = vi.fn();
+    const view = renderView({
+      romLookupRequest: { id: 1, result: pickedGame, takeReplaceRom: () => true },
+      ui: { ...createEmptyPatcherUiState(), clearRomInput },
+    });
+    await vi.waitFor(() => expect(view.container.querySelector("#rom-weaver-weave-rom-expectation")).toBeTruthy());
+    expect(clearRomInput).not.toHaveBeenCalled();
+  });
 });
