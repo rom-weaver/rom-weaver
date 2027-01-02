@@ -109,6 +109,19 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
           .toEqual([]);
       }
 
+      // Reading a state MUST leave nothing behind in the core. The core hands out the same address again once the
+      // last state is freed, and a new one each time while states pile up.
+      if (hasStates && !COMPRESSED_STATES.has(core)) {
+        const { Module: module } = emulator.gameManager;
+        const addresses = [1, 2, 3, 4, 5].map(() => {
+          emulator.gameManager.getState();
+          const address = Number(module.UTF8ToString(module._save_state_info()).split("|")[1]);
+          module._free(address);
+          return address;
+        });
+        expect.soft(new Set(addresses).size, addresses.join(" / ")).toBeLessThan(addresses.length);
+      }
+
       const view = await stopGame();
       expect(within(view).queryByRole("button", { hidden: true, name: "Resume" }), view.textContent).not.toBeNull();
       expect(currentPlayer()).toBeFalsy();

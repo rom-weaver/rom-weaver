@@ -22,6 +22,7 @@ import { PS2_STATE_SCRIPT } from "./emulator-ps2-state.ts";
 import { createEmulatorHook } from "./emulator-hook-script.ts";
 import { createPlayerStatusScript } from "./emulator-player-status-script.ts";
 import { createRefusedGameScript } from "./emulator-refused-game-script.ts";
+import { FREE_READ_STATES_SCRIPT } from "./emulator-state-memory-script.ts";
 import { SAVE_CHECK_SCRIPT } from "./emulator-save-check.ts";
 import {
   coreKeepsSaveList,
@@ -1685,6 +1686,7 @@ const playerBridgeScripts = (dataUrl: string, gameName: string, core: string, op
   return `
     <script>${createCoreLogScript({ core, headless: options.headless })}</script>
     <script>${createRefusedGameScript(core)}</script>
+    <script>${FREE_READ_STATES_SCRIPT}</script>
     <script>${options.headless ? HEADLESS_AUDIO_CONTEXT_SCRIPT : createEmulatorAudioContextBridgeScript(gameName)}</script>
     <script>${createPrepareEmulatorJs(options.headless ? "#000" : (options.colorInk ?? "#000"))}</script>
     <script>${createShippedCoresScript(dataUrl)}</script>${core === "3ds" ? coreErrorsScript(gameName, options) : ""}
