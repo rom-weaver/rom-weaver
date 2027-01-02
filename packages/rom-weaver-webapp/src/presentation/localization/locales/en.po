@@ -5621,7 +5621,7 @@ msgstr "GameCube saves (.gci)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii and PSP save only when you leave"
+msgstr "GameCube, Wii, PSP, PS2 and 3DS save only when you leave"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

@@ -5621,7 +5621,7 @@ msgstr "Partidas de GameCube (.gci)"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.player.setting.autoSaveMinutesNote"
-msgstr "GameCube, Wii y PSP solo guardan al salir"
+msgstr "GameCube, Wii, PSP, PS2 y 3DS solo guardan al salir"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
