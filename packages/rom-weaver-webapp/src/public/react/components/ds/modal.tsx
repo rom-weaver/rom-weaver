@@ -76,6 +76,14 @@ const ModalShell = ({
     document.addEventListener("keydown", handle);
     return () => document.removeEventListener("keydown", handle);
   }, [open, onBackdrop]);
+  // Android Back skips the key handler above and would close the host <dialog> with this overlay in it.
+  useLayoutEffect(() => {
+    const { CloseWatcher } = window as { CloseWatcher?: new () => { destroy(): void; onclose: (() => void) | null } };
+    if (!(open && onBackdrop && CloseWatcher && dialogRef.current?.closest("dialog"))) return undefined;
+    const watcher = new CloseWatcher();
+    watcher.onclose = onBackdrop;
+    return () => watcher.destroy();
+  }, [open, onBackdrop]);
   useLayoutEffect(() => {
     if (!open) return undefined;
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
