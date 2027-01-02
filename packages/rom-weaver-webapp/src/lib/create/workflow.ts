@@ -74,8 +74,6 @@ const prepareCreateSource = (
   );
 };
 
-type WorkerCreateResult = Awaited<ReturnType<NonNullable<WorkflowRuntime["patch"]["createPatch"]>>>;
-
 const compressCreateResult = async (
   { options, runtime }: CreateContext,
   {
@@ -87,7 +85,7 @@ const compressCreateResult = async (
     basePatchFileName: string;
     compression: ReturnType<typeof getArchiveOutputCompression>;
     format: string;
-    result: WorkerCreateResult;
+    result: CreatePatchResult;
   },
 ): Promise<CreatePatchResult> => {
   if (compression === "none") return result;
