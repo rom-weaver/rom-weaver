@@ -802,7 +802,7 @@ impl CliApp {
         )
     }
 
-    /// Keeps the files that `--select` names. Selecting a disc's sheet also extracts its tracks.
+    /// Keeps the files that `--select` names, or all candidates when none match. Selecting a disc's sheet also extracts its tracks.
     fn prefer_named_candidates(
         current_source: &Path,
         candidates: Vec<ChecksumExtractCandidate>,
