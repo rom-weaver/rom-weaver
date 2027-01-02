@@ -1,9 +1,5 @@
-//! Finds the parts of a VCDIFF target window that the source or the window's earlier bytes hold.
-//!
-//! This is the search of oxidelta 0.1.4 (`hash/matching.rs`, Apache-2.0), which follows xdelta3.
-//! Two matches can share a few bytes where they meet, when the data around both happens to agree.
-//! oxidelta then drops the shorter match whole, and the patch stores its bytes again. Here the
-//! shared bytes go to one match, and the other keeps the rest.
+//! Rewrites the search of oxidelta 0.1.4 (`hash/matching.rs`, Apache-2.0) for VCDIFF windows.
+//! Where two matches share bytes, the longer match keeps them.
 
 use oxidelta::hash::{
     config::{DEFAULT_SPREVSZ, MIN_MATCH, MIN_RUN, MatcherConfig},
@@ -55,8 +51,8 @@ impl Match {
 /// The search position with the rolling state for it.
 struct Cursor {
     position: usize,
-    /// A match MUST be at least this long. It starts at the length of a match just found and then
-    /// drops by one per byte, so that only a better match replaces that one.
+    /// A match MUST be at least this long. It starts at the last match's length
+    /// and drops one per byte. Only a better match replaces it.
     min_match: usize,
     keeps_min_match: bool,
     small_hash: u32,
@@ -136,7 +132,7 @@ impl<'a> Matcher<'a> {
         matcher
     }
 
-    /// Later inserts win, so going backwards keeps the first of two places with the same bytes.
+    /// Later inserts win, so going backwards keeps the first of two matching places.
     fn index_source(&mut self) {
         let Some(last) = self.source.len().checked_sub(self.config.large_look) else {
             return;
@@ -228,8 +224,7 @@ impl<'a> Matcher<'a> {
         }
     }
 
-    /// Continues after `found`, or at the next byte when a short match may still be beaten there.
-    /// `reach` is the length from the search position. Returns whether the position moved.
+    /// Moves past `found`, unless a better match may still replace it. Returns whether it moved.
     fn accept(&mut self, found: Match, reach: usize) -> bool {
         self.matches.push(found);
         let end = self.cursor.position + reach;

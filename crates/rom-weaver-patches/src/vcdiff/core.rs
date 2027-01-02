@@ -1917,9 +1917,8 @@ pub(super) fn build_native_window(
     assemble_native_sections(sections, options)
 }
 
-/// Undoes two merges of `try_coalesce` in oxidelta 0.1.4 (`compress/pipeline.rs`). It joins `Run`s
-/// of different bytes, though a `Run` carries one byte, and it joins a source `Copy` to a target
-/// `Copy`, though a `Copy` MUST NOT cross `source_len`.
+/// Undoes two `try_coalesce` merges from oxidelta 0.1.4 (`compress/pipeline.rs`). A `Run` carries
+/// one byte, and a `Copy` MUST NOT cross `source_len`.
 fn split_invalid_merges(
     instructions: Vec<Instruction>,
     source_len: u64,

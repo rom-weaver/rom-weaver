@@ -1048,7 +1048,7 @@ fn create_vcdiff_patch_round_trips() {
 
 #[test]
 fn created_xdelta_patch_applies_when_source_and_target_copies_are_adjacent() {
-    // The copy of the source's end and the copy of the target's start have adjacent addresses.
+    // The source's end copy and the target's start copy have adjacent addresses.
     let input: Vec<u8> = (0..64).collect();
     let repeated: Vec<u8> = (200..216).collect();
     let expected = [&repeated[..], &input[32..], &repeated].concat();
