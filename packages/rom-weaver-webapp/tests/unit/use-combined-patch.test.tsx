@@ -542,4 +542,18 @@ describe("useCombinedPatch", () => {
     expect(onError).not.toHaveBeenCalled();
     expect(patch.result.output.dispose).not.toHaveBeenCalled();
   });
+
+  it("shows the indexing clock while the engine sorts the BPS index", async () => {
+    const run = vi.fn<Options["run"]>((input) => {
+      input.onProgress?.({ label: "indexing BPS copy candidates", percent: 3, stage: "create" } as never);
+      return new Promise<BrowserCreateResult>(() => undefined);
+    });
+    const { result } = renderHook(() => useCombinedPatch(options(run)));
+    await act(async () => {
+      void result.current.run();
+    });
+    const view = render(<>{result.current.outputProps.action}</>);
+    expect(view.container.textContent).toContain("ui.create.indexingPatchData");
+    expect(view.container.textContent).toContain("0:00");
+  });
 });

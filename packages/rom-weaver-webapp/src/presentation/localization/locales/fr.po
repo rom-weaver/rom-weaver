@@ -5755,6 +5755,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.indexingPatchData"
+msgstr "Indexation des données du patch…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.inherit"
 msgstr "Hérité ({value})"
 

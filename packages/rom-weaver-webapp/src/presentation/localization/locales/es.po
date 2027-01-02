@@ -6025,6 +6025,11 @@ msgstr "Incluye ajustes del emulador. Se conservan las sobrescrituras por sistem
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.indexingPatchData"
+msgstr "Indexando los datos del parche…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.inherit"
 msgstr "Heredado ({value})"
 

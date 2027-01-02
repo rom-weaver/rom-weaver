@@ -16,7 +16,8 @@ import { resolveCreateExecutionOutputName } from "./create-patch-output-model.ts
 import { FitLabel } from "./components/ds/fit-label.tsx";
 import { releaseLargeEntries } from "./emulator-session-store.ts";
 import { useUiLocalizer } from "./settings-context.tsx";
-import { createWorkflowFormProgress, toWorkflowFileProgressProps } from "./workflow-run-hooks.ts";
+import { useIndexingProgressProps } from "./use-indexing-progress-props.ts";
+import { createWorkflowFormProgress } from "./workflow-run-hooks.ts";
 import type { WorkflowFormProgressState } from "./workflow-run-hooks.ts";
 import { useWorkbenchActivity } from "./workflow-form-effects.ts";
 
@@ -83,9 +84,10 @@ const CombinedPatchProgress = ({
   progress: WorkflowFormProgressState | null;
 }) => {
   const localizer = useUiLocalizer();
+  const progressProps = useIndexingProgressProps(progress);
   return (
     <>
-      <OutputRunAction progress={toWorkflowFileProgressProps(progress)} disabled icon={<FileDiff aria-hidden="true" />}>
+      <OutputRunAction progress={progressProps} disabled icon={<FileDiff aria-hidden="true" />}>
         {localizer.message("ui.combinedPatch.working")}
       </OutputRunAction>
       <button className="btn ghost" onClick={onCancel} type="button">

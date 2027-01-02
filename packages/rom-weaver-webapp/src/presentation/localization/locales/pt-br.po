@@ -5929,6 +5929,11 @@ msgstr "Inclui configurações do emulador. Valores próprios por sistema e por 
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.indexingPatchData"
+msgstr "Indexando os dados do patch…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.inherit"
 msgstr "Herdado ({value})"
 

@@ -6025,6 +6025,11 @@ msgstr "Includes emulator settings. Existing per-system and per-game overrides f
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.create.indexingPatchData"
+msgstr "Indexing patch data…"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.settings.emulator.inherit"
 msgstr "Inherited ({value})"
 

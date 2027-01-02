@@ -767,6 +767,7 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.apply.needsPatchesOptional",
     message: "Add your patch files (optional)",
   }),
+  "ui.create.indexingPatchData": msg({ id: "ui.create.indexingPatchData", message: "Indexing patch data…" }),
   "ui.create.sourceMode.label": msg({ id: "ui.create.sourceMode.label", message: "Create patch from" }),
   "ui.create.sourceMode.rom": msg({ id: "ui.create.sourceMode.rom", message: "Modified ROM" }),
   "ui.create.sourceMode.patches": msg({ id: "ui.create.sourceMode.patches", message: "Patches & cheats" }),
