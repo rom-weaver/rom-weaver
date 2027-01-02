@@ -2,15 +2,17 @@ use super::*;
 use pokemon_game_boy_tables::{
     ItemList, TEXT_SPEEDS, battle_options, dex, english_codec, name_field, play_time_text,
 };
-use pokemon_tables::{FieldTable, KANTO_BADGES, failure, flat_place, recovery, save_layout};
+use pokemon_tables::{
+    FieldTable, KANTO_BADGES, failure, flat_place, recovery, recovery_outcome, save_layout,
+};
 
 const SAVE_SIZE: usize = 32768;
 /// The start of the main copy, with the trainer ID and then the trainer name.
 const DATA: usize = 8201;
 const OPTIONS: usize = 8192;
-/// English Crystal keeps a second copy of the options at 0x1200. Gold and Silver back up party data
-/// there, so they MUST NOT write options to it. Their own copy is at 0x7E30 (`sBackupOptions`,
-/// https://github.com/pret/pokegold), and edits leave it as it is.
+/// English Crystal's second options copy, at 0x1200, where Gold and Silver back up party data.
+/// They MUST NOT write options here: theirs are at 0x7E30 (`sBackupOptions`,
+/// https://github.com/pret/pokegold).
 const CRYSTAL_OPTIONS_COPY: usize = 4608;
 const DEX_ENTRIES: usize = 251;
 const CODEC: &str = "pokemon_gen2_english";
@@ -78,7 +80,7 @@ impl Offsets {
     }
 }
 
-/// The place of a trainer value in Gold and Silver, which count the money and badges from 9177.
+/// Gold and Silver count the money and badges from 9177.
 fn gold_silver_place(offset: usize) -> (u8, u16) {
     let start = if offset < 9177 { DATA } else { 9177 };
     flat_place(offset - start)
@@ -153,8 +155,7 @@ fn play_time(table: &FieldTable, offsets: &Offsets) -> impl Iterator<Item = Fiel
     parts.into_iter().zip(offsets.play_time_parts()).map(part)
 }
 
-fn options(is_crystal: bool) -> Vec<FieldDefinition> {
-    let table = FieldTable { place: &flat_place };
+fn options(table: &FieldTable, is_crystal: bool) -> Vec<FieldDefinition> {
     let text_speed = table.choice(
         "options.text_speed",
         "Text speed",
@@ -168,7 +169,7 @@ fn options(is_crystal: bool) -> Vec<FieldDefinition> {
         ((OPTIONS, Storage::U8), &[("mono", 0), ("stereo", 1)]),
     );
     let mut fields = vec![text_speed.mask(7)];
-    fields.extend(battle_options(&table, OPTIONS));
+    fields.extend(battle_options(table, OPTIONS));
     fields.extend([
         sound.mask(32),
         table
@@ -216,7 +217,7 @@ fn badges(table: &FieldTable, offset: usize) -> impl Iterator<Item = FieldDefini
         .chain(kanto.map(|badge| badge.description("Kanto Gym Badge flag".into())))
 }
 
-/// The number of each TM, and then of each HM.
+/// The number of each technical machine (TM), and then of each hidden machine (HM).
 fn machines(table: &FieldTable, offset: usize) -> impl Iterator<Item = FieldDefinition> {
     (1..=57).map(move |number| {
         let name = match number {
@@ -262,7 +263,7 @@ fn fields(offsets: &Offsets, is_crystal: bool) -> Vec<FieldDefinition> {
     };
     let table = FieldTable { place: &flat_place };
     let mut fields = trainer(&trainer_table, offsets);
-    fields.extend(options(is_crystal));
+    fields.extend(options(&table, is_crystal));
     fields.extend(play_time(&trainer_table, offsets));
     fields.extend(badges(&trainer_table, offsets.badges()));
     fields.extend(dex(&table, "owned", offsets.dex, DEX_ENTRIES));
@@ -294,9 +295,8 @@ fn stop_play_time(offsets: &Offsets) -> rules::Store {
     })
 }
 
-/// One copy of the save. `spans` lists its parts as `(physical offset, length)` in logical order.
-/// The checksum adds them up in the order of `checksum`. Each marker is a byte that the copy must
-/// hold.
+/// One copy of the save, with `spans` as `(physical offset, length)` in logical order.
+/// Each marker is a byte that the copy MUST hold.
 fn save_copy(
     id: u8,
     spans: &[(usize, usize)],
@@ -404,9 +404,8 @@ fn crystal_layout() -> layout::Layout {
     two_copies(LENGTH, copies)
 }
 
-/// Japanese Gold and Silver put their main copy where English Crystal does, with the same
-/// length and checksum, but keep the backup copy at 0x7209 with its checksum at 0x7F0D.
-/// English Crystal rejects a save holding that valid backup.
+/// Japanese Gold and Silver match English Crystal's main copy: place, length, and checksum.
+/// English Crystal rejects a save with their valid backup (0x7209, checksum 0x7F0D).
 fn is_not_japanese_gold_silver() -> rules::Condition {
     const BACKUP_SENTINEL: usize = 0x7208;
     const BACKUP_START: usize = 0x7209;
@@ -429,20 +428,20 @@ fn is_not_japanese_gold_silver() -> rules::Condition {
 /// A save whose other copy is damaged can be read but not edited.
 fn one_copy_left() -> runtime::RecoveryOutcome {
     runtime::RecoveryOutcome {
-        state: SaveIntegrityState::PartiallyRecoverable,
         disable_editing: true,
-        issue: Some(failure(
-            "redundant_slot_invalid",
-            "One primary or backup save copy failed integrity checks",
-        )),
-        warning: Some("One save copy is invalid; editing is disabled".into()),
         field_warning: Some("Editing needs valid primary and backup save data".into()),
         edit_error: Some(failure(
             "save_integrity_partial",
             "normal edits need valid primary and backup save data",
         )),
-        parse_error: None,
-        section_id: false,
+        ..recovery_outcome(
+            SaveIntegrityState::PartiallyRecoverable,
+            failure(
+                "redundant_slot_invalid",
+                "One primary or backup save copy failed integrity checks",
+            ),
+            "One save copy is invalid; editing is disabled",
+        )
     }
 }
 
