@@ -2153,7 +2153,8 @@ fn root_help_groups_commands_in_order() {
                 (
                     "Inspect",
                     vec![
-                        "probe", "identify", "checksum", "verify", "cheat", "formats", "test"
+                        "probe", "identify", "audit", "checksum", "verify", "cheat", "formats",
+                        "test"
                     ]
                 ),
                 (

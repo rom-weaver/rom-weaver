@@ -193,6 +193,36 @@ detected platform pick the pack. Nothing is uploaded."
     // Boxed: by far the widest command struct, and an unboxed one sets the
     // size of every `Commands` value the dispatcher moves.
     Identify(Box<IdentifyCommand>),
+    // Native-only: it walks a folder on disk and renames the originals.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg_attr(feature = "typescript-types", ts(skip))]
+    #[command(
+        about = "Check a folder of ROMs against the identify data, and rename matches",
+        long_about = "\
+Check every file in a folder against the local identify data. Each file is
+reported as one of:
+
+  matched    its checksum belongs to a known dump, whose name is shown
+  bad dump   its checksum belongs to a dump the data marks as bad, such as `[b1]`
+  ambiguous  its checksum belongs to dumps with different names, all shown
+  unknown    no dump in the data has its checksum
+
+A damaged file is unknown unless the data lists that exact damaged copy. A .cue
+or .gdi is checked together with the track files it names. Folders inside the
+folder are included unless you pass --no-recursive.
+
+  rom-weaver audit roms/snes
+
+--rename gives each matched file its dump name and keeps its extension. Discs
+keep their track files and sheet in step. Preview the names with --dry-run:
+
+  rom-weaver audit roms/snes --rename --dry-run
+
+Bad dumps, ambiguous, and unknown files keep their names. If a new name is
+already taken, or two files would get the same one, nothing is renamed. A
+failed run puts every file back."
+    )]
+    Audit(AuditCommand),
     #[cfg_attr(
         not(target_arch = "wasm32"),
         command(
@@ -2059,6 +2089,8 @@ mod identify_database;
 #[path = "playlist.rs"]
 mod playlist;
 
+#[cfg(not(target_arch = "wasm32"))]
+mod audit;
 #[path = "msu1.rs"]
 mod msu1;
 #[path = "relocate.rs"]
@@ -2212,8 +2244,6 @@ pub use self::{
 pub use parse_weave_for_fuzzing as parse_bundle_for_fuzzing;
 
 mod command_args;
-#[cfg(not(target_arch = "wasm32"))]
-pub use command_args::ConvertCommand;
 pub use command_args::ValidateWeaveArgs;
 pub use command_args::{
     ArchiveSelectionArgs, ChdVerifyCommand, CheatAction, CheatCommand, CheatListArgs,
@@ -2230,6 +2260,8 @@ pub use command_args::{
     SaveInspectCommand, SaveListGamesCommand, SaveSetCommand, SetupCommand, ThreadArgs,
     TransferMode, TrimCommand, WeaveCreateCommand, WeaveCreatePatchSpec, WeaveParseCommand,
 };
+#[cfg(not(target_arch = "wasm32"))]
+pub use command_args::{AuditCommand, ConvertCommand};
 
 mod expect_tokens;
 pub use expect_tokens::{ExpectSpec, ExpectToken, parse_expect_token, parse_expect_tokens};

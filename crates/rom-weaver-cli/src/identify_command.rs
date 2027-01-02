@@ -2,6 +2,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
+#[cfg(not(target_arch = "wasm32"))]
+use rom_weaver_checksum::artifact_match::FingerprintComponent;
 use rom_weaver_checksum::artifact_match::{
     ArtifactFingerprint, ArtifactGameMatch, ArtifactMatchOutcome, ArtifactMatchQuality,
     ArtifactMatchStatus, ArtifactPackReader, match_artifact, pack_component_role,
@@ -177,6 +179,17 @@ pub struct IdentifyDatabaseInfo {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "typescript-types", ts(optional))]
     pub canonicalization_profile: Option<String>,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl IdentifyComponent {
+    /// Whether this is the `.cue` or `.gdi` that names a disc's tracks, which Redump lists beside
+    /// them.
+    pub(super) fn is_disc_sheet(&self) -> bool {
+        self.filename
+            .as_deref()
+            .is_some_and(CliApp::is_disc_sheet_file_name)
+    }
 }
 
 /// Component-level evidence behind a set-aware artifact-pack match.
@@ -650,6 +663,37 @@ impl IdentifyPackSources {
         Ok((Vec::new(), Vec::new()))
     }
 
+    /// Refuse to go on with no pack to search, which would call every file unknown.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn require_installed_pack(&self) -> Result<()> {
+        let Some(provider) = &self.provider else {
+            return Ok(());
+        };
+        if !self.database.is_empty() {
+            return Ok(());
+        }
+        if let Some(entry) = &self.override_entry {
+            return if provider.pack_installed(&entry.pack_slug) {
+                Ok(())
+            } else {
+                Err(RomWeaverError::Validation(missing_identify_pack_hint(
+                    &entry.canonical_platform,
+                )))
+            };
+        }
+        if provider
+            .catalog_entries()
+            .iter()
+            .any(|entry| provider.pack_installed(&entry.pack_slug))
+        {
+            return Ok(());
+        }
+        Err(RomWeaverError::Validation(
+            "no identify packs are installed; run `rom-weaver setup` to install them, or pass `--database-dir` or `--database`"
+                .to_string(),
+        ))
+    }
+
     /// Parse the `--database` packs before hashing.
     /// A pack that cannot load fails the run once, not each file.
     pub(super) fn load_database_packs(&self) -> Result<()> {
@@ -668,6 +712,17 @@ impl IdentifyPackSources {
         *self.explicit_packs.borrow_mut() = Some(packs.clone());
         Ok(packs)
     }
+}
+
+/// The titles that explain a disc's track files taken together.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) struct DiscTitles {
+    /// Titles whose every listed track is among the files.
+    pub(super) complete: Vec<IdentifyTitleMatch>,
+    /// Titles with a listed track that no file matches. Empty when any title is complete.
+    pub(super) incomplete: Vec<IdentifyTitleMatch>,
+    /// Why nothing matched, when a pack is not installed.
+    pub(super) hint: Option<String>,
 }
 
 /// How identify reads one file: the archive member to pick and the hashing threads.
@@ -1266,6 +1321,131 @@ impl CliApp {
             resolved,
             checksum_report.thread_execution,
         )
+    }
+
+    /// Hash each track file whole, and collect the platforms the tracks look like. A track that
+    /// cannot be hashed fails with the report `checksum` gives.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn fingerprint_disc_tracks(
+        &self,
+        tracks: &[PathBuf],
+        threads: ThreadBudget,
+    ) -> std::result::Result<(ArtifactFingerprint, Vec<PlatformCandidate>), Box<OperationReport>>
+    {
+        let mut components = Vec::with_capacity(tracks.len());
+        let mut candidates: Vec<PlatformCandidate> = Vec::new();
+        for (index, track) in tracks.iter().enumerate() {
+            let report = self.run_checksum_inner_for_identify(ChecksumCommand {
+                input: track.clone(),
+                more_inputs: Vec::new(),
+                algo: vec!["crc32".to_string(), "md5".to_string(), "sha1".to_string()],
+                select: Vec::new(),
+                filter: Vec::new(),
+                no_extract: true,
+                no_ignore: false,
+                no_trim_fix: true,
+                start: None,
+                length: None,
+                expect_in: Vec::new(),
+                probe: false,
+                threads,
+            });
+            if report.status != OperationStatus::Succeeded {
+                return Err(Box::new(report));
+            }
+            let hashed = IdentifyHashedInput::from_checksum_details(
+                report.details.as_ref().unwrap_or(&Value::Null),
+            );
+            for candidate in
+                detected_platform_candidates(hashed.detected_platform.as_deref(), hashed.is_disc)
+            {
+                if !candidates
+                    .iter()
+                    .any(|known| known.platform == candidate.platform)
+                {
+                    candidates.push(candidate);
+                }
+            }
+            components.push(FingerprintComponent {
+                role: ComponentRole::DataTrack,
+                ordinal: index as u32,
+                // A file hashed whole also satisfies a `track_file` record.
+                hash_scope: "full_file".to_string(),
+                size: hashed.raw_size.unwrap_or(0),
+                crc32: hashed.checksums.get("crc32").cloned(),
+                md5: hashed.checksums.get("md5").cloned(),
+                sha1: hashed.checksums.get("sha1").cloned(),
+                sha256: None,
+                filename: Some(track.display().to_string()),
+            });
+        }
+        Ok((ArtifactFingerprint { components }, candidates))
+    }
+
+    /// Identifies a disc from all its track files at once, each hashed whole.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn identify_disc_tracks(
+        &self,
+        tracks: &[PathBuf],
+        packs: &IdentifyPackSources,
+        threads: ThreadBudget,
+    ) -> std::result::Result<DiscTitles, Box<OperationReport>> {
+        let (fingerprint, mut candidates) = self.fingerprint_disc_tracks(tracks, threads)?;
+        let failed = |error| Box::new(identify_failed_error(error, None));
+        if let Some(entry) = &packs.override_entry {
+            candidates = vec![PlatformCandidate {
+                platform: entry.canonical_platform.clone(),
+                confidence: DetectionConfidence::Certain,
+                evidence: DetectionEvidence::UserOverride,
+            }];
+        }
+        let (selected, missing_platforms) = packs.select(&candidates).map_err(failed)?;
+        let mut merged = MergedMatches::default();
+        for selected_pack in &selected {
+            let IdentifyPackFile::V1(pack) = &selected_pack.pack.file;
+            let outcome =
+                match_fingerprint(&selected_pack.pack.name, pack, &fingerprint).map_err(failed)?;
+            merged.merge_artifact_outcome(
+                &selected_pack.pack,
+                selected_pack.entry.as_ref(),
+                "disc-tracks",
+                outcome,
+            );
+        }
+        // Only a partial match whose title lists a track the disc lacks
+        // casts doubt on the dump. A disc sheet is not compared.
+        // Its text changes with the track names.
+        let (complete, incomplete): (Vec<_>, Vec<_>) =
+            merged.matches.into_iter().partition(|found| {
+                found
+                    .expected_components
+                    .iter()
+                    .filter(|expected| !expected.is_disc_sheet())
+                    .all(|expected| {
+                        fingerprint.components.iter().any(|track| {
+                            track.crc32 == expected.crc32
+                                && (expected.size == 0 || expected.size == track.size)
+                        })
+                    })
+            });
+        debug!(
+            tracks = tracks.len(),
+            complete = complete.len(),
+            incomplete = incomplete.len(),
+            "identified disc tracks"
+        );
+        Ok(DiscTitles {
+            hint: (complete.is_empty() && incomplete.is_empty())
+                .then(|| missing_platforms.first())
+                .flatten()
+                .map(|platform| missing_identify_pack_hint(platform)),
+            incomplete: if complete.is_empty() {
+                incomplete
+            } else {
+                Vec::new()
+            },
+            complete,
+        })
     }
 
     /// The algorithm a bare hex digest belongs to, inferred from its length.

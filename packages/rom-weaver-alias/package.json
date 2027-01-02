@@ -45,6 +45,7 @@
   },
   "man": [
     "docs/man/rom-weaver.1",
+    "docs/man/rom-weaver-audit.1",
     "docs/man/rom-weaver-cheat.1",
     "docs/man/rom-weaver-cheat-list.1",
     "docs/man/rom-weaver-checksum.1",

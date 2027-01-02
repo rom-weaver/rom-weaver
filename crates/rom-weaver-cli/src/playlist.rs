@@ -23,7 +23,7 @@ const PLAYLIST_FORMAT: &str = "m3u";
 const NAME_SEPARATORS: [char; 4] = [' ', '.', '_', '-'];
 
 /// A file name without its final extension. A dotted tail containing a space is not an extension.
-fn stem_of(file_name: &str) -> &str {
+pub(super) fn stem_of(file_name: &str) -> &str {
     match file_name.rsplit_once('.') {
         Some((stem, extension)) if !stem.is_empty() && !extension.contains(' ') => stem,
         _ => file_name,
@@ -128,7 +128,7 @@ pub(super) fn opens_a_stream(name: &str) -> bool {
 
 /// `name` as a file and folder name that every filesystem accepts, or `None` when nothing usable is
 /// left. A folder separator is a path in the wrong place, so it is refused and not replaced.
-fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
+pub(super) fn checked_game_name(name: &str, rule: FileNameRule) -> Option<String> {
     if name.contains(['/', '\\']) {
         return None;
     }
@@ -464,9 +464,15 @@ fn image_companions(input: &Path) -> Vec<Companion> {
     for extension in wanted {
         for cased in [extension.to_string(), extension.to_ascii_uppercase()] {
             let name = format!("{stem}.{cased}");
-            if dir.join(&name).is_file() {
+            let path = dir.join(&name);
+            // A case-insensitive filesystem finds one file under both spellings.
+            if path.is_file()
+                && !found.iter().any(|companion: &Companion| {
+                    rom_weaver_core::paths_refer_to_same_file(&companion.source, &path)
+                })
+            {
                 found.push(Companion {
-                    source: dir.join(&name),
+                    source: path,
                     name,
                     reference: None,
                 });

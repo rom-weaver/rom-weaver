@@ -74,7 +74,7 @@ fn path_key(path: &Path) -> Result<PathBuf> {
 }
 
 /// `path` as a case-insensitive filesystem compares it.
-fn folded_key(path: &Path) -> Result<String> {
+pub(super) fn folded_key(path: &Path) -> Result<String> {
     Ok(path_key(path)?.to_string_lossy().to_lowercase())
 }
 
@@ -87,7 +87,7 @@ fn is_unchanged(op: &FileOp, mode: TransferMode) -> Result<bool> {
         || (mode != TransferMode::Move && paths_refer_to_same_file(source, &op.target)))
 }
 
-fn is_symlink(path: &Path) -> bool {
+pub(super) fn is_symlink(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|metadata| metadata.is_symlink())
 }
 
@@ -176,7 +176,7 @@ fn check_sheet_is_not_a_link(source: &Path) -> Result<()> {
 /// Refuse to move a file out of a folder it cannot be deleted from. A dry run calls this, so it
 /// asks without creating a file. Elsewhere the rename itself fails and the run is undone.
 #[cfg(unix)]
-fn check_can_be_removed(source: &Path) -> Result<()> {
+fn check_can_be_removed(source: &Path, remedy: &str) -> Result<()> {
     use std::os::unix::ffi::OsStrExt;
     let folder = weave_apply::parent_dir(source);
     let name = std::ffi::CString::new(folder.as_os_str().as_bytes())
@@ -186,7 +186,7 @@ fn check_can_be_removed(source: &Path) -> Result<()> {
         return Ok(());
     }
     Err(RomWeaverError::Validation(format!(
-        "`{}` cannot be moved: `{}` is not writable: {}; use --mode copy",
+        "`{}` cannot be moved: `{}` is not writable: {}; {remedy}",
         source.display(),
         folder.display(),
         io::Error::last_os_error()
@@ -196,6 +196,29 @@ fn check_can_be_removed(source: &Path) -> Result<()> {
 /// Refuse a plan that would lose a file, before anything changes, and mark the targets [`apply`]
 /// may replace. `force` is `None` for a command without `--force`.
 pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>) -> Result<()> {
+    check_with_remedy(ops, mode, force, "use --mode copy")
+}
+
+/// Like [`check`], for the moves of a command that has neither `--mode` nor `--force`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn check_renames_in_place(ops: &mut [FileOp]) -> Result<()> {
+    check_with_remedy(
+        ops,
+        TransferMode::Move,
+        None,
+        "make the folder writable, then run again",
+    )
+}
+
+fn check_with_remedy(
+    ops: &mut [FileOp],
+    mode: TransferMode,
+    force: Option<bool>,
+    read_only_remedy: &str,
+) -> Result<()> {
+    // Only Unix asks in advance whether a folder lets a file leave.
+    #[cfg(not(unix))]
+    let _ = read_only_remedy;
     check_targets_are_unique(ops)?;
     let changes = changes(ops, mode)?;
     let sources: Vec<&Path> = changes
@@ -217,7 +240,7 @@ pub(super) fn check(ops: &mut [FileOp], mode: TransferMode, force: Option<bool>)
         for source in &sources {
             check_sheet_is_not_a_link(source)?;
             #[cfg(unix)]
-            check_can_be_removed(source)?;
+            check_can_be_removed(source, read_only_remedy)?;
         }
         for op in &changes {
             check_relative_link_still_resolves(op)?;
@@ -349,7 +372,7 @@ impl Kept<'_> {
 }
 
 /// The longest file name common filesystems take.
-const MAX_NAME_BYTES: usize = 255;
+pub(super) const MAX_NAME_BYTES: usize = 255;
 
 /// `name` with a suffix that marks it as set aside. The process ID keeps two runs in one folder
 /// apart. A name too long for the suffix loses its middle, never its track number or extension.
@@ -623,12 +646,19 @@ impl Transaction<'_> {
             .iter()
             .map(|op| folded_key(&op.target))
             .collect::<Result<HashSet<_>>>()?;
+        // Only a target that exists can be one of the sources, so a large rename into free names
+        // does not compare every pair of files.
+        let existing: Vec<&Path> = ops
+            .iter()
+            .map(|op| op.target.as_path())
+            .filter(|target| target.exists())
+            .collect();
         for path in sources.iter_mut().flatten() {
             // Names that differ only by case can be one file, whatever its inode numbers say.
             let is_taken = target_names.contains(&folded_key(path)?)
-                || ops
+                || existing
                     .iter()
-                    .any(|op| paths_refer_to_same_file(path, &op.target));
+                    .any(|target| paths_refer_to_same_file(path, target));
             if is_taken {
                 *path = self.set_aside(path)?;
             }

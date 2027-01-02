@@ -174,7 +174,7 @@ impl TrimCommand {
     }
 }
 
-const fn default_true() -> bool {
+pub(super) const fn default_true() -> bool {
     true
 }
 
