@@ -25,7 +25,7 @@ use super::{
     common_prefix_len, common_prefix_len_limited, compare_bps_suffixes, copy_target_range,
     crc32_bytes, encode_action_header, encode_signed_offset, initial_bps_sorted_target_len,
     next_bps_sorted_target_len, push_varint, read_bps_create_data, repeated_byte_run_len,
-    try_reserve_exact, validate_output_file,
+    sort_bps_suffixes, try_reserve_exact, validate_output_file,
 };
 use crate::{
     BPS,
@@ -3410,4 +3410,23 @@ fn streaming_source_copy_longer_than_the_buffer_copies_only_the_remainder_last()
         .expect("a copy across two buffers applies");
 
     assert_eq!(fs::read(output_path).expect("output"), source_bytes);
+}
+
+#[test]
+fn suffixes_sort_in_byte_order_with_the_empty_one_first() {
+    let pseudo_random: Vec<u8> = (0..5000_u32)
+        .map(|index| (index.wrapping_mul(2_654_435_761) >> 27) as u8)
+        .collect();
+    for bytes in [
+        &b""[..],
+        b"a",
+        b"banana",
+        &[0xFF; 300],
+        &[0, 0xFF, 0, 0xFF, 0x80, 0x7F, 0],
+        &pseudo_random,
+    ] {
+        let mut expected: Vec<u32> = (0..=bytes.len() as u32).collect();
+        expected.sort_by_key(|start| &bytes[*start as usize..]);
+        assert_eq!(sort_bps_suffixes(bytes).expect("sort"), expected);
+    }
 }

@@ -8,6 +8,7 @@ use std::{
 };
 
 use crc32fast::Hasher;
+use libsais::SuffixArrayConstruction;
 use rayon::prelude::*;
 #[cfg(test)]
 use rom_weaver_checksum::crc32_bytes;
@@ -18,7 +19,6 @@ use rom_weaver_core::{
     ProbeConfidence, ProgressEvent, Result, RomWeaverError, SharedBlockCacheReader,
     SharedThreadPool, ThreadCapability, patch_checksum_mismatch, patch_size_mismatch,
 };
-use suffix_array::SuffixArray;
 use tracing::{debug, trace};
 
 use crate::shared::checked::bytes_available;
@@ -1164,11 +1164,6 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
         let joined_len = sorted_target_len
             .checked_add(self.data.source_len)
             .ok_or_else(|| RomWeaverError::Validation("BPS suffix input size overflowed".into()))?;
-        if joined_len >= u32::MAX as usize {
-            return Err(RomWeaverError::Validation(
-                "BPS suffix input exceeded 32-bit suffix-array range".into(),
-            ));
-        }
 
         self.sorted_target_len = sorted_target_len;
         self.joined = if sorted_target_len == self.data.target_len {
@@ -1183,16 +1178,14 @@ impl<'a> BpsCombinedSuffixMatcher<'a> {
 
         progress.report_indexed(sorted_target_len);
         context.cancel().check()?;
-        let suffix_array = SuffixArray::new(self.joined.as_slice());
-        let (_, sorted) = suffix_array.into_parts();
-        self.sorted = sorted;
+        self.sorted = sort_bps_suffixes(self.joined.as_slice())?;
         context.cancel().check()?;
 
         if self.index_mode == BpsSuffixIndexMode::FastReverse {
             let mut reverse = Vec::new();
             try_reserve_exact(&mut reverse, self.sorted.len(), "BPS suffix reverse index")?;
             reverse.resize(self.sorted.len(), 0u32);
-            // `joined_len` was checked against `u32::MAX`, so every rank fits in a `u32`.
+            // `sort_bps_suffixes` keeps the length within `i32`, so every rank fits in a `u32`.
             let mut rank = 0u32;
             for ranked_positions in self.sorted.chunks(COPY_BUFFER_SIZE) {
                 context.cancel().check()?;
@@ -1398,6 +1391,28 @@ fn bps_varint_len(mut data: u64) -> usize {
         data = (data >> 7) - 1;
     }
     VARINT_MAX_LEN
+}
+
+/// The start of every suffix of `bytes` in byte order. The empty suffix comes first.
+fn sort_bps_suffixes(bytes: &[u8]) -> Result<Vec<u32>> {
+    let empty_suffix = i32::try_from(bytes.len()).map_err(|_| {
+        RomWeaverError::Validation("BPS suffix input exceeded 32-bit suffix-array range".into())
+    })?;
+    let mut sorted = Vec::new();
+    try_reserve_exact(&mut sorted, bytes.len() + 1, "BPS suffix index")?;
+    sorted.resize(bytes.len() + 1, 0_i32);
+    sorted[0] = empty_suffix;
+    if !bytes.is_empty() {
+        SuffixArrayConstruction::for_text(bytes)
+            .in_borrowed_buffer(&mut sorted[1..])
+            .single_threaded()
+            .run()
+            .map_err(|error| {
+                RomWeaverError::Validation(format!("BPS suffix sort failed: {error}"))
+            })?;
+    }
+    // Positions are never negative, and collecting reuses the allocation.
+    Ok(sorted.into_iter().map(i32::cast_unsigned).collect())
 }
 
 fn bps_create_suffix_index_mode(source_len: u64, target_len: u64) -> Result<BpsSuffixIndexMode> {
