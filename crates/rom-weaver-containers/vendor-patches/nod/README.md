@@ -8,7 +8,7 @@ PR statuses reflect the public upstream audit dated 2026-10-15. `no-submission-f
 
 Patch 0027 checks H3 table bounds, reads H3 directly for hash verification, and bounds DOL allocations against the partition extent. Hash verification no longer parses boot metadata. Metadata requests still validate apploader and DOL sizes.
 
-Patch 0032 subtracts instead of adding when it matches a sector's hash exceptions, so a group's last sector does not overflow the 16-bit offset.
+Patch 0032 keeps the hash exceptions of a group's last sector. It subtracts the sector base, so the 16-bit offset cannot overflow.
 
 Patch 0029 lets the sector-group loader verify Wii H0–H3 hashes of real sectors against a registered H3 table before re-encrypting a group, so WIA/RVZ extraction verifies hashes during its single Original-mode copy on the preloader threads. The disc reader replays each group's mismatches, in read order, into the same summary a validating partition reader builds.
 

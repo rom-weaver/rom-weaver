@@ -196,7 +196,7 @@ fn read_max(bytes: &[u8]) -> Option<Ps2Directory> {
     }
     let directory = entry_name(bytes, MAX_DIRECTORY_NAME)?;
     // Some writers store the unpacked size where the packed one belongs, so neither is trusted.
-    // Only what the next file needs is unpacked, so data that ends early fails at the first gap.
+    // Unpack only what the next file needs, so truncated data fails early.
     let mut unpacker = lzari::Unpacker::new(packed, size)?;
     let mut files = Vec::new();
     let mut offset = 0;

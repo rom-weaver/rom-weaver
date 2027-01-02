@@ -119,8 +119,7 @@ impl Decoder<'_> {
     }
 }
 
-/// Decodes LZARI data a part at a time, so a reader can give up on a damaged save before it has
-/// unpacked all of it.
+/// Decodes LZARI data on demand, one literal or match at a time.
 pub(super) struct Unpacker<'a> {
     decoder: Decoder<'a>,
     model: Model,

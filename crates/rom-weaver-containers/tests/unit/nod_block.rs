@@ -568,7 +568,7 @@ fn append_hash_exceptions_rebases_offsets_into_the_target_sector() {
 
 #[test]
 fn append_hash_exceptions_keeps_the_last_sector_of_a_group() {
-    // Sector 63 owns offsets 64512..=65535, so the end of its range does not fit in a u16.
+    // Sector 63 owns offsets 64512..=65535, and 65536 does not fit in a u16.
     let mut block = Block::sectors(0, 64, BlockKind::Raw);
     let first = WIAException {
         offset: (63 * HASHES_SIZE as u16).into(),

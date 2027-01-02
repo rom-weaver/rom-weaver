@@ -712,7 +712,7 @@ fn lzari_follows_the_reference_encoder() {
     assert!(lzari::decode(&packed[..20], expected.len()).is_none());
     assert_eq!(lzari::decode(&packed, 0), Some(Vec::new()));
 
-    // The first bytes come out without the rest, so data cut after them still gives them.
+    // Truncated data still yields its leading bytes.
     let mut cut = lzari::Unpacker::new(&packed[..20], expected.len()).unwrap();
     assert_eq!(&cut.first(10).unwrap()[..10], &expected[..10]);
     assert!(cut.first(expected.len()).is_none());
