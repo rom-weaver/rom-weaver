@@ -567,6 +567,33 @@ fn append_hash_exceptions_rebases_offsets_into_the_target_sector() {
 }
 
 #[test]
+fn append_hash_exceptions_keeps_the_last_sector_of_a_group() {
+    // Sector 63 owns offsets 64512..=65535, and 65536 does not fit in a u16.
+    let mut block = Block::sectors(0, 64, BlockKind::Raw);
+    let first = WIAException {
+        offset: (63 * HASHES_SIZE as u16).into(),
+        hash: [0x01; 20],
+    };
+    let last = WIAException {
+        offset: u16::MAX.into(),
+        hash: [0x02; 20],
+    };
+    let previous_sector = WIAException {
+        offset: (63 * HASHES_SIZE as u16 - 1).into(),
+        hash: [0x03; 20],
+    };
+    block.hash_exceptions =
+        vec![vec![first, last, previous_sector].into_boxed_slice()].into_boxed_slice();
+
+    let mut out = Vec::new();
+    block
+        .append_hash_exceptions(63, 0, &mut out)
+        .expect("sector is in the block");
+    let offsets: Vec<u16> = out.iter().map(|exception| exception.offset.get()).collect();
+    assert_eq!(offsets, [0, HASHES_SIZE as u16 - 1]);
+}
+
+#[test]
 fn append_hash_exceptions_yields_nothing_for_a_group_without_a_list() {
     let block = Block::sectors(0, 64, BlockKind::Raw);
     let mut out = Vec::new();

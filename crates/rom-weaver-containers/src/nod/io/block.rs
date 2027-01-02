@@ -403,7 +403,8 @@ impl Block {
         out.extend(self.hash_exceptions.get(group).iter().flat_map(|list| {
             list.iter().filter_map(|exception| {
                 let offset = exception.offset.get();
-                if offset >= base_offset && offset < base_offset + HASHES_SIZE as u16 {
+                // The last sector's range ends at 65536, which does not fit in a u16.
+                if offset >= base_offset && offset - base_offset < HASHES_SIZE as u16 {
                     let new_offset = (offset - base_offset) + new_base_offset;
                     Some(WIAException {
                         offset: new_offset.into(),
