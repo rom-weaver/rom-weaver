@@ -55,11 +55,11 @@ fn padded_sizes_cannot_expand_the_editable_payload() {
 fn a_behavior_keeps_the_settings_made_before_it() {
     let built = field("name", 0, Storage::U8)
         .text_codec("letters")
-        .presentation(field::Presentation::new(3, 7))
+        .presentation(field::Presentation::new(3))
         .behavior(field::FieldBehavior::default());
     assert_eq!(built.behavior.text_codec.as_deref(), Some("letters"));
     let presentation = built.behavior.presentation.unwrap();
-    assert_eq!((presentation.section_id, presentation.offset), (3, 7));
+    assert_eq!(presentation.section_id, 3);
 }
 
 #[test]

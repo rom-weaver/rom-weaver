@@ -304,58 +304,6 @@ fn edits_both_copies_and_repairs_each_checksum() {
     }
 }
 
-/// `set` writes the byte at a distance from the start of the list.
-fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) {
-    let end = capacity * size + 1;
-    set(0, capacity as u8);
-    set(end, 0xff);
-    // Neighbors differ, so a position that is off by one byte finds a wrong value.
-    for distance in 1..end {
-        set(distance, (distance % 97) as u8 + 1);
-    }
-}
-
-/// Fills every item list, then checks that each item reports the byte holding its value.
-#[test]
-fn every_item_reports_the_byte_that_holds_it() {
-    for (id, family) in [
-        ("pokemon-gold", Family::GoldSilver),
-        ("pokemon-silver", Family::GoldSilver),
-        ("pokemon-crystal", Family::Crystal),
-    ] {
-        let mut bytes = fixture(family);
-        let shift = usize::from(matches!(family, Family::Crystal));
-        for layout in layouts(family) {
-            for (start, capacity, size) in ITEM_LISTS {
-                fill_item_list(capacity, size, |distance, value| {
-                    bytes[slot_offset(family, *layout, start + shift + distance)] = value;
-                });
-            }
-            repair(&mut bytes, *layout);
-        }
-        let handler = handler(id);
-        let game = handler.definitions()[0].identity.clone();
-        let document = handler.parse(&input(bytes.clone(), id), &game).unwrap();
-        let items: Vec<_> = document
-            .fields
-            .iter()
-            .filter(|field| {
-                field.id.starts_with("inventory.") && !field.id.starts_with("inventory.tm_hm.")
-            })
-            .collect();
-        assert_eq!(items.len(), 20 * 2 + 25 + 12 * 2 + 50 * 2, "{id}");
-        for field in items {
-            let stored = bytes[usize::from(field.offset)];
-            assert_eq!(
-                field.value,
-                SaveValue::U32(stored.into()),
-                "{id}: {}",
-                field.id
-            );
-        }
-    }
-}
-
 #[test]
 fn exposes_partial_recovery_read_only_and_rejects_edits() {
     for (id, family) in [
@@ -607,5 +555,47 @@ fn gold_silver_option_edits_leave_the_backup_copy_alone() {
             assert_ne!(expected, source.bytes, "{} {}", game.id, field.id);
             assert!(bytes == expected, "{} {}", game.id, field.id);
         }
+    }
+}
+
+/// `set` writes the byte at a distance from the start of the list.
+fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) {
+    let end = capacity * size + 1;
+    set(0, capacity as u8);
+    set(end, 0xff);
+    // Neighbors differ, so a position that is off by one byte finds a wrong value.
+    for distance in 1..end {
+        set(distance, (distance % 97) as u8 + 1);
+    }
+}
+
+#[test]
+fn every_item_list_parses_when_full() {
+    for (id, family) in [
+        ("pokemon-gold", Family::GoldSilver),
+        ("pokemon-silver", Family::GoldSilver),
+        ("pokemon-crystal", Family::Crystal),
+    ] {
+        let mut bytes = fixture(family);
+        let shift = usize::from(matches!(family, Family::Crystal));
+        for layout in layouts(family) {
+            for (start, capacity, size) in ITEM_LISTS {
+                fill_item_list(capacity, size, |distance, value| {
+                    bytes[slot_offset(family, *layout, start + shift + distance)] = value;
+                });
+            }
+            repair(&mut bytes, *layout);
+        }
+        let handler = handler(id);
+        let game = handler.definitions()[0].identity.clone();
+        let document = handler.parse(&input(bytes, id), &game).unwrap();
+        let items = document
+            .fields
+            .iter()
+            .filter(|field| {
+                field.id.starts_with("inventory.") && !field.id.starts_with("inventory.tm_hm.")
+            })
+            .count();
+        assert_eq!(items, 20 * 2 + 25 + 12 * 2 + 50 * 2, "{id}");
     }
 }

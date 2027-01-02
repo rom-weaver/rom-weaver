@@ -2,7 +2,7 @@ use super::*;
 use pokemon_game_boy_tables::{
     ItemList, TEXT_SPEEDS, battle_options, dex, english_codec, name_field, play_time_text,
 };
-use pokemon_tables::{FieldTable, KANTO_BADGES, at_most, check, flat_place, recovery, save_layout};
+use pokemon_tables::{FieldTable, KANTO_BADGES, at_most, check, recovery, save_layout};
 
 const SAVE_SIZE: usize = 32768;
 /// The one checksummed block that holds every editable value.
@@ -248,7 +248,7 @@ fn yellow_extras(table: &FieldTable) -> [FieldDefinition; 3] {
 }
 
 fn fields(is_yellow: bool) -> Vec<FieldDefinition> {
-    let table = FieldTable { place: &flat_place };
+    let table = FieldTable::WHOLE_SAVE;
     let mut fields = trainer(&table);
     fields.extend(options(&table, is_yellow));
     fields.extend(table.badges(1, (9730, 0), &KANTO_BADGES));

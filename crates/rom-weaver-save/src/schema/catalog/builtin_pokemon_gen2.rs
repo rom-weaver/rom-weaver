@@ -2,9 +2,7 @@ use super::*;
 use pokemon_game_boy_tables::{
     ItemList, TEXT_SPEEDS, battle_options, dex, english_codec, name_field, play_time_text,
 };
-use pokemon_tables::{
-    FieldTable, KANTO_BADGES, failure, flat_place, recovery, recovery_outcome, save_layout,
-};
+use pokemon_tables::{FieldTable, KANTO_BADGES, failure, recovery, recovery_outcome, save_layout};
 
 const SAVE_SIZE: usize = 32768;
 /// The start of the main copy, with the trainer ID and then the trainer name.
@@ -78,16 +76,6 @@ impl Offsets {
             (self.play_time + 5, Storage::U8),
         ]
     }
-}
-
-/// Gold and Silver count the money and badges from 9177.
-fn gold_silver_place(offset: usize) -> (u8, u16) {
-    let start = if offset < 9177 { DATA } else { 9177 };
-    flat_place(offset - start)
-}
-
-fn crystal_place(offset: usize) -> (u8, u16) {
-    flat_place(offset - DATA)
 }
 
 /// A big-endian number that names its encoding.
@@ -254,18 +242,11 @@ fn item_fields(table: &FieldTable, list: &ItemList) -> Vec<FieldDefinition> {
 }
 
 fn fields(offsets: &Offsets, is_crystal: bool) -> Vec<FieldDefinition> {
-    let trainer_table = FieldTable {
-        place: if is_crystal {
-            &crystal_place
-        } else {
-            &gold_silver_place
-        },
-    };
-    let table = FieldTable { place: &flat_place };
-    let mut fields = trainer(&trainer_table, offsets);
+    let table = FieldTable::WHOLE_SAVE;
+    let mut fields = trainer(&table, offsets);
     fields.extend(options(&table, is_crystal));
-    fields.extend(play_time(&trainer_table, offsets));
-    fields.extend(badges(&trainer_table, offsets.badges()));
+    fields.extend(play_time(&table, offsets));
+    fields.extend(badges(&table, offsets.badges()));
     fields.extend(dex(&table, "owned", offsets.dex, DEX_ENTRIES));
     fields.extend(dex(&table, "seen", offsets.dex + 32, DEX_ENTRIES));
     fields.extend(machines(&table, offsets.machines()));

@@ -75,10 +75,9 @@ impl ChecksumDefinition {
     }
 }
 impl field::Presentation {
-    pub fn new(section_id: u8, offset: u16) -> Self {
+    pub fn new(section_id: u8) -> Self {
         Self {
             section_id,
-            offset,
             kind: None,
             constraints: None,
             step: None,

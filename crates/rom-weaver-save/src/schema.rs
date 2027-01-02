@@ -1304,7 +1304,6 @@ impl FieldSchema {
             id: self.id.to_string(),
             label: self.label.to_string(),
             section_id: (self.offset / 65536) as u8,
-            offset: (self.offset % 65536) as u16,
             kind,
             value,
             editable: self.editable,
@@ -1323,7 +1322,6 @@ impl FieldSchema {
         };
         if let Some(presentation) = self.behavior.presentation() {
             output.section_id = presentation.section_id;
-            output.offset = presentation.offset;
             if let Some(kind) = &presentation.kind {
                 output.kind = kind.clone();
             }
