@@ -67,6 +67,7 @@ The homepage and published tool pages have Markdown alternatives at `/index.md` 
 - [Patch a 3DS ROM](https://rom-weaver.com/docs/patch-3ds-roms): Browser steps for a `.3ds`, `.cci`, `.z3ds`, or `.zcci` ROM. Covers encrypted and decrypted ROMs.
 - [Patch a GBA ROM](https://rom-weaver.com/docs/patch-gba-roms): Browser steps to patch a `.gba` ROM with UPS, BPS, IPS, or xdelta. Covers archives, trimming, header notes, and checksums.
 - [Patch a SNES ROM](https://rom-weaver.com/docs/patch-snes-roms): Browser steps to patch `.sfc` and `.smc` ROMs with BPS or IPS. Covers copier headers, MSU-1 pack renaming, and Emulator testing.
+- [Patch an NES ROM](https://rom-weaver.com/docs/patch-nes-roms): Browser steps to patch `.nes` and `.fds` ROMs with IPS, BPS, UPS, or xdelta. Covers 16-byte iNES headers, checksums, and Emulator testing.
 - [Patch a Nintendo DS ROM](https://rom-weaver.com/docs/patch-ds-roms): Browser steps to patch a `.nds` ROM with xdelta, BPS, or IPS. Also restore trimmed padding and test the result.
 - [Patch a PlayStation 1 game](https://rom-weaver.com/docs/patch-ps1-games): Browser steps to patch BIN/CUE, CHD, or PBP discs with PPF, xdelta, or BPS and undo PPF3 patches.
 - [Apply Dreamcast DCP patches](https://rom-weaver.com/docs/apply-rom-patches#apply-a-dreamcast-dcp-patch): Rebuild a Dreamcast disc in the browser from one DCP patch. It takes the disc as GDI or CUE with tracks, a GD-ROM CHD, or an archive of them. DCP must run alone.

@@ -154,6 +154,7 @@ describe("groupDocNavigationRoutes", () => {
       "docs/patch-3ds-roms",
       "docs/patch-gba-roms",
       "docs/patch-snes-roms",
+      "docs/patch-nes-roms",
       "docs/patch-ds-roms",
       "docs/patch-ps1-games",
     ]);

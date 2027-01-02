@@ -1,6 +1,6 @@
 # Search ROM checksums: CRC32, MD5, SHA-1
 
-Look up a game by its checksum (also called a hash—the unique file code listed in a patch's readme or ROM database) without adding a ROM file.
+Check a ROM hash by CRC32, MD5, or SHA-1 against local game databases. Look up a game without adding a ROM file. Files stay private.
 
 To identify a file you already have, use [Identify a ROM by checksum](identify-roms-browser.md). To calculate or compare hashes for a file, use [Calculate ROM checksums](checksum-roms-browser.md).
 

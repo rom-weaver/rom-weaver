@@ -7835,6 +7835,11 @@ msgstr "Patch-Ergebnis"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "NES-ROMs patchen"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patchSnesGuide"
 msgstr "SNES-ROMs patchen"
 

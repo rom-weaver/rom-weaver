@@ -1,6 +1,6 @@
 # BPS vs IPS, UPS, xdelta, PPF: ROM patch formats
 
-Compare BPS vs IPS, UPS, xdelta, and PPF ROM patch formats by checksum validation, size limits, disc layout, and compatible patchers.
+BPS checks ROM checksums and handles large files. IPS has no checks and a 16 MiB limit. Compare BPS vs IPS, UPS, xdelta, and PPF here.
 
 <a id="choosing-a-patch-format"></a>
 
