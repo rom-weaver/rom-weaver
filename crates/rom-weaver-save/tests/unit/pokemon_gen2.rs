@@ -156,6 +156,14 @@ fn repair(bytes: &mut [u8], layout: Layout) {
         .copy_from_slice(&checksum.to_le_bytes());
 }
 
+/// Address, capacity and slot size of each item list.
+const ITEM_LISTS: [(usize, usize, usize); 4] = [
+    (0x241f, 20, 2),
+    (0x2449, 25, 1),
+    (0x2464, 12, 2),
+    (0x247e, 50, 2),
+];
+
 pub(super) fn fixture(family: Family) -> Vec<u8> {
     let mut bytes = vec![0; 32 * 1024];
     bytes[0x2000] = 3;
@@ -166,7 +174,7 @@ pub(super) fn fixture(family: Family) -> Vec<u8> {
         bytes[layout.player_one.offset + 2..layout.player_one.offset + 9]
             .copy_from_slice(&[0x8f, 0x8b, 0x80, 0x98, 0x84, 0x91, 0x50]);
         let shift = usize::from(matches!(family, Family::Crystal));
-        for base in [0x241f, 0x2449, 0x2464, 0x247e] {
+        for (base, ..) in ITEM_LISTS {
             bytes[slot_offset(family, *layout, base + shift + 1)] = 0xff;
         }
         let items = slot_offset(family, *layout, 0x241f + shift);
@@ -547,5 +555,46 @@ fn gold_silver_option_edits_leave_the_backup_copy_alone() {
             assert_ne!(expected, source.bytes, "{} {}", game.id, field.id);
             assert!(bytes == expected, "{} {}", game.id, field.id);
         }
+    }
+}
+
+/// `set` writes the byte at a distance from the start of the list.
+fn fill_item_list(capacity: usize, size: usize, mut set: impl FnMut(usize, u8)) {
+    let end = capacity * size + 1;
+    set(0, capacity as u8);
+    set(end, 0xff);
+    for distance in 1..end {
+        set(distance, (distance % 97) as u8 + 1);
+    }
+}
+
+#[test]
+fn every_item_list_parses_when_full() {
+    for (id, family) in [
+        ("pokemon-gold", Family::GoldSilver),
+        ("pokemon-silver", Family::GoldSilver),
+        ("pokemon-crystal", Family::Crystal),
+    ] {
+        let mut bytes = fixture(family);
+        let shift = usize::from(matches!(family, Family::Crystal));
+        for layout in layouts(family) {
+            for (start, capacity, size) in ITEM_LISTS {
+                fill_item_list(capacity, size, |distance, value| {
+                    bytes[slot_offset(family, *layout, start + shift + distance)] = value;
+                });
+            }
+            repair(&mut bytes, *layout);
+        }
+        let handler = handler(id);
+        let game = handler.definitions()[0].identity.clone();
+        let document = handler.parse(&input(bytes, id), &game).unwrap();
+        let items = document
+            .fields
+            .iter()
+            .filter(|field| {
+                field.id.starts_with("inventory.") && !field.id.starts_with("inventory.tm_hm.")
+            })
+            .count();
+        assert_eq!(items, 20 * 2 + 25 + 12 * 2 + 50 * 2, "{id}");
     }
 }
