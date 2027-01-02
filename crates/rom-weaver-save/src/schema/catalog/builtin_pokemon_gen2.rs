@@ -2,7 +2,9 @@ use super::*;
 use pokemon_game_boy_tables::{
     ItemList, TEXT_SPEEDS, battle_options, dex, english_codec, name_field, play_time_text,
 };
-use pokemon_tables::{FieldTable, KANTO_BADGES, failure, flat_place, recovery, save_layout};
+use pokemon_tables::{
+    FieldTable, KANTO_BADGES, failure, flat_place, recovery, recovery_outcome, save_layout,
+};
 
 const SAVE_SIZE: usize = 32768;
 /// The start of the main copy, with the trainer ID and then the trainer name.
@@ -153,8 +155,7 @@ fn play_time(table: &FieldTable, offsets: &Offsets) -> impl Iterator<Item = Fiel
     parts.into_iter().zip(offsets.play_time_parts()).map(part)
 }
 
-fn options(is_crystal: bool) -> Vec<FieldDefinition> {
-    let table = FieldTable { place: &flat_place };
+fn options(table: &FieldTable, is_crystal: bool) -> Vec<FieldDefinition> {
     let text_speed = table.choice(
         "options.text_speed",
         "Text speed",
@@ -168,7 +169,7 @@ fn options(is_crystal: bool) -> Vec<FieldDefinition> {
         ((OPTIONS, Storage::U8), &[("mono", 0), ("stereo", 1)]),
     );
     let mut fields = vec![text_speed.mask(7)];
-    fields.extend(battle_options(&table, OPTIONS));
+    fields.extend(battle_options(table, OPTIONS));
     fields.extend([
         sound.mask(32),
         table
@@ -262,7 +263,7 @@ fn fields(offsets: &Offsets, is_crystal: bool) -> Vec<FieldDefinition> {
     };
     let table = FieldTable { place: &flat_place };
     let mut fields = trainer(&trainer_table, offsets);
-    fields.extend(options(is_crystal));
+    fields.extend(options(&table, is_crystal));
     fields.extend(play_time(&trainer_table, offsets));
     fields.extend(badges(&trainer_table, offsets.badges()));
     fields.extend(dex(&table, "owned", offsets.dex, DEX_ENTRIES));
@@ -439,20 +440,20 @@ fn is_not_japanese_gold_silver() -> rules::Condition {
 /// A save whose other copy is damaged can be read but not edited.
 fn one_copy_left() -> runtime::RecoveryOutcome {
     runtime::RecoveryOutcome {
-        state: SaveIntegrityState::PartiallyRecoverable,
         disable_editing: true,
-        issue: Some(failure(
-            "redundant_slot_invalid",
-            "One primary or backup save copy failed integrity checks",
-        )),
-        warning: Some("One save copy is invalid; editing is disabled".into()),
         field_warning: Some("Editing needs valid primary and backup save data".into()),
         edit_error: Some(failure(
             "save_integrity_partial",
             "normal edits need valid primary and backup save data",
         )),
-        parse_error: None,
-        section_id: false,
+        ..recovery_outcome(
+            SaveIntegrityState::PartiallyRecoverable,
+            failure(
+                "redundant_slot_invalid",
+                "One primary or backup save copy failed integrity checks",
+            ),
+            "One save copy is invalid; editing is disabled",
+        )
     }
 }
 
