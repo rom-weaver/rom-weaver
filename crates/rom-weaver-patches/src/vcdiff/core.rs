@@ -1865,15 +1865,7 @@ pub(super) fn build_native_window(
         }
     } else {
         let config = config::config_for_level(options.level);
-        let mut engine = MatchEngine::new(config, source.len() as u64, target.len().max(64));
-        if !source.is_empty() {
-            engine.index_source(&source);
-        }
-        let raw = if source.is_empty() {
-            engine.find_matches(target, None::<&&[u8]>)
-        } else {
-            engine.find_matches(target, Some(&source))
-        };
+        let raw = find_matches(config, source, target);
         split_mixed_runs(pipeline::optimize(&raw, target), target)
     };
 

@@ -10,7 +10,7 @@ use std::{
 
 use oxidelta::{
     compress::{encoder::CompressOptions, pipeline, secondary},
-    hash::{config, matching::MatchEngine},
+    hash::config,
     vcdiff::{
         code_table::{Instruction, XD3_ADD, XD3_CPY, XD3_NOOP, XD3_RUN, default_code_table},
         decoder::{self as oxidelta_decoder, DecodeError as OxideltaDecodeError},
@@ -70,6 +70,10 @@ use self::decode_secondary::*;
 #[path = "vcdiff/decode_helpers.rs"]
 mod decode_helpers;
 use self::decode_helpers::*;
+
+#[path = "vcdiff/matcher.rs"]
+mod matcher;
+use self::matcher::*;
 
 #[cfg(test)]
 #[path = "../tests/unit/vcdiff.rs"]

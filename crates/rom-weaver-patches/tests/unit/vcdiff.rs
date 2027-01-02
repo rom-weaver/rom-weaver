@@ -1308,7 +1308,7 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
         use rom_weaver_core::XdeltaSecondaryMode as Mode;
         // (label, family, length, mode, expected secondary id)
         let cases: [(&str, u8, usize, Mode, Option<u8>); 5] = [
-            // base 186, djw 154, lzma 231
+            // base 145, djw 143, lzma 230
             (
                 "djw smaller than lzma",
                 0,
@@ -1316,19 +1316,19 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
                 Mode::Auto,
                 Some(XDELTA_DJW_SECONDARY_ID),
             ),
-            // base 1072, djw 721, lzma 717
+            // base 481, djw 308, lzma 302
             (
                 "lzma smaller than djw",
-                0,
-                2186,
+                2,
+                4172,
                 Mode::Auto,
                 Some(XDELTA_LZMA_SECONDARY_ID),
             ),
-            // base 479, djw 310, lzma 310
+            // base 483, djw 315, lzma 315
             (
                 "djw and lzma tie",
                 2,
-                4178,
+                4238,
                 Mode::Auto,
                 Some(XDELTA_DJW_SECONDARY_ID),
             ),
@@ -1341,7 +1341,7 @@ fn create_xdelta_patch_picks_the_smallest_candidate_and_keeps_ties_with_the_earl
                 None,
             ),
             // base 188, lzma 188: a candidate equal to the baseline does not win
-            ("lzma ties the baseline", 2, 1292, Mode::Lzma, None),
+            ("lzma ties the baseline", 2, 1275, Mode::Lzma, None),
         ];
         for (label, family, len, mode, expected_id) in cases {
             let target = secondary_selection_target(family, len);
@@ -2683,6 +2683,9 @@ fn generated_large_streaming_source_and_target() -> (Vec<u8>, Vec<u8>) {
     ] {
         target[offset..offset + replacement.len()].copy_from_slice(replacement);
     }
+    // New data that compresses, so that LZMA makes the patch smaller.
+    let added = secondary_selection_target(2, 4172);
+    target[2_000_000..2_000_000 + added.len()].copy_from_slice(&added);
 
     source[128_000..128_000 + b"SOURCE-ONLY-DATA".len()].copy_from_slice(b"SOURCE-ONLY-DATA");
 
