@@ -88,6 +88,10 @@ test.each(["en", "de", "es", "fr", "id", "pt-br"])(
       host.style.width = `${width}px`;
       for (const tile of host.querySelectorAll(".home-tile")) {
         expect(tile.scrollWidth).toBeLessThanOrEqual(tile.clientWidth);
+        // A tile grows to fit its label, so compare it with the column that holds it.
+        expect(tile.getBoundingClientRect().width).toBeLessThanOrEqual(
+          tile.parentElement.getBoundingClientRect().width,
+        );
         expect(tile.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
       }
     }

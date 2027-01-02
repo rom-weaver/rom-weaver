@@ -481,7 +481,8 @@
 }
 .rw-app .home-tile-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Not minmax(0, 1fr): a column MUST be able to widen for a label and its chip, as in French at 900px. */
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   padding: 0;
   margin: 0;
