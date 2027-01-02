@@ -110,7 +110,7 @@ export const testCoreControls = (cases, bootTimeoutMs) =>
       }
 
       // Reading a state MUST leave nothing behind in the core. The core hands out the same address again once the
-      // last state is freed, and a new one each time while states pile up.
+      // last state is freed. It gives a new address each time while states pile up.
       if (hasStates && !COMPRESSED_STATES.has(core)) {
         const { Module: module } = emulator.gameManager;
         const addresses = [1, 2, 3, 4, 5].map(() => {

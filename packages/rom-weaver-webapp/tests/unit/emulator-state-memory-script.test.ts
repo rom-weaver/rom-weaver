@@ -79,7 +79,7 @@ describe("the memory of a save state", () => {
   });
 });
 
-/** Runs a real PlayStation 2 player's hook on a core with no state function, as EmulatorJS 4.2.3 built it. */
+/** Runs the PlayStation 2 player's hook on a core with no state function. */
 const startOldCore = (info: string) => {
   const html = createEmulatorDocument("/data/", "blob:game", "game", "tabstationtoo", { headless: true });
   const script =

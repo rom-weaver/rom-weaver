@@ -14,8 +14,8 @@ ${body}          },
         });`;
 
 /**
- * Pass each `window.EJS_Runtime` set from now on through `wrapName`, a function in the enclosing script that takes the
- * core's start function and returns its replacement. Hooks that earlier scripts installed apply first.
+ * Passes each later `window.EJS_Runtime` set through `wrapName`, a function in the enclosing script.
+ * Earlier hooks apply first. `wrapName` takes and returns the core's start function.
  */
 const createRuntimeHook = (wrapName: string) => `let runtime;
         const previous = Object.getOwnPropertyDescriptor(window, "EJS_Runtime");

@@ -10,9 +10,8 @@ const TAKE_CORE_STATE_SCRIPT = `
         };`;
 
 /**
- * Declares `locateCoreState(info)` inside a frame script. `info` is the text of the core's `save_state_info`:
- * "size|address|1", or an error message first. It returns the state's place in the core's memory, and throws that
- * message when the core made no state.
+ * Declares `locateCoreState(info)` in a frame script, which returns the state's `{ start, end }` range.
+ * `info` is the core's `save_state_info` text: "size|address|1", or an error message that it throws.
  */
 const LOCATE_CORE_STATE_SCRIPT = `
         const locateCoreState = (info) => {
