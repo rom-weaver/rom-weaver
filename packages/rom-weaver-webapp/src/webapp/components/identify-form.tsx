@@ -572,7 +572,7 @@ const IdentifyForm = ({
   useEffect(() => {
     if (lookupRequest?.result) applyLookupRef.current(lookupRequest.result);
   }, [lookupRequest]);
-  // Only changes are reported: the empty result at mount would clear the game picked on Apply.
+  // Only changes are reported. The empty result at mount would clear the game picked on Apply.
   const reportedResultRef = useRef(romLookup.result);
   useEffect(() => {
     if (reportedResultRef.current === romLookup.result) return;

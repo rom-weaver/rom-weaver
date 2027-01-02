@@ -8,8 +8,8 @@ import { focusMainLanding } from "../focus-main.ts";
 type HostedFindRequest = ScopedFindRequest & { id: number; inDialog: boolean };
 
 /**
- * Takes a page's request for Find. `show` MUST render the box before it returns: iOS raises the
- * keyboard only for a focus made inside the tap, on a box that is already on screen.
+ * Takes a page's request for Find. `show` MUST render the box before it returns. iOS raises the keyboard only for
+ * a focus made inside the tap. The box MUST already be on screen.
  */
 const useFindRequest = (show: (inDialog: boolean) => void) => {
   const [request, setRequest] = useState<HostedFindRequest>();
@@ -65,10 +65,10 @@ const useScopedFind = ({
   const closeHostDialog = () => {
     const dialog = dialogRequest?.trigger.closest("dialog");
     dialog?.dispatchEvent(new Event("cancel", { cancelable: true }));
-    // Close now: a dialog the destination opens in this same update would render inside a modal one.
+    // Close now. A dialog the destination opens in this same update would render inside a modal one.
     dialog?.close();
   };
-  /** Delivers a picked game to the chip's page; the field that asked keeps the reader where they are. */
+  /** Delivers a picked game to the chip's page. The field that asked keeps the reader where they are. */
   const pickGame = (scope: FindScope | null, result: RomLookupResult) => {
     // Apply's own field leaves the page once it holds a ROM or a declared check. That pick takes the
     // Apply route below, which asks before it resets the page.

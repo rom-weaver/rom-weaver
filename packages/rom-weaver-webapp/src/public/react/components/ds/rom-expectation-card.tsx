@@ -423,11 +423,11 @@ const RomExpectationCard = ({
   );
 };
 
-/** Set on the Weave page, whose search takes Apply's scope but names itself on the chip. */
+/** Set on the Weave page. Its search takes Apply's scope but names itself on the chip. */
 const WeaveSearchContext = createContext(false);
 
 /**
- * The button that opens Find for this run's ROM, with this page's chip, and feeds `lookup`.
+ * The button opens Find for this run's ROM with this page's chip and feeds `lookup`.
  * Variants: `hero` for empty input steps, `section` beside the empty ROM prompt, and `compact` to
  * refine an expectation.
  */

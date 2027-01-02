@@ -303,7 +303,7 @@ describe("Find", () => {
     const { container } = render(withSettings(<Masthead {...props} />));
     fireEvent.keyDown(document, { key: "/" });
     fireEvent.change(findInput(container), { target: { value: "apply" } });
-    // Server and identify entries and the guides settle first: each is a reason to search again.
+    // Server and identify entries and the guides settle first. Each is a reason to search again.
     await act(() => new Promise((resolve) => setTimeout(resolve, 1000)));
     const searches = searchFind.mock.calls.length;
     expect(searches).toBeGreaterThan(0);
@@ -422,7 +422,7 @@ describe("Find", () => {
     expect(input.hasAttribute("aria-activedescendant")).toBe(false);
     expect(input.hasAttribute("aria-controls")).toBe(false);
     expect(embedded.querySelector('[role="status"]')?.textContent).toBe("");
-    // The sheet closes the box, so an empty one offers no close button of its own.
+    // The sheet closes the box. So an empty one offers no close button of its own.
     expect(embedded.querySelector(".find-close")).toBeNull();
     // Whitespace is not a query, so the nav stays.
     fireEvent.change(input, { target: { value: "  " } });

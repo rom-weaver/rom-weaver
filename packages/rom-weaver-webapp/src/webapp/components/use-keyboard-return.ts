@@ -5,7 +5,7 @@ const TAP_SLOP_PX = 10;
 
 /**
  * Keeps the box above the on-screen keyboard after an app switch, during which it stays focused.
- * iOS moves the page only for tap-made focus, so the next tap outside a control refocuses the box.
+ * iOS moves the page only for tap-made focus. The next tap outside a control refocuses the box.
  */
 const useKeyboardReturn = (inputRef: RefObject<HTMLInputElement | null>, open: boolean) => {
   useEffect(() => {

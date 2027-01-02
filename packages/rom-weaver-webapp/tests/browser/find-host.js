@@ -1,6 +1,6 @@
 /**
- * The shell's Find, for a form mounted without the app around it: a page's search field opens it,
- * and these helpers type into it and pick a row the way a reader does.
+ * The shell's Find for a form mounted without the app. A page's search field opens it. These helpers type into it
+ * and pick a row the way a reader does.
  */
 import { createElement } from "react";
 import { createRoot } from "react-dom/client";

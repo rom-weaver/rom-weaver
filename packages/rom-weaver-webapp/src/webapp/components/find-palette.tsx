@@ -551,7 +551,7 @@ const FindResults = ({
 );
 
 /**
- * Find: one box for every tool, setting, app surface, guide and game, laid out in find.css. A page
+ * Find: one box for every tool, setting, app surface, guide and game. Its layout is in find.css. A page
  * chip limits it to games for that page.
  */
 const FindPalette = ({
@@ -605,7 +605,7 @@ const FindPalette = ({
     // A field behind the Menu sheet takes no focus until the closed sheet commits.
     queueMicrotask(focusTrigger);
   };
-  // Closing with focus on the opener lets a prompt about the pick hand focus back there.
+  // Closing with focus on the opener lets a pick prompt return focus there.
   usePickDelivery(lookup.result, { onClose: close, onPick, scope });
 
   const leave = () => {
@@ -619,7 +619,7 @@ const FindPalette = ({
   const label = localizer.message("ui.find.label");
   const nothingFound = showResults && !scope && !find.drilled && results.length === 0;
   const status = findStatus({ error: !!lookup.error, note, nothingFound, results, showResults }, localizer);
-  // Inside a container the box is a search landmark; on its own it is the dialog.
+  // Inside a container the box is a search landmark. On its own it is the dialog.
   const frame = embedded
     ? ({ "aria-label": label, role: "search" } as const)
     : ({ "aria-label": label, id: "find-palette", role: "dialog" } as const);

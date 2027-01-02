@@ -5,7 +5,7 @@ const KEYBOARD_MIN_HEIGHT = 120;
 /** Time the on-screen keyboard takes to rise. */
 const KEYBOARD_RETURN_MS = 300;
 
-/* The iOS keyboard covers the dock without resizing the layout viewport, so the sheet and Find
+/* The iOS keyboard covers the dock without resizing the layout viewport. The sheet and Find
    dialog follow the visual viewport to sit above it. iOS also pans the page, so the inset can be
    smaller than the dock. */
 const useKeyboardInset = (keyboardCanCover: boolean) => {
@@ -28,8 +28,8 @@ const useKeyboardInset = (keyboardCanCover: boolean) => {
       root.style.setProperty("--keyboard-inset", `${Math.round(covered)}px`);
       root.style.setProperty("--keyboard-view-height", `${Math.round(viewport.height)}px`);
     };
-    // iOS can bring the keyboard back after an app switch without a viewport event, so a
-    // return reads it again once the keyboard has had time to rise.
+    // iOS can bring the keyboard back after an app switch without a viewport event. A return reads it again once
+    // the keyboard has had time to rise.
     let timer: number | undefined;
     const updateLater = () => {
       window.clearTimeout(timer);

@@ -70,7 +70,7 @@ const useFindQuery = (localizer: Localizer, open: boolean, request: FindSearchRe
   const setScope = (next: FindScope | null) => {
     setScopeState(next);
     setShown(SCOPED_GAME_PAGE);
-    // Leave only a listed title, since leaving with none would cancel a search still waiting to run.
+    // Leave only a listed title. Leaving with none would cancel a search still waiting to run.
     if (lookup.title) lookup.leaveTitle();
   };
   const showMore = () => setShown((count) => count + SCOPED_GAME_PAGE);
@@ -123,7 +123,7 @@ const useFindSearch = ({
   const hasQuery = query.trim().length > 0;
   const drilled = !!lookup.title;
   const gamesOnly = !!scope || drilled;
-  // An empty embedded box with no chip lists nothing, as the sheet's own nav stands in. The
+  // An empty embedded box with no chip lists nothing. The sheet's own nav stands in. The
   // combobox MUST NOT announce or point at options that are not on screen.
   const showResults = gamesOnly || hasQuery || !embedded;
   const games = useGameEntries(lookup, index);
@@ -138,7 +138,7 @@ const useFindSearch = ({
     query: gamesOnly ? "" : query,
   });
 
-  // The guide text search is too slow to repeat on every hover, arrow key or progress tick.
+  // Do not rerun it on every hover, arrow key or progress tick. The guide text search is slow.
   const results = useMemo((): FindResult[] => {
     if (gamesOnly) return asResults(gameRows(games, limit, localizer));
     if (!showResults) return [];

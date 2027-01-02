@@ -66,7 +66,7 @@ type RomLookupResult = {
 type RomLookupResultRequest = {
   id: number;
   result: RomLookupResult | undefined;
-  /** True once, when the staged ROM has to go before the result can be used. */
+  /** True once, when the staged ROM MUST go before the result can be used. */
   takeReplaceRom?: () => boolean;
 };
 
@@ -85,7 +85,7 @@ type RomLookupState = {
   busy: boolean;
   checksum: ParsedWeaveChecks | undefined;
   error: string;
-  /** A typed query is waiting out the pause, or its IME composition, before it searches. */
+  /** A typed query is waiting out the pause, or its input-method composition, before it searches. */
   pending: boolean;
   result: RomLookupResult | undefined;
   stage: string;
@@ -170,7 +170,7 @@ const useRomLookup = (
   { includeHackLinks, titleLimit = Infinity }: { includeHackLinks?: boolean; titleLimit?: number } = {},
 ) => {
   const [state, setState] = useState<RomLookupState>(IDLE);
-  // Read when the search runs: the typing that changes the limit also starts the pause before it.
+  // Read when the search runs. Typing that changes the limit also starts the pause before it.
   const titleLimitRef = useRef(titleLimit);
   titleLimitRef.current = titleLimit;
   const abortRef = useRef<AbortController | undefined>(undefined);
@@ -310,7 +310,7 @@ const useRomLookup = (
   const setText = useCallback(
     (text: string, composing = false) => {
       const query = text.trim();
-      // A new search would drop the rows on screen, and a tap on one ends the composition first.
+      // A new search would drop the rows on screen. A tap on one ends the composition first.
       const composedKey = `${titleLimitRef.current}:${query}`;
       if (composedKey === composedQueryRef.current) {
         setState((current) => ({ ...current, text }));
@@ -334,8 +334,8 @@ const useRomLookup = (
       const hex = query.toLowerCase();
       const isHash = /^[0-9a-f]+$/u.test(hex) && hex.length >= MIN_HASH_LENGTH;
       if (isHash && !identifyHashAlgorithm(hex)) return;
-      // Composing text stays pending with no timer: nothing has searched it, so nothing failed to match.
-      // Android keyboards compose a Latin word until a space, so composing ASCII text searches after a pause.
+      // Composing text waits with no timer. Nothing has searched it, so nothing failed to match.
+      // Android keyboards compose a Latin word until a space. Composing ASCII text searches after a pause.
       if (!composing || /^[ -~]+$/u.test(query)) {
         const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
         timerRef.current = setTimeout(() => {

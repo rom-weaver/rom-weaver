@@ -21,7 +21,7 @@ const CHECKSUM_LABELS: Record<string, string> = { crc32: "CRC32", md5: "MD5", sh
 /** A checksum somebody searched for, shown on the release it found. */
 type SearchedChecksum = { algorithm: (typeof EXPECTED_ROM_CHECK_ORDER)[number]; value: string };
 
-/** Text with every word of the query marked, so a reader sees why the result is here. */
+/** Text with every query word marked, so readers see why the result matched. */
 const MarkedWords = ({ query, text }: { query: string; text: string }) => {
   const words = query
     .trim()
@@ -43,7 +43,8 @@ const MarkedWords = ({ query, text }: { query: string; text: string }) => {
   });
 };
 
-/** Names a release's components. NES header variants are named by what they are, not by their DAT extension. */
+/** Names a release's components. NES (Nintendo Entertainment System) header variants are named by what they are,
+ * not by file extension. */
 const useComponentName = (components: ParsedIdentifyExpectedComponent[]) => {
   const localizer = useUiLocalizer();
   const hasUnheaderedNes = components.some((component) => /\.unh$/iu.test(component.filename || ""));
