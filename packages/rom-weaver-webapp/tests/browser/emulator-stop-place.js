@@ -1,5 +1,6 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { expect } from "vitest";
+import { disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
 import { readEmulatorStopState, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 
 // Stop and Resume on a running game. A Resume that does nothing leaves the page unchanged. So these checks mark the
@@ -7,6 +8,12 @@ import { readEmulatorStopState, saveEmulatorStopState } from "../../src/storage/
 
 export const currentPlayer = () => document.querySelector("#emulator-test-player iframe")?.contentWindow;
 const stoppedView = () => document.querySelector(".emulator-stopped");
+
+/** Unmounts the page and drops its games, as leaving the page does. */
+export const closeGame = () => {
+  cleanup();
+  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
+};
 
 /** Waits until the player has reached its place, so that Stop takes one. */
 export const reachPlace = async (timeout = 60_000) => {

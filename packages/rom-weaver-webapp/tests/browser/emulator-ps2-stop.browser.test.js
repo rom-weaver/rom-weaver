@@ -1,14 +1,15 @@
-import { cleanup, render } from "@testing-library/react";
+import { render } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { PS2_CORE } from "../../src/public/react/components/emulatorjs.ts";
-import { addEntry, disposeEntry, getEmulatorSessionState } from "../../src/public/react/emulator-session-store.ts";
+import { addEntry } from "../../src/public/react/emulator-session-store.ts";
 import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx";
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, readEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 import teapotUrl from "../fixtures/ps2/teapot.chd?url";
 import { showPlayer } from "./emulator-core-controls.js";
 import {
+  closeGame,
   currentPlayer,
   fillUnusedMemory,
   indexOfBytes,
@@ -23,11 +24,6 @@ beforeEach(showPlayer);
 const CHECKSUM = "e".repeat(40);
 const BOOT_TIMEOUT_MS = 90_000;
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const closeGame = () => {
-  cleanup();
-  for (const { id } of getEmulatorSessionState().entries) disposeEntry(id);
-};
 
 afterEach(async () => {
   closeGame();

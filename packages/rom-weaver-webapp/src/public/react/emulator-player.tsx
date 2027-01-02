@@ -418,7 +418,7 @@ const EmulatorPlayer = ({
               status={playerStatus}
             />
           )}
-          {stoppedGame.saving ? <SavingView saving={stoppedGame.saving} /> : null}
+          <SavingView saving={stoppedGame.saving} />
           {/* A message lies just under the copy row, so it never moves a button. */}
           <div className="emulator-player-notes">
             <div className="emulator-offer-slot" ref={offerSlotRef} />
