@@ -2482,6 +2482,60 @@ fn chd_extract_selects_cd_outputs() {
 }
 
 #[test]
+fn checksum_select_hashes_the_named_file_of_a_cd_chd() {
+    let temp = setup_temp_dir();
+    let source = (0..8 * 2352)
+        .map(|index| (index % 157) as u8)
+        .collect::<Vec<_>>();
+    fs::write(temp.child("disc.bin").path(), &source).expect("fixture");
+    temp.child("disc.cue")
+        .write_str("FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n")
+        .expect("cue fixture");
+    let chd = temp.child("disc.chd");
+    let chd_path = chd.path().to_str().expect("path");
+    command_stdout(
+        &[
+            "compress",
+            "--input",
+            temp.child("disc.cue").path().to_str().expect("path"),
+            "--output",
+            chd_path,
+        ],
+        0,
+    );
+    let out_dir = temp.child("extracted");
+    command_stdout(
+        &[
+            "extract",
+            "--input",
+            chd_path,
+            "--output",
+            out_dir.path().to_str().expect("path"),
+        ],
+        0,
+    );
+
+    let checksum = |select: &str, code: i32| {
+        run_single_json_event(
+            &[
+                "checksum", "--input", chd_path, "--select", select, "--algo", "sha1", "--json",
+            ],
+            code,
+        )
+    };
+    for name in ["disc.cue", "disc.bin"] {
+        let expected = checksum_value(out_dir.child(name).path(), "sha1");
+        assert_eq!(
+            checksum(name, 0)["details"]["checksums"]["sha1"],
+            expected,
+            "{name}"
+        );
+    }
+    let ambiguous = checksum("disc.*", 1);
+    assert_eq!(ambiguous["error"]["code"], "extract.ambiguous_entries");
+}
+
+#[test]
 fn chd_extract_selects_raw_output_and_rejects_missing_selection() {
     let temp = setup_temp_dir();
     let source = (0..16_384)

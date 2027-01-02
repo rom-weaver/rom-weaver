@@ -421,13 +421,6 @@ impl CliApp {
         }
         let (codec, explicit_level) = Self::resolve_codec_level(codec, "--codec")
             .map_err(|error| fail_error(Some(resolved_format.clone()), "validate", error))?;
-        let level = Self::resolve_compression_level_for_profile(
-            &resolved_format,
-            Self::primary_codec_name(codec.as_deref()),
-            explicit_level,
-            level_profile,
-        );
-
         let Some(handler) = self.containers.find_by_name(&resolved_format) else {
             return Err(fail_coded(
                 Some(resolved_format.clone()),
@@ -453,6 +446,13 @@ impl CliApp {
                 extract_only_create_validation_message(handler.descriptor().name),
             ));
         }
+        // The typed format can be an alias, such as `7zip`. Levels are known by the handler's name.
+        let level = Self::resolve_compression_level_for_profile(
+            handler.descriptor().name,
+            Self::primary_codec_name(codec.as_deref()),
+            explicit_level,
+            level_profile,
+        );
         let create_threads = Some(context.plan_threads(capabilities.create_threads.clone()));
         Ok(CompressPlan {
             command: "compress",

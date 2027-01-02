@@ -299,6 +299,48 @@ fn compress_accepts_a_level_under_a_format_alias() {
 }
 
 #[test]
+fn compress_uses_the_same_level_under_a_format_alias() {
+    let temp = setup_temp_dir();
+    let input = temp.child("game.3ds");
+    // Repeats at many distances, so that a higher level finds more of them.
+    let mut source = pseudo_random_bytes(64 * 1024, 7)
+        .chunks(64)
+        .cycle()
+        .take(8 * 1024)
+        .enumerate()
+        .flat_map(|(index, chunk)| [&index.to_le_bytes()[..3], &chunk[index % 32..]].concat())
+        .collect::<Vec<_>>();
+    source[0x100..0x104].copy_from_slice(b"NCSD");
+    fs::write(input.path(), source).expect("game");
+
+    for (name, alias, extension) in [("7z", "7zip", "7z"), ("z3ds", "3ds", "zcci")] {
+        let compress = |format: &str, level: &str| {
+            let output = temp.child(format!("{format}-{level}.{extension}"));
+            command_stdout(
+                &[
+                    "compress",
+                    "--input",
+                    input.path().to_str().expect("path"),
+                    "--format",
+                    format,
+                    "--level",
+                    level,
+                    "--output",
+                    output.path().to_str().expect("path"),
+                    "--json",
+                ],
+                0,
+            );
+            fs::read(output.path()).expect("output")
+        };
+        let [smallest, largest] = ["max", "min"].map(|level| compress(name, level));
+        assert!(smallest.len() < largest.len(), "{name} ignores --level");
+        assert!(compress(alias, "max") == smallest, "{alias} --level max");
+        assert!(compress(alias, "min") == largest, "{alias} --level min");
+    }
+}
+
+#[test]
 fn patch_apply_writes_the_patched_files_to_an_xiso_output() {
     let temp = setup_temp_dir();
     let game = temp.child("game.xiso");
