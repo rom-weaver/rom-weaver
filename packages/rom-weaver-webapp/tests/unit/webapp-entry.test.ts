@@ -775,7 +775,7 @@ describe("confirmation dialog", () => {
   it("asks before a picked game resets the page, naming it", async () => {
     await loadWebapp();
 
-    const confirmed = latest().actions.onConfirmPickReset("cheats");
+    const confirmed = latest().actions.onConfirmPickReset("cheats", false);
     await flush();
     expect(latest().confirmationDialog).toMatchObject({
       cancelLabel: "Keep what I have",
@@ -787,7 +787,26 @@ describe("confirmation dialog", () => {
     });
 
     latest().actions.onConfirmConfirmation();
-    await expect(confirmed).resolves.toBe(true);
+    await expect(confirmed).resolves.toBe("reset");
+  });
+
+  it.each([
+    ["onConfirmConfirmation", "replace"],
+    ["onAlternateConfirmation", "reset"],
+    ["onCancelConfirmation", null],
+  ] as const)("answers a replaceable pick through %s", async (action, choice) => {
+    await loadWebapp();
+
+    const chosen = latest().actions.onConfirmPickReset("apply", true);
+    await flush();
+    expect(latest().confirmationDialog).toMatchObject({
+      alternateLabel: "Reset and use it",
+      confirmLabel: "Replace the ROM",
+      title: "Use this game?",
+    });
+
+    latest().actions[action]();
+    await expect(chosen).resolves.toBe(choice);
   });
 
   it("lets an external navigation through when nothing is staged", async () => {

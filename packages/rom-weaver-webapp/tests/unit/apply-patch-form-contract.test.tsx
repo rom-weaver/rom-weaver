@@ -316,11 +316,11 @@ describe("ApplyPatchForm - empty mount", () => {
   it("reports that a picked game has no place once a ROM is staged", async () => {
     const onRomSearchableChange = vi.fn();
     const { unmount } = renderForm({ onRomSearchableChange });
-    expect(onRomSearchableChange).toHaveBeenLastCalledWith(true);
+    expect(onRomSearchableChange).toHaveBeenLastCalledWith(true, false);
     unmount();
 
     renderForm({ defaultInputs: [new File(["rom"], "game.bin")], onRomSearchableChange });
-    await vi.waitFor(() => expect(onRomSearchableChange).toHaveBeenLastCalledWith(false));
+    await vi.waitFor(() => expect(onRomSearchableChange).toHaveBeenLastCalledWith(false, true));
   });
 
   it("renders a startup error before constructing an ApplyWorkflow", () => {
