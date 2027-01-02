@@ -204,14 +204,14 @@ impl<'a> WindowPlanner<'a> {
     pub(super) fn new(
         source_path: &Path,
         target_path: &Path,
-        source_len: u64,
         window_size: usize,
         index: Option<&'a MovedDataIndex>,
     ) -> Result<Self> {
+        let source = File::open(source_path)?;
         Ok(Self {
-            source: File::open(source_path)?,
+            source_len: source.metadata()?.len(),
+            source,
             target: BufReader::with_capacity(NATIVE_CHUNK_SIZE, File::open(target_path)?),
-            source_len,
             window_size,
             index,
             sampler: Sampler::new(

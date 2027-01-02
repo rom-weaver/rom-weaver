@@ -25,17 +25,15 @@ fn plan(original: &[u8], modified: &[u8]) -> Vec<(Range<u64>, usize)> {
     let (source_path, target_path) = (temp.child("original.bin"), temp.child("modified.bin"));
     fs::write(&source_path, original).expect("write original");
     fs::write(&target_path, modified).expect("write modified");
-    let source_len = original.len() as u64;
     let index = MovedDataIndex::build(
         &mut &*original,
-        source_len,
+        original.len() as u64,
         &rom_weaver_core::CancellationToken::new(),
         |_| {},
     )
     .expect("index");
     let mut planner =
-        WindowPlanner::new(&source_path, &target_path, source_len, WINDOW, Some(&index))
-            .expect("planner");
+        WindowPlanner::new(&source_path, &target_path, WINDOW, Some(&index)).expect("planner");
     let mut windows = Vec::new();
     let mut rebuilt = Vec::new();
     while let Some(window) = planner.next_window().expect("window") {

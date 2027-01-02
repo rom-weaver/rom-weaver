@@ -1550,7 +1550,6 @@ impl<'a> WindowEncodeInputs<'a> {
         WindowPlanner::new(
             self.source_path,
             self.target_path,
-            self.source_len,
             self.window_size,
             self.index,
         )
