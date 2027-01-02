@@ -7,6 +7,7 @@ import { EmulatorTestView } from "../../src/public/react/emulator-test-view.tsx"
 import { RomWeaverSettingsProvider } from "../../src/public/react/settings-context.tsx";
 import { deleteEmulatorSave, saveEmulatorStopState } from "../../src/storage/browser/emulator-saves.ts";
 import { showPlayer } from "./emulator-core-controls.js";
+import { indexOfBytes } from "./emulator-stop-place.js";
 
 beforeEach(showPlayer);
 
@@ -29,13 +30,6 @@ const stoppedView = () => document.querySelector(".emulator-stopped");
 const pipe = async (bytes, stream) =>
   new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
 const unpack = (bytes) => pipe(bytes, new DecompressionStream("gzip"));
-
-const indexOfBytes = (bytes, part) => {
-  for (let at = bytes.indexOf(part[0]); at >= 0; at = bytes.indexOf(part[0], at + 1)) {
-    if (part.every((byte, index) => bytes[at + index] === byte)) return at;
-  }
-  return -1;
-};
 
 const MARK = new TextEncoder().encode("rom-weaver-mark!");
 

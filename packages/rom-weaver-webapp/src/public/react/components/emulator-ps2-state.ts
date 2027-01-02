@@ -1,6 +1,9 @@
 const CORE_RUNNING = 2;
 const STATE_POLL_MS = 50;
 const STATE_LIMIT_MS = 30_000;
+const CARD_STATUS_BUSY = 1;
+// Short enough that this wait and the state fit in the time Stop gives a player to answer.
+const CARD_LIMIT_MS = 20_000;
 
 /**
  * Declares `window.__romWeaverOwnStates` in a PlayStation 2 player.
@@ -17,6 +20,22 @@ const PS2_STATE_SCRIPT = `
         const remove = (FS) => {
           if (FS.analyzePath(path).exists) FS.unlink(path);
         };
+        const wait = () => new Promise((resolve) => setTimeout(resolve, ${STATE_POLL_MS}));
+        const isWritingCard = () => core().HEAPU8[core()._pcsx2web_memcard_status()] & ${CARD_STATUS_BUSY};
+        // The core refuses a state for some seconds after a card write, and counts them only while the game runs.
+        const finishCardWrite = async () => {
+          if (!isWritingCard()) return;
+          const emulator = window.EJS_emulator;
+          const startedAt = performance.now();
+          while (isWritingCard()) {
+            if (performance.now() - startedAt > ${CARD_LIMIT_MS}) {
+              throw new Error("The PS2 game did not finish writing its memory card");
+            }
+            if (emulator.paused) emulator.play();
+            await wait();
+          }
+          emulator.pause();
+        };
         // Each finished request changes the result. Its lowest bit says whether the request worked.
         const run = async (name) => {
           const module = core();
@@ -25,7 +44,7 @@ const PS2_STATE_SCRIPT = `
           const startedAt = performance.now();
           while (module._pcsx2web_state_result() === before) {
             if (performance.now() - startedAt > ${STATE_LIMIT_MS}) throw new Error("The PS2 core did not answer");
-            await new Promise((resolve) => setTimeout(resolve, ${STATE_POLL_MS}));
+            await wait();
           }
           if (!(module._pcsx2web_state_result() & 1)) throw new Error("The PS2 core refused the state");
         };
@@ -34,6 +53,7 @@ const PS2_STATE_SCRIPT = `
           take: async () => {
             const { FS } = core();
             try {
+              await finishCardWrite();
               await run("pcsx2web_save_state");
               return FS.readFile(path);
             } finally {

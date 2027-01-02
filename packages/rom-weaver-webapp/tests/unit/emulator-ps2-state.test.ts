@@ -17,7 +17,20 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
   let now = 0;
   let state = 2;
   let result = 1;
+  // The game writes its card for this many more polls, which pass only while it runs.
+  let cardPolls = 0;
+  const emulator = {
+    paused: false,
+    play: () => {
+      emulator.paused = false;
+    },
+    pause: () => {
+      emulator.paused = true;
+    },
+  };
   const Module = {
+    HEAPU8: new Uint8Array(1),
+    _pcsx2web_memcard_status: () => 0,
     FS: {
       analyzePath: (path: string) => ({ exists: path === "/states" ? folders.has(path) : files.has(path) }),
       mkdir: (path: string) => folders.add(path),
@@ -31,6 +44,8 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
       if (!accepts) return 1;
       if (answer === "silent") return 0;
       setTimeout(() => {
+        const busy = cardPolls > 0;
+        if (busy) answer = "refused";
         if (answer === "done" && name === "pcsx2web_save_state") files.set(path, SAVED);
         if (answer === "done" && name === "pcsx2web_load_state") loaded.push([...(files.get(path) ?? [])]);
         result = (((result >> 1) + 1) << 1) | (answer === "done" ? 1 : 0);
@@ -39,16 +54,25 @@ const startCore = ({ accepts = true, answer = "done" as "done" | "refused" | "si
     }),
   };
   const folders = new Set<string>();
-  const window = { EJS_emulator: { gameManager: { Module } } } as unknown as { __romWeaverOwnStates: OwnStates };
+  const window = { EJS_emulator: Object.assign(emulator, { gameManager: { Module } }) } as unknown as {
+    __romWeaverOwnStates: OwnStates;
+  };
   runInNewContext(PS2_STATE_SCRIPT, {
     performance: { now: () => now },
     setTimeout: (callback: () => void, ms: number) => {
       now += ms;
+      if (cardPolls > 0 && !emulator.paused) cardPolls -= 1;
+      Module.HEAPU8[0] = cardPolls > 0 ? 1 : 0;
       setTimeout(callback);
     },
     window,
   });
   return {
+    emulator,
+    writeCard: (polls: number) => {
+      cardPolls = polls;
+      Module.HEAPU8[0] = 1;
+    },
     files,
     loaded,
     ownStates: window.__romWeaverOwnStates,
@@ -82,6 +106,20 @@ describe("the PlayStation 2 core's own states", () => {
     await expect(ownStates.take()).rejects.toThrow(message);
     await expect(ownStates.load(new Uint8Array([1]))).rejects.toThrow(message);
     expect(files.size).toBe(0);
+  });
+
+  it("runs a paused game until its card is written, then takes the state", async () => {
+    const { emulator, ownStates, writeCard } = startCore();
+    emulator.pause();
+    writeCard(3);
+    expect(await ownStates.take()).toBe(SAVED);
+    expect(emulator.paused).toBe(true);
+  });
+
+  it("gives up on a game that does not stop writing its card", async () => {
+    const { ownStates, writeCard } = startCore();
+    writeCard(Number.POSITIVE_INFINITY);
+    await expect(ownStates.take()).rejects.toThrow("The PS2 game did not finish writing its memory card");
   });
 
   it("runs only in the core's running state", () => {
