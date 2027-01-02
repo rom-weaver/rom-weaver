@@ -9,4 +9,17 @@ const TAKE_CORE_STATE_SCRIPT = `
           return made === 1 ? { address, size } : null;
         };`;
 
-export { TAKE_CORE_STATE_SCRIPT };
+/**
+ * Declares `locateCoreState(info)` inside a frame script. `info` is the text of the core's `save_state_info`:
+ * "size|address|1", or an error message first. It returns the state's place in the core's memory, and throws that
+ * message when the core made no state.
+ */
+const LOCATE_CORE_STATE_SCRIPT = `
+        const locateCoreState = (info) => {
+          const [size, address, made] = info.split("|");
+          if (made !== "1") throw new Error(size);
+          const start = Number(address);
+          return { start, end: start + Number(size) };
+        };`;
+
+export { LOCATE_CORE_STATE_SCRIPT, TAKE_CORE_STATE_SCRIPT };

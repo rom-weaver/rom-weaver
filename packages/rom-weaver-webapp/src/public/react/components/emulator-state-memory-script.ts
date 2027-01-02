@@ -1,3 +1,6 @@
+import { LOCATE_CORE_STATE_SCRIPT } from "./emulator-core-state.ts";
+import { createRuntimeHook } from "./emulator-hook-script.ts";
+
 /**
  * Frees each save state after its bytes are copied out of the core.
  *
@@ -11,42 +14,30 @@
  * It MUST run before `loader.js`, and keeps the `EJS_Runtime` hook of earlier scripts.
  */
 const FREE_READ_STATES_SCRIPT = `
-      (() => {
-        const previous = Object.getOwnPropertyDescriptor(window, "EJS_Runtime");
+      (() => {${LOCATE_CORE_STATE_SCRIPT}
         const freeReadStates = (module) => {
           if (typeof module.EmulatorJSGetState !== "function") return module;
           module.EmulatorJSGetState = () => {
             // The text sits on the core's stack, so it MUST be read before any other call into the core. Reading it
             // also refreshes HEAPU8 after the core's memory grew.
-            const [size, address, made] = module.UTF8ToString(module._save_state_info()).split("|");
-            if (made !== "1") {
-              console.error("Failed to save state!", size);
-              throw new Error(size);
-            }
-            const start = Number(address);
+            let state;
             try {
-              return module.HEAPU8.slice(start, start + Number(size));
+              state = locateCoreState(module.UTF8ToString(module._save_state_info()));
+            } catch (error) {
+              console.error("Failed to save state!", error.message);
+              throw error;
+            }
+            const { start, end } = state;
+            try {
+              return module.HEAPU8.slice(start, end);
             } finally {
               module._free(start);
             }
           };
           return module;
         };
-        let runtime;
-        Object.defineProperty(window, "EJS_Runtime", {
-          configurable: true,
-          get: () => runtime,
-          set: (value) => {
-            runtime = value;
-            if (previous && previous.set) {
-              previous.set(value);
-              runtime = previous.get();
-            }
-            if (typeof runtime !== "function") return;
-            const start = runtime;
-            runtime = (options) => start(options).then(freeReadStates);
-          },
-        });
+        const freeStatesAfterStart = (start) => (options) => start(options).then(freeReadStates);
+        ${createRuntimeHook("freeStatesAfterStart")}
       })();`;
 
 export { FREE_READ_STATES_SCRIPT };
