@@ -840,11 +840,42 @@
 .rw-app .identify-search-sample {
   position: absolute;
   inset-inline-end: 10px;
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 4px;
+  font-size: 0.95rem;
+  font-weight: 650;
+  color: var(--thread-text);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-decoration-color: color-mix(in oklab, var(--thread) 50%, transparent);
+  text-underline-offset: 4px;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  transition: text-decoration-color 0.15s;
 }
-/* One orange-dot prompt per hero: the practice-ROM link below the drop zone
-   keeps the knot, so this sibling reads as a plain helper link. */
-.rw-app .identify-search-sample .sample-tutorial-start-knot {
-  display: none;
+.rw-app .identify-search-sample:active {
+  text-decoration-color: currentColor;
+}
+@media (hover: hover) {
+  .rw-app .identify-search-sample:hover {
+    text-decoration-color: currentColor;
+  }
+}
+@media (max-width: 720px), (max-width: 860px) and (max-height: 520px) {
+  .rw-app .identify-search-sample {
+    gap: 3px;
+    padding-inline: 1px;
+    font-size: clamp(0.56rem, 2.65vw, 0.82rem);
+    white-space: nowrap;
+  }
+}
+.rw-app .step-body:has(.drop.dragging) .identify-search-sample {
+  pointer-events: none;
+  opacity: 0;
 }
 /* On a phone the sample link drops under the field, so the field keeps its
    whole width for the placeholder. */
