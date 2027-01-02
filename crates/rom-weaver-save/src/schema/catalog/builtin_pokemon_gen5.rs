@@ -171,10 +171,7 @@ impl Tables {
     fn fields(&self) -> Vec<FieldDefinition> {
         let blocks = self.blocks();
         let table = FieldTable {
-            place: &|offset| {
-                let block = blocks.partition_point(|(start, _)| *start <= offset) - 1;
-                (block as u8, (offset - blocks[block].0) as u16)
-            },
+            section: &|offset| (blocks.partition_point(|(start, _)| *start <= offset) - 1) as u8,
         };
         let mut fields = self.trainer(&table);
         let mut add_pocket = |name: &str, offset: usize, slots: usize, max: i64| {

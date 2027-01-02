@@ -504,7 +504,7 @@ fn created_skater_fields(base: usize, fields: &mut Vec<FieldDefinition>) {
                 .length(CREATED_TEXT_LENGTH)
                 .text_codec(NAME_CODEC)
                 .presentation(
-                    field::Presentation::new((address / 65536) as u8, (address % 65536) as u16)
+                    field::Presentation::new((address / 65536) as u8)
                         .text_length(CREATED_TEXT_MAX_CHARS),
                 ),
             );

@@ -296,59 +296,6 @@ fn edits_both_copies_and_repairs_each_checksum() {
     }
 }
 
-/// Fills every item list and checks that each item reports the byte that holds its value.
-#[test]
-fn every_item_reports_the_byte_that_holds_it() {
-    for (id, family) in [
-        ("pokemon-gold", Family::GoldSilver),
-        ("pokemon-silver", Family::GoldSilver),
-        ("pokemon-crystal", Family::Crystal),
-    ] {
-        let mut bytes = fixture(family);
-        let shift = usize::from(matches!(family, Family::Crystal));
-        for layout in layouts(family) {
-            for (start, capacity, size) in [
-                (0x241f, 20, 2),
-                (0x2449, 25, 1),
-                (0x2464, 12, 2),
-                (0x247e, 50, 2),
-            ] {
-                let mut set = |distance: usize, value: u8| {
-                    bytes[slot_offset(family, *layout, start + shift + distance)] = value;
-                };
-                let end = capacity * size + 1;
-                set(0, capacity as u8);
-                set(end, 0xff);
-                // Neighbors differ, so a position that is off by one byte finds a wrong value.
-                for distance in 1..end {
-                    set(distance, (distance % 97) as u8 + 1);
-                }
-            }
-            repair(&mut bytes, *layout);
-        }
-        let handler = handler(id);
-        let game = handler.definitions()[0].identity.clone();
-        let document = handler.parse(&input(bytes.clone(), id), &game).unwrap();
-        let items: Vec<_> = document
-            .fields
-            .iter()
-            .filter(|field| {
-                field.id.starts_with("inventory.") && !field.id.starts_with("inventory.tm_hm.")
-            })
-            .collect();
-        assert_eq!(items.len(), 20 * 2 + 25 + 12 * 2 + 50 * 2, "{id}");
-        for field in items {
-            let stored = bytes[usize::from(field.offset)];
-            assert_eq!(
-                field.value,
-                SaveValue::U32(stored.into()),
-                "{id}: {}",
-                field.id
-            );
-        }
-    }
-}
-
 #[test]
 fn exposes_partial_recovery_read_only_and_rejects_edits() {
     for (id, family) in [

@@ -1362,7 +1362,7 @@ fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> r
 // Makes `field` a text field of `length` bytes and up to `max_chars` characters.
 fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
     field.length(length).text_codec(codec).presentation(
-        field::Presentation::new(0, 0)
+        field::Presentation::new(0)
             .text_length(max_chars)
             .encoding(Some(codec)),
     )

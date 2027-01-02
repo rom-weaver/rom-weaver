@@ -1,7 +1,7 @@
 use super::*;
 use pokemon_tables::{
     FieldTable, KANTO_BADGES, MAX_MONEY, MONEY_MESSAGE, at_most, battle_points_check, equals,
-    failure, flat_place, gender_check, play_time_checks, recovery, recovery_outcome, save_layout,
+    failure, gender_check, play_time_checks, recovery, recovery_outcome, save_layout,
 };
 
 const SAVE_SIZE: usize = 524288;
@@ -58,7 +58,7 @@ static HEARTGOLD_SOULSILVER: Tables = Tables {
 
 impl Tables {
     fn fields(&self) -> Vec<FieldDefinition> {
-        let table = FieldTable { place: &flat_place };
+        let table = FieldTable::WHOLE_SAVE;
         let trainer = self.trainer;
         let mut fields = Vec::from(table.trainer_ids(trainer));
         fields.extend([
