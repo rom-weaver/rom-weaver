@@ -231,7 +231,7 @@ These are the main differences from that commit:
 - **Wii layout:** the FST is padded to four bytes, and a partition without a stored size ends at an absolute disc sector.
 - **GCZ:** files with blocks smaller than a sector open, as Dolphin's tool writes them.
 - **NFS:** sparse sectors read as zeros.
-- **Preloader:** the read-ahead depth doesn't depend on the number of threads, and the cache has room for the groups in flight.
+- **Preloader:** the read-ahead depth is the thread count, at least 16 sector groups. The cache holds the groups in flight.
 - **Memory:** the WIA and RVZ LZMA dictionary is at most the size of a group.
 - **Codecs:** only the Rust AES and digest backends remain, Deflate goes through the workspace's `flate2`, and paths resolve on WASI.
 - **Removed:** the Python bindings.
