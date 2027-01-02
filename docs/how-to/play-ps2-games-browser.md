@@ -39,7 +39,7 @@ A Beta notice appears over the picture when a PS2 game starts. It closes after 1
 
 PlayStation 2 runs on the TabStationToo core in Beta. Some commercial games run slowly, show graphics glitches, or fail to start.
 
-- **No save states:** Save inside the game to the virtual memory card. When you select **Stop**, only **Start from the beginning** is offered next time.
+- **No save state slots:** Save inside the game to the virtual memory card. **Stop** keeps your place, and **Resume** returns to it. On a computer, hiding the tab [also keeps it](emulator-saves-browser.md#go-back-to-a-game-you-left).
 - **No speed controls:** Rewind, fast forward, and slow motion are unavailable on PS2.
 - **Boot-check limit:** If you enable **Verify boot after Apply** after patching a PS2 disc, the check waits up to 90 seconds.
 - **Large disc memory:** A paused game over 128 MiB closes automatically if you start another workflow (such as Apply or Compress) on another page. Progress since your last in-game save is lost if the game closes before saving.
@@ -69,7 +69,7 @@ See [Save, load, and back up emulator saves](emulator-saves-browser.md) for back
 | What you see | What to do |
 | --- | --- |
 | The game runs slowly, freezes, or fails to start | PS2 emulation is in Beta and not every game runs at full speed. Close heavy browser tabs and try a desktop browser. If it fails to start, select **Copy details** to include in a bug report. |
-| Save states, rewind, or fast forward are missing | The PS2 core does not support save states or speed controls. Save inside the game to the shared memory card. |
+| Save states, rewind, or fast forward are missing | PS2 games have no save state slots or speed controls. Save inside the game to the shared memory card. Or select **Stop** to keep your place. |
 | A dropped `.ps2` or `.psu` save did not stick after reloading | A dropped card or export plays on a session copy when a shared card already exists. Import it in **Saves & storage** to keep it. |
 | **PlayStation 2 memory card (wrong size)** in **Saves & storage** | The stored card had an invalid size, so the game started with a blank card. Export or delete the wrong-size copy and import a valid 8 MiB `.ps2` card. |
 | **WebGL 2 is required** | Enable hardware acceleration in your browser settings, or switch to a browser with WebGL 2 support. |

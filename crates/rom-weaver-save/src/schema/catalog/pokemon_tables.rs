@@ -1,16 +1,17 @@
 //! Building blocks that the tables of the main Pokémon games share.
 use super::*;
 
-/// Builds fields that also report their place in the save. `place` turns a field offset into a
-/// section number and the offset inside it.
+/// Builds fields that also report their save section, which `section` finds from a field offset.
 pub(super) struct FieldTable<'a> {
-    pub place: &'a dyn Fn(usize) -> (u8, u16),
+    pub section: &'a dyn Fn(usize) -> u8,
 }
 
 impl FieldTable<'_> {
+    /// The table of a save that has no sections.
+    pub const WHOLE_SAVE: FieldTable<'static> = FieldTable { section: &|_| 0 };
+
     pub fn presentation(&self, offset: usize) -> field::Presentation {
-        let (section, offset) = (self.place)(offset);
-        field::Presentation::new(section, offset)
+        field::Presentation::new((self.section)(offset))
     }
 
     pub fn field(
@@ -178,11 +179,6 @@ impl FieldTable<'_> {
         };
         names.iter().enumerate().map(badge).collect()
     }
-}
-
-/// The place of a field in a save that has no sections.
-pub(super) fn flat_place(offset: usize) -> (u8, u16) {
-    (0, offset as u16)
 }
 
 /// A play time such as `12:05:09`. Every part after the first has two digits.

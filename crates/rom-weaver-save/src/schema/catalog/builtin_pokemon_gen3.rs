@@ -115,22 +115,17 @@ static FIRERED_LEAFGREEN: Tables = Tables {
     checksum_sizes: (3876, 3816),
 };
 
-/// The save section that holds `offset`, and the offset inside that section.
-fn section_place(offset: usize) -> (u8, u16) {
+/// The save section that holds `offset`.
+fn section(offset: usize) -> u8 {
     match offset.checked_sub(SECTION_SIZE) {
-        Some(rest) => (
-            (1 + rest / SECTION_DATA) as u8,
-            (rest % SECTION_DATA) as u16,
-        ),
-        None => (0, offset as u16),
+        Some(rest) => (1 + rest / SECTION_DATA) as u8,
+        None => 0,
     }
 }
 
 impl Tables {
     fn fields(&self) -> Vec<FieldDefinition> {
-        let table = FieldTable {
-            place: &section_place,
-        };
+        let table = FieldTable { section: &section };
         let mut fields = self.trainer(&table);
         fields.extend(options(&table));
         for (index, pocket) in self.pockets.iter().enumerate() {
@@ -493,7 +488,7 @@ fn options(table: &FieldTable) -> Vec<FieldDefinition> {
             )
             .presentation(
                 table
-                    .presentation(20)
+                    .presentation(21)
                     .kind(SaveFieldKind::Boolean)
                     .step(None),
             ),

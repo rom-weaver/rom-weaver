@@ -68,7 +68,7 @@ Un mensaje con **Deshacer** permanece hasta que lo cierras, haces otra cosa que 
 
 Nota: ROM Weaver 0.30.0 actualizó sus motores de emulación (núcleos), por lo que los estados guardados de una versión anterior pueden no cargar, aunque las partidas guardadas dentro del juego no se ven afectadas.
 
-En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Donde lo dejaste** contiene el punto que guardó el último **Detener**. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
+En **Estados guardados** puedes seleccionar el nombre de una ranura para sustituirla, descargarla o borrarla. **Guardar aquí ahora** fija dónde escribe el siguiente **Guardar**. **Autoguardado** contiene el punto en el que detuviste o dejaste el juego por última vez. En **Ajustes** → **Emulador** eliges cada cuánto se autoguarda y si también al detener. **Cargar un archivo de estado** carga un estado descargado. Las teclas rápidas del emulador usan las mismas ranuras.
 
 La partida del juego (SRAM) se guarda mientras juegas. **Partida guardada** lista las partidas recientes y marca la que está en uso. Selecciona una anterior para reiniciar el juego desde ella. **Partidas a conservar** decide cuántas guarda la lista: 3, 5, 10 o 20. También puedes exportar o importar un archivo de partida allí. PlayStation 2, PSP, GameCube, Wii y Nintendo 3DS no tienen lista: guardan en una tarjeta compartida o en carpetas.
 
@@ -96,9 +96,9 @@ La copia de seguridad solo sustituye la partida si contiene una. Las ranuras que
 
 Selecciona **Ampliar** en la barra del reproductor para entrar en pantalla completa, y **Salir** para dejarla. Con un ratón, la barra flota sobre la imagen y se oculta tras 3 segundos sin movimiento. En iPhone e iPad, el botón usa un reproductor de todo el viewport; Safari no ofrece pantalla completa para este contenido. Un reproductor estrecho muestra menos botones; las demás acciones están en **Menú**.
 
-Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. ROM Weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**.
+Selecciona **Elegir otra ROM** para sustituir el juego actual. Selecciona **Detener** en la barra del reproductor para parar el juego. ROM Weaver guarda tu posición y la partida del juego, y conserva la ROM: selecciona **Continuar** para volver a la misma posición o **Empezar desde el principio** para reiniciar el juego. Después de recargar o cerrar la página, añade la misma ROM para recuperar **Continuar**. **Continuar** también aparece si dejas un juego en marcha sin **Detener**, por ejemplo al cerrar la pestaña.
 
-Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando empieza otra acción, por ejemplo Aplicar o Comprimir. También se cierra si añades más de 1 GiB de archivos a la vez en otra página. Un aviso en las otras páginas advierte mientras ese juego está en pausa. La partida del juego se conserva, pero se pierde el progreso desde el último guardado; vuelve a cargar el juego para continuar.
+Un juego pausado de más de 128 MiB, como una imagen de disco, se cierra cuando empieza otra acción, por ejemplo Aplicar o Comprimir. También se cierra si añades más de 1 GiB de archivos a la vez en otra página. Un aviso en las otras páginas advierte mientras ese juego está en pausa. La partida del juego se conserva, y en la mayoría de los sistemas también tu posición. Si no, se pierde el progreso desde el último guardado; vuelve a cargar el juego para continuar.
 
 ## MSU-1, servidores y almacenamiento
 

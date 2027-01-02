@@ -1,6 +1,6 @@
 # How to apply a BPS patch to a ROM online
 
-Apply a BPS patch to a ROM online with ROM Weaver's [Apply](https://rom-weaver.com/apply-rom-patches) page. It checks that your ROM is the one the patch expects. Files stay on your device.
+Apply a BPS patch to a ROM online with [Apply](https://rom-weaver.com/apply-rom-patches), without installing Flips. Apply checks your ROM before saving. Files stay local.
 
 <!-- START doctoc -->
 ## Table of contents
@@ -92,4 +92,4 @@ After Apply finishes, choose **Play it** to play the result in the browser. [Tes
 - [Create a ROM patch](create-rom-patches.md): publish your own BPS.
 - [BPS and other formats compared](../explanation/patch-formats.md#bps): why BPS carries checksums.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal.
-- Other formats: [IPS](apply-ips-patch-browser.md), [UPS](apply-ups-patch-browser.md), and [xdelta](apply-xdelta-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).
+- Other formats: [IPS](apply-ips-patch-browser.md), [UPS](apply-ups-patch-browser.md), [xdelta](apply-xdelta-patch-browser.md), and [PPF](apply-ppf-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).

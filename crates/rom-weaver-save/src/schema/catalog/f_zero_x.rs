@@ -223,7 +223,7 @@ fn time_attack_fields() -> Vec<FieldDefinition> {
                     ..Default::default()
                 })
                 .presentation(
-                    field::Presentation::new(0, name_offset as u16)
+                    field::Presentation::new(0)
                         .text_length(3)
                         .step(None)
                         .encoding(Some(NAME_CODEC)),

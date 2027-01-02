@@ -100,7 +100,6 @@ pub enum FormatPart {
 #[derive(Clone, Debug)]
 pub struct Presentation {
     pub section_id: u8,
-    pub offset: u16,
     pub kind: Option<SaveFieldKind>,
     pub constraints: Option<SaveConstraint>,
     pub step: Option<Option<u32>>,

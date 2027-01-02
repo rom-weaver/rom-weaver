@@ -24,7 +24,7 @@ Belum punya gim siap pakai? Coba [latihan dengan berkas contoh](../../tutorials/
 
 Baca catatan pembuat patch sebelum memulai. Cari checksum (sidik jari digital berkas), apakah ROM memerlukan header copier (tambahan 512 bita pada sebagian dump kartrid), dan urutannya jika ada beberapa patch. Cocokkan checksum-nya, bukan nama berkasnya.
 
-Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md), atau [PlayStation 1](../../how-to/patch-ps1-games-browser.md) (semuanya bahasa Inggris). Dump 3DS yang terenkripsi dan yang sudah didekripsi adalah berkas berbeda, sehingga patch untuk yang satu tidak berfungsi pada yang lain.
+Untuk berkas dan format konsol tertentu, lihat cara patch gim [GameCube atau Wii](../../how-to/patch-gamecube-wii-games-browser.md), [PS2](../../how-to/patch-ps2-games-browser.md), [3DS](../../how-to/patch-3ds-roms-browser.md), [Game Boy Advance](../../how-to/patch-gba-roms-browser.md), [Super Nintendo](../../how-to/patch-snes-roms-browser.md), [NES](../../how-to/patch-nes-roms-browser.md), [Nintendo DS](../../how-to/patch-ds-roms-browser.md), atau [PlayStation 1](../../how-to/patch-ps1-games-browser.md) (semuanya bahasa Inggris). Dump 3DS yang terenkripsi dan yang sudah didekripsi adalah berkas berbeda, sehingga patch untuk yang satu tidak berfungsi pada yang lain.
 
 ## Terapkan patch dalam empat langkah
 

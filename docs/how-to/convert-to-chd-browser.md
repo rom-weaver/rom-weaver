@@ -1,6 +1,6 @@
 # CHD converter: ISO or BIN/CUE to CHD online
 
-Compress ISO, BIN/CUE, or GDI disc images to CHD locally in your browser. Your disc stays on your device, with no uploads or account.
+Convert PS1, PS2, PSP, or Dreamcast ISO, BIN/CUE, or GDI discs to CHD online. No chdman install is needed, and files stay local.
 
 <a id="convert-iso-or-bincue-to-chd-online"></a>
 
@@ -85,6 +85,7 @@ If `.chd` is missing from **Output**, check the files in **Inputs**.
 | --- | --- |
 | `.chd` is missing from **Output** | For a CD, check the [cue sheet and its tracks](#convert-a-bincue-disc-to-chd). For an ISO or single BIN, the file must be a complete disc image (a whole number of 2048- or 2352-byte disc sectors) and pass the disc check in the [formats reference](../reference/formats.md#container-and-compression-formats). Renaming a `.bin` to `.iso` does not convert it. |
 | A `.bin` offers only `.zip` and `.7z` | Add its `.cue` sheet. Cartridge `.bin` files cannot become a CHD. |
+| An Xbox `.xiso` offers no `.chd` option | Xbox XISO images cannot be stored as CHD. Use [Trim](trim-roms-browser.md) to rebuild a smaller `.xiso`, or choose `.7z` in **Output**. |
 | The page runs out of memory or storage | Close other heavy tabs and free disk space, or use [native compression](work-with-archives.md#create-a-chd-from-a-cuebin-set). |
 
 ## Check compatibility and storage

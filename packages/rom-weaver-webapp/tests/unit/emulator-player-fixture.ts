@@ -139,6 +139,7 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserS
   const posted: Record<string, unknown>[] = [];
   let memory = new Uint8Array(blank);
   let onMessage: ((event: { data: unknown; source: unknown }) => void) | undefined;
+  let onLeave: ((event: { stopImmediatePropagation: () => void }) => void) | undefined;
   let nextTimeout: (() => void) | undefined;
   let interval: (() => void) | undefined;
   let frameNumber = 0;
@@ -209,8 +210,9 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserS
     },
     window: {
       EJS_emulator: emulator,
-      addEventListener: (_kind: string, listener: typeof onMessage) => {
-        onMessage = listener;
+      addEventListener: (kind: string, listener: (event: never) => void) => {
+        if (kind === "beforeunload") onLeave = listener as typeof onLeave;
+        else onMessage = listener as typeof onMessage;
       },
       localStorage: {
         getItem: (key: string) => browserStorage.get(key) ?? null,
@@ -238,6 +240,18 @@ export const attachPlayer = (frame: HTMLIFrameElement, blank: number[], browserS
     },
     emulator,
     gameManager,
+    /** The visitor leaves the page. It gives whether EmulatorJS, which would reset the game, hears of it. */
+    leavePage: () => {
+      let isHeard = true;
+      onLeave?.({
+        stopImmediatePropagation: () => {
+          isHeard = false;
+        },
+      });
+      return isHeard;
+    },
+    /** The `window` that the script runs in. */
+    frameWindow: scope.window,
     /** EmulatorJS's "Save File" button: it writes the save file, then hands it to the page's handler. */
     pressSaveFile: () => {
       gameManager.functions.saveSaveFiles();

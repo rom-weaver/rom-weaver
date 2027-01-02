@@ -94,4 +94,4 @@ After Apply finishes, choose **Play it** to play the result in the browser. [Tes
 - [Create a ROM patch](create-rom-patches.md): publish your own UPS.
 - [UPS and other formats compared](../explanation/patch-formats.md#ups): what UPS records.
 - [Apply patches with the CLI](cli-apply.md): the same work from a terminal.
-- Other formats: [BPS](apply-bps-patch-browser.md), [IPS](apply-ips-patch-browser.md), and [xdelta](apply-xdelta-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).
+- Other formats: [BPS](apply-bps-patch-browser.md), [IPS](apply-ips-patch-browser.md), [xdelta](apply-xdelta-patch-browser.md), and [PPF](apply-ppf-patch-browser.md). For the rest, see [how to patch a ROM](apply-rom-patches.md).

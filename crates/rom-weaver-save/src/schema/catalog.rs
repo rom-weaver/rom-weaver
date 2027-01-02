@@ -910,6 +910,7 @@ pub(crate) mod playstation_card;
 pub(crate) mod pokemon_3ds;
 pub(crate) mod pokemon_box;
 pub(crate) mod pokemon_colosseum;
+pub(crate) mod pokemon_game_boy_tables;
 mod pokemon_gamecube;
 pub(crate) mod pokemon_generation_i;
 pub(crate) mod pokemon_generation_ii;
@@ -1361,7 +1362,7 @@ fn packed_list_check(code: &str, message: &str, lists: Vec<(usize, usize)>) -> r
 // Makes `field` a text field of `length` bytes and up to `max_chars` characters.
 fn name_text(field: FieldDefinition, length: u8, max_chars: u8, codec: &str) -> FieldDefinition {
     field.length(length).text_codec(codec).presentation(
-        field::Presentation::new(0, 0)
+        field::Presentation::new(0)
             .text_length(max_chars)
             .encoding(Some(codec)),
     )
