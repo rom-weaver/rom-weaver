@@ -128,7 +128,7 @@ fn n64_byte_order_names_the_order_it_read_and_the_order_it_wrote() {
     }
 }
 
-/// A person at the prompt picks the ROM later, so a listing with several is no error.
+/// A person at the prompt picks the ROM later. A listing with several is therefore no error.
 #[test]
 fn several_roms_in_an_archive_are_left_to_the_prompt() {
     let temp = assert_fs::TempDir::new().expect("temp dir");

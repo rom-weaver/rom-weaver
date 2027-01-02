@@ -664,7 +664,7 @@ fn only_a_save_set_that_changed_nothing_is_an_unchanged_copy() {
     assert!(!is_unchanged_save_copy(&event("save-set", "saved", None)));
 }
 
-/// Renderers write to the process's stdout, so this test reruns itself in a child to read it.
+/// Renderers write to the process's stdout. This test reruns itself in a child to read it.
 #[test]
 fn a_command_without_its_own_renderer_prints_its_label_and_details() {
     const CHILD: &str = "ROM_WEAVER_RENDER_TEST_CHILD";

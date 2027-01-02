@@ -44,7 +44,8 @@ const SHARK_PORT_ENTRY_SIZES: std::ops::Range<usize> = SHARK_PORT_ENTRY_SIZE..0x
 const MAX_UNPACKED: usize = 16 * 1024 * 1024;
 const CLUSTER_SIZE: usize = PAGE_SIZE * PAGES_PER_CLUSTER;
 
-/// An existing file or directory with read, write, execute, and the bit every console-made entry has.
+/// An existing file or directory with read, write, and execute. Also has the bit every
+/// console-made entry has.
 const DEFAULT_FILE_MODE: u16 = 0x8417;
 pub(super) const DEFAULT_DIRECTORY_MODE: u16 = 0x8427;
 /// 2000-01-01 00:00:00, for a format that stores no time: a reserved byte, second, minute, hour,

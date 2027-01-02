@@ -134,8 +134,8 @@ const resolveApplyHeaderMode = (
   const rawCrc32 = toNormalizedCrc32(target.checksums?.crc32);
   if (rawCrc32 && rawCrc32 === requiredCrc32) return { ...base, decided: true, mode: "keep" };
   if (headerlessCrc32 && headerlessCrc32 === requiredCrc32) return { ...base, decided: true, mode: "strip" };
-  // There is no requirement, or it matches neither variant - the apply will likely fail
-  // validation then, so stay on the untouched bytes and let the user override.
+  // If there is no requirement, or neither variant matches, keep the untouched bytes.
+  // Let the user override.
   return { ...base, decided: false, mode: "keep" };
 };
 

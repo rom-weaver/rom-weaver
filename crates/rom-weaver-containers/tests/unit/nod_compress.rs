@@ -324,7 +324,7 @@ fn bzip2_decompress_rejects_data_that_is_not_a_bzip2_stream() {
     assert_eq!(error.kind(), io::ErrorKind::InvalidData);
 }
 
-/// The input spans several bzip2 blocks, and the buffer ends before, at, or after the stream.
+/// The input spans several bzip2 blocks. The buffer ends before, at, or after the stream.
 #[test]
 fn bzip2_compress_finishes_exactly_when_the_stream_fits() {
     // A finish loop that never stops would hang the run instead of failing it.

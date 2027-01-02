@@ -390,7 +390,7 @@ mod tests {
 
     #[test]
     fn a_legacy_hunk_is_checked_against_the_crc_in_its_map_entry() {
-        // The second hunk repeats the big-endian number 1, and its CRC32 is in its map entry.
+        // The second hunk repeats the big-endian number 1. Its map entry holds its CRC32.
         let hunk = 1u64.to_be_bytes().repeat(512);
         let crc = crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC).checksum(&hunk);
         for (stored, valid) in [(crc, true), (crc ^ 1, false)] {

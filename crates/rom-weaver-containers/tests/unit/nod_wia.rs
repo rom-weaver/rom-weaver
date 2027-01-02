@@ -775,7 +775,7 @@ fn read_block_rejects_rvz_group_data_left_unconsumed() {
     );
 }
 
-/// Packs `group`, which starts at sector 8 of a disc whose junk is seeded with `RWTE`.
+/// Packs `group`, which starts at sector 8 of a disc. `RWTE` seeds the disc's junk.
 fn rvz_pack(group: &[u8], file_end: usize) -> Option<Bytes> {
     let inner = crate::nod::read::DiscReader::new_stream(
         Box::new(gamecube_iso_fixture()),
@@ -820,7 +820,7 @@ fn rvz_pack_finds_junk_after_a_file_that_follows_junk() {
     assert_eq!(packed.len(), 2 * (4 + SEED_SIZE_BYTES) + 4 + FILE_BYTES);
 }
 
-/// Storing a junk run needs its seed and length, so a run no longer than those stays as it is.
+/// Storing a junk run needs its seed and length. A run no longer than those stays unchanged.
 #[test]
 fn rvz_pack_leaves_a_junk_run_that_its_seed_would_not_shorten() {
     for (run, is_packed) in [(SEED_SIZE_BYTES + 4, false), (SEED_SIZE_BYTES + 5, true)] {

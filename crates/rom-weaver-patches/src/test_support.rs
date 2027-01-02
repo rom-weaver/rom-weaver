@@ -396,7 +396,7 @@ pub(crate) fn assert_implausible_output_rejected(
     assert!(!output.exists(), "no output may be left behind");
 }
 
-/// Runs `work` and returns its result, ending the test process when it takes over 20 s.
+/// Runs `work` and returns its result. Ends the test process when `work` takes over 20 s.
 pub(crate) fn finishes_within_deadline<T>(work: impl FnOnce() -> T) -> T {
     let _deadline = Deadline::start("work", Duration::from_secs(20));
     work()

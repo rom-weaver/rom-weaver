@@ -7,7 +7,7 @@ use std::{
 };
 
 /// Ends the test process when it is not dropped within `limit`. A loop that stops advancing would
-/// hang its test thread, and enough of them would keep every later test from starting.
+/// hang its test thread. Enough hung threads would keep every later test from starting.
 pub(crate) struct Deadline {
     /// Dropping it disconnects the channel, which ends the wait.
     _finished: mpsc::Sender<()>,
