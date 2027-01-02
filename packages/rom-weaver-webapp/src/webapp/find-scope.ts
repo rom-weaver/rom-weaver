@@ -56,4 +56,4 @@ const onFindRequest = (listener: (request: ScopedFindRequest) => void) => {
 };
 
 export { FIND_SCOPE_LABELS, onFindRequest, requestFind, splitScopeKeyword };
-export type { FindPageScope, FindScope, ScopedFindRequest };
+export type { FindScope, ScopedFindRequest };
