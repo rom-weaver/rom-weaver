@@ -14,10 +14,10 @@ afterEach(() => {
   host?.remove();
 });
 
-const renderHome = () => {
+const renderHome = (width = 560) => {
   host = document.createElement("div");
   host.className = "rw-app";
-  host.style.width = "560px";
+  host.style.width = `${width}px`;
   document.body.append(host);
   root = createRoot(host);
   root.render(
@@ -46,6 +46,40 @@ test("a tool tile opens its workflow from anywhere on the tile", async () => {
     position: { x: body.left - tileBox.left + 10, y: body.top - tileBox.top + body.height / 2 },
   });
   expect(opened).toEqual(["/apply-rom-patches"]);
+});
+
+test.each([
+  { groupsPerRow: 1, tilesPerRow: 1, width: 358 },
+  { groupsPerRow: 1, tilesPerRow: 2, width: 760 },
+  { groupsPerRow: 2, tilesPerRow: 2, width: 1000 },
+])("tool groups read in tab order with whole labels at $width px", async ({ groupsPerRow, tilesPerRow, width }) => {
+  renderHome(width);
+  await expect.poll(() => host.querySelectorAll(".home-tile").length).toBe(16);
+  const columns = (selector) =>
+    getComputedStyle(host.querySelector(selector)).gridTemplateColumns.split(" ").filter(Boolean).length;
+  expect(columns(".home-tool-groups")).toBe(groupsPerRow);
+  expect(columns(".home-tile-list")).toBe(tilesPerRow);
+
+  // Within a group, each tile sits after the one before it, by row and then by column.
+  for (const list of host.querySelectorAll(".home-tile-list")) {
+    const boxes = Array.from(list.querySelectorAll(".home-tile"), (tile) => tile.getBoundingClientRect());
+    for (const [index, box] of boxes.entries()) {
+      const before = boxes[index - 1];
+      if (!before) continue;
+      expect(box.top >= before.bottom || (box.top === before.top && box.left >= before.right)).toBe(true);
+    }
+  }
+  for (const tile of host.querySelectorAll(".home-tile")) {
+    expect(tile.scrollWidth).toBeLessThanOrEqual(tile.clientWidth);
+    expect(tile.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  }
+
+  const tiles = [...host.querySelectorAll(".home-tile")];
+  tiles[0].focus();
+  for (const tile of tiles.slice(1)) {
+    await userEvent.tab();
+    expect(document.activeElement).toBe(tile);
+  }
 });
 
 test("a how-to guide link opens the guide, not a tool tile", async () => {

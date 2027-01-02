@@ -800,6 +800,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr "Need to undo a PPF3 patch? Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr "Packing files into a ZIP or 7z? Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", an output extension. The format selector adds the extension; remove it to avoid a doubled name."
 
@@ -2712,6 +2722,11 @@ msgstr "CD"
 #: src/presentation/localization/messages.ts
 msgid "settings.chdCreateCdCodecs"
 msgstr "CD codecs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Change a game save's format or size so it loads in another emulator or flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6885,11 +6900,6 @@ msgstr "Names"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr "Need to undo a PPF3 patch? Open"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr "Needs every track first."
 
@@ -7750,8 +7760,8 @@ msgstr "OVERLAP"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr "Packing files into a ZIP or 7z? Open"
+msgid "ui.home.routeCompressBody"
+msgstr "Pack files into a ZIP or 7z, or compress a disc image."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7910,6 +7920,11 @@ msgstr "Patch it anyway"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Patch NES ROMs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr "Patch Nintendo 3DS ROMs"
 
@@ -7942,11 +7957,6 @@ msgstr "Patch PS2 games"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Patch result"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "Patch NES ROMs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11705,6 +11715,11 @@ msgstr "Turn supported cheat codes into a patch for your ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Turn supported cheat codes into a patch you can share without the ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Turn them back on in Settings"
 
@@ -11837,6 +11852,11 @@ msgstr "Update ready"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr "UPS guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Use a PPF3 patch's undo data to restore the ROM as it was before the patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

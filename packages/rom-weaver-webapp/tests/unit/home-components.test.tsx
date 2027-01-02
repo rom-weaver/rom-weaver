@@ -142,6 +142,24 @@ describe("HomePage", () => {
     expect(routes.compareDocumentPosition(about) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("names each tool list after its group and counts the tools in it", () => {
+    const { container } = render(
+      <RomWeaverSettingsProvider settings={{ language: "en" }}>
+        <HomePage baseUrl="https://example.com/tools/" />
+      </RomWeaverSettingsProvider>,
+    );
+    const lists = Array.from(container.querySelectorAll(".home-tile-list"), (list) => [
+      document.getElementById(list.getAttribute("aria-labelledby") ?? "")?.textContent,
+      list.querySelectorAll(".home-tile").length,
+    ]);
+    expect(lists).toEqual([
+      ["Patches", 4],
+      ["Cheats", 2],
+      ["ROMs", 5],
+      ["Files", 5],
+    ]);
+  });
+
   it("builds sub-path-safe workflow links and includes the public workflow copy", async () => {
     const { container } = render(
       <RomWeaverSettingsProvider settings={{ language: "en" }}>
@@ -153,21 +171,29 @@ describe("HomePage", () => {
       "/tools/apply-rom-patches",
       "/tools/create-rom-patch",
       "/tools/weave-rom-patches",
-      "/tools/rom-emulator",
-      "/tools/convert-files",
-      "/tools/extract-files",
-      "/tools/identify-rom",
-      "/tools/file-checksum",
+      "/tools/ppf-undo",
       "/tools/apply-cheats",
-      "/tools/rom-save-editor",
+      "/tools/create-rom-cheat-patch",
+      "/tools/identify-rom",
       "/tools/trim-rom",
       "/tools/create-m3u-playlist",
+      "/tools/rom-emulator",
+      "/tools/rom-save-editor",
+      "/tools/file-checksum",
+      "/tools/compress-files",
+      "/tools/convert-files",
+      "/tools/convert-save",
+      "/tools/extract-files",
     ]);
     expect(container.querySelector(".home-tile[href='/tools/rom-save-editor'] .home-tile-beta")?.textContent).toBe(
       "Beta",
     );
-    expect(container.querySelector(".home-routes-more a[href='/tools/compress-files']")?.textContent).toBe("Compress");
-    expect(container.querySelector(".home-routes-more a[href='/tools/ppf-undo']")?.textContent).toBe("PPF undo");
+    expect(container.querySelectorAll(".home-tile-beta")).toHaveLength(1);
+    const tileText = (slug: string) => container.querySelector(`.home-tile[href='/tools/${slug}']`)?.textContent;
+    expect(tileText("compress-files")).toMatch(/^Compress files.*ZIP or 7z/);
+    expect(tileText("ppf-undo")).toMatch(/^PPF undo.*undo data/);
+    expect(tileText("create-rom-cheat-patch")).toMatch(/^Create cheat patch.*cheat codes/);
+    expect(tileText("convert-save")).toMatch(/^Convert save.*another emulator or flashcart/);
     expect(container.querySelector("a[href='/tools/docs/apply-bps-patch']")?.textContent).toBe("BPS guide");
     expect(container.querySelector("a[href='/tools/docs/fix-checksum-errors']")?.textContent).toBe(
       "Fix checksum errors",

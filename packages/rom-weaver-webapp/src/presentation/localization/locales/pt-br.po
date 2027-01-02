@@ -704,6 +704,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr "Precisa desfazer um patch PPF3? Abra"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr "Quer empacotar arquivos em ZIP ou 7z? Abra"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ", uma extensão de saída. O seletor de formato já adiciona a extensão; remova-a para evitar um nome duplicado."
 
@@ -2616,6 +2626,11 @@ msgstr "CD"
 #: src/presentation/localization/messages.ts
 msgid "settings.chdCreateCdCodecs"
 msgstr "Codecs de CD"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Mude o formato ou o tamanho de um save para que ele carregue em outro emulador ou em um flashcart."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -6789,11 +6804,6 @@ msgstr "Nomes"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr "Precisa desfazer um patch PPF3? Abra"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr "Primeiro são necessárias todas as faixas."
 
@@ -7654,8 +7664,8 @@ msgstr "SOBREPOSIÇÃO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr "Quer empacotar arquivos em ZIP ou 7z? Abra"
+msgid "ui.home.routeCompressBody"
+msgstr "Empacote arquivos em um ZIP ou 7z, ou compacte uma imagem de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7814,6 +7824,11 @@ msgstr "Aplicar o patch mesmo assim"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Aplicar patches em ROMs de NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr "Aplicar patches em ROMs de Nintendo 3DS"
 
@@ -7846,11 +7861,6 @@ msgstr "Aplicar patches em jogos de PS2"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Resultado do patch"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "Aplicar patches em ROMs de NES"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11609,6 +11619,11 @@ msgstr "Transforme códigos de trapaça compatíveis em um patch para a sua ROM.
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Transforme códigos de trapaça compatíveis em um patch que você pode compartilhar sem a ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Reative-os em Configurações"
 
@@ -11741,6 +11756,11 @@ msgstr "Atualização pronta"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr "Guia de UPS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Use os dados para desfazer de um patch PPF3 e restaure a ROM como ela era antes do patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
