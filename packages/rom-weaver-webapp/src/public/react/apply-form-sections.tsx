@@ -223,13 +223,7 @@ const ExpectedRom = ({
           concrete. A weave's or patch's check is not up for
           revision, so those get no refine row. */}
       {manualRomLookup ? (
-        <RomSearchField
-          localizer={localizer}
-          lookup={romLookup}
-          sampleChecksum={SAMPLE_CHECKSUM}
-          scope={searchScope(cheatsPage)}
-          variant="compact"
-        />
+        <RomSearchField localizer={localizer} lookup={romLookup} scope={searchScope(cheatsPage)} variant="compact" />
       ) : null}
     </>
   );
@@ -280,7 +274,6 @@ export const ApplyRomStep = ({
             <RomSearchField
               localizer={localizer}
               lookup={expected.romLookup}
-              sampleChecksum={SAMPLE_CHECKSUM}
               scope={searchScope(expected.cheatsPage)}
               variant="section"
             />

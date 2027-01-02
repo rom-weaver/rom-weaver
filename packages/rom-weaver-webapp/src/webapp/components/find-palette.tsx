@@ -447,6 +447,8 @@ const FindBox = ({
       removeScope();
       return;
     }
+    // The Enter that commits IME text belongs to the input method.
+    if (event.key === "Enter" && event.nativeEvent.isComposing) return;
     if (results.length) onResultKey(event);
     // Enter retries a game search that failed.
     else if (event.key === "Enter" && scope && !lookup.busy) void lookup.search();

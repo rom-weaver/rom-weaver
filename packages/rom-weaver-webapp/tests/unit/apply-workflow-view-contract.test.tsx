@@ -462,6 +462,8 @@ describe("apply workflow view - empty bench", () => {
     const romStep = container.querySelector("#rom-weaver-row-file-rom") as HTMLElement;
     const refine = romStep.querySelector("#rom-weaver-rom-search-form") as HTMLElement;
     expect(refine.classList.contains("identify-search--compact")).toBe(true);
+    // The sample checksum would replace the picked ROM.
+    expect(refine.querySelector(".identify-search-sample")).toBeNull();
     expect(step.querySelector("#rom-weaver-rom-search-form")).toBeNull();
     expect(step.textContent).toContain("Add the ROM or patches");
 

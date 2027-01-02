@@ -169,6 +169,17 @@ describe("Find", () => {
     expect(container.querySelector(".find-palette")).toBeNull();
   });
 
+  it("leaves the Enter that commits composed text to the input method", () => {
+    const onSelectTab = vi.fn();
+    const { container } = render(withSettings(<Masthead {...props} onSelectTab={onSelectTab} />));
+    fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
+    fireEvent.change(findInput(container), { target: { value: "crea" } });
+    fireEvent.keyDown(findInput(container), { isComposing: true, key: "Enter" });
+
+    expect(onSelectTab).not.toHaveBeenCalled();
+    expect(container.querySelector(".find-palette")).not.toBeNull();
+  });
+
   it("offers the docs when nothing matches", () => {
     const { container } = render(withSettings(<Masthead {...props} />));
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
