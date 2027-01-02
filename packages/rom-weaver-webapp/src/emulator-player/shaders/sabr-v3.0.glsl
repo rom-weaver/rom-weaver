@@ -1,10 +1,10 @@
 /*
 	SABR v3.0 Shader
 	Joshua Street
-	
+
 	Portions of this algorithm were taken from Hyllian's 5xBR v3.7c
 	shader.
-	
+
 	This program is free software; you can redistribute it and/or
 	modify it under the terms of the GNU General Public License
 	as published by the Free Software Foundation; either version 2
@@ -28,8 +28,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -72,7 +72,7 @@ void main()
     TEX0.xy = TexCoord.xy;
    	float x = SourceSize.z;//1.0 / IN.texture_size.x;
 	float y = SourceSize.w;//1.0 / IN.texture_size.y;
-	
+
 	tc = TEX0.xy * vec2(1.0004, 1.0);
 	xyp_1_2_3    = tc.xxxy + vec4(      -x, 0.0,   x, -2.0 * y);
 	xyp_6_7_8    = tc.xxxy + vec4(      -x, 0.0,   x,       -y);
@@ -213,31 +213,31 @@ Mask for algorithm
 	vec3 P1  = COMPAT_TEXTURE(Source, xyp_1_2_3.xw   ).rgb;
 	vec3 P2  = COMPAT_TEXTURE(Source, xyp_1_2_3.yw   ).rgb;
 	vec3 P3  = COMPAT_TEXTURE(Source, xyp_1_2_3.zw   ).rgb;
-	
+
 	vec3 P6  = COMPAT_TEXTURE(Source, xyp_6_7_8.xw   ).rgb;
 	vec3 P7  = COMPAT_TEXTURE(Source, xyp_6_7_8.yw   ).rgb;
 	vec3 P8  = COMPAT_TEXTURE(Source, xyp_6_7_8.zw   ).rgb;
-	
+
 	vec3 P11 = COMPAT_TEXTURE(Source, xyp_11_12_13.xw).rgb;
 	vec3 P12 = COMPAT_TEXTURE(Source, xyp_11_12_13.yw).rgb;
 	vec3 P13 = COMPAT_TEXTURE(Source, xyp_11_12_13.zw).rgb;
-	
+
 	vec3 P16 = COMPAT_TEXTURE(Source, xyp_16_17_18.xw).rgb;
 	vec3 P17 = COMPAT_TEXTURE(Source, xyp_16_17_18.yw).rgb;
 	vec3 P18 = COMPAT_TEXTURE(Source, xyp_16_17_18.zw).rgb;
-	
+
 	vec3 P21 = COMPAT_TEXTURE(Source, xyp_21_22_23.xw).rgb;
 	vec3 P22 = COMPAT_TEXTURE(Source, xyp_21_22_23.yw).rgb;
 	vec3 P23 = COMPAT_TEXTURE(Source, xyp_21_22_23.zw).rgb;
-	
+
 	vec3 P5  = COMPAT_TEXTURE(Source, xyp_5_10_15.xy ).rgb;
 	vec3 P10 = COMPAT_TEXTURE(Source, xyp_5_10_15.xz ).rgb;
 	vec3 P15 = COMPAT_TEXTURE(Source, xyp_5_10_15.xw ).rgb;
-	
+
 	vec3 P9  = COMPAT_TEXTURE(Source, xyp_9_14_9.xy  ).rgb;
 	vec3 P14 = COMPAT_TEXTURE(Source, xyp_9_14_9.xz  ).rgb;
 	vec3 P19 = COMPAT_TEXTURE(Source, xyp_9_14_9.xw  ).rgb;
-	
+
 	// Store luminance values of each point in groups of 4
 	// so that we may operate on all four corners at once
 	vec4 p7  = lum_to(P7,  P11, P17, P13);
@@ -252,22 +252,22 @@ Mask for algorithm
 	vec4 p19 = lum_to(P19, P3,  P5,  P21);
 	vec4 p22 = p14.wxyz;                     // P22, P14, P2,  P10
 	vec4 p23 = lum_to(P23, P9,  P1,  P15);
-	
+
 	// Scale current texel coordinate to [0..1]
 	vec2 fp = fract(tc * SourceSize.xy);
-	
+
 	// Determine amount of "smoothing" or mixing that could be done on texel corners
 	vec4 ma45 = smoothstep(C45 - M45, C45 + M45, Ai * fp.y + B45 * fp.x);
 	vec4 ma30 = smoothstep(C30 - M30, C30 + M30, Ai * fp.y + B30 * fp.x);
 	vec4 ma60 = smoothstep(C60 - M60, C60 + M60, Ai * fp.y + B60 * fp.x);
 	vec4 marn = smoothstep(C45 - M45 + Mshift, C45 + M45 + Mshift, Ai * fp.y + B45 * fp.x);
-	
+
 	// Perform edge weight calculations
 	vec4 e45   = lum_wd(p12, p8, p16, p18, p22, p14, p17, p13);
 	vec4 econt = lum_wd(p17, p11, p23, p13, p7, p19, p12, p18);
 	vec4 e30   = lum_df(p13, p16);
 	vec4 e60   = lum_df(p8, p17);
-	
+
 	// Calculate rule results for interpolation
 	bvec4 r45_1   = _and_(notEqual(p12, p13), notEqual(p12, p17));
 	bvec4 r45_2   = _and_(not(lum_eq(p13, p7)), not(lum_eq(p13, p8)));
@@ -279,27 +279,27 @@ Mask for algorithm
 	bvec4 r45     = _and_(r45_1, _or_(_or_(_or_(r45_2, r45_3), r45_4), r45_5));
 	bvec4 r30 = _and_(notEqual(p12, p16), notEqual(p11, p16));
 	bvec4 r60 = _and_(notEqual(p12, p8), notEqual(p7, p8));
-	
+
 	// Combine rules with edge weights
 	bvec4 edr45 = _and_(lessThan(e45, econt), r45);
 	bvec4 edrrn = lessThanEqual(e45, econt);
 	bvec4 edr30 = _and_(lessThanEqual(coef * e30, e60), r30);
 	bvec4 edr60 = _and_(lessThanEqual(coef * e60, e30), r60);
-	
+
 	// Finalize interpolation rules and cast to float (0.0 for false, 1.0 for true)
 	vec4 final45 = vec4(_and_(_and_(not(edr30), not(edr60)), edr45));
 	vec4 final30 = vec4(_and_(_and_(edr45, not(edr60)), edr30));
 	vec4 final60 = vec4(_and_(_and_(edr45, not(edr30)), edr60));
 	vec4 final36 = vec4(_and_(_and_(edr60, edr30), edr45));
 	vec4 finalrn = vec4(_and_(not(edr45), edrrn));
-	
+
 	// Determine the color to mix with for each corner
 	vec4 px = step(lum_df(p12, p17), lum_df(p12, p13));
-	
+
 	// Determine the mix amounts by combining the final rule result and corresponding
 	// mix amount for the rule in each corner
 	vec4 mac = final36 * max(ma30, ma60) + final30 * ma30 + final60 * ma60 + final45 * ma45 + finalrn * marn;
-	
+
 /*
 Calculate the resulting color by traversing clockwise and counter-clockwise around
 the corners of the texel
@@ -312,13 +312,13 @@ color
 	res1 = mix(res1, mix(P7, P13, px.y), mac.y);
 	res1 = mix(res1, mix(P11, P7, px.z), mac.z);
 	res1 = mix(res1, mix(P17, P11, px.w), mac.w);
-	
+
 	vec3 res2 = P12;
 	res2 = mix(res2, mix(P17, P11, px.w), mac.w);
 	res2 = mix(res2, mix(P11, P7, px.z), mac.z);
 	res2 = mix(res2, mix(P7, P13, px.y), mac.y);
 	res2 = mix(res2, mix(P13, P17, px.x), mac.x);
-	
+
 	FragColor = vec4(mix(res1, res2, step(c_df(P12, res1), c_df(P12, res2))), 1.0);
-} 
+}
 #endif

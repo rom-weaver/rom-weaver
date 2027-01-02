@@ -67,8 +67,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -84,7 +84,7 @@ COMPAT_ATTRIBUTE vec4 TexCoord;
 COMPAT_VARYING vec4 COL0;
 COMPAT_VARYING vec4 TEX0;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -508,9 +508,9 @@ vec3 dotMaskWeights = mix(
 	mul_res *= dotMaskWeights;
 
 // Convert the image gamma for display on our output device.
-if (INV == 1.0){ mul_res = inv_gamma(mul_res,pwr);} 
+if (INV == 1.0){ mul_res = inv_gamma(mul_res,pwr);}
 	else mul_res = pow(mul_res, vec3(1.0/monitorgamma));
-        
+
         mul_res = saturation(mul_res);
 
 
@@ -520,5 +520,5 @@ if (INV == 1.0){ mul_res = inv_gamma(mul_res,pwr);}
     _OUT._color = vec4(mul_res, 1.0);
     FragColor = _OUT._color;
     return;
-} 
+}
 #endif

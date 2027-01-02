@@ -29,8 +29,8 @@
 #define IN  in
 #define tex2D texture
 #else
-#define OUT varying 
-#define IN attribute 
+#define OUT varying
+#define IN attribute
 #define tex2D texture2D
 #endif
 
@@ -205,9 +205,9 @@ void main()
 {
     float scale = floor((OutputSize.y / InputSize.y) + 0.001);
     float offset = 1.0 / scale * 0.5;
-    
+
     if (bool(mod(scale, 2.0))) offset = 0.0;
-    
+
     vec2 co = (Coord * TextureSize - vec2(0.0, offset * SCANLINE_OFFSET)) / TextureSize;
 
     vec3 col_glow = filter_gaussian(Texture, co, TextureSize);

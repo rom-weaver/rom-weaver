@@ -1,6 +1,6 @@
 /*
    4xGLSLHqFilter shader
-   
+
    Copyright (C) 2005 guest(r) - guest.r@gmail.com
 
    This program is free software; you can redistribute it and/or
@@ -25,8 +25,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -48,7 +48,7 @@ COMPAT_VARYING vec4 t4;
 COMPAT_VARYING vec4 t5;
 COMPAT_VARYING vec4 t6;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -135,18 +135,18 @@ vec3 dt = vec3(1.0);
 void main()
 {
    vec3 c  = COMPAT_TEXTURE(Source, vTexCoord).xyz;
-   vec3 i1 = COMPAT_TEXTURE(Source, t1.xy).xyz; 
-   vec3 i2 = COMPAT_TEXTURE(Source, t2.xy).xyz; 
-   vec3 i3 = COMPAT_TEXTURE(Source, t3.xy).xyz; 
-   vec3 i4 = COMPAT_TEXTURE(Source, t4.xy).xyz; 
-   vec3 o1 = COMPAT_TEXTURE(Source, t5.xy).xyz; 
-   vec3 o3 = COMPAT_TEXTURE(Source, t6.xy).xyz; 
+   vec3 i1 = COMPAT_TEXTURE(Source, t1.xy).xyz;
+   vec3 i2 = COMPAT_TEXTURE(Source, t2.xy).xyz;
+   vec3 i3 = COMPAT_TEXTURE(Source, t3.xy).xyz;
+   vec3 i4 = COMPAT_TEXTURE(Source, t4.xy).xyz;
+   vec3 o1 = COMPAT_TEXTURE(Source, t5.xy).xyz;
+   vec3 o3 = COMPAT_TEXTURE(Source, t6.xy).xyz;
    vec3 o2 = COMPAT_TEXTURE(Source, t5.zw).xyz;
    vec3 o4 = COMPAT_TEXTURE(Source, t6.zw).xyz;
-   vec3 s1 = COMPAT_TEXTURE(Source, t1.zw).xyz; 
-   vec3 s2 = COMPAT_TEXTURE(Source, t2.zw).xyz; 
-   vec3 s3 = COMPAT_TEXTURE(Source, t3.zw).xyz; 
-   vec3 s4 = COMPAT_TEXTURE(Source, t4.zw).xyz; 
+   vec3 s1 = COMPAT_TEXTURE(Source, t1.zw).xyz;
+   vec3 s2 = COMPAT_TEXTURE(Source, t2.zw).xyz;
+   vec3 s3 = COMPAT_TEXTURE(Source, t3.zw).xyz;
+   vec3 s4 = COMPAT_TEXTURE(Source, t4.zw).xyz;
 
    float ko1=dot(abs(o1-c),dt);
    float ko2=dot(abs(o2-c),dt);
@@ -167,11 +167,11 @@ void main()
    w3 = k*dot(abs(s1-c)+abs(s3-c),dt)/(0.125*dot(s1+s3,dt)+lum_add);
    w4 = k*dot(abs(s2-c)+abs(s4-c),dt)/(0.125*dot(s2+s4,dt)+lum_add);
 
-   w1 = clamp(w1+mx,min_w,max_w); 
+   w1 = clamp(w1+mx,min_w,max_w);
    w2 = clamp(w2+mx,min_w,max_w);
-   w3 = clamp(w3+mx,min_w,max_w); 
+   w3 = clamp(w3+mx,min_w,max_w);
    w4 = clamp(w4+mx,min_w,max_w);
 
    FragColor = vec4((w1*(i1+i3)+w2*(i2+i4)+w3*(s1+s3)+w4*(s2+s4)+c)/(2.0*(w1+w2+w3+w4)+1.0), 1.0);
-} 
+}
 #endif

@@ -16,8 +16,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -35,7 +35,7 @@ COMPAT_VARYING vec4 TEX0;
 COMPAT_VARYING vec2 onex;
 COMPAT_VARYING vec2 oney;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -181,5 +181,5 @@ void main()
    color *= vec4( COLOR_BOOST );
 
    FragColor = clamp( GAMMA_OUT(color), 0.0, 1.0 );
-} 
+}
 #endif

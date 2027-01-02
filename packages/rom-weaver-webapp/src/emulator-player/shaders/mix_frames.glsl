@@ -1,9 +1,9 @@
 /*
 	mix_frames - performs 50:50 blending between the current and previous
 	frames.
-	
+
 	Author: jdgleaver
-	
+
 	This program is free software; you can redistribute it and/or modify it
 	under the terms of the GNU General Public License as published by the Free
 	Software Foundation; either version 2 of the License, or (at your option)
@@ -17,8 +17,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -42,7 +42,7 @@ COMPAT_ATTRIBUTE COMPAT_PRECISION vec4 TexCoord;
 COMPAT_VARYING COMPAT_PRECISION vec4 COL0;
 COMPAT_VARYING COMPAT_PRECISION vec4 TEX0;
 
-COMPAT_PRECISION vec4 _oPosition1; 
+COMPAT_PRECISION vec4 _oPosition1;
 uniform COMPAT_PRECISION mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -93,13 +93,13 @@ void main()
 {
 	// Get colour of current pixel
 	COMPAT_PRECISION vec3 colour = COMPAT_TEXTURE(Texture, TEX0.xy).rgb;
-	
+
 	// Get colour of previous pixel
 	COMPAT_PRECISION vec3 colourPrev = COMPAT_TEXTURE(PrevTexture, TEX0.xy).rgb;
-	
+
 	// Mix colours
 	colour.rgb = mix(colour.rgb, colourPrev.rgb, 0.5);
-	
+
 	gl_FragColor = vec4(colour.rgb, 1.0);
 }
 #endif

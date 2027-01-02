@@ -26,8 +26,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -45,7 +45,7 @@ COMPAT_VARYING vec4 TEX0;
 COMPAT_VARYING float maskFade;
 COMPAT_VARYING vec2 invDims;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -80,7 +80,7 @@ uniform COMPAT_PRECISION float MASK_FADE;
 void main()
 {
     gl_Position = MVPMatrix * VertexCoord;
-	
+
 	TEX0.xy = TexCoord.xy*1.0001;
 	maskFade = 0.3333*MASK_FADE;
 	invDims = 1.0/TextureSize.xy;
@@ -156,8 +156,8 @@ void main()
 	p.x = mix( p.x , vTexCoord.x, BLURSCALEX);
 	COMPAT_PRECISION float Y = f.y*f.y;
 	COMPAT_PRECISION float YY = Y*Y;
-#define ratio SourceSize.x/InputSize.x	
-#if defined(FINEMASK) 
+#define ratio SourceSize.x/InputSize.x
+#if defined(FINEMASK)
 	COMPAT_PRECISION float whichmask = floor(vTexCoord.x*OutputSize.x*ratio)*-0.5;
 	COMPAT_PRECISION float mask = 1.0 + float(fract(whichmask) < 0.5) * -MASK_DARK;
 #else
@@ -165,15 +165,15 @@ void main()
 	COMPAT_PRECISION float mask = 1.0 + float(fract(whichmask) < 0.3333) * -MASK_DARK;
 #endif
 	COMPAT_PRECISION vec3 colour = COMPAT_TEXTURE(Source, p).rgb;
-	
+
 	COMPAT_PRECISION float scanLineWeight = (BRIGHTBOOST - LOWLUMSCAN*(Y - 2.05*YY));
-	COMPAT_PRECISION float scanLineWeightB = 1.0 - HILUMSCAN*(YY-2.8*YY*Y);	
-	
+	COMPAT_PRECISION float scanLineWeightB = 1.0 - HILUMSCAN*(YY-2.8*YY*Y);
+
 #if defined(BLACK_OUT_BORDER)
 	colour.rgb*=float(tc.x > 0.0)*float(tc.y > 0.0); //why doesn't the driver do the right thing?
 #endif
 
 	FragColor.rgba = vec4(colour.rgb*mix(scanLineWeight*mask, scanLineWeightB, dot(colour.rgb,vec3(maskFade))),1.0);
-	
-} 
+
+}
 #endif

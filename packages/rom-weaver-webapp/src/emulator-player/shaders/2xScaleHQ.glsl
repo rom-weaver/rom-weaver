@@ -1,6 +1,6 @@
 /*
    2xGLSLHqFilter shader
-   
+
    Copyright (C) 2005 guest(r) - guest.r@gmail.com
 
    This program is free software; you can redistribute it and/or
@@ -25,8 +25,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -46,7 +46,7 @@ COMPAT_VARYING vec4 t2;
 COMPAT_VARYING vec4 t3;
 COMPAT_VARYING vec4 t4;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -126,15 +126,15 @@ vec3 dt = vec3(1.0);
 
 void main()
 {
-   vec3 c00 = COMPAT_TEXTURE(Source, t1.xy).xyz; 
-   vec3 c10 = COMPAT_TEXTURE(Source, t1.zw).xyz; 
-   vec3 c20 = COMPAT_TEXTURE(Source, t2.xy).xyz; 
-   vec3 c01 = COMPAT_TEXTURE(Source, t4.zw).xyz; 
-   vec3 c11 = COMPAT_TEXTURE(Source, vTexCoord).xyz; 
-   vec3 c21 = COMPAT_TEXTURE(Source, t2.zw).xyz; 
-   vec3 c02 = COMPAT_TEXTURE(Source, t4.xy).xyz; 
-   vec3 c12 = COMPAT_TEXTURE(Source, t3.zw).xyz; 
-   vec3 c22 = COMPAT_TEXTURE(Source, t3.xy).xyz; 
+   vec3 c00 = COMPAT_TEXTURE(Source, t1.xy).xyz;
+   vec3 c10 = COMPAT_TEXTURE(Source, t1.zw).xyz;
+   vec3 c20 = COMPAT_TEXTURE(Source, t2.xy).xyz;
+   vec3 c01 = COMPAT_TEXTURE(Source, t4.zw).xyz;
+   vec3 c11 = COMPAT_TEXTURE(Source, vTexCoord).xyz;
+   vec3 c21 = COMPAT_TEXTURE(Source, t2.zw).xyz;
+   vec3 c02 = COMPAT_TEXTURE(Source, t4.xy).xyz;
+   vec3 c12 = COMPAT_TEXTURE(Source, t3.zw).xyz;
+   vec3 c22 = COMPAT_TEXTURE(Source, t3.xy).xyz;
 
    float md1 = dot(abs(c00 - c22), dt);
    float md2 = dot(abs(c02 - c20), dt);
@@ -158,5 +158,5 @@ void main()
    w3 = clamp(lc1 * dot(abs(c11 - c12), dt) + mx, min_w, max_w);
    w4 = clamp(lc2 * dot(abs(c11 - c01), dt) + mx, min_w, max_w);
    FragColor = vec4(w1 * c10 + w2 * c21 + w3 * c12 + w4 * c01 + (1.0 - w1 - w2 - w3 - w4) * c11, 1.0);
-} 
+}
 #endif

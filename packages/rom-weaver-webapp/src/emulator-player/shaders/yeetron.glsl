@@ -7,8 +7,8 @@
 #define COMPAT_ATTRIBUTE in
 #define COMPAT_TEXTURE texture
 #else
-#define COMPAT_VARYING varying 
-#define COMPAT_ATTRIBUTE attribute 
+#define COMPAT_VARYING varying
+#define COMPAT_ATTRIBUTE attribute
 #define COMPAT_TEXTURE texture2D
 #endif
 
@@ -24,7 +24,7 @@ COMPAT_ATTRIBUTE vec4 TexCoord;
 COMPAT_VARYING vec4 COL0;
 COMPAT_VARYING vec4 TEX0;
 
-vec4 _oPosition1; 
+vec4 _oPosition1;
 uniform mat4 MVPMatrix;
 uniform COMPAT_PRECISION int FrameDirection;
 uniform COMPAT_PRECISION int FrameCount;
@@ -101,7 +101,7 @@ void main()
 	vec4 c1 = SourceSize;
 	//viewSize
 	vec4 c2 = OutSize;
-   
+
 	//Declare constants
 	const vec4 c3 = vec4(1.5, 0.800000012, 1.25, 0.75);
 	const vec4 c4 = vec4(6.28318548, -3.14159274, 0.25, -0.25);
@@ -173,5 +173,5 @@ void main()
 	r1.z = c5.z;
 	r0.w = r1.z + -c2.y;
 	FragColor.xyz = (r0.w >= 0.0 ? r3 : r0).xyz;
-} 
+}
 #endif
