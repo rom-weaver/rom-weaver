@@ -175,6 +175,7 @@ describe("Find", () => {
     fireEvent.click(container.querySelector(".topbar-find") as HTMLButtonElement);
     fireEvent.change(findInput(container), { target: { value: "crea" } });
     fireEvent.keyDown(findInput(container), { isComposing: true, key: "Enter" });
+    fireEvent.keyDown(findInput(container), { key: "Enter", keyCode: 229 });
 
     expect(onSelectTab).not.toHaveBeenCalled();
     expect(container.querySelector(".find-palette")).not.toBeNull();

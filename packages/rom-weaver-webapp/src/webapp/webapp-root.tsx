@@ -1,4 +1,5 @@
 import { setTestOriginalHandler } from "../public/react/test-original.ts";
+import { followAppLink } from "./soft-navigation.ts";
 import { isLocalFolderSupported } from "../storage/browser/local-folder-support.ts";
 import { getSoftNavigationUrl } from "./soft-navigation.ts";
 import { discardShellSelections } from "./shell-click-replay.ts";
@@ -1467,11 +1468,6 @@ function WebappRoot({
     };
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result, takeReplaceRom });
   }, []);
-  // Stable: the Identify form reports again whenever this callback changes.
-  const onIdentifyLookupResult = useCallback(
-    (result: RomLookupResult | undefined) => carryIdentifyResultToApply(result),
-    [carryIdentifyResultToApply],
-  );
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
@@ -1626,13 +1622,8 @@ function WebappRoot({
       leaveFind();
       if (choice === "reset") handleStartOverView("patcher");
       // The cheats page has its own address; the document's soft navigation opens it.
-      if (scope === "cheats") {
-        const link = document.createElement("a");
-        link.href = appPathHref("apply-cheats", resolvedAssetBaseUrl);
-        document.body.append(link);
-        link.click();
-        link.remove();
-      } else handleSelectTab("patcher");
+      if (scope === "cheats") followAppLink(appPathHref("apply-cheats", resolvedAssetBaseUrl));
+      else handleSelectTab("patcher");
       carryIdentifyResultToApply(result, choice === "replace");
     },
     [actions, carryIdentifyResultToApply, handleSelectTab, handleStartOverView, resolvedAssetBaseUrl],
@@ -1896,7 +1887,7 @@ function WebappRoot({
                         "identify",
                         <IdentifyRouteForm
                           lookupRequest={identifyLookupRequest}
-                          onLookupResultChange={onIdentifyLookupResult}
+                          onLookupResultChange={carryIdentifyResultToApply}
                           onSelectTab={handleSelectTab}
                           pageDrop={pageDropFor("identify")}
                         />,

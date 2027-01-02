@@ -16,4 +16,14 @@ const getSoftNavigationUrl = (event: MouseEvent, anchor: HTMLAnchorElement, curr
   return url;
 };
 
-export { getSoftNavigationUrl };
+/** Opens an app address through the document's link handler. The open address adds no history entry. */
+const followAppLink = (href: string) => {
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  if (anchor.href === window.location.href) return;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+};
+
+export { followAppLink, getSoftNavigationUrl };
