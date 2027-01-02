@@ -96,7 +96,7 @@ See which files in a collection match a known dump:
 rom-weaver audit roms/snes
 ```
 
-Each file is listed as `matched`, `bad dump`, `ambiguous`, or `unknown`, with its dump name. Folders inside it are included.
+Each file is listed as `matched`, `bad dump`, `ambiguous`, or `unknown`. Files that match a dump also show its name or names. Folders inside it are included.
 
 Preview the dump names as new file names, then apply them:
 
@@ -107,7 +107,7 @@ rom-weaver audit roms/snes --rename
 
 Only `matched` files are renamed. If a name is already taken, the command lists the files involved and renames nothing. Move the extra copies away, then run it again.
 
-Save files keep their names, so rename them to match if your emulator finds saves by the ROM's name. The [`audit` reference](../reference/cli.md#audit) covers discs, archives, and the JSON result.
+Save files keep their names. If your emulator finds saves by the ROM's name, rename them to match. The [`audit` reference](../reference/cli.md#audit) covers discs, archives, and the JSON result.
 
 ## Make a RetroArch playlist
 

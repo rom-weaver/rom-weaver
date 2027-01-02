@@ -291,7 +291,7 @@ impl FolderListing {
         }
     }
 
-    /// Record `sheet` as the owner of `tracks`. A track that two sheets name fixes both sheets.
+    /// Record `sheet` as the owner of `tracks`. When two sheets name one track, both keep their names.
     fn claim_tracks(
         &mut self,
         sheet: &Path,

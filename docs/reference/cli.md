@@ -596,18 +596,23 @@ Each file gets one status:
 | Status | Meaning |
 | --- | --- |
 | `matched` | Its checksums belong to one dump name. |
-| `bad_dump` | Its checksums belong to one dump name, and the data marks that dump as bad with a `b` tag, such as `[b1]`. OpenGood records and a few Libretro records carry this tag; most of the data does not mark bad dumps. |
+| `bad_dump` | Its checksums belong to one dump name. The data marks that dump as bad with a `b` tag, such as `[b1]`. OpenGood records and a few Libretro records carry this tag. Most of the data does not mark bad dumps. |
 | `ambiguous` | Its checksums belong to dumps with different names. |
 | `unknown` | No dump has its checksums, or it could not be checked. `note` gives the reason when there is one. |
 
-A file that matches only in another form, such as without its copier header or with the checksum in its header repaired (`fix-header`), gets that form's status; `variant` names the form. With `--rename`, a `matched` one is renamed, and its bytes stay as they are.
+A file that matches only in another form gets that form's status. Examples:
 
-Otherwise a damaged or changed file is `unknown` unless the data lists that exact copy, because checksums cannot show how close a file is to a good dump. Other GoodTools tags, such as overdump `[o1]` or trainer `[t1]`, count as `matched`. When both the stored bytes and another form of them match, such as the ROM without its copier header, the stored bytes decide.
+- The file without its copier header.
+- The file with its header checksum repaired (`fix-header`).
+
+`variant` names the form. With `--rename`, a `matched` one is renamed. Its bytes stay as they are.
+
+Otherwise a damaged or changed file is `unknown`. The exception is an exact copy the data lists. Checksums cannot show how close a file is to a good dump. Other GoodTools tags, such as overdump `[o1]` or trainer `[t1]`, count as `matched`. The stored bytes and another form of them can both match. An example is the ROM without its copier header. The stored bytes then decide.
 
 These files are reported together or not at all:
 
-- A `.cue` or `.gdi` and the track files it names are one entry. It is `matched` when its files include every track that the data lists for one title. The sheet's own text is not compared, because it changes with the track names. The built-in data lists only the main data track of most discs, so audio tracks are checked only with an imported Redump pack.
-- A CHD or archive that holds one disc is unpacked to a temporary folder and checked the same way. An archive that holds several ROMs is `unknown`.
+- A `.cue` or `.gdi` and the track files it names are one entry. It is `matched` when its files include every track the data lists for one title. The sheet's own text is not compared, because it changes with the track names. The built-in data lists only the main data track of most discs. So audio tracks are checked only with an imported Redump pack.
+- A CHD or archive that holds one disc is unpacked to a temporary folder. It is then checked the same way. An archive that holds several ROMs is `unknown`.
 - One `.bin` that holds several tracks is `unknown`, because the data lists each track by itself.
 - Text, pictures, checksum files, and system files such as `.DS_Store` are skipped and listed in `skipped`.
 - A `.sbi` that shares its name with another file goes with that file and is not listed.
@@ -615,11 +620,26 @@ These files are reported together or not at all:
 
 `--rename` keeps each file's extension and changes no file inside an archive. A disc's track files, sheet, and LibCrypt `.sbi` are renamed as [`rename`](#rename) does. A track file with no sheet takes the track's own name, such as `Game (Track 2).bin`. Saves, patches, and playlists that use the old name are not changed.
 
-A `matched` file keeps its name, with a warning, when it is a link or the target of one, when it is one part of a set such as `.wbfs` with `.wbf1`, when another disc sheet names its tracks, or when [File names](#file-names) would change the dump name.
+A `matched` file keeps its name, with a warning, in these cases:
 
-There is no `--force`. When a file already has one of the new names, or two files would get the same one, the command renames nothing, lists every such name, and exits with code 1. A failed or cancelled run puts files back under the [`rename`](#rename) rules. `--rename --dry-run` checks the files, lists each old and new name, and reports the same errors. `--dry-run` alone checks only that the folder can be read.
+- It is a link or the target of one.
+- It is one part of a set, such as `.wbfs` with `.wbf1`.
+- Another disc sheet names its tracks.
+- The [File names](#file-names) rules would change the dump name.
 
-Finding unknown files or bad dumps is not a failure, so the exit code is 0. The JSON result holds `details.audit`: `folder`, the counts `matched`, `bad_dumps`, `ambiguous`, and `unknown`, `files`, `skipped`, and with `--rename` `renames`, a list of `from` and `to`. Each `files` entry has `path` and `status`, and when known `names`, `platform`, `variant`, `tracks`, and `note`. A run that stops on a taken name still reports `details.audit`, without `renames`.
+There is no `--force`. If a new name is taken, or two files would share one, nothing is renamed. The command lists every such name and exits with code 1. A failed or cancelled run puts files back under the [`rename`](#rename) rules. `--rename --dry-run` checks the files, lists each old and new name, and reports the same errors. `--dry-run` alone checks only that the folder can be read.
+
+Finding unknown files or bad dumps is not a failure, so the exit code is 0.
+
+The JSON result holds `details.audit` with these fields:
+
+- `folder`.
+- The counts `matched`, `bad_dumps`, `ambiguous`, and `unknown`.
+- `files`: each entry has `path` and `status`. When known, it also has `names`, `platform`, `variant`, `tracks`, and `note`.
+- `skipped`.
+- `renames`, only with `--rename`: a list of `from` and `to`.
+
+A run that stops on a taken name still reports `details.audit`, without `renames`.
 
 Procedure: [Check a folder of ROMs](../how-to/identify-and-hash-files.md#check-a-folder-of-roms).
 

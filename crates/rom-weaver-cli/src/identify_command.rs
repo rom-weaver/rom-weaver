@@ -1382,8 +1382,7 @@ impl CliApp {
         Ok((ArtifactFingerprint { components }, candidates))
     }
 
-    /// Identifies a disc from all its track files at once, each hashed whole. A track that cannot
-    /// be hashed fails with the report `checksum` gives.
+    /// Identifies a disc from all its track files at once, each hashed whole.
     #[cfg(not(target_arch = "wasm32"))]
     pub(super) fn identify_disc_tracks(
         &self,
@@ -1413,9 +1412,9 @@ impl CliApp {
                 outcome,
             );
         }
-        // Partial matches mix titles that list fewer tracks than the disc has with titles that
-        // list a track the disc lacks. Only the second kind casts doubt on the dump.
-        // A disc sheet is not compared: its text changes with the names of the tracks.
+        // Only a partial match whose title lists a track the disc lacks
+        // casts doubt on the dump. A disc sheet is not compared.
+        // Its text changes with the track names.
         let (complete, incomplete): (Vec<_>, Vec<_>) =
             merged.matches.into_iter().partition(|found| {
                 found

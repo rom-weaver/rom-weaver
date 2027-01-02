@@ -955,7 +955,7 @@ fn audit_keeps_the_extension_of_a_compressed_tar() {
 fn audit_keeps_the_name_of_each_part_of_a_set() {
     let fixture = fixture();
     let roms = &fixture.roms;
-    // The part, and the file that shows it is one.
+    // Each case is one part of a set. A given partner file is what shows the set.
     let cases = [
         ("Game.nes.001", None),
         ("Game.part1.nes", None),
