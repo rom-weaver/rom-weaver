@@ -26,6 +26,8 @@ type WorkflowTab = {
   label: string;
   /** The label's catalog entry; the English `label` stands in without one. */
   labelId?: MessageId;
+  /** Place among its group's rows. Without it the rows keep the list's order. */
+  menuOrder?: number;
   /** Short name for the nav, where the group heading already carries the noun. */
   railLabel?: string;
   railLabelId?: MessageId;

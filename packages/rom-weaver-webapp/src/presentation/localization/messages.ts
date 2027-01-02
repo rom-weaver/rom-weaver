@@ -1837,6 +1837,22 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
     id: "ui.home.routeChecksumBody",
     message: "Calculate checksums to see if two files match, even when the names differ.",
   }),
+  "ui.home.routePpfUndoBody": msg({
+    id: "ui.home.routePpfUndoBody",
+    message: "Use a PPF3 patch's undo data to restore the ROM as it was before the patch.",
+  }),
+  "ui.home.routeCheatPatchBody": msg({
+    id: "ui.home.routeCheatPatchBody",
+    message: "Turn supported cheat codes into a patch you can share without the ROM.",
+  }),
+  "ui.home.routeCompressBody": msg({
+    id: "ui.home.routeCompressBody",
+    message: "Pack files into a ZIP or 7z, or compress a disc image.",
+  }),
+  "ui.home.routeConvertSaveBody": msg({
+    id: "ui.home.routeConvertSaveBody",
+    message: "Change a game save's format or size so it loads in another emulator or flashcart.",
+  }),
   "ui.home.routeConvertBody": msg({
     id: "ui.home.routeConvertBody",
     message: "Turn a disc image or ROM into another format, such as CHD, RVZ, ISO, or ZIP.",
@@ -1851,14 +1867,6 @@ const MESSAGES: Record<MessageId, MessageDescriptor> = {
   "ui.home.guideSearchChecksum": msg({ id: "ui.home.guideSearchChecksum", message: "Search by checksum" }),
   "ui.home.guideUps": msg({ id: "ui.home.guideUps", message: "UPS guide" }),
   "ui.home.guideXdelta": msg({ id: "ui.home.guideXdelta", message: "xdelta guide" }),
-  "ui.home.routesCompressBefore": msg({
-    id: "ui.home.routesCompressBefore",
-    message: "Packing files into a ZIP or 7z? Open",
-  }),
-  "ui.home.routesMoreBefore": msg({
-    id: "ui.home.routesMoreBefore",
-    message: "Need to undo a PPF3 patch? Open",
-  }),
   "ui.home.routeEditedBody": msg({
     id: "ui.home.routeEditedBody",
     message: "Compare your edited ROM with the original to make a patch you can share.",

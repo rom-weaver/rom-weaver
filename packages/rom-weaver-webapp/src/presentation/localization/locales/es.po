@@ -800,6 +800,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr "¿Necesitas deshacer un parche PPF3? Abre"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr "¿Vas a empaquetar archivos en un ZIP o 7z? Abre"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.result.combined"
 #~ msgstr "Combinado"
 
@@ -1785,11 +1795,6 @@ msgstr "Añade varios parches para aplicarlos en orden, o añade trucos compatib
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingle"
-msgstr "Elegir solo un archivo"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
 msgstr "Añade códigos de trucos compatibles a tu ROM y descarga el juego modificado."
 
@@ -2725,6 +2730,11 @@ msgstr "Códecs CD"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Cambia el formato o el tamaño de una partida guardada para que se cargue en otro emulador o en una flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertDescription"
 msgstr "Cambia el formato o el tamaño de una partida, y une o divide partidas de Nintendo 64."
 
@@ -3217,11 +3227,6 @@ msgstr "Elegir ROMs o archivos comprimidos"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr "Elegir carpeta de partidas"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingleWhy"
-msgstr "Archivos vuelve a abrir la misma carpeta"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5360,6 +5365,11 @@ msgstr "Los archivos se leen y se guardan en tu dispositivo."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingleWhy"
+msgstr "Archivos vuelve a abrir la misma carpeta"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searched"
 msgstr "Archivos buscados en todas las carpetas: {count}"
 
@@ -6895,11 +6905,6 @@ msgstr "Nombres"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr "¿Necesitas deshacer un parche PPF3? Abre"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr "Primero se necesitan todas las pistas."
 
@@ -7775,8 +7780,8 @@ msgstr "SOLAPAMIENTO"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr "¿Vas a empaquetar archivos en un ZIP o 7z? Abre"
+msgid "ui.home.routeCompressBody"
+msgstr "Empaqueta archivos en un ZIP o 7z, o comprime una imagen de disco."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8147,6 +8152,11 @@ msgstr "Elige una herramienta, o elige archivos arriba y ROM Weaver abre la adec
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr "Elige códigos de la lista integrada o introduce los tuyos. ROM Weaver detecta el sistema y el tipo de código, y puedes cambiarlos; por ejemplo, para elegir la versión exacta de GameShark o Action Replay de un código de Game Boy Advance."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingle"
+msgstr "Elegir solo un archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11755,6 +11765,11 @@ msgstr "Convierte códigos de trucos compatibles en un parche para tu ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Convierte códigos de trucos compatibles en un parche que puedes compartir sin la ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Vuelve a activarlos en Ajustes"
 
@@ -11887,6 +11902,11 @@ msgstr "Actualización lista"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr "Guía de UPS"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Usa los datos para deshacer de un parche PPF3 y restaura la ROM tal como era antes del parche."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

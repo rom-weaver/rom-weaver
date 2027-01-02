@@ -713,6 +713,33 @@ describe("the unified dialog", () => {
     }
   });
 
+  it.each(["en", "de", "es", "fr", "id", "pt-br"])(
+    "lists the same tools as the menu on Home, in the same groups and order, in %s",
+    async (language) => {
+      await preloadCatalog(language);
+      const { container } = await renderRoot({ currentView: "home", language });
+      const hrefs = (group: Element, selector: string) =>
+        Array.from(group.querySelectorAll(selector), (link) => link.getAttribute("href"));
+      const home = Array.from(container.querySelectorAll(".home-tool-groups > div"), (group) => ({
+        beta: hrefs(group, ".home-tile:has(.home-tile-beta)"),
+        title: group.querySelector("h3")?.textContent,
+        tools: hrefs(group, ".home-tile"),
+      }));
+      const menu = Array.from(container.querySelectorAll(".side-nav .nav-group"), (group) => ({
+        beta: hrefs(group, "a:has(.nav-beta)"),
+        title: group.querySelector(".nav-group-label")?.textContent,
+        tools: hrefs(group, "a"),
+      }));
+      // The menu's first and last groups hold the project links and the app's own pages, not tools.
+      expect(home.length).toBe(4);
+      expect(home.flatMap((group) => group.tools)).toHaveLength(16);
+      const firstTools = menu.findIndex((group) => group.title === home[0]?.title);
+      expect(home).toEqual(menu.slice(firstTools, firstTools + home.length));
+      const toolsElsewhere = [...menu.slice(0, firstTools), ...menu.slice(firstTools + home.length)];
+      expect(toolsElsewhere.flatMap((group) => group.beta)).toEqual([]);
+    },
+  );
+
   it.each(["compress", "convert", "extract", "playlist", "ppf-undo"] as const)(
     "leaves the view toggle off %s, where both views are the same",
     async (view) => {

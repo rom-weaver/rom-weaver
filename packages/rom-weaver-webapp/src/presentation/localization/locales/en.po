@@ -800,6 +800,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesMoreBefore"
+#~ msgstr "Need to undo a PPF3 patch? Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.home.routesCompressBefore"
+#~ msgstr "Packing files into a ZIP or 7z? Open"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 #~ msgid "ui.result.combined"
 #~ msgstr "Combined"
 
@@ -1785,11 +1795,6 @@ msgstr "Add several patches to apply them in order, or add supported cheat codes
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingle"
-msgstr "Pick just one file"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.hero.applyCheatsDescription"
 msgstr "Add supported cheat codes to your ROM and download the modified game."
 
@@ -2725,6 +2730,11 @@ msgstr "CD codecs"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeConvertSaveBody"
+msgstr "Change a game save's format or size so it loads in another emulator or flashcart."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.saveConvertDescription"
 msgstr "Change a save's file format or size, and join or split Nintendo 64 saves."
 
@@ -3217,11 +3227,6 @@ msgstr "Choose ROMs or archives"
 #: src/presentation/localization/messages.ts
 msgid "ui.localFolder.savesChoose"
 msgstr "Choose saves folder"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.drop.pickSingleWhy"
-msgstr "Files reopens in the same folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -5360,6 +5365,11 @@ msgstr "Files are read and saved on your device."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingleWhy"
+msgstr "Files reopens in the same folder"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteLibrary.searched"
 msgstr "Files searched in all folders: {count}"
 
@@ -6895,11 +6905,6 @@ msgstr "Names"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesMoreBefore"
-msgstr "Need to undo a PPF3 patch? Open"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
 msgid "ui.disc.needsTracks"
 msgstr "Needs every track first."
 
@@ -7775,8 +7780,8 @@ msgstr "OVERLAP"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.home.routesCompressBefore"
-msgstr "Packing files into a ZIP or 7z? Open"
+msgid "ui.home.routeCompressBody"
+msgstr "Pack files into a ZIP or 7z, or compress a disc image."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -8147,6 +8152,11 @@ msgstr "Pick a tool, or choose files above and ROM Weaver opens the right one."
 #: src/presentation/localization/messages.ts
 msgid "ui.about.applyCheatsBody2"
 msgstr "Pick codes from the built-in list or enter your own. ROM Weaver detects the system and code type, and you can override them, for example to choose the exact GameShark or Action Replay version of a Game Boy Advance code."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.drop.pickSingle"
+msgstr "Pick just one file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -11755,6 +11765,11 @@ msgstr "Turn supported cheat codes into a patch for your ROM."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.home.routeCheatPatchBody"
+msgstr "Turn supported cheat codes into a patch you can share without the ROM."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.tutorial.reenable"
 msgstr "Turn them back on in Settings"
 
@@ -11887,6 +11902,11 @@ msgstr "Update ready"
 #: src/presentation/localization/messages.ts
 msgid "ui.home.guideUps"
 msgstr "UPS guide"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.home.routePpfUndoBody"
+msgstr "Use a PPF3 patch's undo data to restore the ROM as it was before the patch."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

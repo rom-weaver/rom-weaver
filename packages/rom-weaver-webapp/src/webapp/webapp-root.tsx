@@ -129,6 +129,7 @@ import { useOfflineStatus } from "./use-offline-status.ts";
 import { useUpdatedSince } from "./use-updated-since.ts";
 import { isFileDragTransfer, isInsideLocalDropZone, usePageDragging } from "./use-page-drag.ts";
 import { loadLogDialog, loadSettingsPanel, loadSettingsSwitch, useUnifiedDialog } from "./use-unified-dialog.ts";
+import { TOOL_GROUPS } from "./tool-groups.ts";
 import { TOOL_LABEL_IDS } from "./tool-label-ids.ts";
 import type { WebappRootProps } from "./webapp-root-types.ts";
 import {
@@ -165,10 +166,9 @@ import {
   withChannelBadge,
 } from "./workflow-seo.mjs";
 
-const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
+const WORKFLOW_TAB_ITEMS: Omit<WorkflowTab, "group" | "menuOrder">[] = [
   {
     dock: true,
-    group: "patches",
     href: "apply-rom-patches",
     icon: <Stamp aria-hidden="true" />,
     id: "patcher",
@@ -179,7 +179,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
   {
     dock: true,
-    group: "patches",
     href: "create-rom-patch",
     icon: <FileDiff aria-hidden="true" />,
     id: "creator",
@@ -189,7 +188,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.create",
   },
   {
-    group: "patches",
     href: "weave-rom-patches",
     icon: <Spool aria-hidden="true" />,
     id: "weave",
@@ -199,7 +197,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.weave",
   },
   {
-    group: "patches",
     href: "ppf-undo",
     icon: <Undo2 aria-hidden="true" />,
     id: "ppf-undo",
@@ -208,7 +205,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
   {
     dock: true,
-    group: "roms",
     href: "identify-rom",
     icon: <ScanSearch aria-hidden="true" />,
     id: "identify",
@@ -218,7 +214,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.identify",
   },
   {
-    group: "files",
     href: "file-checksum",
     icon: <Hash aria-hidden="true" />,
     id: "checksum",
@@ -228,7 +223,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.checksum",
   },
   {
-    group: "files",
     href: "compress-files",
     icon: <Archive aria-hidden="true" />,
     id: "compress",
@@ -238,7 +232,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.compress",
   },
   {
-    group: "files",
     href: "convert-files",
     icon: <Repeat aria-hidden="true" />,
     id: "convert",
@@ -248,7 +241,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.convert",
   },
   {
-    group: "files",
     href: "extract-files",
     icon: <PackageOpen aria-hidden="true" />,
     id: "extract",
@@ -258,7 +250,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.extract",
   },
   {
-    group: "roms",
     href: "trim-rom",
     icon: <Scissors aria-hidden="true" />,
     id: "trim",
@@ -268,7 +259,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.trim",
   },
   {
-    group: "roms",
     href: "create-m3u-playlist",
     icon: <ListMusic aria-hidden="true" />,
     id: "playlist",
@@ -279,7 +269,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
   {
     dock: true,
-    group: "roms",
     href: "rom-emulator",
     icon: <Gamepad aria-hidden="true" />,
     id: "test",
@@ -289,7 +278,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     railLabelId: "ui.nav.short.emulator",
   },
   {
-    group: "roms",
     href: "rom-save-editor",
     icon: <SaveIcon aria-hidden="true" />,
     id: "save-editor",
@@ -297,7 +285,6 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
     labelId: TOOL_LABEL_IDS["rom-save-editor"],
   },
   {
-    group: "project",
     href: "docs",
     icon: <BookOpen aria-hidden="true" />,
     id: "docs",
@@ -306,7 +293,7 @@ const WORKFLOW_TAB_ITEMS: WorkflowTab[] = [
   },
 ];
 
-const ENTRY_LINKS: WorkflowEntryLink[] = [
+const ENTRY_LINK_ITEMS: Omit<WorkflowEntryLink, "after">[] = [
   {
     href: "apply-cheats",
     icon: <WandSparkles aria-hidden="true" />,
@@ -322,7 +309,6 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     labelId: TOOL_LABEL_IDS["create-rom-cheat-patch"],
   },
   {
-    after: "convert",
     href: "convert-save",
     icon: <SaveAll aria-hidden="true" />,
     id: "convert-save",
@@ -330,12 +316,23 @@ const ENTRY_LINKS: WorkflowEntryLink[] = [
     labelId: TOOL_LABEL_IDS["convert-save"],
   },
 ];
+const MENU_SLUGS: readonly string[] = TOOL_GROUPS.flatMap((group) => group.slugs);
+const toolGroupOf = (slug: string) => TOOL_GROUPS.find((group) => (group.slugs as readonly string[]).includes(slug));
+
+// A row follows the tab listed before it in its group. Cheats has no tabs, so its rows stay under their heading.
+const ENTRY_LINKS: WorkflowEntryLink[] = ENTRY_LINK_ITEMS.map((link) => {
+  const slugs: readonly string[] = toolGroupOf(link.href)?.slugs ?? [];
+  const previousSlug = slugs[slugs.indexOf(link.href) - 1];
+  return { ...link, after: WORKFLOW_TAB_ITEMS.find((tab) => tab.href === previousSlug)?.id };
+}).sort((first, second) => MENU_SLUGS.indexOf(first.href) - MENU_SLUGS.indexOf(second.href));
 const resolveEntryLinks = (baseUrl: string, locale: string) =>
   ENTRY_LINKS.map((link) => ({ ...link, href: appPathHref(link.href, baseUrl, locale) }));
 
 // Alpha tabs come from ALPHA_WORKFLOW_VIEWS, the set selectView gates on. Beta tabs are open to everyone and only show a chip.
 const WORKFLOW_TABS: WorkflowTab[] = WORKFLOW_TAB_ITEMS.map((tab) => ({
   ...tab,
+  group: toolGroupOf(tab.href)?.group ?? "project",
+  menuOrder: MENU_SLUGS.indexOf(tab.href),
   alpha: ALPHA_WORKFLOW_VIEWS.has(tab.id as WebappView),
   beta: BETA_WORKFLOW_VIEWS.has(tab.id as WebappView),
 }));
