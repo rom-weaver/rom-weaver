@@ -20,7 +20,7 @@ No game handy? [Practice on supplied files](../tutorials/first-patch.md).
 - [Add cheats to the patch order](#add-cheats-to-the-patch-order)
 - [Choose the output and apply](#choose-the-output-and-apply)
   - [Output details](#output-details)
-- [Download one combined patch](#download-one-combined-patch)
+- [Download a single patch](#download-a-single-patch)
 - [Open a weave](#open-a-weave)
 - [Rename an MSU-1 audio pack](#rename-an-msu-1-audio-pack)
 - [Apply a Dreamcast DCP patch](#apply-a-dreamcast-dcp-patch)
@@ -128,7 +128,7 @@ Open **Options** for compression settings, **Output Header**, or what happens af
 - **`.bin` files:** the format starts on **.chd** only when the contents show a CD image ([content check](../reference/formats.md#container-and-compression-formats)) or a supplied cue sheet names the file. A cartridge `.bin` stays on **.bin**.
 - **Disc files:** with one disc, the saved CUE or GDI takes the output filename. The BINs of a CUE disc do too. GDI track files keep their names, which some Dreamcast loaders require.
 
-## Download one combined patch
+## Download a single patch
 
 Expand **Single patch**, set its filename and format, then choose **Create patch & download**. It reproduces the enabled patches and ROM cheats in order when applied to your Original ROM. Use one ROM file; multi-file ROMs are unsupported.
 
