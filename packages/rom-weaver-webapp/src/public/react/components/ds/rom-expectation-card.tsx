@@ -488,7 +488,6 @@ const RomSearchButton = ({
           onClick={() => openFind(sampleChecksum)}
           type="button"
         >
-          <span aria-hidden="true" className="sample-tutorial-start-knot" />
           {localizer.message("ui.identify.trySample")}
         </button>
       ) : null}

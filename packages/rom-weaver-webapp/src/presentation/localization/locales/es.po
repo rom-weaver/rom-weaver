@@ -5365,6 +5365,11 @@ msgstr "Tipo de archivo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.formatsHint"
+msgstr "Tipos de archivo que puedes añadir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.remoteSave.file"
 msgstr "Archivo: {fileName}"
 
@@ -6965,6 +6970,11 @@ msgstr "nuevo"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.helpHeading"
+msgstr "¿Primera vez?"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.docs.next"
 msgstr "Siguiente"
 
@@ -7137,6 +7147,11 @@ msgstr "Ninguna ROM de los datos de identificación tiene esta suma de verificac
 #: src/presentation/localization/messages.ts
 msgid "ui.saves.editor.testNone"
 msgstr "No hay ninguna ROM cargada en el emulador. Elegirás una a continuación."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceHint"
+msgstr "No necesitas ninguna ROM. Incluye archivos de práctica."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7486,6 +7501,11 @@ msgstr "Abrir"
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.identify.open"
+msgstr "Abrir"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideOpen"
 msgstr "Abrir"
 
 #. js-lingui-explicit-id
@@ -7945,6 +7965,11 @@ msgstr "Parchear de todos modos"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.patchNesGuide"
+msgstr "Parchear ROMs de NES"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.hero.patch3dsGuide"
 msgstr "Parchear ROMs de Nintendo 3DS"
 
@@ -7977,11 +8002,6 @@ msgstr "Parchear juegos de PS2"
 #: src/presentation/localization/messages.ts
 msgid "ui.patchChecks.embeddedOutput"
 msgstr "Resultado del parche"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.hero.patchNesGuide"
-msgstr "Parchear ROMs de NES"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -10335,6 +10355,11 @@ msgstr "Dar una estrella en GitHub"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.hero.practiceStart"
+msgstr "Empezar"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.startApply"
 msgstr "Iniciar Aplicar guiado"
 
@@ -10427,6 +10452,11 @@ msgstr "Quedarse en {page}"
 #: src/presentation/localization/messages.ts
 msgid "ui.tutorial.step"
 msgstr "Paso {step} de {total}"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.hero.guideHint"
+msgstr "Instrucciones paso a paso"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
