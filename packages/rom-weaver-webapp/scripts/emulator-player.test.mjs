@@ -19,3 +19,11 @@ test("the page can load the player's two scripts", async () => {
   // A plain script tag loads this one.
   assert.doesNotMatch(files["loader.js"].toString(), /^\s*(import|export)\b/m);
 });
+
+test("every shader states a license that allows sharing it", async () => {
+  const shaders = Object.entries(await buildEmulatorPlayer()).filter(([file]) => file.startsWith("shaders/"));
+  assert.ok(shaders.length > 0);
+  for (const [file, bytes] of shaders) {
+    assert.match(bytes.toString(), /GNU General Public License|License: GPL|PUBLIC DOMAIN/, `${file} names no license`);
+  }
+});
