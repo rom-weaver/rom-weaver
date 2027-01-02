@@ -221,6 +221,7 @@ const useRomLookup = (
   );
 
   const fail = useCallback((error: string) => {
+    composedQueryRef.current = undefined;
     setState((current) => ({ ...current, busy: false, error, stage: "" }));
   }, []);
 
@@ -310,7 +311,8 @@ const useRomLookup = (
     (text: string, composing = false) => {
       const query = text.trim();
       // A new search would drop the rows on screen, and a tap on one ends the composition first.
-      if (query === composedQueryRef.current) {
+      const composedKey = `${titleLimitRef.current}:${query}`;
+      if (composedKey === composedQueryRef.current) {
         setState((current) => ({ ...current, text }));
         return;
       }
@@ -337,7 +339,7 @@ const useRomLookup = (
       if (!composing || /^[ -~]+$/u.test(query)) {
         const delay = composing ? COMPOSING_SEARCH_DELAY_MS : SEARCH_DELAY_MS;
         timerRef.current = setTimeout(() => {
-          if (composing) composedQueryRef.current = query;
+          if (composing) composedQueryRef.current = composedKey;
           void (isHash ? searchHash(hex) : searchName(query));
         }, delay);
       }

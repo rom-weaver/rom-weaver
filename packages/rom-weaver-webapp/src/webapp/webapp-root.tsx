@@ -1468,6 +1468,15 @@ function WebappRoot({
     };
     setApplyRomLookupRequest({ id: applyRomLookupIdRef.current, result, takeReplaceRom });
   }, []);
+  /** The request that holds the game Identify sent, until Apply gets a newer one. */
+  const identifySentIdRef = useRef(0);
+  const carryReportedResultToApply = useCallback(
+    (result: RomLookupResult | undefined) => {
+      carryIdentifyResultToApply(result);
+      identifySentIdRef.current = result ? applyRomLookupIdRef.current : 0;
+    },
+    [carryIdentifyResultToApply],
+  );
   const planOpenViewClaim = useCallback(
     (names: readonly { name: string }[]) => (notFound ? null : planFileClaim(state.currentView, names)),
     [notFound, state.currentView],
@@ -1595,7 +1604,7 @@ function WebappRoot({
       if (view === "identify") {
         setIdentifyLookupRequest(undefined);
         // Starting over also takes back the game Identify sent to Apply.
-        carryIdentifyResultToApply(undefined);
+        if (identifySentIdRef.current === applyRomLookupIdRef.current) carryIdentifyResultToApply(undefined);
       }
       if (view === "patcher") {
         setApplyRomLookupRequest(undefined);
@@ -1891,7 +1900,7 @@ function WebappRoot({
                         "identify",
                         <IdentifyRouteForm
                           lookupRequest={identifyLookupRequest}
-                          onLookupResultChange={carryIdentifyResultToApply}
+                          onLookupResultChange={carryReportedResultToApply}
                           onSelectTab={handleSelectTab}
                           pageDrop={pageDropFor("identify")}
                         />,
