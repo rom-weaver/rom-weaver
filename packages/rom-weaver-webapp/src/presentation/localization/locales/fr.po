@@ -560,6 +560,16 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combined"
+#~ msgstr "Combiné"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+#~ msgid "ui.result.combinedPatch"
+#~ msgstr "Patch combiné"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.output.doubledExtension.after"
 msgstr ""
 
@@ -1531,7 +1541,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.needsRom"
-msgstr ""
+msgstr "Ajoutez une ROM originale pour créer un patch unique."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -1545,8 +1555,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Ajouter un seul fichier"
+msgid "ui.drop.pickSingle"
+msgstr "Choisir un seul fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2980,8 +2990,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Choisir un seul fichier"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Fichiers rouvre le même dossier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3187,16 +3197,6 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.drop.noteCreateMixed"
 msgstr ""
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combined"
-msgstr "Combiné"
-
-#. js-lingui-explicit-id
-#: src/presentation/localization/messages.ts
-msgid "ui.result.combinedPatch"
-msgstr "Patch combiné"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3820,13 +3820,13 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.combinedPatch.working"
+msgid "ui.cheats.creatingPatch"
 msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.cheats.creatingPatch"
-msgstr ""
+msgid "ui.combinedPatch.working"
+msgstr "Création du patch unique…"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4296,7 +4296,7 @@ msgstr ""
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
 msgid "ui.combinedPatch.downloadTitle"
-msgstr ""
+msgstr "Télécharger un patch unique"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -4837,6 +4837,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.home.trustOriginalsBody"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatchDescription"
+msgstr "Tout est fusionné dans un seul fichier que d'autres outils de patch peuvent appliquer."
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -7805,6 +7810,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.weaveFileDescription"
+msgstr "Patchs et réglages. Le destinataire l’ouvre dans ROM Weaver et peut activer ou désactiver chacun."
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.apply.tutorial.patches.body"
 msgstr ""
 
@@ -9860,6 +9870,11 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
+msgid "ui.result.share"
+msgstr "Partager ces patchs"
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
 msgid "ui.weaveExport.share"
 msgstr ""
 
@@ -9937,6 +9952,11 @@ msgstr ""
 #: src/presentation/localization/messages.ts
 msgid "ui.view.simple"
 msgstr ""
+
+#. js-lingui-explicit-id
+#: src/presentation/localization/messages.ts
+msgid "ui.result.singlePatch"
+msgstr "Patch unique"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
