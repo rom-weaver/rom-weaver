@@ -164,8 +164,9 @@ const CombinedPatchJob = ({ combinedPatch, combinedPatchNeedsRom }: OutputJobs) 
   if (!combinedPatch) return null;
   return (
     <SecondaryOutputJob
+      description={localizer.message("ui.result.singlePatchDescription")}
       id="rom-weaver-combined-patch-job"
-      label={{ full: localizer.message("ui.result.combinedPatch"), short: localizer.message("ui.result.combined") }}
+      label={{ full: localizer.message("ui.result.singlePatch") }}
       title={localizer.message("ui.combinedPatch.downloadTitle")}
     >
       {combinedPatchNeedsRom ? <CombinedPatchRomNotice /> : null}
@@ -214,7 +215,7 @@ const WeavePageOutputStep = (jobs: OutputJobs) => {
 
 /** Step 4 of the Apply page. */
 const ApplyPageOutputStep = (jobs: OutputJobs) => {
-  const { applyDone, applyFailed, disabled, notice, outputProps, outputState, running, weaveJob } = jobs;
+  const { applyDone, applyFailed, combinedPatch, disabled, notice, outputProps, outputState, running, weaveJob } = jobs;
   const localizer = useUiLocalizer();
   return (
     <WorkflowOutputStep
@@ -240,9 +241,10 @@ const ApplyPageOutputStep = (jobs: OutputJobs) => {
         <>
           {weaveJob ? <WeaveSecondaryJob {...weaveJob} /> : null}
           <CombinedPatchJob {...jobs} />
-          <Msu1Job {...jobs} />
         </>
       }
+      jobsTitle={weaveJob || combinedPatch ? localizer.message("ui.result.share") : undefined}
+      leadingJobs={<Msu1Job {...jobs} />}
       title={localizer.message("ui.step.apply")}
       woven={applyDone || running}
     />
