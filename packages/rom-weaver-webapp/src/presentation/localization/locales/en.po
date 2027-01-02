@@ -1725,8 +1725,8 @@ msgstr "Add several patches to apply them in order, or add supported cheat codes
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Add single file"
+msgid "ui.drop.pickSingle"
+msgstr "Pick just one file"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3110,8 +3110,8 @@ msgstr "Choose saves folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Choose single file"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Files reopens in the same folder"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

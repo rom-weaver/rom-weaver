@@ -634,20 +634,18 @@
 .rw-app .simple-hero .drop.hero .main.bead::before {
   display: none;
 }
-/* The single-file button on iPhone and iPad shares the row, and wraps under when its text is too long. */
+/* On iPhone and iPad the one-file link sits under a wide add button. */
 @supports (-webkit-touch-callout: none) {
   .rw-app .simple-hero .drop.hero .fell:has(> .single-file) {
     flex-wrap: wrap;
-    gap: 10px;
-  }
-  .rw-app .simple-hero .drop.hero .fell > .main.bead:has(+ .single-file),
-  .rw-app .simple-hero .drop.hero .fell > .single-file {
-    flex: 1 1 0;
-    min-width: max-content;
-    max-width: 240px;
+    gap: 6px;
+    justify-content: center;
   }
   .rw-app .simple-hero .drop.hero .fell > .main.bead:has(+ .single-file) {
-    padding-inline: 14px;
+    flex: 0 1 360px;
+  }
+  .rw-app .simple-hero .drop.hero .fell > .single-file {
+    flex-basis: 100%;
   }
 }
 .rw-app .drop:not(.hero) > .single-file {

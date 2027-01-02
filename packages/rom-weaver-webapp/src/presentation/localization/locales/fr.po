@@ -1455,8 +1455,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Ajouter un seul fichier"
+msgid "ui.drop.pickSingle"
+msgstr "Choisir un seul fichier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -2840,8 +2840,8 @@ msgstr ""
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Choisir un seul fichier"
+msgid "ui.drop.pickSingleWhy"
+msgstr "Fichiers rouvre le même dossier"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

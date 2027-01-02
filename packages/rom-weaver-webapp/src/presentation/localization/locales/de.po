@@ -1725,8 +1725,8 @@ msgstr "Füge mehrere Patches hinzu, um sie der Reihe nach anzuwenden, oder füg
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.addSingle"
-msgstr "Einzelne Datei hinzufügen"
+msgid "ui.drop.pickSingle"
+msgstr "Nur eine Datei wählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
@@ -3110,8 +3110,8 @@ msgstr "Speicherordner auswählen"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts
-msgid "ui.drop.chooseSingle"
-msgstr "Einzelne Datei wählen"
+msgid "ui.drop.pickSingleWhy"
+msgstr "„Dateien“ öffnet wieder denselben Ordner"
 
 #. js-lingui-explicit-id
 #: src/presentation/localization/messages.ts

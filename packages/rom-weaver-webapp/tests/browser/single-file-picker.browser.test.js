@@ -122,16 +122,17 @@ describe("on iPhone and iPad", () => {
     await expect.poll(() => container.querySelector('[role="dialog"]')).toBeTruthy();
   });
 
-  test.each([375, 393, 1024])("puts both buttons on one row of the empty drop zone at %ipx", async (width) => {
+  test.each([375, 393, 1024])("puts the link under a wide add button in the empty zone at %ipx", async (width) => {
     await page.viewport(width, 852);
     await renderZone({ big: true });
     const add = box(".main.bead");
     const single = box(".single-file");
     const zone = box(".drop");
-    expect(Math.abs(single.top - add.top)).toBeLessThan(2);
-    expect(single.left).toBeGreaterThan(add.right);
-    expect(single.right).toBeLessThanOrEqual(zone.right);
+    expect(single.top).toBeGreaterThanOrEqual(add.bottom);
+    expect(single.bottom).toBeLessThanOrEqual(zone.bottom);
+    expect(add.width).toBeGreaterThanOrEqual(Math.min(zone.width * 0.75, 360) - 1);
     expect(add.left).toBeGreaterThanOrEqual(zone.left);
+    expect(add.right).toBeLessThanOrEqual(zone.right);
     expect(single.height).toBeGreaterThanOrEqual(44);
   });
 

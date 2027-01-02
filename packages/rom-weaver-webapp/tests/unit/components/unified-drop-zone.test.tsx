@@ -187,7 +187,9 @@ describe("UnifiedDropZone", () => {
       const container = document.createElement("div");
       container.innerHTML = renderToString(zone({ big }));
       const prerendered = container.innerHTML;
-      expect(container.querySelector(".single-file")?.textContent).toBe("Add single file");
+      expect(container.querySelector(".single-file")?.textContent).toBe(
+        "Pick just one fileFiles reopens in the same folder",
+      );
 
       const onRecoverableError = vi.fn();
       const root = await act(async () => hydrateRoot(container, zone({ big }), { onRecoverableError }));
