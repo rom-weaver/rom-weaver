@@ -119,57 +119,116 @@ impl Decoder<'_> {
     }
 }
 
-/// Decodes `packed` to exactly `size` bytes. `None` when the data ends early or overruns.
-pub(super) fn decode(packed: &[u8], size: usize) -> Option<Vec<u8>> {
-    let mut decoder = Decoder {
-        bits: Bits {
-            bytes: packed,
-            position: 0,
-        },
-        low: 0,
-        high: FULL,
-        code: 0,
-    };
-    for _ in 0..CODE_BITS + 2 {
-        decoder.code = decoder.code * 2 + decoder.bits.next()?;
+/// Decodes LZARI data a part at a time, so a reader can give up on a damaged save before it has
+/// unpacked all of it.
+pub(super) struct Unpacker<'a> {
+    decoder: Decoder<'a>,
+    model: Model,
+    positions: [u64; HISTORY + 1],
+    history: [u8; HISTORY],
+    write: usize,
+    out: Vec<u8>,
+    size: usize,
+}
+
+impl<'a> Unpacker<'a> {
+    /// `size` is what `packed` unpacks to. `None` when the data ends early.
+    pub(super) fn new(packed: &'a [u8], size: usize) -> Option<Self> {
+        let mut decoder = Decoder {
+            bits: Bits {
+                bytes: packed,
+                position: 0,
+            },
+            low: 0,
+            high: FULL,
+            code: 0,
+        };
+        for _ in 0..CODE_BITS + 2 {
+            decoder.code = decoder.code * 2 + decoder.bits.next()?;
+        }
+        let mut history = [b' '; HISTORY];
+        let write = HISTORY - MAX_MATCH;
+        history[write..].fill(0);
+        Some(Self {
+            decoder,
+            model: Model::new(),
+            positions: position_table(),
+            history,
+            write,
+            out: Vec::new(),
+            size,
+        })
     }
-    let mut model = Model::new();
-    let positions = position_table();
-    let mut history = [b' '; HISTORY];
-    let mut write = HISTORY - MAX_MATCH;
-    history[write..].fill(0);
-    let mut out = Vec::new();
-    while out.len() < size {
-        let total = model.cumulative[SYMBOLS];
-        let target = decoder.target(total);
-        let index = model.cumulative.partition_point(|sum| *sum <= target);
-        decoder.narrow(model.cumulative[index - 1], model.cumulative[index], total)?;
+
+    /// The first `len` unpacked bytes, and perhaps a few more. `None` when `len` is past the size
+    /// or the data ends early.
+    pub(super) fn first(&mut self, len: usize) -> Option<&[u8]> {
+        if len > self.size {
+            return None;
+        }
+        while self.out.len() < len {
+            self.step()?;
+        }
+        Some(&self.out)
+    }
+
+    /// All of the unpacked data. `None` when the data ends early or overruns.
+    pub(super) fn finish(mut self) -> Option<Vec<u8>> {
+        self.first(self.size)?;
+        if self.out.len() != self.size {
+            debug!(
+                size = self.size,
+                decoded = self.out.len(),
+                "an LZARI match overran the data"
+            );
+            return None;
+        }
+        Some(self.out)
+    }
+
+    /// Unpacks one literal or one match.
+    fn step(&mut self) -> Option<()> {
+        let total = self.model.cumulative[SYMBOLS];
+        let target = self.decoder.target(total);
+        let index = self.model.cumulative.partition_point(|sum| *sum <= target);
+        self.decoder.narrow(
+            self.model.cumulative[index - 1],
+            self.model.cumulative[index],
+            total,
+        )?;
         let rank = SYMBOLS + 1 - index;
-        let symbol = model.symbol_at[rank];
-        model.count(rank);
+        let symbol = self.model.symbol_at[rank];
+        self.model.count(rank);
         if let Ok(literal) = u8::try_from(symbol) {
-            history[write] = literal;
-            write = (write + 1) % HISTORY;
-            out.push(literal);
-            continue;
+            self.push(literal);
+            return Some(());
         }
-        let total = positions[0];
-        let target = decoder.target(total);
-        let distance = positions.partition_point(|sum| *sum > target) - 1;
-        decoder.narrow(positions[distance + 1], positions[distance], total)?;
-        let start = (write + HISTORY - distance - 1) % HISTORY;
+        let total = self.positions[0];
+        let target = self.decoder.target(total);
+        let distance = self.positions.partition_point(|sum| *sum > target) - 1;
+        self.decoder.narrow(
+            self.positions[distance + 1],
+            self.positions[distance],
+            total,
+        )?;
+        let start = (self.write + HISTORY - distance - 1) % HISTORY;
         for offset in 0..symbol - FIRST_MATCH_SYMBOL + MIN_MATCH {
-            let byte = history[(start + offset) % HISTORY];
-            history[write] = byte;
-            write = (write + 1) % HISTORY;
-            out.push(byte);
+            self.push(self.history[(start + offset) % HISTORY]);
         }
+        Some(())
     }
-    if out.len() != size {
-        debug!(size, decoded = out.len(), "an LZARI match overran the data");
-        return None;
+
+    fn push(&mut self, byte: u8) {
+        self.history[self.write] = byte;
+        self.write = (self.write + 1) % HISTORY;
+        self.out.push(byte);
     }
-    Some(out)
+}
+
+/// Decodes `packed` to exactly `size` bytes. `None` when the data ends early or overruns.
+#[cfg(test)]
+pub(super) fn decode(packed: &[u8], size: usize) -> Option<Vec<u8>> {
+    Unpacker::new(packed, size)?.finish()
 }
 
 /// Fixed, falling cumulative weights of the match distances: near ones are likelier.
