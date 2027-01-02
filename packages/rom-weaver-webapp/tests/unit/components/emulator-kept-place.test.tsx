@@ -142,6 +142,15 @@ describe("leaving a running game", () => {
     expect(Array.from(next.player.memory())).toEqual([PLAYED & 0xff]);
   });
 
+  it("names the save after its game, not after the ID the player saves under", async () => {
+    render(view());
+    const { state } = await play();
+    state.gameName = "ps2-memory-card";
+    setHidden(true);
+    await settle();
+    expect((await readEmulatorSave(SHA1))?.gameName).toBe(SHA1);
+  });
+
   it("keeps it when another workflow tab opens", async () => {
     const { rerender } = render(view());
     await play();

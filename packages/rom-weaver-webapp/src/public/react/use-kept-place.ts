@@ -76,13 +76,13 @@ type Keeping = { player: PlayerWindow; known: PlayerPlaces; ids: { saveId: strin
 
 const storePlace = (
   { ids, known }: Keeping,
-  { data, gameName, gameLabel: label }: { data: Uint8Array; gameName: string; gameLabel: string },
+  { data, gameLabel: label }: { data: Uint8Array; gameLabel: string },
   picture?: Promise<Uint8Array | undefined>,
 ) =>
   keepEmulatorPlace({
     data,
     gameId: ids.stopKey,
-    gameName,
+    gameName: ids.stopKey,
     isLeaving: !picture,
     label,
     picture,

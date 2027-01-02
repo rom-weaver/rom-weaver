@@ -78,7 +78,7 @@ Each game has one current auto save, apart from its nine slots, and can also kee
 - **Nintendo 3DS:** the state of a large game can be too large for the browser to store. Save inside the game too.
 - **PlayStation 2:** the auto save takes a moment after you hide the tab. There is none while the game writes its memory card. Before you close the tab, select **Stop**.
 
-If you start from the beginning, the auto save that you did not use stays. Find it in **Save states** as **Earlier auto save**. It stays until you start over again from a newer one.
+If you start from the beginning, the auto save that you did not use stays. Find it in **Save states** as **Earlier auto save**. It stays until you start over again from a newer one. PlayStation 2 has no **Save states**, so you cannot open its earlier auto save.
 
 If the in-game save is newer than the auto save, the Emulator says so. Start from the beginning to use that save. If you select **Resume**, what you save next goes to a [conflicting copy](#fix-a-conflicting-or-unreadable-save), so the newer save stays.
 
